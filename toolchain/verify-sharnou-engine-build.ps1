@@ -172,10 +172,10 @@ function Get-ActualPeProfile {
     }
     if (-not $terminated) { Fail-Evidence 'PE import descriptor array did not terminate.' }
 
-    $expectedModules = @('D3D11.dll', 'DXGI.dll', 'KERNEL32.dll', 'USER32.dll')
+    $expectedModules = @('D3D11.dll', 'D3DCOMPILER_47.dll', 'DXGI.dll', 'KERNEL32.dll', 'USER32.dll')
     $expectedSymbols = @(
         'CloseHandle', 'CreateFileA', 'CreateMutexA', 'CreateThread',
-        'CreateWindowExA', 'CreateDXGIFactory', 'D3D11CreateDeviceAndSwapChain',
+        'CreateWindowExA', 'CreateDXGIFactory', 'D3D11CreateDeviceAndSwapChain', 'D3DCompile',
         'DestroyWindow', 'DispatchMessageA', 'ExitProcess', 'GetFileSizeEx',
         'GetModuleHandleA', 'GetStdHandle', 'IsWindow', 'PeekMessageA',
         'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'ReadFile',

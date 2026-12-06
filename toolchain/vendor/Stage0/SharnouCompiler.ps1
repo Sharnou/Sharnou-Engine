@@ -1194,14 +1194,14 @@ float4 PSMain() : SV_TARGET {
     }
     # Stage-specific process exit codes make native D3D11 setup failures diagnosable.
     foreach ($failure in @(
-        [pscustomobject]@{ Label = $failVsCompile; Code = 21 },
-        [pscustomobject]@{ Label = $failVsObject; Code = 22 },
-        [pscustomobject]@{ Label = $failPsCompile; Code = 23 },
-        [pscustomobject]@{ Label = $failPsObject; Code = 24 },
+        [pscustomobject]@{ Label = $failVsCompile; Code = 21; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failVsObject; Code = 22; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failPsCompile; Code = 23; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failPsObject; Code = 24; PreserveEax = $false },
         [pscustomobject]@{ Label = $failInputLayout; Code = 25; PreserveEax = $true },
-        [pscustomobject]@{ Label = $failVertexBuffer; Code = 26 },
-        [pscustomobject]@{ Label = $failIndexBuffer; Code = 27 },
-        [pscustomobject]@{ Label = $failStagingTexture; Code = 28 }
+        [pscustomobject]@{ Label = $failVertexBuffer; Code = 26; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failIndexBuffer; Code = 27; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failStagingTexture; Code = 28; PreserveEax = $false }
     )) {
         Mark-CodeLabel -Label $failure.Label
         if ($failure.PreserveEax) {

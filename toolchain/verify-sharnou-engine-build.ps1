@@ -310,7 +310,6 @@ $facts = [ordered]@{
         interactive_window = 'PASS: remained alive for 2 seconds, exposed a main window, accepted WM_CLOSE, exited 0'
         interactive_close_log_sha256 = Get-FileSha256 -Path $interactiveRuntimeLog
         interactive_close_exit_code = 0
-        interactive_window = 'COMPILED; user-driven window-close lifecycle is not executed in unattended CI'
         geometry_rendering = 'NOT_IMPLEMENTED'
         hardware_or_warp_mode = 'NOT_REPORTED_BY_COMPILER_INTRINSIC'
         bounded_process_timeout_seconds = 90

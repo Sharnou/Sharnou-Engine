@@ -152,7 +152,8 @@ try {
             28 { 'staging texture CreateTexture2D' }
             default { 'unclassified native runtime stage' }
         }
-        throw "Generated Engine runtime exited with code $($process.ExitCode): $stage."
+        $exitBits = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$process.ExitCode), 0)
+        throw ("Generated Engine runtime exited with code {0} (HRESULT/NTSTATUS bits 0x{1:X8}): {2}." -f $process.ExitCode, $exitBits, $stage)
     }
     $requiredMarkers = @(
         'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=',

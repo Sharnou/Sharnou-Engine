@@ -233,8 +233,8 @@ $runtimeText = [System.IO.File]::ReadAllText($runtimeLog)
 $runtimeExit = [System.IO.File]::ReadAllText($runtimeExitFile).Trim()
 if ($runtimeExit -cne '0') { Fail-Evidence "Native Engine runtime exit code is '$runtimeExit', not 0." }
 $interactiveText = [System.IO.File]::ReadAllText($interactiveRuntimeLog)
-if ($interactiveText -notmatch '(?m)^EXIT_CODE=0$') { Fail-Evidence 'Interactive Engine did not exit with code zero after the graceful-close test.' }
-if ($interactiveText -notmatch '(?m)^MAIN_WINDOW_HANDLE=[1-9][0-9]*$') { Fail-Evidence 'Interactive Engine did not expose a nonzero main window handle.' }
+if ($interactiveText -notmatch '(?m)^EXIT_CODE=0\r?$') { Fail-Evidence 'Interactive Engine did not exit with code zero after the graceful-close test.' }
+if ($interactiveText -notmatch '(?m)^MAIN_WINDOW_HANDLE=[1-9][0-9]*\r?$') { Fail-Evidence 'Interactive Engine did not expose a nonzero main window handle.' }
 Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.1.1_INTERACTIVE_D3D11_WINDOW' -Description 'interactive Engine profile'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS' -Description 'interactive Engine graceful-close'
 Assert-Contains -Text $runtimeText -Needle 'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=' -Description 'native D3D11 frame'

@@ -13,11 +13,11 @@
   "vendored_files": [
     {
       "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
-      "sha1": "ee01ef77b068df5d149934fbf463c43b34c54bf3"
+      "sha1": "285676d166afe31f59c6d260e20362098a650b39"
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
-      "sha1": "3606b57920043882a2277ad41fd0e0578156944a"
+      "sha1": "edd7fe88cbb8e18e6c1610ef3e1eaa7cccf9f470"
     },
     {
       "path": "toolchain/vendor/Tests/Test-Stage7A.ps1",
@@ -59,28 +59,42 @@
   "source": {
     "entry": "src/native/SharnouEngine.sharnou",
     "sha256_required": true,
-    "legacy_cpp_sources": "reference-only; not compiled by this pipeline"
+    "legacy_cpp_sources": "reference-only; not compiled by this pipeline",
+    "validation_entry": "src/native/SharnouEngineValidation.sharnou"
   },
   "output": {
     "path": "Build/Runtime/SharnouEngine.exe",
     "machine": "AMD64",
     "pe_optional_header": "PE32+",
     "subsystem": "Windows CUI",
-    "target": "windows-x64"
+    "target": "windows-x64",
+    "validation_path": "Build/Runtime/SharnouEngineValidation.exe"
   },
   "runtime_probe": {
     "intrinsic": "sh_d3d11_render_demo",
-    "frames": 3,
+    "interactive_frames": 0,
+    "validation_frames": 3,
     "verifies": [
-      "Win32 window creation",
+      "Win32 window creation and continuous message loop",
       "D3D11 device creation (hardware preferred, WARP fallback)",
-      "DXGI swap chain creation",
-      "render-target view creation",
-      "clear and present",
-      "message pump and COM release"
+      "DXGI swap chain and render-target view creation",
+      "runtime compilation of vertex and pixel HLSL via D3DCompiler_47.dll",
+      "3-vertex immutable vertex buffer and three 32-bit indices",
+      "POSITION input layout, triangle-list topology, viewport",
+      "DrawIndexed(3, 0, 0)",
+      "copy to CPU-readable staging texture",
+      "Map readback and validate center-pixel RGBA against the triangle shader output",
+      "capture complete 960x540 RGBA frame to Build/Evidence/triangle-frame.rgba in bounded validation mode"
     ],
-    "geometry_rendering": false,
-    "device_mode_reported_by_compiler": false
+    "geometry_rendering": true,
+    "triangle_index_count": 3,
+    "captured_frame": {
+      "width": 960,
+      "height": 540,
+      "format": "R8G8B8A8_UNORM",
+      "row_pitch_bytes": 3840,
+      "bytes": 2073600
+    }
   },
   "build_policy": {
     "compiler_downloads": false,
@@ -96,6 +110,9 @@
     "claims_cpp_compilation": false,
     "claims_geometry_rendering": false,
     "claims_sharnou_self_hosting": false,
-    "claims_ide_runtime_protocol": false
+    "claims_ide_runtime_protocol": false,
+    "indexed_triangle_rendering": true,
+    "captured_pixel_readback": true,
+    "interactive_window_until_close": true
   }
 }

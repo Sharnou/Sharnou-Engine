@@ -169,8 +169,10 @@ try {
 } finally {
     $process.Dispose()
 }
+Write-Host '=== Bounded native runtime output ===' -ForegroundColor Cyan
+Write-Host $runtimeText
 
-Write-Host 'PASS: verification executable completed the bounded native D3D11 clear/present probe.' -ForegroundColor Green
+Write-Host 'PASS: verification executable completed the bounded native D3D11 indexed-rendering probe.' -ForegroundColor Green
 
 Write-Host '=== Compile the persistent interactive Engine executable ===' -ForegroundColor Cyan
 try {

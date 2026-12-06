@@ -54,7 +54,7 @@
       ".avif"
     ],
     "gltf_texture_extension": "KHR_texture_basisu",
-    "interactive_window": "zero-frame D3D11 loop remains alive until the window is closed",
+    "interactive_window": "zero-frame D3D11 loop remains active until WM_CLOSE or WM_SYSCOMMAND/SC_CLOSE destroys the window",
     "indexed_triangle": {
       "primitive_topology": "D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST",
       "draw_call": "DrawIndexed(3,0,0)",
@@ -70,7 +70,8 @@
       "signature": "SNRGBA01",
       "dimensions": "960x540",
       "independent_verifier": "toolchain/verify-indexed-triangle-capture.ps1"
-    }
+    },
+    "close_button_test": "Windows Server 2022 CI posts WM_SYSCOMMAND/SC_CLOSE to the actual process main-window handle and requires exit code 0"
   },
   "limitations": [
     "Existing C++ Engine sources are reference-only and are not compiled.",

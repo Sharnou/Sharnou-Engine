@@ -60,7 +60,7 @@
     "The Stage0 compiler is PowerShell-hosted; native self-hosting is not implemented.",
     "No C++ frontend exists.",
     "No geometry, shader, PBR, animation, gameplay, dedicated server, or complete IDE runtime protocol is implemented by the bootstrap.",
-    "The persistent interactive window is PE-verified but user-driven close behavior is not exercised by unattended CI."
+    "The interactive window has a bounded Windows CI lifetime and graceful-close test; long-duration stability, input controls, and resize handling are not qualified."
   ],
   "status": "E0.1.1 interactive-window correction candidate; exact-head Windows qualification required; indexed geometry remains E0.2"
 }

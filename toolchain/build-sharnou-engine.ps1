@@ -30,6 +30,9 @@ $buildLog = Join-Path $evidenceRoot 'compiler-build.log'
 $runtimeLog = Join-Path $evidenceRoot 'runtime.log'
 $runtimeExitFile = Join-Path $evidenceRoot 'runtime-exit-code.txt'
 $interactiveRuntimeLog = Join-Path $evidenceRoot 'interactive-runtime.log'
+$capturePath = Join-Path $repo 'SharnouEngineFrameCapture.rgba'
+$pixelReportPath = Join-Path $evidenceRoot 'IndexedTrianglePixelVerification.json'
+$pixelVerifierPath = Join-Path $PSScriptRoot 'verify-indexed-triangle-capture.ps1'
 
 function Get-GitBlobSha1 {
     param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $RelativePath)
@@ -65,7 +68,7 @@ if ([string]$lock.source.interactive_entry -cne 'src/native/SharnouEngineInterac
 
 New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-foreach ($path in @($outputPath, $verificationPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, $interactiveRuntimeLog, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
+foreach ($path in @($outputPath, $verificationPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, $interactiveRuntimeLog, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'), $capturePath, $pixelReportPath)) {
     if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
 }
 
@@ -77,6 +80,7 @@ Write-Host ('Entry source: {0}' -f $lock.source.entry)
 Assert-VendorPins
 if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) { throw 'Vendored Sharnou Stage0 compiler is missing.' }
 if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw 'Vendored compiler regression suite is missing.' }
+if (-not (Test-Path -LiteralPath $pixelVerifierPath -PathType Leaf)) { throw 'Independent indexed-triangle pixel verifier is missing.' }
 if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine verification .sharnou entry source is missing.' }
 if (-not (Test-Path -LiteralPath $interactiveSourcePath -PathType Leaf)) { throw 'Native Engine interactive .sharnou entry source is missing.' }
 
@@ -138,6 +142,8 @@ try {
     $requiredMarkers = @(
         'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=',
         'RUNTIME_D3D11_CLEAR_PRESENT=PASS',
+        'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS',
+        'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba',
         'ENGINE_BUILD_RESULT=PASS'
     )
     foreach ($marker in $requiredMarkers) {
@@ -196,13 +202,18 @@ try {
     $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
     Write-Utf8NoBom -Path $interactiveRuntimeLog -Text $interactiveText
     if ($interactiveProcess.ExitCode -ne 0) { throw "Interactive Engine exited with code $($interactiveProcess.ExitCode) after graceful close." }
-    foreach ($marker in @('BUILD_PROFILE=E0.1.1_INTERACTIVE_D3D11_WINDOW','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','ENGINE_BUILD_RESULT=PASS')) {
+    foreach ($marker in @('BUILD_PROFILE=E0.2_INTERACTIVE_INDEXED_TRIANGLE','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','RUNTIME_D3D11_INDEXED_TRIANGLE=PASS','RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba','ENGINE_BUILD_RESULT=PASS')) {
         if ($interactiveText.IndexOf($marker,[System.StringComparison]::Ordinal) -lt 0) { throw "Interactive Engine did not emit required close-test marker: $marker" }
     }
 } finally {
     $interactiveProcess.Dispose()
 }
 Write-Host 'PASS: interactive Engine stayed open, exposed a window, accepted WM_CLOSE, and exited cleanly.' -ForegroundColor Green
+
+Write-Host '=== Independently verify GPU-captured indexed-triangle pixels ===' -ForegroundColor Cyan
+& $pixelVerifierPath -CapturePath $capturePath -ReportPath $pixelReportPath -WriteReport
+if (-not (Test-Path -LiteralPath $capturePath -PathType Leaf)) { throw 'GPU frame capture was not created.' }
+if (-not (Test-Path -LiteralPath $pixelReportPath -PathType Leaf)) { throw 'Independent indexed-triangle pixel-verification report was not created.' }
 
 & (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1') -WriteEvidence
 
@@ -215,3 +226,5 @@ Write-Host ('VERIFICATION_EXECUTABLE={0}' -f $verificationPath)
 Write-Host ('EXECUTABLE_SIZE={0}' -f $exeSize)
 Write-Host ('EXECUTABLE_SHA256={0}' -f $exeHash)
 Write-Host ('EVIDENCE={0}' -f (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))
+Write-Host ('FRAME_CAPTURE={0}' -f $capturePath)
+Write-Host ('PIXEL_VERIFICATION={0}' -f $pixelReportPath)

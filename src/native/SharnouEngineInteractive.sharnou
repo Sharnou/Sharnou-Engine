@@ -1,0 +1,14 @@
+// Interactive native Sharnou Engine window.
+// A zero frame limit keeps the D3D11 window and render loop alive until the user closes it.
+// This E0.1.1 correction does not yet add indexed geometry; E0.2 owns that renderer milestone.
+print("SHARNOU ENGINE NATIVE RUNTIME");
+print("BUILD_PROFILE=E0.1.1_INTERACTIVE_D3D11_WINDOW");
+print("TARGET=WINDOWS_AMD64_PE32_PLUS");
+let rendered_frames = sh_d3d11_render_demo("Sharnou Engine - Native D3D11", 0);
+if (rendered_frames > 0) {
+    print("RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS");
+    print("ENGINE_BUILD_RESULT=PASS");
+} else {
+    print("RUNTIME_D3D11_INTERACTIVE_WINDOW=FAIL");
+    print("ENGINE_BUILD_RESULT=FAIL");
+}

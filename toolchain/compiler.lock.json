@@ -13,7 +13,7 @@
   "vendored_files": [
     {
       "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
-      "sha1": "70789055c03f6a5dd11970294de5c17de3c69a83"
+      "sha1": "f0716b082dec387a8986dc6f6480117ddbdb4293"
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
@@ -89,7 +89,17 @@
       "zero rendered frames on orderly immediate close is success"
     ],
     "frame_capture": "D3D11 staging texture readback, Map(D3D11_MAP_READ), SNRGBA01 raw RGBA capture with row-pitch metadata",
-    "shader_compiler": "Windows D3DCompiler_47.dll / D3DCompile; no external tool bootstrap"
+    "shader_compiler": "Windows D3DCompiler_47.dll / D3DCompile; no external tool bootstrap",
+    "native_failure_exit_codes": {
+      "21": "vertex shader D3DCompile HRESULT failure",
+      "22": "CreateVertexShader HRESULT failure",
+      "23": "pixel shader D3DCompile HRESULT failure",
+      "24": "CreatePixelShader HRESULT failure",
+      "25": "CreateInputLayout HRESULT failure",
+      "26": "vertex buffer CreateBuffer HRESULT failure",
+      "27": "index buffer CreateBuffer HRESULT failure",
+      "28": "staging texture CreateTexture2D HRESULT failure"
+    }
   },
   "build_policy": {
     "compiler_downloads": false,

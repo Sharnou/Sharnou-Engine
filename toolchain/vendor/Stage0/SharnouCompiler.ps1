@@ -935,7 +935,14 @@ function Emit-D3D11MessagePump {
 }
 function Emit-D3D11IndexedTriangleSetup {
     param([int] $Scratch, [int] $DeviceSlot, [int] $ContextSlot)
-    $failLabel = '__runtime_fail'
+    $failVsCompile = New-UniqueLabel -Prefix 'd3d11_fail_vs_compile'
+    $failVsObject = New-UniqueLabel -Prefix 'd3d11_fail_vs_object'
+    $failPsCompile = New-UniqueLabel -Prefix 'd3d11_fail_ps_compile'
+    $failPsObject = New-UniqueLabel -Prefix 'd3d11_fail_ps_object'
+    $failInputLayout = New-UniqueLabel -Prefix 'd3d11_fail_input_layout'
+    $failVertexBuffer = New-UniqueLabel -Prefix 'd3d11_fail_vertex_buffer'
+    $failIndexBuffer = New-UniqueLabel -Prefix 'd3d11_fail_index_buffer'
+    $failStagingTexture = New-UniqueLabel -Prefix 'd3d11_fail_staging_texture'
     $vsBlobSlot = $Scratch + 0x400
     $psBlobSlot = $Scratch + 0x408
     $vsCodeSlot = $Scratch + 0x410
@@ -999,9 +1006,9 @@ float4 PSMain() : SV_TARGET {
     Emit-StackArgumentImmediate -Offset 0x50 -Value 0
     Emit-CallIat -TargetRva ([UInt32]0x3178) # D3DCompile
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x60))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failVsCompile
     Emit-LoadRaxFrame -SlotPosition $vsBlobSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failVsCompile
 
     # ID3DBlob::GetBufferPointer / GetBufferSize for the vertex shader bytecode.
     Emit-LoadRcxFrame -SlotPosition $vsBlobSlot
@@ -1018,7 +1025,7 @@ float4 PSMain() : SV_TARGET {
     Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9, 0x48, 0x83, 0xEC, 0x30))
     Emit-LeaRaxFrame -SlotPosition $vsObjectSlot; Emit-StackArgumentRax -Offset 0x20
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x60
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failVsObject
 
     # D3DCompile(pixel shader), using the same immutable source buffer.
     Emit-DataAddress -DataItem $sourceItem
@@ -1035,9 +1042,9 @@ float4 PSMain() : SV_TARGET {
     Emit-StackArgumentImmediate -Offset 0x50 -Value 0
     Emit-CallIat -TargetRva ([UInt32]0x3178)
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x60))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failPsCompile
     Emit-LoadRaxFrame -SlotPosition $psBlobSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failPsCompile
 
     # Extract pixel shader bytecode and create the ID3D11PixelShader.
     Emit-LoadRcxFrame -SlotPosition $psBlobSlot
@@ -1052,7 +1059,7 @@ float4 PSMain() : SV_TARGET {
     Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9, 0x48, 0x83, 0xEC, 0x30))
     Emit-LeaRaxFrame -SlotPosition $psObjectSlot; Emit-StackArgumentRax -Offset 0x20
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x78
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failPsObject
 
     # One POSITION/R32G32B32_FLOAT input element, matching the vertex shader signature.
     Emit-DataAddress -DataItem (Register-DataConstant -Value 'POSITION')
@@ -1073,7 +1080,7 @@ float4 PSMain() : SV_TARGET {
     Emit-StackArgumentRax -Offset 0x20
     Emit-LeaRaxFrame -SlotPosition $inputLayoutSlot; Emit-StackArgumentRax -Offset 0x28
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x58
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failInputLayout
 
     # Build three clip-space vertices: lower-left, top-centre, lower-right.
     $vertexWords = @(
@@ -1098,7 +1105,7 @@ float4 PSMain() : SV_TARGET {
     Emit-LeaRaxFrame -SlotPosition $vertexInitialSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
     Emit-LeaRaxFrame -SlotPosition $vertexBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18, 0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failVertexBuffer
 
     # The index buffer is three UINT32 elements: { 0, 1, 2 }.
     Emit-StoreBits32Frame -SlotPosition $indexDataSlot -Value ([UInt32]0)
@@ -1117,7 +1124,7 @@ float4 PSMain() : SV_TARGET {
     Emit-LeaRaxFrame -SlotPosition $indexInitialSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
     Emit-LeaRaxFrame -SlotPosition $indexBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18, 0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failIndexBuffer
 
     # Create a D3D11 staging texture for READ-only CPU capture of the RGBA8 back buffer.
     Emit-StoreBits32Frame -SlotPosition $stagingDescSlot -Value ([UInt32]960)
@@ -1136,7 +1143,7 @@ float4 PSMain() : SV_TARGET {
     Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0))
     Emit-LeaRaxFrame -SlotPosition $stagingTextureSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x28, 0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failStagingTexture
 
     # Bind the input layout, vertex/index buffers, triangle-list topology, and shaders.
     Emit-LoadRcxFrame -SlotPosition $ContextSlot
@@ -1184,6 +1191,23 @@ float4 PSMain() : SV_TARGET {
         Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10, 0x48, 0x83, 0xC4, 0x20))
         Mark-CodeLabel -Label $skipRelease
         Emit-StoreZero64Frame -SlotPosition $blobSlot
+    }
+    # Stage-specific process exit codes make native D3D11 setup failures diagnosable.
+    foreach ($failure in @(
+        [pscustomobject]@{ Label = $failVsCompile; Code = 21 },
+        [pscustomobject]@{ Label = $failVsObject; Code = 22 },
+        [pscustomobject]@{ Label = $failPsCompile; Code = 23 },
+        [pscustomobject]@{ Label = $failPsObject; Code = 24 },
+        [pscustomobject]@{ Label = $failInputLayout; Code = 25 },
+        [pscustomobject]@{ Label = $failVertexBuffer; Code = 26 },
+        [pscustomobject]@{ Label = $failIndexBuffer; Code = 27 },
+        [pscustomobject]@{ Label = $failStagingTexture; Code = 28 }
+    )) {
+        Mark-CodeLabel -Label $failure.Label
+        Emit-Bytes -Bytes ([byte[]]@(0xB9)); Emit-I32 -Value $failure.Code
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20))
+        Emit-CallIat -TargetRva ([UInt32]0x3080)
+        Emit-Bytes -Bytes ([byte[]]@(0xCC))
     }
 }
 function Emit-D3D11CaptureFrame {

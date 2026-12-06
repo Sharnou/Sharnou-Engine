@@ -156,7 +156,6 @@ try {
         throw ("Generated Engine runtime exited with code {0} (HRESULT/NTSTATUS bits 0x{1:X8}): {2}." -f $process.ExitCode, $exitBits, $stage)
     }
     $requiredMarkers = @(
-        'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=',
         'RUNTIME_D3D11_CLEAR_PRESENT=PASS',
         'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS',
         'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba',

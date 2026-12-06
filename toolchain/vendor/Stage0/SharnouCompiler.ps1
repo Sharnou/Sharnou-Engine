@@ -1067,8 +1067,8 @@ float4 PSMain() : SV_TARGET {
     Emit-LoadRcxFrame -SlotPosition $DeviceSlot
     Emit-LeaRaxFrame -SlotPosition $inputElementSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
     Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x01, 0x00, 0x00, 0x00))
-    Emit-LoadRaxFrame -SlotPosition $vsCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-    Emit-LoadRaxFrame -SlotPosition $vsSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xC0))
+    Emit-LoadRaxFrame -SlotPosition $vsCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-LoadRaxFrame -SlotPosition $vsSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30))
     Emit-LeaRaxFrame -SlotPosition $inputLayoutSlot; Emit-StackArgumentRax -Offset 0x20
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x58
@@ -1322,6 +1322,14 @@ function Emit-D3D11RenderDemo {
     $loopStart = New-UniqueLabel -Prefix 'd3d11_render_loop'
     $loopDone = New-UniqueLabel -Prefix 'd3d11_render_done'
     $statsWritten = New-UniqueLabel -Prefix 'd3d11_stats_written'
+    $skipTriangleCapture = New-UniqueLabel -Prefix 'd3d11_triangle_capture_done'
+    $stagingTextureSlot = $scratch + 0x458
+    $vertexShaderSlot = $scratch + 0x430
+    $pixelShaderSlot = $scratch + 0x438
+    $inputLayoutSlot = $scratch + 0x440
+    $vertexBufferSlot = $scratch + 0x448
+    $indexBufferSlot = $scratch + 0x450
+    $captureDoneSlot = $scratch + 0x5F8
 
     # A positive frame count is a bounded verification run (1..240); zero is an interactive
     # window that continues presenting until the window is closed. Negative values are rejected.
@@ -1437,19 +1445,19 @@ function Emit-D3D11RenderDemo {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x48)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
     Emit-LoadRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
-    # Release the back-buffer reference; the render-target view owns its resource reference.
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $backBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)); Emit-StoreZero64Frame -SlotPosition $backBufferSlot
-
     # ID3D11DeviceContext::OMSetRenderTargets(1, &rtv, NULL).
     Emit-LoadRcxFrame -SlotPosition $contextSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x01, 0x00, 0x00, 0x00))
     Emit-LeaRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0, 0x45, 0x33, 0xC9))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x108; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    # Frame timing uses QueryPerformanceFrequency/Counter around the actual clear-and-present loop.
+    # Compile shaders, create the indexed triangle resources, and bind the D3D11 input pipeline.
+    Emit-D3D11IndexedTriangleSetup -Scratch $scratch -DeviceSlot $deviceSlot -ContextSlot $contextSlot
+    # Frame timing uses QueryPerformanceFrequency/Counter around the actual indexed draw-and-present loop.
     Emit-LeaRaxFrame -SlotPosition $qpcFreqSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3158); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-LeaRaxFrame -SlotPosition $qpcStartSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreBits32Frame -SlotPosition $frameCountSlot -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition $captureDoneSlot -Value ([UInt32]0)
     $frameLimitSkip = New-UniqueLabel -Prefix 'd3d11_interactive_frame_limit_skip'
     Mark-CodeLabel -Label $loopStart
     # frame count zero means an interactive session; positive counts are capped verification runs.
@@ -1463,6 +1471,17 @@ function Emit-D3D11RenderDemo {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $contextSlot; Emit-LoadRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # RDX receives the full 64-bit render-target-view pointer
     Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8D, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $colorSlot)
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x190; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # ClearRenderTargetView is vtable slot 50
+    # DrawIndexed(3, 0, 0): a real vertex-buffer/index-buffer triangle, not a clear-only frame.
+    Emit-LoadRcxFrame -SlotPosition $contextSlot
+    Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x03, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x60
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    # Capture once, after the indexed draw and before Present discards the back-buffer contents.
+    Emit-LoadEaxFrame -SlotPosition $captureDoneSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x85 -Label $skipTriangleCapture
+    Emit-D3D11CaptureFrame -Scratch $scratch -ContextSlot $contextSlot -BackBufferSlot $backBufferSlot -StagingSlot $stagingTextureSlot -RtvSlot $rtvSlot
+    Emit-StoreBits32Frame -SlotPosition $captureDoneSlot -Value ([UInt32]1)
+    Mark-CodeLabel -Label $skipTriangleCapture
     # IDXGISwapChain::Present(1, 0). Require exact S_OK, not DXGI_STATUS_OCCLUDED.
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $swapSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x01, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC0, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x40)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
@@ -1486,7 +1505,17 @@ function Emit-D3D11RenderDemo {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0xF7, 0xF9, 0x89, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $elapsedSlot)
 
     # Release COM objects and destroy the window only after the rendering loop has completed.
-    foreach ($comSlot in @($rtvSlot, $contextSlot, $swapSlot, $deviceSlot)) { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $comSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) }
+    foreach ($comSlot in @($stagingTextureSlot, $indexBufferSlot, $vertexBufferSlot, $inputLayoutSlot, $pixelShaderSlot, $vertexShaderSlot, $backBufferSlot, $rtvSlot, $contextSlot, $swapSlot, $deviceSlot)) {
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC9))
+        $skipComRelease = New-UniqueLabel -Prefix 'd3d11_com_release_skip'
+        Emit-JumpConditional -ConditionCode 0x84 -Label $skipComRelease
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20))
+        Emit-LoadRcxFrame -SlotPosition $comSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10))
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+        Mark-CodeLabel -Label $skipComRelease
+        Emit-StoreZero64Frame -SlotPosition $comSlot
+    }
     Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3120); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
 
     # Emit a machine-generated runtime report only after all checkpoints succeeded.

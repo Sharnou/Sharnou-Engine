@@ -952,9 +952,10 @@ function Emit-D3D11RenderDemo {
     $loopDone = New-UniqueLabel -Prefix 'd3d11_render_done'
     $statsWritten = New-UniqueLabel -Prefix 'd3d11_stats_written'
 
-    # The frame count is runtime input to this intrinsic; constrain the test loop to 1..240 frames.
+    # A positive frame count is a bounded verification run (1..240); zero is an interactive
+    # window that continues presenting until the window is closed. Negative values are rejected.
     Emit-LoadEaxFrame -SlotPosition $framesSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x01)); Emit-JumpConditional -ConditionCode 0x8C -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $failLabel
     Emit-Bytes -Bytes ([byte[]]@(0x3D)); Emit-I32 -Value 240; Emit-JumpConditional -ConditionCode 0x8F -Label $failLabel
 
     # Initialize all output pointers and the 72-byte DXGI_SWAP_CHAIN_DESC.
@@ -1078,9 +1079,14 @@ function Emit-D3D11RenderDemo {
     Emit-LeaRaxFrame -SlotPosition $qpcStartSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreBits32Frame -SlotPosition $frameCountSlot -Value ([UInt32]0)
+    $frameLimitSkip = New-UniqueLabel -Prefix 'd3d11_interactive_frame_limit_skip'
     Mark-CodeLabel -Label $loopStart
+    # frame count zero means an interactive session; positive counts are capped verification runs.
+    Emit-LoadEaxFrame -SlotPosition $framesSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $frameLimitSkip
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $framesSlot)
     Emit-Bytes -Bytes ([byte[]]@(0x39, 0xC8)); Emit-JumpConditional -ConditionCode 0x8D -Label $loopDone
+    Mark-CodeLabel -Label $frameLimitSkip
     Emit-D3D11MessagePump -MessageSlot $messageSlot -WindowSlot $windowSlot -LoopDoneLabel $loopDone
     # ID3D11DeviceContext::ClearRenderTargetView(rtv, RGBA).
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $contextSlot; Emit-LoadRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # RDX receives the full 64-bit render-target-view pointer
@@ -1092,7 +1098,11 @@ function Emit-D3D11RenderDemo {
     Emit-Bytes -Bytes ([byte[]]@(0xFF, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $frameCountSlot)
     Emit-Jump -Label $loopStart
     Mark-CodeLabel -Label $loopDone
+    $frameCountAccepted = New-UniqueLabel -Prefix 'd3d11_frame_count_accepted'
+    Emit-LoadEaxFrame -SlotPosition $framesSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $frameCountAccepted
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $framesSlot); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Mark-CodeLabel -Label $frameCountAccepted
 
     Emit-LeaRaxFrame -SlotPosition $qpcEndSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel

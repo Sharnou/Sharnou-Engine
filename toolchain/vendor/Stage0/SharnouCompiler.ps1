@@ -933,6 +933,258 @@ function Emit-D3D11MessagePump {
     Emit-LoadRcxFrame -SlotPosition $WindowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3168); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $LoopDoneLabel
 }
+function Emit-D3D11IndexedTriangleSetup {
+    param([int] $Scratch, [int] $DeviceSlot, [int] $ContextSlot)
+    $failLabel = '__runtime_fail'
+    $vsBlobSlot = $Scratch + 0x400
+    $psBlobSlot = $Scratch + 0x408
+    $vsCodeSlot = $Scratch + 0x410
+    $vsSizeSlot = $Scratch + 0x418
+    $psCodeSlot = $Scratch + 0x420
+    $psSizeSlot = $Scratch + 0x428
+    $vsObjectSlot = $Scratch + 0x430
+    $psObjectSlot = $Scratch + 0x438
+    $inputLayoutSlot = $Scratch + 0x440
+    $vertexBufferSlot = $Scratch + 0x448
+    $indexBufferSlot = $Scratch + 0x450
+    $stagingTextureSlot = $Scratch + 0x458
+    $inputElementSlot = $Scratch + 0x470
+    $vertexDescSlot = $Scratch + 0x4A0
+    $vertexInitialSlot = $Scratch + 0x4C0
+    $vertexDataSlot = $Scratch + 0x4E0
+    $indexDescSlot = $Scratch + 0x510
+    $indexInitialSlot = $Scratch + 0x530
+    $indexDataSlot = $Scratch + 0x550
+    $strideSlot = $Scratch + 0x560
+    $offsetSlot = $Scratch + 0x564
+    $stagingDescSlot = $Scratch + 0x580
+
+    foreach ($slot in @($vsBlobSlot, $psBlobSlot, $vsCodeSlot, $vsSizeSlot, $psCodeSlot, $psSizeSlot,
+        $vsObjectSlot, $psObjectSlot, $inputLayoutSlot, $vertexBufferSlot, $indexBufferSlot, $stagingTextureSlot)) {
+        Emit-StoreZero64Frame -SlotPosition $slot
+    }
+
+    $shaderSource = @'
+struct VertexInput { float3 position : POSITION; };
+struct VertexOutput { float4 position : SV_POSITION; };
+VertexOutput VSMain(VertexInput input) {
+    VertexOutput output;
+    output.position = float4(input.position, 1.0f);
+    return output;
+}
+float4 PSMain() : SV_TARGET {
+    return float4(1.0f, 0.25f, 0.0625f, 1.0f);
+}
+'@
+    $shaderSource = $shaderSource.Trim()
+    $sourceItem = Register-DataConstant -Value $shaderSource
+    $vsEntry = Register-DataConstant -Value 'VSMain'
+    $vsTarget = Register-DataConstant -Value 'vs_4_0'
+    $psEntry = Register-DataConstant -Value 'PSMain'
+    $psTarget = Register-DataConstant -Value 'ps_4_0'
+
+    # D3DCompile(vertex shader): source, byte length, null source name/defines/include,
+    # entry point, target profile, flags, output blob, and ignored error blob.
+    Emit-DataAddress -DataItem $sourceItem
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
+    Emit-Bytes -Bytes ([byte[]]@(0xBA)); Emit-I32 -Value ([System.Text.Encoding]::ASCII.GetByteCount($shaderSource))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x60))
+    Emit-StackArgumentImmediate -Offset 0x20 -Value 0
+    Emit-DataAddress -DataItem $vsEntry; Emit-StackArgumentRax -Offset 0x28
+    Emit-DataAddress -DataItem $vsTarget; Emit-StackArgumentRax -Offset 0x30
+    Emit-StackArgumentImmediate -Offset 0x38 -Value 0
+    Emit-StackArgumentImmediate -Offset 0x40 -Value 0
+    Emit-LeaRaxFrame -SlotPosition $vsBlobSlot; Emit-StackArgumentRax -Offset 0x48
+    Emit-StackArgumentImmediate -Offset 0x50 -Value 0
+    Emit-CallIat -TargetRva ([UInt32]0x3178) # D3DCompile
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x60))
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition $vsBlobSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+
+    # ID3DBlob::GetBufferPointer / GetBufferSize for the vertex shader bytecode.
+    Emit-LoadRcxFrame -SlotPosition $vsBlobSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18, 0x48, 0x83, 0xC4, 0x20))
+    Emit-StoreRaxFrame -SlotPosition $vsCodeSlot
+    Emit-LoadRcxFrame -SlotPosition $vsBlobSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x20, 0x48, 0x83, 0xC4, 0x20))
+    Emit-StoreRaxFrame -SlotPosition $vsSizeSlot
+
+    # CreateVertexShader(bytecode, byte count, null linkage, output object).
+    Emit-LoadRcxFrame -SlotPosition $DeviceSlot
+    Emit-LoadRaxFrame -SlotPosition $vsCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-LoadRaxFrame -SlotPosition $vsSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9, 0x48, 0x83, 0xEC, 0x30))
+    Emit-LeaRaxFrame -SlotPosition $vsObjectSlot; Emit-StackArgumentRax -Offset 0x20
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x60
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # D3DCompile(pixel shader), using the same immutable source buffer.
+    Emit-DataAddress -DataItem $sourceItem
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
+    Emit-Bytes -Bytes ([byte[]]@(0xBA)); Emit-I32 -Value ([System.Text.Encoding]::ASCII.GetByteCount($shaderSource))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x60))
+    Emit-StackArgumentImmediate -Offset 0x20 -Value 0
+    Emit-DataAddress -DataItem $psEntry; Emit-StackArgumentRax -Offset 0x28
+    Emit-DataAddress -DataItem $psTarget; Emit-StackArgumentRax -Offset 0x30
+    Emit-StackArgumentImmediate -Offset 0x38 -Value 0
+    Emit-StackArgumentImmediate -Offset 0x40 -Value 0
+    Emit-LeaRaxFrame -SlotPosition $psBlobSlot; Emit-StackArgumentRax -Offset 0x48
+    Emit-StackArgumentImmediate -Offset 0x50 -Value 0
+    Emit-CallIat -TargetRva ([UInt32]0x3178)
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x60))
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition $psBlobSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+
+    # Extract pixel shader bytecode and create the ID3D11PixelShader.
+    Emit-LoadRcxFrame -SlotPosition $psBlobSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18, 0x48, 0x83, 0xC4, 0x20))
+    Emit-StoreRaxFrame -SlotPosition $psCodeSlot
+    Emit-LoadRcxFrame -SlotPosition $psBlobSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x20, 0x48, 0x83, 0xC4, 0x20))
+    Emit-StoreRaxFrame -SlotPosition $psSizeSlot
+    Emit-LoadRcxFrame -SlotPosition $DeviceSlot
+    Emit-LoadRaxFrame -SlotPosition $psCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-LoadRaxFrame -SlotPosition $psSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9, 0x48, 0x83, 0xEC, 0x30))
+    Emit-LeaRaxFrame -SlotPosition $psObjectSlot; Emit-StackArgumentRax -Offset 0x20
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x78
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # One POSITION/R32G32B32_FLOAT input element, matching the vertex shader signature.
+    Emit-DataAddress -DataItem (Register-DataConstant -Value 'POSITION')
+    Emit-StoreRaxFrame -SlotPosition $inputElementSlot
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 8) -Value ([UInt32]6)
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 12) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 16) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 20) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 24) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 28) -Value ([UInt32]0)
+    # CreateInputLayout(desc, 1, vertex bytecode, byte count, output).
+    Emit-LoadRcxFrame -SlotPosition $DeviceSlot
+    Emit-LeaRaxFrame -SlotPosition $inputElementSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x01, 0x00, 0x00, 0x00))
+    Emit-LoadRaxFrame -SlotPosition $vsCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+    Emit-LoadRaxFrame -SlotPosition $vsSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xC0))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30))
+    Emit-LeaRaxFrame -SlotPosition $inputLayoutSlot; Emit-StackArgumentRax -Offset 0x20
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x58
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # Build three clip-space vertices: lower-left, top-centre, lower-right.
+    $vertexWords = @(
+        [UInt32]0xBF266666, [UInt32]0xBF0CCCCD, [UInt32]0,
+        [UInt32]0,          [UInt32]0x3F266666, [UInt32]0,
+        [UInt32]0x3F266666, [UInt32]0xBF0CCCCD, [UInt32]0
+    )
+    for ($i = 0; $i -lt $vertexWords.Count; $i++) {
+        Emit-StoreBits32Frame -SlotPosition ($vertexDataSlot + ($i * 4)) -Value $vertexWords[$i]
+    }
+    Emit-StoreBits32Frame -SlotPosition $vertexDescSlot -Value ([UInt32]36)
+    Emit-StoreBits32Frame -SlotPosition ($vertexDescSlot + 4) -Value ([UInt32]0) # DEFAULT
+    Emit-StoreBits32Frame -SlotPosition ($vertexDescSlot + 8) -Value ([UInt32]1) # VERTEX_BUFFER
+    Emit-StoreBits32Frame -SlotPosition ($vertexDescSlot + 12) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($vertexDescSlot + 16) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($vertexDescSlot + 20) -Value ([UInt32]0)
+    Emit-StoreZero64Frame -SlotPosition $vertexInitialSlot
+    Emit-LeaRaxFrame -SlotPosition $vertexDataSlot; Emit-StoreRaxFrame -SlotPosition $vertexInitialSlot
+    # CreateBuffer(vertex descriptor, initial data, output buffer).
+    Emit-LoadRcxFrame -SlotPosition $DeviceSlot
+    Emit-LeaRaxFrame -SlotPosition $vertexDescSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-LeaRaxFrame -SlotPosition $vertexInitialSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-LeaRaxFrame -SlotPosition $vertexBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18, 0x48, 0x83, 0xC4, 0x20))
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # The index buffer is three UINT32 elements: { 0, 1, 2 }.
+    Emit-StoreBits32Frame -SlotPosition $indexDataSlot -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($indexDataSlot + 4) -Value ([UInt32]1)
+    Emit-StoreBits32Frame -SlotPosition ($indexDataSlot + 8) -Value ([UInt32]2)
+    Emit-StoreBits32Frame -SlotPosition $indexDescSlot -Value ([UInt32]12)
+    Emit-StoreBits32Frame -SlotPosition ($indexDescSlot + 4) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($indexDescSlot + 8) -Value ([UInt32]2) # INDEX_BUFFER
+    Emit-StoreBits32Frame -SlotPosition ($indexDescSlot + 12) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($indexDescSlot + 16) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($indexDescSlot + 20) -Value ([UInt32]0)
+    Emit-StoreZero64Frame -SlotPosition $indexInitialSlot
+    Emit-LeaRaxFrame -SlotPosition $indexDataSlot; Emit-StoreRaxFrame -SlotPosition $indexInitialSlot
+    Emit-LoadRcxFrame -SlotPosition $DeviceSlot
+    Emit-LeaRaxFrame -SlotPosition $indexDescSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-LeaRaxFrame -SlotPosition $indexInitialSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-LeaRaxFrame -SlotPosition $indexBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x18, 0x48, 0x83, 0xC4, 0x20))
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # Create a D3D11 staging texture for READ-only CPU capture of the RGBA8 back buffer.
+    Emit-StoreBits32Frame -SlotPosition $stagingDescSlot -Value ([UInt32]960)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 4) -Value ([UInt32]540)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 8) -Value ([UInt32]1)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 12) -Value ([UInt32]1)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 16) -Value ([UInt32]28) # R8G8B8A8_UNORM
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 20) -Value ([UInt32]1)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 24) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 28) -Value ([UInt32]3) # STAGING
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 32) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 36) -Value ([UInt32]0x20000) # CPU_ACCESS_READ
+    Emit-StoreBits32Frame -SlotPosition ($stagingDescSlot + 40) -Value ([UInt32]0)
+    Emit-LoadRcxFrame -SlotPosition $DeviceSlot
+    Emit-LeaRaxFrame -SlotPosition $stagingDescSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0))
+    Emit-LeaRaxFrame -SlotPosition $stagingTextureSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x28, 0x48, 0x83, 0xC4, 0x20))
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # Bind the input layout, vertex/index buffers, triangle-list topology, and shaders.
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $inputLayoutSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x88
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    Emit-StoreBits32Frame -SlotPosition $strideSlot -Value ([UInt32]12)
+    Emit-StoreBits32Frame -SlotPosition $offsetSlot -Value ([UInt32]0)
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2, 0x41, 0xB8, 0x01, 0x00, 0x00, 0x00))
+    Emit-LeaR9Frame -SlotPosition $vertexBufferSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30))
+    Emit-LeaRaxFrame -SlotPosition $strideSlot; Emit-StackArgumentRax -Offset 0x20
+    Emit-LeaRaxFrame -SlotPosition $offsetSlot; Emit-StackArgumentRax -Offset 0x28
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x90
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30))
+
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $indexBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x2A, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC9))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x98
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x04, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0xC0
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $vsObjectSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x58
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $psObjectSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x48
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    # Release compiler blobs once the immutable GPU shader objects and input layout exist.
+    foreach ($blobSlot in @($vsBlobSlot, $psBlobSlot)) {
+        Emit-LoadRcxFrame -SlotPosition $blobSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC9))
+        $skipRelease = New-UniqueLabel -Prefix 'd3d11_blob_release_skip'
+        Emit-JumpConditional -ConditionCode 0x84 -Label $skipRelease
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10, 0x48, 0x83, 0xC4, 0x20))
+        Mark-CodeLabel -Label $skipRelease
+        Emit-StoreZero64Frame -SlotPosition $blobSlot
+    }
+}
 function Emit-D3D11RenderDemo {
     param([int] $BaseDepth, [object] $ArgumentSlots)
     $titleSlot = [int]$ArgumentSlots[0]

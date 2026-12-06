@@ -13,7 +13,7 @@
   "vendored_files": [
     {
       "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
-      "sha1": "f0716b082dec387a8986dc6f6480117ddbdb4293"
+      "sha1": "26c4eff58316b75a635b7fe82542e639bc04c152"
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",

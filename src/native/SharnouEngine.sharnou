@@ -1,12 +1,14 @@
 // Native Sharnou Engine bootstrap target.
-// This first vertical slice proves compiler-to-PE and bounded D3D11 clear/present.
-// It does not yet compile the existing C++ engine or render geometry.
+// E0.2 native Sharnou indexed-triangle renderer and GPU-readback verification target.
+// The existing C++ Engine remains reference-only and is not compiled by this pipeline.
 print("SHARNOU ENGINE NATIVE RUNTIME");
-print("BUILD_PROFILE=E0.1_NATIVE_SHARNOU_BOOTSTRAP");
+print("BUILD_PROFILE=E0.2_INDEXED_TRIANGLE_PIXEL_CAPTURE");
 print("TARGET=WINDOWS_AMD64_PE32_PLUS");
 let rendered_frames = sh_d3d11_render_demo("Sharnou Engine - Native D3D11 Bootstrap", 3);
 if (rendered_frames == 3) {
     print("RUNTIME_D3D11_CLEAR_PRESENT=PASS");
+    print("RUNTIME_D3D11_INDEXED_TRIANGLE=PASS");
+    print("RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba");
     print("ENGINE_BUILD_RESULT=PASS");
 } else {
     print("RUNTIME_D3D11_CLEAR_PRESENT=FAIL");

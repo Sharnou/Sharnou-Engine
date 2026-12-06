@@ -24,6 +24,9 @@ $buildLog = Join-Path $repo 'Build\Evidence\compiler-build.log'
 $runtimeLog = Join-Path $repo 'Build\Evidence\runtime.log'
 $runtimeExitFile = Join-Path $repo 'Build\Evidence\runtime-exit-code.txt'
 $interactiveRuntimeLog = Join-Path $repo 'Build\Evidence\interactive-runtime.log'
+$capturePath = Join-Path $repo 'SharnouEngineFrameCapture.rgba'
+$pixelReportPath = Join-Path $repo 'Build\Evidence\IndexedTrianglePixelVerification.json'
+$pixelVerifierPath = Join-Path $PSScriptRoot 'verify-indexed-triangle-capture.ps1'
 $manifestPath = Join-Path $repo 'Build\Evidence\EngineBuildEvidence.json'
 
 function Fail-Evidence {
@@ -223,7 +226,7 @@ foreach ($item in @($lock.vendored_files)) {
     })
 }
 if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { Fail-Evidence 'Build/Runtime/SharnouEngine.exe does not exist.' }
-foreach ($path in @($sourcePath, $interactiveSourcePath, $verificationExePath, $testLog, $buildLog, $runtimeLog, $runtimeExitFile, $interactiveRuntimeLog, $peVerifier)) {
+foreach ($path in @($sourcePath, $interactiveSourcePath, $verificationExePath, $testLog, $buildLog, $runtimeLog, $runtimeExitFile, $interactiveRuntimeLog, $capturePath, $pixelReportPath, $pixelVerifierPath, $peVerifier)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail-Evidence "Required build evidence path is missing: $path" }
 }
 $testText = [System.IO.File]::ReadAllText($testLog)
@@ -235,10 +238,14 @@ if ($runtimeExit -cne '0') { Fail-Evidence "Native Engine runtime exit code is '
 $interactiveText = [System.IO.File]::ReadAllText($interactiveRuntimeLog)
 if ($interactiveText -notmatch '(?m)^EXIT_CODE=0\r?$') { Fail-Evidence 'Interactive Engine did not exit with code zero after the graceful-close test.' }
 if ($interactiveText -notmatch '(?m)^MAIN_WINDOW_HANDLE=[1-9][0-9]*\r?$') { Fail-Evidence 'Interactive Engine did not expose a nonzero main window handle.' }
-Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.1.1_INTERACTIVE_D3D11_WINDOW' -Description 'interactive Engine profile'
+Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.2_INTERACTIVE_INDEXED_TRIANGLE' -Description 'interactive Engine profile'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS' -Description 'interactive Engine graceful-close'
+Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS' -Description 'interactive indexed triangle'
+Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba' -Description 'interactive GPU frame capture'
 Assert-Contains -Text $runtimeText -Needle 'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=' -Description 'native D3D11 frame'
 Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_CLEAR_PRESENT=PASS' -Description 'native runtime'
+Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS' -Description 'bounded indexed triangle'
+Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba' -Description 'bounded GPU frame capture'
 Assert-Contains -Text $runtimeText -Needle 'ENGINE_BUILD_RESULT=PASS' -Description 'Engine target'
 $compilerBuildText = [System.IO.File]::ReadAllText($buildLog)
 Assert-Contains -Text $compilerBuildText -Needle 'Created native x64 PE32+ executable:' -Description 'compiler output'
@@ -248,6 +255,10 @@ $verificationPeOutput = & $peVerifier -Path $verificationExePath *>&1 | Out-Stri
 if ($verificationPeOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS for the bounded verification executable.' }
 $peProfile = Get-ActualPeProfile -Path $exePath
 $verificationPeProfile = Get-ActualPeProfile -Path $verificationExePath
+
+# Re-run the raw-frame parser and full pixel scan independently of the renderer.
+& $pixelVerifierPath -CapturePath $capturePath -ReportPath $pixelReportPath -VerifyReport
+$pixelReport = Get-Content -LiteralPath $pixelReportPath -Raw | ConvertFrom-Json
 
 $facts = [ordered]@{
     compiler_repository = [string]$lock.compiler.repository
@@ -259,6 +270,7 @@ $facts = [ordered]@{
     entry_source_sha256 = Get-FileSha256 -Path $sourcePath
     interactive_entry_source = [string]$lock.source.interactive_entry
     interactive_entry_source_sha256 = Get-FileSha256 -Path $interactiveSourcePath
+    capture_verifier_sha256 = Get-FileSha256 -Path $pixelVerifierPath
     compiler_lock_sha256 = Get-FileSha256 -Path $lockPath
     compiler_stage0_sha256 = Get-FileSha256 -Path (Join-Path $vendorRoot 'Stage0\SharnouCompiler.ps1')
     pe_verifier_sha256 = Get-FileSha256 -Path $peVerifier
@@ -310,7 +322,13 @@ $facts = [ordered]@{
         interactive_window = 'PASS: remained alive for 2 seconds, exposed a main window, accepted WM_CLOSE, exited 0'
         interactive_close_log_sha256 = Get-FileSha256 -Path $interactiveRuntimeLog
         interactive_close_exit_code = 0
-        geometry_rendering = 'NOT_IMPLEMENTED'
+        geometry_rendering = 'PASS_SINGLE_INDEXED_TRIANGLE'
+        indexed_draw = 'D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST / DrawIndexed(3,0,0)'
+        gpu_capture_sha256 = Get-FileSha256 -Path $capturePath
+        gpu_capture_size_bytes = (Get-Item -LiteralPath $capturePath).Length
+        pixel_verification_report_sha256 = Get-FileSha256 -Path $pixelReportPath
+        triangle_pixel_count = [int]$pixelReport.facts.triangle.colored_pixel_count
+        triangle_pixel_bounds = $pixelReport.facts.triangle.bounding_box
         hardware_or_warp_mode = 'NOT_REPORTED_BY_COMPILER_INTRINSIC'
         bounded_process_timeout_seconds = 90
     }
@@ -326,14 +344,15 @@ $facts = [ordered]@{
 $manifest = [ordered]@{
     schema = 'sharnou-engine-build-evidence/1'
     generated_utc = [System.DateTime]::UtcNow.ToString('o')
-    qualification_scope = 'E0.1 bounded D3D11 clear/present probe plus E0.1.1 persistent interactive-window lifetime and graceful-close verification'
+    qualification_scope = 'E0.2 single indexed D3D11 triangle, staging readback, independent full-frame pixel validation, and interactive graceful-close smoke test'
     outcome = 'PASS_FOR_DECLARED_SCOPE_ONLY'
     facts = $facts
     explicit_non_claims = @(
         'The complete C++ Sharnou Engine source tree is not compiled by this pipeline.',
         'The pinned Stage0 compiler is PowerShell-hosted and is not a self-hosted native compiler executable.',
         'No C++ frontend is implemented or claimed.',
-        'No indexed triangle, mesh, shader pipeline, scene rendering, PBR, or gameplay is rendered by this bootstrap.',
+        'Only one deterministic indexed triangle is rendered; a general mesh/scene renderer, depth-tested 3D scene, PBR materials, animation, and gameplay are not implemented.',
+        'The captured-frame verifier qualifies the locked 960x540 RGBA8 triangle scene and is not a general screenshot or image codec.',
         'The persistent interactive window was exercised for a bounded 2-second lifetime and closed through a Win32 WM_CLOSE request; long-duration stability is not claimed.',
         'The D3D11 intrinsic does not report whether hardware or WARP created the device.',
         'The Sharnou-IDE --self-test and --runtime-test=300 integration contract is not implemented by this bootstrap.',

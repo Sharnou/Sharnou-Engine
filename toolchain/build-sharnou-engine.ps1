@@ -29,6 +29,7 @@ $compilerLog = Join-Path $evidenceRoot 'compiler-stage7a.log'
 $buildLog = Join-Path $evidenceRoot 'compiler-build.log'
 $runtimeLog = Join-Path $evidenceRoot 'runtime.log'
 $runtimeExitFile = Join-Path $evidenceRoot 'runtime-exit-code.txt'
+$interactiveRuntimeLog = Join-Path $evidenceRoot 'interactive-runtime.log'
 
 function Get-GitBlobSha1 {
     param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $RelativePath)
@@ -64,7 +65,7 @@ if ([string]$lock.source.interactive_entry -cne 'src/native/SharnouEngineInterac
 
 New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-foreach ($path in @($outputPath, $verificationPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
+foreach ($path in @($outputPath, $verificationPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, $interactiveRuntimeLog, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
     if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
 }
 
@@ -159,7 +160,49 @@ try {
 }
 if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Compiler returned without producing the interactive SharnouEngine.exe.' }
 if ((Get-Item -LiteralPath $outputPath).Length -lt 1024) { throw 'Interactive Engine PE is unexpectedly small.' }
-Write-Host 'PASS: persistent interactive Sharnou Engine executable was generated; it remains open until its window is closed.' -ForegroundColor Green
+Write-Host 'PASS: persistent interactive Sharnou Engine executable was generated.' -ForegroundColor Green
+
+Write-Host '=== Exercise interactive window lifetime and graceful close ===' -ForegroundColor Cyan
+$interactiveProcess = [System.Diagnostics.Process]::new()
+$interactiveStart = [System.Diagnostics.ProcessStartInfo]::new()
+$interactiveStart.FileName = $outputPath
+$interactiveStart.WorkingDirectory = $repo
+$interactiveStart.UseShellExecute = $false
+$interactiveStart.CreateNoWindow = $false
+$interactiveStart.RedirectStandardOutput = $true
+$interactiveStart.RedirectStandardError = $true
+$interactiveProcess.StartInfo = $interactiveStart
+try {
+    if (-not $interactiveProcess.Start()) { throw 'Windows refused to start the interactive Engine executable.' }
+    $interactiveStdoutTask = $interactiveProcess.StandardOutput.ReadToEndAsync()
+    $interactiveStderrTask = $interactiveProcess.StandardError.ReadToEndAsync()
+    if ($interactiveProcess.WaitForExit(2000)) {
+        $earlyOut = $interactiveStdoutTask.Result
+        $earlyErr = $interactiveStderrTask.Result
+        Write-Utf8NoBom -Path $interactiveRuntimeLog -Text ("EARLY_EXIT=$($interactiveProcess.ExitCode)`r`n--- stdout ---`r`n$earlyOut`r`n--- stderr ---`r`n$earlyErr")
+        throw "Interactive Engine exited before the 2-second persistence check (exit $($interactiveProcess.ExitCode))."
+    }
+    $interactiveProcess.Refresh()
+    $mainWindow = $interactiveProcess.MainWindowHandle
+    if ($mainWindow -eq [IntPtr]::Zero) { throw 'Interactive Engine remained running but exposed no main window handle.' }
+    if (-not $interactiveProcess.CloseMainWindow()) { throw 'Windows could not post a graceful close request to the interactive Engine window.' }
+    if (-not $interactiveProcess.WaitForExit(10000)) {
+        try { $interactiveProcess.Kill() } catch {}
+        $interactiveProcess.WaitForExit()
+        throw 'Interactive Engine did not exit within 10 seconds after its window-close request.'
+    }
+    $interactiveStdout = $interactiveStdoutTask.Result
+    $interactiveStderr = $interactiveStderrTask.Result
+    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
+    Write-Utf8NoBom -Path $interactiveRuntimeLog -Text $interactiveText
+    if ($interactiveProcess.ExitCode -ne 0) { throw "Interactive Engine exited with code $($interactiveProcess.ExitCode) after graceful close." }
+    foreach ($marker in @('BUILD_PROFILE=E0.1.1_INTERACTIVE_D3D11_WINDOW','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','ENGINE_BUILD_RESULT=PASS')) {
+        if ($interactiveText.IndexOf($marker,[System.StringComparison]::Ordinal) -lt 0) { throw "Interactive Engine did not emit required close-test marker: $marker" }
+    }
+} finally {
+    $interactiveProcess.Dispose()
+}
+Write-Host 'PASS: interactive Engine stayed open, exposed a window, accepted WM_CLOSE, and exited cleanly.' -ForegroundColor Green
 
 & (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1') -WriteEvidence
 

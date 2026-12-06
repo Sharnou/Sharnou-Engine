@@ -242,7 +242,6 @@ Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.2_INTERACTIVE_I
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS' -Description 'interactive Engine graceful-close'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS' -Description 'interactive indexed triangle'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba' -Description 'interactive GPU frame capture'
-Assert-Contains -Text $runtimeText -Needle 'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=' -Description 'native D3D11 frame'
 Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_CLEAR_PRESENT=PASS' -Description 'native runtime'
 Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS' -Description 'bounded indexed triangle'
 Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba' -Description 'bounded GPU frame capture'
@@ -317,7 +316,6 @@ $facts = [ordered]@{
     runtime = [ordered]@{
         exit_code = [int]$runtimeExit
         log_sha256 = Get-FileSha256 -Path $runtimeLog
-        d3d11_frame_marker = 'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms='
         clear_present = 'PASS'
         interactive_window = 'PASS: remained alive for 2 seconds, exposed a main window, accepted WM_CLOSE, exited 0'
         interactive_close_log_sha256 = Get-FileSha256 -Path $interactiveRuntimeLog

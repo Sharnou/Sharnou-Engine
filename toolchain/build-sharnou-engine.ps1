@@ -191,7 +191,7 @@ using System;
 using System.Runtime.InteropServices;
 public static class SharnouWindowCloseProbe {
     [DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
-    public static extern bool PostMessage(IntPtr hwnd, UInt32 message, UIntPtr wParam, IntPtr lParam);
+    public static extern bool PostMessage(IntPtr hwnd, UInt32 message, IntPtr wParam, IntPtr lParam);
 }
 '@
 }
@@ -218,7 +218,7 @@ try {
     $mainWindow = $interactiveProcess.MainWindowHandle
     if ($mainWindow -eq [IntPtr]::Zero) { throw 'Interactive Engine remained running but exposed no main window handle.' }
     # Simulate the message the Windows title-bar X button sends: WM_SYSCOMMAND / SC_CLOSE.
-    $postedClose = [SharnouWindowCloseProbe]::PostMessage($mainWindow, [UInt32]0x112, ([UIntPtr]0xF060), [IntPtr]::Zero)
+    $postedClose = [SharnouWindowCloseProbe]::PostMessage($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero)
     if (-not $postedClose) {
         $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
         throw "Windows could not post WM_SYSCOMMAND/SC_CLOSE to the interactive Engine window (Win32 error $win32Error)."

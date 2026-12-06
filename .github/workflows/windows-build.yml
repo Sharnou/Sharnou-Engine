@@ -56,15 +56,18 @@ jobs:
           - Source revision: $($f.runner.github_sha)
           - Compiler revision: $($f.compiler_commit)
           - Compiler regression: $($f.compiler_regression.summary)
-          - Executable: $($f.executable.path)
-          - Executable size: $($f.executable.size_bytes) bytes
-          - Executable SHA-256: $($f.executable.sha256)
+          - Interactive executable: $($f.executable.path)
+          - Interactive executable size: $($f.executable.size_bytes) bytes
+          - Interactive executable SHA-256: $($f.executable.sha256)
+          - Bounded verification executable: $($f.verification_executable.path)
+          - Verification executable SHA-256: $($f.verification_executable.sha256)
           - PE: $($f.executable.machine), $($f.executable.optional_header), subsystem $($f.executable.subsystem)
           - PE imports independently parsed: $($f.executable.import_modules.Count) DLLs / $($f.executable.import_symbols.Count) APIs
-          - Runtime exit code: $($f.runtime.exit_code)
-          - Scope: bounded Direct3D 11 window/device/swap-chain/render-target clear-and-present probe.
+          - Bounded verification exit code: $($f.runtime.exit_code)
+          - Scope: E0.1 clear/present runtime probe plus an interactive zero-frame window build.
+          - Interactive close lifecycle: compiled and PE-verified; not exercised by unattended CI.
 
-          This is the E0.1 native .sharnou bootstrap qualification scope only. The existing C++ Engine source tree, C++ frontend, geometry renderer, full IDE runtime protocol, and complete game Engine are not claimed as built or accepted.
+          This remains an E0.1 bootstrap scope correction. The existing C++ Engine source tree, C++ frontend, indexed geometry renderer, captured-frame pixel validation, full IDE runtime protocol, and complete game Engine are not claimed as built or accepted.
           "@
           $summary | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
@@ -75,6 +78,7 @@ jobs:
           name: SharnouEngine-native-bootstrap-${{ github.sha }}
           path: |
             Build/Runtime/SharnouEngine.exe
+            Build/Runtime/SharnouEngine.Verify.exe
             Build/Evidence/EngineBuildEvidence.json
             Build/Evidence/compiler-stage7a.log
             Build/Evidence/compiler-build.log

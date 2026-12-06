@@ -138,7 +138,22 @@ try {
     $runtimeText = "EXIT_CODE=$($process.ExitCode)$([Environment]::NewLine)--- stdout ---$([Environment]::NewLine)$stdout$([Environment]::NewLine)--- stderr ---$([Environment]::NewLine)$stderr"
     Write-Utf8NoBom -Path $runtimeLog -Text $runtimeText
     Write-Utf8NoBom -Path $runtimeExitFile -Text ([string]$process.ExitCode + [Environment]::NewLine)
-    if ($process.ExitCode -ne 0) { throw "Generated Engine runtime exited with code $($process.ExitCode)." }
+    if ($process.ExitCode -ne 0) {
+        Write-Host '=== Native runtime failure evidence ===' -ForegroundColor Red
+        Write-Host $runtimeText
+        $stage = switch ($process.ExitCode) {
+            21 { 'vertex shader D3DCompile' }
+            22 { 'CreateVertexShader' }
+            23 { 'pixel shader D3DCompile' }
+            24 { 'CreatePixelShader' }
+            25 { 'CreateInputLayout' }
+            26 { 'vertex buffer CreateBuffer' }
+            27 { 'index buffer CreateBuffer' }
+            28 { 'staging texture CreateTexture2D' }
+            default { 'unclassified native runtime stage' }
+        }
+        throw "Generated Engine runtime exited with code $($process.ExitCode): $stage."
+    }
     $requiredMarkers = @(
         'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=',
         'RUNTIME_D3D11_CLEAR_PRESENT=PASS',

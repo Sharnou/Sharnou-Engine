@@ -1076,7 +1076,7 @@ float4 PSMain() : SV_TARGET {
 
     # Build three clip-space vertices: lower-left, top-centre, lower-right.
     $vertexWords = @(
-        [UInt32]0xBF266666, [UInt32]0xBF0CCCCD, [UInt32]0,
+        [UInt32]3206964838, [UInt32]3205287117, [UInt32]0,
         [UInt32]0,          [UInt32]0x3F266666, [UInt32]0,
         [UInt32]0x3F266666, [UInt32]0xBF0CCCCD, [UInt32]0
     )

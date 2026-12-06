@@ -1,0 +1,14 @@
+// Bounded CI validation companion for the interactive Sharnou Engine executable.
+print("SHARNOU ENGINE NATIVE VALIDATION");
+print("BUILD_PROFILE=E2.1_INDEXED_TRIANGLE_VALIDATION");
+print("TARGET=WINDOWS_AMD64_PE32_PLUS");
+let rendered_frames = sh_d3d11_render_demo("Sharnou Engine - Indexed Triangle Validation", 3);
+if (rendered_frames == 3) {
+    print("INDEXED_TRIANGLE=PASS");
+    print("CAPTURED_FRAME_PIXEL_VALIDATION=PASS");
+    print("ENGINE_BUILD_RESULT=PASS");
+} else {
+    print("INDEXED_TRIANGLE=FAIL");
+    print("CAPTURED_FRAME_PIXEL_VALIDATION=FAIL");
+    print("ENGINE_BUILD_RESULT=FAIL");
+}

@@ -902,16 +902,30 @@ function Emit-D3D11MessagePump {
     param([int] $MessageSlot, [int] $WindowSlot, [string] $LoopDoneLabel)
     $checkWindow = New-UniqueLabel -Prefix 'd3d11_message_check_window'
     $dispatch = New-UniqueLabel -Prefix 'd3d11_message_dispatch'
+    $closeWindow = New-UniqueLabel -Prefix 'd3d11_message_close_window'
     # PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)
     Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
     Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30)); Emit-StackArgumentImmediate -Offset 0x20 -Value 1
     Emit-CallIat -TargetRva ([UInt32]0x3108)
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $checkWindow
-    # MSG.message is the DWORD at offset 8 on x64. WM_QUIT terminates the demo loop.
+    # MSG.message is the DWORD at offset 8 on x64. WM_QUIT ends the session.
     Emit-Bytes -Bytes ([byte[]]@(0x81, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8)); Emit-I32 -Value 0x12
+    Emit-JumpConditional -ConditionCode 0x84 -Label $LoopDoneLabel
+    # Explicitly honor WM_CLOSE and SC_CLOSE instead of depending on a built-in STATIC
+    # control's default window procedure to destroy a top-level application window.
+    Emit-Bytes -Bytes ([byte[]]@(0x81, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8)); Emit-I32 -Value 0x10
+    Emit-JumpConditional -ConditionCode 0x84 -Label $closeWindow
+    Emit-Bytes -Bytes ([byte[]]@(0x81, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8)); Emit-I32 -Value 0x112
     Emit-JumpConditional -ConditionCode 0x85 -Label $dispatch
-    Emit-Jump -Label $LoopDoneLabel
+    Emit-LoadEaxFrame -SlotPosition ($MessageSlot + 16)
+    Emit-Bytes -Bytes ([byte[]]@(0x25, 0xF0, 0xFF, 0x00, 0x00, 0x3D, 0x60, 0xF0, 0x00, 0x00))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $closeWindow
+    Emit-Jump -Label $dispatch
+    Mark-CodeLabel -Label $closeWindow
+    Emit-LoadRcxFrame -SlotPosition $WindowSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3120); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # DestroyWindow
+    Emit-Jump -Label $checkWindow
     Mark-CodeLabel -Label $dispatch
     Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3110); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3118); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))

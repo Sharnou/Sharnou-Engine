@@ -81,7 +81,7 @@ function Read-AsciiZAtRva {
             break
         }
     }
-    $builder = [Text.StringBuilder]::new()
+    $builder = [System.Text.StringBuilder]::new()
     for ($i = $offset; $i -lt $end -and $i -lt ($offset + 512); $i++) {
         if ($Bytes[$i] -eq 0) { return $builder.ToString() }
         if ($Bytes[$i] -gt 127) { Fail-Evidence 'PE import string is not ASCII.' }
@@ -107,12 +107,12 @@ function Get-ActualPeProfile {
     if ($magic -ne 0x020B) { Fail-Evidence ('Expected PE32+ optional header, found 0x{0:X4}.' -f $magic) }
     if ($subsystem -ne 3) { Fail-Evidence ('Expected Windows CUI subsystem 3, found {0}.' -f $subsystem) }
 
-    $sections = [Collections.Generic.List[object]]::new()
+    $sections = [System.Collections.Generic.List[object]]::new()
     $sectionTable = $optional + $optionalSize
     if (($sectionTable + ([int]$sectionCount * 40)) -gt $bytes.Length) { Fail-Evidence 'PE section table is outside the file.' }
     for ($i = 0; $i -lt $sectionCount; $i++) {
         $h = $sectionTable + ($i * 40)
-        $name = [Text.Encoding]::ASCII.GetString($bytes, $h, 8).Trim([char[]]@(0))
+        $name = [System.Text.Encoding]::ASCII.GetString($bytes, $h, 8).Trim([char[]]@(0))
         $sections.Add([pscustomobject]@{
             Name = $name
             VirtualSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($h + 8))
@@ -130,8 +130,8 @@ function Get-ActualPeProfile {
     $importSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($optional + 124))
     if ($importRva -eq 0 -or $importSize -lt 40) { Fail-Evidence 'PE import directory is missing or truncated.' }
 
-    $modules = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $symbols = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $modules = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $symbols = [Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     $descriptorCount = 0
     $terminated = $false
     while ($descriptorCount -lt 32) {
@@ -181,7 +181,7 @@ function Get-ActualPeProfile {
         'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'ReadFile',
         'ReleaseMutex', 'ShowWindow', 'TranslateMessage', 'UpdateWindow',
         'WaitForSingleObject', 'WriteFile', 'wsprintfA'
-    )
+    ) | Sort-Object
     $actualModules = @($modules | Sort-Object)
     $actualSymbols = @($symbols | Sort-Object)
     if (($actualModules -join '|') -cne ($expectedModules -join '|')) {
@@ -237,7 +237,7 @@ Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_CLEAR_PRESENT=PASS' -D
 Assert-Contains -Text $runtimeText -Needle 'ENGINE_BUILD_RESULT=PASS' -Description 'Engine target'
 $compilerBuildText = [IO.File]::ReadAllText($buildLog)
 Assert-Contains -Text $compilerBuildText -Needle 'Created native x64 PE32+ executable:' -Description 'compiler output'
-$peOutput = & $peVerifier -Path $exePath 2>&1 | Out-String
+$peOutput = & $peVerifier -Path $exePath *>&1 | Out-String
 if ($peOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS.' }
 $peProfile = Get-ActualPeProfile -Path $exePath
 
@@ -292,7 +292,7 @@ $facts = [ordered]@{
         image_version = [string]$env:ImageVersion
         os_version = [Environment]::OSVersion.Version.ToString()
         powershell_version = $PSVersionTable.PSVersion.ToString()
-        process_architecture = [Environment]::ProcessArchitecture.ToString()
+        process_architecture = if ([Environment]::Is64BitProcess) { 'x64' } else { 'x86' }
     }
 }
 $manifest = [ordered]@{
@@ -318,7 +318,7 @@ if ($WriteEvidence) {
     Write-Host ('Evidence SHA-256: {0}' -f (Get-FileSha256 -Path $manifestPath))
     Write-Host ('Executable SHA-256: {0}' -f $facts.executable.sha256)
     Write-Host ('PE imports: {0} modules / {1} APIs' -f $facts.executable.import_modules.Count, $facts.executable.import_symbols.Count)
-    exit 0
+    return
 }
 
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { Fail-Evidence 'Machine-readable Engine build evidence manifest is missing.' }

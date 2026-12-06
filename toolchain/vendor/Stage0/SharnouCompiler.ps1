@@ -1067,10 +1067,11 @@ float4 PSMain() : SV_TARGET {
     Emit-LoadRcxFrame -SlotPosition $DeviceSlot
     Emit-LeaRaxFrame -SlotPosition $inputElementSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
     Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x01, 0x00, 0x00, 0x00))
-    Emit-LoadRaxFrame -SlotPosition $vsCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
-    Emit-LoadRaxFrame -SlotPosition $vsSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+    Emit-LoadRaxFrame -SlotPosition $vsCodeSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+    Emit-LoadRaxFrame -SlotPosition $vsSizeSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30))
-    Emit-LeaRaxFrame -SlotPosition $inputLayoutSlot; Emit-StackArgumentRax -Offset 0x20
+    Emit-StackArgumentRax -Offset 0x20
+    Emit-LeaRaxFrame -SlotPosition $inputLayoutSlot; Emit-StackArgumentRax -Offset 0x28
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x58
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
 

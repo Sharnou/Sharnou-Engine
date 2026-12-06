@@ -1209,9 +1209,9 @@ float4 PSMain() : SV_TARGET {
     }
     # Stage-specific process exit codes make native D3D11 setup failures diagnosable.
     foreach ($failure in @(
-        [pscustomobject]@{ Label = $failVsCompile; Code = 21; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failVsCompile; Code = 21; PreserveEax = $true },
         [pscustomobject]@{ Label = $failVsObject; Code = 22; PreserveEax = $false },
-        [pscustomobject]@{ Label = $failPsCompile; Code = 23; PreserveEax = $false },
+        [pscustomobject]@{ Label = $failPsCompile; Code = 23; PreserveEax = $true },
         [pscustomobject]@{ Label = $failPsObject; Code = 24; PreserveEax = $false },
         [pscustomobject]@{ Label = $failInputLayout; Code = 25; PreserveEax = $true },
         [pscustomobject]@{ Label = $failVertexBuffer; Code = 26; PreserveEax = $false },

@@ -1,49 +1,84 @@
-name: Sharnou Engine Windows Policy
+name: Sharnou Engine Native Build Qualification
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
+      - "build/**"
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  sharnou-only-validation:
+  native-windows-build:
+    name: Build and independently verify native Sharnou Engine
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - name: Checkout
+      - name: Checkout exact source revision
         uses: actions/checkout@v4
 
-      - name: Enforce Sharnou-only build policy
-        shell: pwsh
-        run: ./tools/sharnou-policy.ps1
+      - name: Enforce Sharnou Engine source policy
+        shell: powershell
+        run: .\tools\sharnou-policy.ps1
 
-      - name: Validate canonical engine contract
-        shell: pwsh
+      - name: Validate pinned native build contracts
+        shell: powershell
         run: |
-          if (-not (Test-Path "assets/branding/SHARNOU_ENGINE_LOGO_LOCK.md")) { throw "Canonical Sharnou Engine logo lock missing." }
-          if (-not (Test-Path "assets/textures/README.md")) { throw "AVIF texture boundary missing." }
-          if (-not (Test-Path "toolchain/sharnou-toolchain.contract.json")) { throw "Sharnou toolchain contract missing." }
-          if (-not (Test-Path "SHARNOU_IDE_INTEGRATION.json")) { throw "Sharnou IDE integration contract missing." }
-          Write-Host "PASS: canonical Sharnou Engine identity and AVIF boundary present."
-          Write-Host "PASS: Sharnou IDE and Sharnou toolchain contracts present."
+          $contract = Get-Content -LiteralPath .\toolchain\sharnou-toolchain.contract.json -Raw | ConvertFrom-Json
+          $lock = Get-Content -LiteralPath .\toolchain\compiler.lock.json -Raw | ConvertFrom-Json
+          if ($contract.schema -ne 'sharnou-toolchain-contract/3') { throw 'Unexpected Sharnou toolchain contract schema.' }
+          if ($lock.schema -ne 'sharnou-engine-native-build-lock/1') { throw 'Unexpected native build lock schema.' }
+          if ($contract.compiler.pinned_commit -ne $lock.compiler.commit) { throw 'Toolchain contract and compiler lock pin different compiler revisions.' }
+          if ($lock.compiler.native_cpp_frontend -ne $false) { throw 'The current bootstrap must not claim a C++ frontend.' }
+          if ($lock.output.path -ne 'Build/Runtime/SharnouEngine.exe') { throw 'Unexpected canonical Engine output path.' }
+          Write-Host 'PASS: immutable Sharnou compiler pin and native bootstrap contracts agree.'
 
-      - name: Validate approved runtime when present
-        shell: pwsh
+      - name: Run vendored compiler regression suite and build native Engine
+        shell: powershell
+        run: .\toolchain\build-sharnou-engine.ps1
+
+      - name: Independently reverify generated executable and evidence
+        shell: powershell
+        run: .\toolchain\verify-sharnou-engine-build.ps1 -VerifyEvidence
+
+      - name: Publish qualification summary
+        if: success()
+        shell: powershell
         run: |
-          $candidates = @(
-            "$env:GITHUB_WORKSPACE/Build/Runtime/SharnouEngine.exe",
-            "$env:GITHUB_WORKSPACE/Engine/SharnouEngine/bin/SharnouEngine.exe",
-            "$env:GITHUB_WORKSPACE/Tools/SharnouIDE/runtime/SharnouEngine.exe"
-          )
-          $engine = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if ($engine) {
-            $env:SHARNOU_IDE_SESSION = '1'
-            $env:SHARNOU_IDE_REPOSITORY = 'https://github.com/Sharnou/Sharnou-IDE'
-            $env:SHARNOU_ENGINE_ID = 'SharnouEngine'
-            $env:SHARNOU_PROJECT_ID = 'honour-war'
-            & $engine '--self-test'
-            if ($LASTEXITCODE -ne 0) { throw "Sharnou Engine self-test failed: $LASTEXITCODE" }
-            Write-Host "PASS: approved Sharnou Engine runtime self-test."
-          } else {
-            Write-Host "INFO: no runtime binary is checked into the source tree; no compiler/toolchain is downloaded."
-          }
+          $e = Get-Content -LiteralPath .\Build\Evidence\EngineBuildEvidence.json -Raw | ConvertFrom-Json
+          $f = $e.facts
+          $summary = @"
+          ## Sharnou Engine native bootstrap build
+          - Outcome: **$($e.outcome)**
+          - Source revision: $($f.runner.github_sha)
+          - Compiler revision: $($f.compiler_commit)
+          - Compiler regression: $($f.compiler_regression.summary)
+          - Executable: $($f.executable.path)
+          - Executable size: $($f.executable.size_bytes) bytes
+          - Executable SHA-256: $($f.executable.sha256)
+          - PE: $($f.executable.machine), $($f.executable.optional_header), subsystem $($f.executable.subsystem)
+          - PE imports independently parsed: $($f.executable.import_modules.Count) DLLs / $($f.executable.import_symbols.Count) APIs
+          - Runtime exit code: $($f.runtime.exit_code)
+          - Scope: bounded Direct3D 11 window/device/swap-chain/render-target clear-and-present probe.
+
+          This is the E0.1 native .sharnou bootstrap qualification scope only. The existing C++ Engine source tree, C++ frontend, geometry renderer, full IDE runtime protocol, and complete game Engine are not claimed as built or accepted.
+          "@
+          $summary | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Upload native Engine and reproducible evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SharnouEngine-native-bootstrap-{{ github.sha }}
+          path: |
+            Build/Runtime/SharnouEngine.exe
+            Build/Evidence/EngineBuildEvidence.json
+            Build/Evidence/compiler-stage7a.log
+            Build/Evidence/compiler-build.log
+            Build/Evidence/runtime.log
+            Build/Evidence/runtime-exit-code.txt
+          if-no-files-found: error
+          retention-days: 14

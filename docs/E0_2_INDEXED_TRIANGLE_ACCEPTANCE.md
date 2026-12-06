@@ -2,9 +2,15 @@
 
 ## Status
 
-SPECIFICATION RECORDED — IMPLEMENTATION NOT STARTED — NOT QUALIFIED.
+IMPLEMENTATION CANDIDATE RECORDED — WINDOWS QUALIFICATION PENDING — NOT ACCEPTED.
 
-No pull request, merge, release, or promotion is authorized by this specification.
+The implementation is confined to a feature branch. No pull request, merge, release, or promotion is authorized until all exact-head acceptance evidence is inspected.
+
+## Implementation candidate (2026-12-06)
+
+The current feature branch adds a D3D11 triangle-list path with three clip-space vertices, three 32-bit indices, D3DCompile-generated vertex/pixel shaders, an input layout, and an indexed draw call. It copies the swap-chain render target to a CPU-readable staging texture, maps the staging resource, and writes an RGBA8 capture with dimensions and driver-reported row pitch in its header. The independent verifier checks interior/background samples and scans the complete image for triangle coverage and bounds.
+
+These are implementation claims only. They become qualified only after Windows exact-head build execution, actual capture inspection, independent pixel-verifier success, artifact hash review, and successful second evidence verification.
 
 ## Objective
 

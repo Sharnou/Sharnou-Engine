@@ -15,6 +15,8 @@ $lockPath = Join-Path $PSScriptRoot 'compiler.lock.json'
 $lock = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json
 $exePath = Join-Path $repo 'Build\Runtime\SharnouEngine.exe'
 $sourcePath = Join-Path $repo ([string]$lock.source.entry)
+$interactiveSourcePath = Join-Path $repo ([string]$lock.source.interactive_entry)
+$verificationExePath = Join-Path $repo 'Build\Runtime\SharnouEngine.Verify.exe'
 $vendorRoot = Join-Path $repo 'toolchain\vendor'
 $peVerifier = Join-Path $vendorRoot 'Tools\SharnouPEVerify.ps1'
 $testLog = Join-Path $repo 'Build\Evidence\compiler-stage7a.log'
@@ -220,7 +222,7 @@ foreach ($item in @($lock.vendored_files)) {
     })
 }
 if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { Fail-Evidence 'Build/Runtime/SharnouEngine.exe does not exist.' }
-foreach ($path in @($sourcePath, $testLog, $buildLog, $runtimeLog, $runtimeExitFile, $peVerifier)) {
+foreach ($path in @($sourcePath, $interactiveSourcePath, $verificationExePath, $testLog, $buildLog, $runtimeLog, $runtimeExitFile, $peVerifier)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail-Evidence "Required build evidence path is missing: $path" }
 }
 $testText = [System.IO.File]::ReadAllText($testLog)
@@ -235,8 +237,11 @@ Assert-Contains -Text $runtimeText -Needle 'ENGINE_BUILD_RESULT=PASS' -Descripti
 $compilerBuildText = [System.IO.File]::ReadAllText($buildLog)
 Assert-Contains -Text $compilerBuildText -Needle 'Created native x64 PE32+ executable:' -Description 'compiler output'
 $peOutput = & $peVerifier -Path $exePath *>&1 | Out-String
-if ($peOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS.' }
+if ($peOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS for the interactive executable.' }
+$verificationPeOutput = & $peVerifier -Path $verificationExePath *>&1 | Out-String
+if ($verificationPeOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS for the bounded verification executable.' }
 $peProfile = Get-ActualPeProfile -Path $exePath
+$verificationPeProfile = Get-ActualPeProfile -Path $verificationExePath
 
 $facts = [ordered]@{
     compiler_repository = [string]$lock.compiler.repository
@@ -246,6 +251,8 @@ $facts = [ordered]@{
     native_cpp_frontend = [bool]$lock.compiler.native_cpp_frontend
     entry_source = [string]$lock.source.entry
     entry_source_sha256 = Get-FileSha256 -Path $sourcePath
+    interactive_entry_source = [string]$lock.source.interactive_entry
+    interactive_entry_source_sha256 = Get-FileSha256 -Path $interactiveSourcePath
     compiler_lock_sha256 = Get-FileSha256 -Path $lockPath
     compiler_stage0_sha256 = Get-FileSha256 -Path (Join-Path $vendorRoot 'Stage0\SharnouCompiler.ps1')
     pe_verifier_sha256 = Get-FileSha256 -Path $peVerifier
@@ -263,6 +270,7 @@ $facts = [ordered]@{
     compiler_build_log_sha256 = Get-FileSha256 -Path $buildLog
     executable = [ordered]@{
         path = 'Build/Runtime/SharnouEngine.exe'
+        role = 'persistent interactive D3D11 window; close the window to exit'
         sha256 = Get-FileSha256 -Path $exePath
         size_bytes = (Get-Item -LiteralPath $exePath).Length
         machine = $peProfile.machine
@@ -274,11 +282,26 @@ $facts = [ordered]@{
         import_symbols = @($peProfile.import_symbols)
         independent_pe_verifier = 'PASS'
     }
+    verification_executable = [ordered]@{
+        path = 'Build/Runtime/SharnouEngine.Verify.exe'
+        role = 'bounded 3-frame E0.1 CI verification probe'
+        sha256 = Get-FileSha256 -Path $verificationExePath
+        size_bytes = (Get-Item -LiteralPath $verificationExePath).Length
+        machine = $verificationPeProfile.machine
+        optional_header = $verificationPeProfile.optional_header
+        subsystem = $verificationPeProfile.subsystem
+        section_names = @($verificationPeProfile.section_names)
+        import_descriptor_count = $verificationPeProfile.import_descriptor_count
+        import_modules = @($verificationPeProfile.import_modules)
+        import_symbols = @($verificationPeProfile.import_symbols)
+        independent_pe_verifier = 'PASS'
+    }
     runtime = [ordered]@{
         exit_code = [int]$runtimeExit
         log_sha256 = Get-FileSha256 -Path $runtimeLog
         d3d11_frame_marker = 'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms='
         clear_present = 'PASS'
+        interactive_window = 'COMPILED; user-driven window-close lifecycle is not executed in unattended CI'
         geometry_rendering = 'NOT_IMPLEMENTED'
         hardware_or_warp_mode = 'NOT_REPORTED_BY_COMPILER_INTRINSIC'
         bounded_process_timeout_seconds = 90
@@ -302,7 +325,8 @@ $manifest = [ordered]@{
         'The complete C++ Sharnou Engine source tree is not compiled by this pipeline.',
         'The pinned Stage0 compiler is PowerShell-hosted and is not a self-hosted native compiler executable.',
         'No C++ frontend is implemented or claimed.',
-        'No 3D geometry, mesh, shader pipeline, scene rendering, PBR, or gameplay is rendered by this bootstrap.',
+        'No indexed triangle, mesh, shader pipeline, scene rendering, PBR, or gameplay is rendered by this bootstrap.',
+        'The persistent interactive window is compiled and PE-verified; user-driven close behavior has not been independently exercised by unattended CI.',
         'The D3D11 intrinsic does not report whether hardware or WARP created the device.',
         'The Sharnou-IDE --self-test and --runtime-test=300 integration contract is not implemented by this bootstrap.',
         'No release, installer, default-branch merge, or complete Engine acceptance is performed.'

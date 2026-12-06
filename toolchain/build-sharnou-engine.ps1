@@ -14,7 +14,13 @@ $vendorRoot = Join-Path $PSScriptRoot 'vendor'
 $compilerPath = Join-Path $vendorRoot 'Stage0\SharnouCompiler.ps1'
 $testPath = Join-Path $vendorRoot 'Tests\Test-Stage7A.ps1'
 $sourcePath = Join-Path $repo 'src\native\SharnouEngine.sharnou'
-if ([string]::IsNullOrWhiteSpace($Output)) {`n    $outputPath = Join-Path $repo 'Build\Runtime\SharnouEngine.exe'`n} elseif ([System.IO.Path]::IsPathRooted($Output)) {`n    $outputPath = [System.IO.Path]::GetFullPath($Output)`n} else {`n    $outputPath = [System.IO.Path]::GetFullPath((Join-Path $repo $Output))`n}
+if ([string]::IsNullOrWhiteSpace($Output)) {
+    $outputPath = Join-Path $repo 'Build\Runtime\SharnouEngine.exe'
+} elseif ([System.IO.Path]::IsPathRooted($Output)) {
+    $outputPath = [System.IO.Path]::GetFullPath($Output)
+} else {
+    $outputPath = [System.IO.Path]::GetFullPath((Join-Path $repo $Output))
+}
 $evidenceRoot = Join-Path $repo 'Build\Evidence'
 $compilerLog = Join-Path $evidenceRoot 'compiler-stage7a.log'
 $buildLog = Join-Path $evidenceRoot 'compiler-build.log'
@@ -48,7 +54,7 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Text, $encoding)
 }
 
-if ($RuntimeTimeoutSeconds -lt 10 -or $RuntimeTimeoutSeconds -gt 600) { throw 'RuntimeTimeoutSeconds must be between 10 and 600.' }
+if ($RuntimeTimeoutSeconds -ne 90) { throw 'This evidence profile fixes the runtime watchdog at exactly 90 seconds.' }
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'The pinned compiler emits AMD64 PE32+ executables and requires 64-bit Windows.' }
 if ([string]$lock.compiler.repository -cne 'Sharnou/Sharnou-Compiler' -or [string]$lock.compiler.commit -cne 'a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3') {
     throw 'Compiler lock does not identify the reviewed Sharnou compiler source commit.'

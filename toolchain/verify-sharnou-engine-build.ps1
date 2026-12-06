@@ -241,6 +241,7 @@ if ($interactiveText -notmatch '(?m)^MAIN_WINDOW_HANDLE=[1-9][0-9]*\r?$') { Fail
 Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.3_INTERACTIVE_NATIVE_WNDPROC' -Description 'interactive Engine profile'
 Assert-Contains -Text $interactiveText -Needle 'CLOSE_MESSAGE=SEND_WM_SYSCOMMAND_SC_CLOSE' -Description 'Windows title-bar Close command'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS' -Description 'interactive Engine graceful-close'
+Assert-Contains -Text $interactiveText -Needle 'RUNTIME_WIN32_WINDOW_PROCEDURE=PASS' -Description 'registered native window procedure'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS' -Description 'interactive indexed triangle'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba' -Description 'interactive GPU frame capture'
 Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_CLEAR_PRESENT=PASS' -Description 'native runtime'

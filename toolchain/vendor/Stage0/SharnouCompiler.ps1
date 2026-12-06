@@ -1435,7 +1435,7 @@ function Emit-D3D11RenderDemo {
     Emit-DataAddress -DataItem (Register-DataConstant -Value 'SharnouEngineNativeWindowV1')
     Emit-StoreRaxFrame -SlotPosition ($windowClassSlot + 64) # lpszClassName
     Emit-LeaRcxFrame -SlotPosition $windowClassSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3180); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # RegisterClassExA
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3190); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # RegisterClassExA
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     # Create the visible top-level window using the registered Sharnou class.
     Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'SharnouEngineNativeWindowV1'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
@@ -1914,7 +1914,7 @@ Emit-JumpConditional -ConditionCode 0x85 -Label '__sharnou_engine_wndproc_defaul
 Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x28)); Emit-CallIat -TargetRva ([UInt32]0x3120); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x28)) # DestroyWindow(hwnd)
 Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3))
 Mark-CodeLabel -Label '__sharnou_engine_wndproc_default'
-Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x28)); Emit-CallIat -TargetRva ([UInt32]0x3188); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x28, 0xC3)) # DefWindowProcA
+Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x28)); Emit-CallIat -TargetRva ([UInt32]0x3198); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x28, 0xC3)) # DefWindowProcA
 
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
@@ -1961,7 +1961,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
 $idata = [byte[]]::new(0x800)
 # Keep the eight 20-byte IMAGE_IMPORT_DESCRIPTOR rows and null terminator above 0x700.
-# The fixed IAT slots occupy 0x70..0x178, so descriptor storage must not overlap them.
+# The fixed IAT slots occupy 0x70..0x1A0, so descriptor storage must not overlap them.
 $descriptorBase = 0x700
 $importDirectorySize = 0xDC
 if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
@@ -1975,7 +1975,7 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
     [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'D3DCOMPILER_47.dll'; Names = @('D3DCompile') },
-    [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x640; Iat = 0x180; Dll = 'USER32.dll'; Names = @('RegisterClassExA', 'DefWindowProcA') }
+    [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x640; Iat = 0x190; Dll = 'USER32.dll'; Names = @('RegisterClassExA', 'DefWindowProcA') }
 )
 $apiNameRvas = @{}
 $nameCursor = 0x300
@@ -2024,7 +2024,7 @@ $script:StdLibIatOffsets = @{
     'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168; 'D3DCompile' = [UInt32]0x178
-    'RegisterClassExA' = [UInt32]0x180; 'DefWindowProcA' = [UInt32]0x188
+    'RegisterClassExA' = [UInt32]0x190; 'DefWindowProcA' = [UInt32]0x198
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -2052,7 +2052,7 @@ Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -B
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x128
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x138
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0

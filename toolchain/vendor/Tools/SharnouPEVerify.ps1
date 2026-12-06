@@ -182,6 +182,11 @@ while ($true) {
         $null = Convert-RvaToOffset -Rva $iatEntryRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
     }
     if (-not $thunkTerminated) { Fail-PE "Import lookup table for '$dllName' has no null thunk." }
+    # Each FirstThunk array must own a zero terminator; it must not overlap the next DLL's IAT.
+    $iatTerminatorRva = $firstThunk + ([UInt64]$thunkIndex * 8)
+    $iatTerminatorOffset = Convert-RvaToOffset -Rva $iatTerminatorRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
+    if ((Read-U64 -Bytes $bytes -Offset $iatTerminatorOffset) -ne 0) { Fail-PE "IAT for '$dllName' has no independent null terminator." }
+    if ($iatTerminatorRva -lt $iatRva -or ($iatTerminatorRva + 8) -gt ($iatRva + $iatSize)) { Fail-PE "IAT for '$dllName' terminator is outside IMAGE_DIRECTORY_ENTRY_IAT." }
     $descriptorIndex++
 }
 if ($foundDlls.Count -lt 4) { Fail-PE 'Expected four Windows system DLL import descriptors.' }

@@ -184,7 +184,17 @@ if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Compiler 
 if ((Get-Item -LiteralPath $outputPath).Length -lt 1024) { throw 'Interactive Engine PE is unexpectedly small.' }
 Write-Host 'PASS: persistent interactive Sharnou Engine executable was generated.' -ForegroundColor Green
 
-Write-Host '=== Exercise interactive window lifetime and graceful close ===' -ForegroundColor Cyan
+Write-Host '=== Exercise interactive window lifetime and system Close-button command ===' -ForegroundColor Cyan
+if (-not ('SharnouWindowCloseProbe' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SharnouWindowCloseProbe {
+    [DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    public static extern bool PostMessage(IntPtr hwnd, UInt32 message, UIntPtr wParam, IntPtr lParam);
+}
+'@
+}
 $interactiveProcess = [System.Diagnostics.Process]::new()
 $interactiveStart = [System.Diagnostics.ProcessStartInfo]::new()
 $interactiveStart.FileName = $outputPath
@@ -207,7 +217,12 @@ try {
     $interactiveProcess.Refresh()
     $mainWindow = $interactiveProcess.MainWindowHandle
     if ($mainWindow -eq [IntPtr]::Zero) { throw 'Interactive Engine remained running but exposed no main window handle.' }
-    if (-not $interactiveProcess.CloseMainWindow()) { throw 'Windows could not post a graceful close request to the interactive Engine window.' }
+    # Simulate the message the Windows title-bar X button sends: WM_SYSCOMMAND / SC_CLOSE.
+    $postedClose = [SharnouWindowCloseProbe]::PostMessage($mainWindow, [UInt32]0x112, ([UIntPtr]0xF060), [IntPtr]::Zero)
+    if (-not $postedClose) {
+        $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        throw "Windows could not post WM_SYSCOMMAND/SC_CLOSE to the interactive Engine window (Win32 error $win32Error)."
+    }
     if (-not $interactiveProcess.WaitForExit(10000)) {
         try { $interactiveProcess.Kill() } catch {}
         $interactiveProcess.WaitForExit()
@@ -215,7 +230,7 @@ try {
     }
     $interactiveStdout = $interactiveStdoutTask.Result
     $interactiveStderr = $interactiveStderrTask.Result
-    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
+    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`nCLOSE_MESSAGE=WM_SYSCOMMAND_SC_CLOSE`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
     Write-Utf8NoBom -Path $interactiveRuntimeLog -Text $interactiveText
     if ($interactiveProcess.ExitCode -ne 0) { throw "Interactive Engine exited with code $($interactiveProcess.ExitCode) after graceful close." }
     foreach ($marker in @('BUILD_PROFILE=E0.2_INTERACTIVE_INDEXED_TRIANGLE','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','RUNTIME_D3D11_INDEXED_TRIANGLE=PASS','RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba','ENGINE_BUILD_RESULT=PASS')) {
@@ -224,7 +239,7 @@ try {
 } finally {
     $interactiveProcess.Dispose()
 }
-Write-Host 'PASS: interactive Engine stayed open, exposed a window, accepted WM_CLOSE, and exited cleanly.' -ForegroundColor Green
+Write-Host 'PASS: interactive Engine stayed open, exposed a window, accepted the Windows title-bar SC_CLOSE command, and exited cleanly.' -ForegroundColor Green
 
 Write-Host '=== Independently verify GPU-captured indexed-triangle pixels ===' -ForegroundColor Cyan
 & $pixelVerifierPath -CapturePath $capturePath -ReportPath $pixelReportPath -WriteReport

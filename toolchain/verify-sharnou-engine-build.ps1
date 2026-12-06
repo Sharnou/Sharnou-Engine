@@ -48,15 +48,12 @@ function Get-FileSha256 {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 function Get-GitBlobSha1 {
-    param([string] $Path)
-    $bytes = [System.IO.File]::ReadAllBytes($Path)
-    $header = [System.Text.Encoding]::ASCII.GetBytes(('blob {0}' -f $bytes.Length) + [char]0)
-    $all = [byte[]]::new($header.Length + $bytes.Length)
-    [System.Buffer]::BlockCopy($header, 0, $all, 0, $header.Length)
-    [System.Buffer]::BlockCopy($bytes, 0, $all, $header.Length, $bytes.Length)
-    $sha = [System.Security.Cryptography.SHA1]::Create()
-    try { return ([System.BitConverter]::ToString($sha.ComputeHash($all))).Replace('-', '').ToLowerInvariant() }
-    finally { $sha.Dispose() }
+    param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $RelativePath)
+    $output = & git -C $repo hash-object ("--path={0}" -f $RelativePath) -- $Path 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Git could not compute the canonical blob identity for $RelativePath : $output" }
+    $hash = ([string]($output | Select-Object -Last 1)).Trim().ToLowerInvariant()
+    if ($hash -notmatch '^[0-9a-f]{40}$') { throw "Git returned an invalid blob identity for $RelativePath : $hash" }
+    return $hash
 }
 function Convert-RvaToOffset {
     param([UInt64] $Rva, [UInt64] $Size, [object[]] $Sections, [int] $FileSize)
@@ -212,7 +209,7 @@ $vendorFacts = [System.Collections.Generic.List[object]]::new()
 foreach ($item in @($lock.vendored_files)) {
     $path = Join-Path $repo ([string]$item.path)
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail-Evidence "Pinned compiler input is missing: $($item.path)" }
-    $blob = Get-GitBlobSha1 -Path $path
+    $blob = Get-GitBlobSha1 -Path $path -RelativePath ([string]$item.path)
     if ($blob -cne ([string]$item.sha1).ToLowerInvariant()) {
         Fail-Evidence "Pinned compiler input changed: $($item.path). Expected $($item.sha1); actual $blob."
     }

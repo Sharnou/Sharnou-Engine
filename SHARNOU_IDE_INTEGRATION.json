@@ -20,23 +20,73 @@
   "external_tool_policy": {
     "network_downloads": false,
     "external_tool_bootstrap": false,
-    "rejected": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"]
+    "rejected": [
+      "Visual Studio",
+      "MSBuild",
+      "Windows SDK",
+      "CMake",
+      "vcpkg",
+      "Unity",
+      "Unreal Engine"
+    ]
   },
   "asset_format_policy": {
-    "scene_containers": [".gltf", ".glb"],
+    "scene_containers": [
+      ".gltf",
+      ".glb"
+    ],
     "scene_container_standard": "glTF 2.x",
     "three_d_texture_container": ".ktx2",
     "three_d_texture_standard": "KTX 2.0",
     "three_d_texture_glTF_extension": "KHR_texture_basisu",
     "two_d_visual_format": ".avif",
-    "two_d_visual_uses": ["UI", "2D art", "menu backgrounds", "skyboxes", "distribution images"],
-    "source_model_intake": [".fbx", ".obj"],
+    "two_d_visual_uses": [
+      "UI",
+      "2D art",
+      "menu backgrounds",
+      "skyboxes",
+      "distribution images"
+    ],
+    "source_model_intake": [
+      ".fbx",
+      ".obj"
+    ],
     "shipped_source_models": false,
-    "rejected_texture_formats": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".dds", ".tga"],
-    "rejected_runtime_model_formats": [".fbx", ".obj", ".blend"]
+    "rejected_texture_formats": [
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".webp",
+      ".gif",
+      ".bmp",
+      ".dds",
+      ".tga"
+    ],
+    "rejected_runtime_model_formats": [
+      ".fbx",
+      ".obj",
+      ".blend"
+    ]
   },
   "runtime": {
     "control": "Sharnou-IDE",
-    "commands": ["--self-test", "--runtime-test=300"]
+    "commands": [
+      "--self-test",
+      "--runtime-test=300"
+    ],
+    "bootstrap_note": "The initial native .sharnou bootstrap is not an IDE-controlled game runtime. The existing runtime command contract remains a target for a later runtime/IDE integration stage and must not be inferred from successful E0.1 build qualification."
+  },
+  "native_bootstrap": {
+    "output": "Build/Runtime/SharnouEngine.exe",
+    "entry_source": "src/native/SharnouEngine.sharnou",
+    "status": "bootstrap-only-not-IDE-compatible",
+    "ide_command_compatibility": false,
+    "supported_runtime_probe": "Three-frame D3D11 clear/present probe; returns to process exit",
+    "unsupported_ide_commands": [
+      "--self-test",
+      "--runtime-test=300"
+    ],
+    "complete_engine_runtime": false,
+    "geometry_rendering": false
   }
 }

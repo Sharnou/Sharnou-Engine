@@ -1,25 +1,62 @@
 {
-  "schema": "sharnou-toolchain-contract/2",
-  "name": "Sharnou Toolchain",
+  "schema": "sharnou-toolchain-contract/3",
+  "name": "Sharnou Engine Native Bootstrap Toolchain",
   "project": "honour-war",
   "platform": "Windows 10 x64",
   "owner": "Sharnou Engine",
   "authoring": "Sharnou-IDE",
   "external_downloads": false,
-  "external_ide_required": false,
-  "forbidden": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"],
+  "external_tool_bootstrap": false,
+  "forbidden": [
+    "Visual Studio",
+    "MSBuild",
+    "Windows SDK",
+    "CMake",
+    "vcpkg",
+    "Unity",
+    "Unreal Engine"
+  ],
   "compiler": {
-    "source": "self-contained Sharnou toolchain",
-    "required": true,
+    "repository": "Sharnou/Sharnou-Compiler",
+    "pinned_commit": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "language": ".sharnou",
+    "frontend": "vendored Stage0/SharnouCompiler.ps1",
+    "implementation": "Sharnou-owned AMD64 machine-code emitter and PE32+ image writer hosted by Windows PowerShell",
+    "native_self_hosted_compiler_executable": false,
+    "native_cpp_frontend": false,
     "download_if_missing": false,
-    "fail_closed_if_missing": true
+    "external_compiler_fallback": false,
+    "fail_closed_on_pin_mismatch": true
+  },
+  "pipeline": {
+    "build": "toolchain/build-sharnou-engine.ps1",
+    "independent_verifier": "toolchain/verify-sharnou-engine-build.ps1",
+    "source": "src/native/SharnouEngine.sharnou",
+    "output": "Build/Runtime/SharnouEngine.exe",
+    "runner": "GitHub Actions Windows Server 2022",
+    "regression_suite": "23 compiler tests: 8 executable positive programs, 12 parser/type negative cases, 3 instruction-encoding checks"
   },
   "runtime": {
-    "graphics": "Direct3D 11 runtime on Windows 10",
-    "asset_scene_containers": [".gltf", ".glb"],
-    "asset_textures_3d": [".ktx2"],
-    "asset_visuals_2d": [".avif"],
+    "graphics": "Direct3D 11 runtime on Windows",
+    "initial_probe": "3-frame window/device/swapchain/render-target clear-and-present",
+    "geometry_rendering": false,
+    "asset_scene_containers": [
+      ".gltf",
+      ".glb"
+    ],
+    "asset_textures_3d": [
+      ".ktx2"
+    ],
+    "asset_visuals_2d": [
+      ".avif"
+    ],
     "gltf_texture_extension": "KHR_texture_basisu"
   },
-  "status": "contract-first; compiler binaries are not downloaded automatically"
+  "limitations": [
+    "Existing C++ Engine sources are reference-only and are not compiled.",
+    "The Stage0 compiler is PowerShell-hosted; native self-hosting is not implemented.",
+    "No C++ frontend exists.",
+    "No geometry, shader, PBR, animation, gameplay, dedicated server, or complete IDE runtime protocol is implemented by the bootstrap."
+  ],
+  "status": "E0.1 native Sharnou bootstrap build pipeline candidate; qualification requires same-head Windows execution and independently reverified artifact evidence"
 }

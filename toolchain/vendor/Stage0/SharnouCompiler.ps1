@@ -1207,6 +1207,10 @@ float4 PSMain() : SV_TARGET {
         Mark-CodeLabel -Label $skipRelease
         Emit-StoreZero64Frame -SlotPosition $blobSlot
     }
+    # Normal execution must skip the stage-specific failure handlers and continue
+    # into the renderer frame loop emitted by the caller.
+    $afterFailureHandlers = New-UniqueLabel -Prefix 'd3d11_after_setup_failure_handlers'
+    Emit-Jump -Label $afterFailureHandlers
     # Stage-specific process exit codes make native D3D11 setup failures diagnosable.
     foreach ($failure in @(
         [pscustomobject]@{ Label = $failVsCompile; Code = 21; PreserveEax = $true },
@@ -1228,6 +1232,7 @@ float4 PSMain() : SV_TARGET {
         Emit-CallIat -TargetRva ([UInt32]0x3080)
         Emit-Bytes -Bytes ([byte[]]@(0xCC))
     }
+    Mark-CodeLabel -Label $afterFailureHandlers
 }
 function Emit-D3D11CaptureFrame {
     param([int] $Scratch, [int] $ContextSlot, [int] $BackBufferSlot, [int] $StagingSlot, [int] $RtvSlot)

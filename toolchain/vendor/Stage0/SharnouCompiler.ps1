@@ -1506,6 +1506,7 @@ function Emit-D3D11RenderDemo {
 
     # Release COM objects and destroy the window only after the rendering loop has completed.
     foreach ($comSlot in @($stagingTextureSlot, $indexBufferSlot, $vertexBufferSlot, $inputLayoutSlot, $pixelShaderSlot, $vertexShaderSlot, $backBufferSlot, $rtvSlot, $contextSlot, $swapSlot, $deviceSlot)) {
+        Emit-LoadRcxFrame -SlotPosition $comSlot
         Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC9))
         $skipComRelease = New-UniqueLabel -Prefix 'd3d11_com_release_skip'
         Emit-JumpConditional -ConditionCode 0x84 -Label $skipComRelease

@@ -59,7 +59,8 @@ if (-not [Environment]::Is64BitOperatingSystem) { throw 'The pinned compiler emi
 if ([string]$lock.compiler.repository -cne 'Sharnou/Sharnou-Compiler' -or [string]$lock.compiler.commit -cne 'a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3') {
     throw 'Compiler lock does not identify the reviewed Sharnou compiler source commit.'
 }
-if ([string]$lock.source.entry -cne 'src/native/SharnouEngine.sharnou') { throw 'Unexpected native Engine entry source in compiler lock.' }
+if ([string]$lock.source.entry -cne 'src/native/SharnouEngine.sharnou') { throw 'Unexpected native Engine verification entry source in compiler lock.' }
+if ([string]$lock.source.interactive_entry -cne 'src/native/SharnouEngineInteractive.sharnou') { throw 'Unexpected native Engine interactive entry source in compiler lock.' }
 
 New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null

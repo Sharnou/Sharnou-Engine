@@ -1064,8 +1064,8 @@ float4 PSMain() : SV_TARGET {
     # One POSITION/R32G32B32_FLOAT input element, matching the vertex shader signature.
     Emit-DataAddress -DataItem (Register-DataConstant -Value 'POSITION')
     Emit-StoreRaxFrame -SlotPosition $inputElementSlot
-    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 8) -Value ([UInt32]6)
-    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 12) -Value ([UInt32]0)
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 8) -Value ([UInt32]0) # SemanticIndex
+    Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 12) -Value ([UInt32]6) # DXGI_FORMAT_R32G32B32_FLOAT
     Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 16) -Value ([UInt32]0)
     Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 20) -Value ([UInt32]0)
     Emit-StoreBits32Frame -SlotPosition ($inputElementSlot + 24) -Value ([UInt32]0)

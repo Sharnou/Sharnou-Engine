@@ -14,6 +14,7 @@ $vendorRoot = Join-Path $PSScriptRoot 'vendor'
 $compilerPath = Join-Path $vendorRoot 'Stage0\SharnouCompiler.ps1'
 $testPath = Join-Path $vendorRoot 'Tests\Test-Stage7A.ps1'
 $sourcePath = Join-Path $repo 'src\native\SharnouEngine.sharnou'
+$validationSourcePath = Join-Path $repo 'src\native\SharnouEngineValidation.sharnou'
 if ([string]::IsNullOrWhiteSpace($Output)) {
     $outputPath = Join-Path $repo 'Build\Runtime\SharnouEngine.exe'
 } elseif ([System.IO.Path]::IsPathRooted($Output)) {
@@ -21,6 +22,8 @@ if ([string]::IsNullOrWhiteSpace($Output)) {
 } else {
     $outputPath = [System.IO.Path]::GetFullPath((Join-Path $repo $Output))
 }
+$validationOutputPath = Join-Path $repo 'Build\Runtime\SharnouEngineValidation.exe'
+$frameCapturePath = Join-Path $repo 'Build\Evidence\triangle-frame.rgba'
 $evidenceRoot = Join-Path $repo 'Build\Evidence'
 $compilerLog = Join-Path $evidenceRoot 'compiler-stage7a.log'
 $buildLog = Join-Path $evidenceRoot 'compiler-build.log'
@@ -57,11 +60,12 @@ if ([string]$lock.compiler.repository -cne 'Sharnou/Sharnou-Compiler' -or [strin
     throw 'Compiler lock does not identify the reviewed Sharnou compiler source commit.'
 }
 if ([string]$lock.source.entry -cne 'src/native/SharnouEngine.sharnou') { throw 'Unexpected native Engine entry source in compiler lock.' }
+if ([string]$lock.source.validation_entry -cne 'src/native/SharnouEngineValidation.sharnou') { throw 'Unexpected native Engine validation source in compiler lock.' }
 
 New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
 $outputDirectory = Split-Path -Parent $outputPath
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-foreach ($path in @($outputPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
+foreach ($path in @($outputPath, $validationOutputPath, $frameCapturePath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
     if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
 }
 
@@ -73,7 +77,8 @@ Write-Host ('Entry source: {0}' -f $lock.source.entry)
 Assert-VendorPins
 if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) { throw 'Vendored Sharnou Stage0 compiler is missing.' }
 if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw 'Vendored compiler regression suite is missing.' }
-if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine .sharnou entry source is missing.' }
+if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine interactive .sharnou entry source is missing.' }
+if (-not (Test-Path -LiteralPath $validationSourcePath -PathType Leaf)) { throw 'Native Engine validation .sharnou entry source is missing.' }
 
 Write-Host '=== Run pinned compiler regression suite ===' -ForegroundColor Cyan
 try {
@@ -88,19 +93,25 @@ if ($testText -notmatch 'Stage 7A tests:\s*23 passed,\s*0 failed,\s*23 total\.')
 }
 Write-Host 'PASS: pinned Sharnou compiler regression suite 23/23.' -ForegroundColor Green
 
-Write-Host '=== Compile native Engine entry source ===' -ForegroundColor Cyan
+Write-Host '=== Compile persistent interactive SharnouEngine.exe ===' -ForegroundColor Cyan
 try {
     & $compilerPath -Source $sourcePath -Output $outputPath *>&1 | Tee-Object -FilePath $buildLog
+    if ($LASTEXITCODE -ne 0) { throw "Interactive Engine compilation failed with exit code $LASTEXITCODE." }
+    if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Compiler returned without producing SharnouEngine.exe.' }
+    & $compilerPath -Source $validationSourcePath -Output $validationOutputPath *>&1 | Tee-Object -FilePath $buildLog -Append
+    if ($LASTEXITCODE -ne 0) { throw "Engine validation compilation failed with exit code $LASTEXITCODE." }
 } catch {
     Write-Host "Native Engine compilation failed: $($_.Exception.Message)" -ForegroundColor Red
     throw
 }
-if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Compiler returned without producing SharnouEngine.exe.' }
-if ((Get-Item -LiteralPath $outputPath).Length -lt 1024) { throw 'Generated Engine PE is unexpectedly small.' }
+foreach ($binary in @($outputPath,$validationOutputPath)) {
+    if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Compiler did not produce required executable: $binary" }
+    if ((Get-Item -LiteralPath $binary).Length -lt 1024) { throw "Generated PE is unexpectedly small: $binary" }
+}
 
-Write-Host '=== Execute the generated native Engine runtime probe ===' -ForegroundColor Cyan
+Write-Host '=== Execute bounded native indexed-triangle validation executable ===' -ForegroundColor Cyan
 $start = [System.Diagnostics.ProcessStartInfo]::new()
-$start.FileName = $outputPath
+$start.FileName = $validationOutputPath
 $start.WorkingDirectory = $repo
 $start.UseShellExecute = $false
 $start.CreateNoWindow = $true
@@ -129,10 +140,13 @@ try {
     $runtimeText = "EXIT_CODE=$($process.ExitCode)$([Environment]::NewLine)--- stdout ---$([Environment]::NewLine)$stdout$([Environment]::NewLine)--- stderr ---$([Environment]::NewLine)$stderr"
     Write-Utf8NoBom -Path $runtimeLog -Text $runtimeText
     Write-Utf8NoBom -Path $runtimeExitFile -Text ([string]$process.ExitCode + [Environment]::NewLine)
-    if ($process.ExitCode -ne 0) { throw "Generated Engine runtime exited with code $($process.ExitCode)." }
+    if ($process.ExitCode -ne 0) { throw "Generated Engine validation executable exited with code $($process.ExitCode)." }
+    if (-not (Test-Path -LiteralPath $frameCapturePath -PathType Leaf)) { throw 'Native runtime did not emit the raw RGBA frame capture.' }
+    if ((Get-Item -LiteralPath $frameCapturePath).Length -ne 2073600) { throw 'Captured RGBA frame does not have the expected 960x540x4 byte length.' }
     $requiredMarkers = @(
-        'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=',
-        'RUNTIME_D3D11_CLEAR_PRESENT=PASS',
+        'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS indexed_draw=3 pixel_green=',
+        'INDEXED_TRIANGLE=PASS',
+        'CAPTURED_FRAME_PIXEL_VALIDATION=PASS',
         'ENGINE_BUILD_RESULT=PASS'
     )
     foreach ($marker in $requiredMarkers) {
@@ -144,7 +158,8 @@ try {
     $process.Dispose()
 }
 
-Write-Host 'PASS: generated executable completed the bounded native D3D11 clear/present probe.' -ForegroundColor Green
+Write-Host 'PASS: the interactive Engine PE and bounded 3-frame indexed-triangle validation PE were generated.' -ForegroundColor Green
+Write-Host 'PASS: indexed D3D11 draw and GPU-to-CPU pixel capture completed.' -ForegroundColor Green
 & (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1') -WriteEvidence
 
 
@@ -152,6 +167,9 @@ $exeHash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash
 $exeSize = (Get-Item -LiteralPath $outputPath).Length
 Write-Host 'NATIVE_BUILD_RESULT=PASS'
 Write-Host ('EXECUTABLE={0}' -f $outputPath)
-Write-Host ('EXECUTABLE_SIZE={0}' -f $exeSize)
-Write-Host ('EXECUTABLE_SHA256={0}' -f $exeHash)
+Write-Host ('INTERACTIVE_EXECUTABLE_SIZE={0}' -f $exeSize)
+Write-Host ('INTERACTIVE_EXECUTABLE_SHA256={0}' -f $exeHash)
+$validationHash = (Get-FileHash -LiteralPath $validationOutputPath -Algorithm SHA256).Hash
+Write-Host ('VALIDATION_EXECUTABLE_SHA256={0}' -f $validationHash)
+Write-Host ('CAPTURED_FRAME_SHA256={0}' -f (Get-FileHash -LiteralPath $frameCapturePath -Algorithm SHA256).Hash)
 Write-Host ('EVIDENCE={0}' -f (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))

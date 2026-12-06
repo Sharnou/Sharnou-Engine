@@ -30,17 +30,17 @@ function Fail-Evidence {
 function Read-U16 {
     param([byte[]] $Bytes, [int] $Offset)
     if ($Offset -lt 0 -or ($Offset + 2) -gt $Bytes.Length) { Fail-Evidence 'PE 16-bit read is outside file bounds.' }
-    return [BitConverter]::ToUInt16($Bytes, $Offset)
+    return [System.BitConverter]::ToUInt16($Bytes, $Offset)
 }
 function Read-U32 {
     param([byte[]] $Bytes, [int] $Offset)
     if ($Offset -lt 0 -or ($Offset + 4) -gt $Bytes.Length) { Fail-Evidence 'PE 32-bit read is outside file bounds.' }
-    return [BitConverter]::ToUInt32($Bytes, $Offset)
+    return [System.BitConverter]::ToUInt32($Bytes, $Offset)
 }
 function Read-U64 {
     param([byte[]] $Bytes, [int] $Offset)
     if ($Offset -lt 0 -or ($Offset + 8) -gt $Bytes.Length) { Fail-Evidence 'PE 64-bit read is outside file bounds.' }
-    return [BitConverter]::ToUInt64($Bytes, $Offset)
+    return [System.BitConverter]::ToUInt64($Bytes, $Offset)
 }
 function Get-FileSha256 {
     param([string] $Path)
@@ -52,10 +52,10 @@ function Get-GitBlobSha1 {
     $bytes = [System.IO.File]::ReadAllBytes($Path)
     $header = [System.Text.Encoding]::ASCII.GetBytes(('blob {0}' -f $bytes.Length) + [char]0)
     $all = [byte[]]::new($header.Length + $bytes.Length)
-    [Buffer]::BlockCopy($header, 0, $all, 0, $header.Length)
-    [Buffer]::BlockCopy($bytes, 0, $all, $header.Length, $bytes.Length)
-    $sha = [Security.Cryptography.SHA1]::Create()
-    try { return ([BitConverter]::ToString($sha.ComputeHash($all))).Replace('-', '').ToLowerInvariant() }
+    [System.Buffer]::BlockCopy($header, 0, $all, 0, $header.Length)
+    [System.Buffer]::BlockCopy($bytes, 0, $all, $header.Length, $bytes.Length)
+    $sha = [System.Security.Cryptography.SHA1]::Create()
+    try { return ([System.BitConverter]::ToString($sha.ComputeHash($all))).Replace('-', '').ToLowerInvariant() }
     finally { $sha.Dispose() }
 }
 function Convert-RvaToOffset {
@@ -91,7 +91,7 @@ function Read-AsciiZAtRva {
 }
 function Get-ActualPeProfile {
     param([string] $Path)
-    $bytes = [IO.File]::ReadAllBytes($Path)
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
     if ($bytes.Length -lt 0x400 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { Fail-Evidence 'Output is not a valid MZ PE image.' }
     $pe = [int](Read-U32 -Bytes $bytes -Offset 0x3C)
     if ($pe -lt 0 -or ($pe + 24) -gt $bytes.Length) { Fail-Evidence 'PE header offset is invalid.' }
@@ -131,7 +131,7 @@ function Get-ActualPeProfile {
     if ($importRva -eq 0 -or $importSize -lt 40) { Fail-Evidence 'PE import directory is missing or truncated.' }
 
     $modules = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $symbols = [Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $symbols = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     $descriptorCount = 0
     $terminated = $false
     while ($descriptorCount -lt 32) {
@@ -203,12 +203,12 @@ function Get-ActualPeProfile {
 }
 function Assert-Contains {
     param([string] $Text, [string] $Needle, [string] $Description)
-    if ($Text.IndexOf($Needle, [StringComparison]::Ordinal) -lt 0) {
+    if ($Text.IndexOf($Needle, [System.StringComparison]::Ordinal) -lt 0) {
         Fail-Evidence "Missing $Description marker: $Needle"
     }
 }
 
-$vendorFacts = [Collections.Generic.List[object]]::new()
+$vendorFacts = [System.Collections.Generic.List[object]]::new()
 foreach ($item in @($lock.vendored_files)) {
     $path = Join-Path $repo ([string]$item.path)
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail-Evidence "Pinned compiler input is missing: $($item.path)" }
@@ -226,16 +226,16 @@ if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { Fail-Evidence 'Buil
 foreach ($path in @($sourcePath, $testLog, $buildLog, $runtimeLog, $runtimeExitFile, $peVerifier)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail-Evidence "Required build evidence path is missing: $path" }
 }
-$testText = [IO.File]::ReadAllText($testLog)
+$testText = [System.IO.File]::ReadAllText($testLog)
 $testMatch = [regex]::Match($testText, 'Stage 7A tests:\s*23 passed,\s*0 failed,\s*23 total\.')
 if (-not $testMatch.Success) { Fail-Evidence 'Compiler regression log does not show 23/23 passing tests.' }
-$runtimeText = [IO.File]::ReadAllText($runtimeLog)
-$runtimeExit = [IO.File]::ReadAllText($runtimeExitFile).Trim()
+$runtimeText = [System.IO.File]::ReadAllText($runtimeLog)
+$runtimeExit = [System.IO.File]::ReadAllText($runtimeExitFile).Trim()
 if ($runtimeExit -cne '0') { Fail-Evidence "Native Engine runtime exit code is '$runtimeExit', not 0." }
 Assert-Contains -Text $runtimeText -Needle 'D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=3 elapsed_ms=' -Description 'native D3D11 frame'
 Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_CLEAR_PRESENT=PASS' -Description 'native runtime'
 Assert-Contains -Text $runtimeText -Needle 'ENGINE_BUILD_RESULT=PASS' -Description 'Engine target'
-$compilerBuildText = [IO.File]::ReadAllText($buildLog)
+$compilerBuildText = [System.IO.File]::ReadAllText($buildLog)
 Assert-Contains -Text $compilerBuildText -Needle 'Created native x64 PE32+ executable:' -Description 'compiler output'
 $peOutput = & $peVerifier -Path $exePath *>&1 | Out-String
 if ($peOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS.' }
@@ -290,14 +290,14 @@ $facts = [ordered]@{
         github_sha = [string]$env:GITHUB_SHA
         image_os = [string]$env:ImageOS
         image_version = [string]$env:ImageVersion
-        os_version = [Environment]::OSVersion.Version.ToString()
+        os_version = [System.Environment]::OSVersion.Version.ToString()
         powershell_version = $PSVersionTable.PSVersion.ToString()
-        process_architecture = if ([Environment]::Is64BitProcess) { 'x64' } else { 'x86' }
+        process_architecture = if ([System.Environment]::Is64BitProcess) { 'x64' } else { 'x86' }
     }
 }
 $manifest = [ordered]@{
     schema = 'sharnou-engine-build-evidence/1'
-    generated_utc = [DateTime]::UtcNow.ToString('o')
+    generated_utc = [System.DateTime]::UtcNow.ToString('o')
     qualification_scope = 'E0.1 native .sharnou bootstrap and bounded D3D11 clear/present vertical slice'
     outcome = 'PASS_FOR_DECLARED_SCOPE_ONLY'
     facts = $facts
@@ -313,7 +313,7 @@ $manifest = [ordered]@{
 }
 if ($WriteEvidence) {
     $json = $manifest | ConvertTo-Json -Depth 16
-    [IO.File]::WriteAllText($manifestPath, $json + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($manifestPath, $json + [System.Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
     Write-Host 'PASS: wrote machine-readable native Engine build evidence.' -ForegroundColor Green
     Write-Host ('Evidence SHA-256: {0}' -f (Get-FileSha256 -Path $manifestPath))
     Write-Host ('Executable SHA-256: {0}' -f $facts.executable.sha256)

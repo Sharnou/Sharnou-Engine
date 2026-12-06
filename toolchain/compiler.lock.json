@@ -13,7 +13,7 @@
   "vendored_files": [
     {
       "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
-      "sha1": "05abc8547c71437b8a6793e41b970b03c728aa2b"
+      "sha1": "aa7ac8d1c45b80a5d544d7eee1ab2d4361a33512"
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
@@ -82,7 +82,12 @@
     ],
     "geometry_rendering": false,
     "device_mode_reported_by_compiler": false,
-    "interactive_mode": "zero frame count continues until the Win32 window closes"
+    "interactive_mode": "zero frame count continues until the Win32 window closes",
+    "close_semantics": [
+      "WM_CLOSE triggers explicit DestroyWindow",
+      "SC_CLOSE triggers explicit DestroyWindow",
+      "zero rendered frames on orderly immediate close is success"
+    ]
   },
   "build_policy": {
     "compiler_downloads": false,

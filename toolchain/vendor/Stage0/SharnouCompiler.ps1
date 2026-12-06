@@ -1198,13 +1198,17 @@ float4 PSMain() : SV_TARGET {
         [pscustomobject]@{ Label = $failVsObject; Code = 22 },
         [pscustomobject]@{ Label = $failPsCompile; Code = 23 },
         [pscustomobject]@{ Label = $failPsObject; Code = 24 },
-        [pscustomobject]@{ Label = $failInputLayout; Code = 25 },
+        [pscustomobject]@{ Label = $failInputLayout; Code = 25; PreserveEax = $true },
         [pscustomobject]@{ Label = $failVertexBuffer; Code = 26 },
         [pscustomobject]@{ Label = $failIndexBuffer; Code = 27 },
         [pscustomobject]@{ Label = $failStagingTexture; Code = 28 }
     )) {
         Mark-CodeLabel -Label $failure.Label
-        Emit-Bytes -Bytes ([byte[]]@(0xB9)); Emit-I32 -Value $failure.Code
+        if ($failure.PreserveEax) {
+            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # preserve HRESULT in ECX for ExitProcess
+        } else {
+            Emit-Bytes -Bytes ([byte[]]@(0xB9)); Emit-I32 -Value $failure.Code
+        }
         Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20))
         Emit-CallIat -TargetRva ([UInt32]0x3080)
         Emit-Bytes -Bytes ([byte[]]@(0xCC))

@@ -14,6 +14,7 @@ $vendorRoot = Join-Path $PSScriptRoot 'vendor'
 $compilerPath = Join-Path $vendorRoot 'Stage0\SharnouCompiler.ps1'
 $testPath = Join-Path $vendorRoot 'Tests\Test-Stage7A.ps1'
 $sourcePath = Join-Path $repo 'src\native\SharnouEngine.sharnou'
+$interactiveSourcePath = Join-Path $repo 'src\native\SharnouEngineInteractive.sharnou'
 if ([string]::IsNullOrWhiteSpace($Output)) {
     $outputPath = Join-Path $repo 'Build\Runtime\SharnouEngine.exe'
 } elseif ([System.IO.Path]::IsPathRooted($Output)) {
@@ -21,6 +22,8 @@ if ([string]::IsNullOrWhiteSpace($Output)) {
 } else {
     $outputPath = [System.IO.Path]::GetFullPath((Join-Path $repo $Output))
 }
+$outputDirectory = Split-Path -Parent $outputPath
+$verificationPath = Join-Path $outputDirectory 'SharnouEngine.Verify.exe'
 $evidenceRoot = Join-Path $repo 'Build\Evidence'
 $compilerLog = Join-Path $evidenceRoot 'compiler-stage7a.log'
 $buildLog = Join-Path $evidenceRoot 'compiler-build.log'
@@ -59,9 +62,8 @@ if ([string]$lock.compiler.repository -cne 'Sharnou/Sharnou-Compiler' -or [strin
 if ([string]$lock.source.entry -cne 'src/native/SharnouEngine.sharnou') { throw 'Unexpected native Engine entry source in compiler lock.' }
 
 New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
-$outputDirectory = Split-Path -Parent $outputPath
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-foreach ($path in @($outputPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
+foreach ($path in @($outputPath, $verificationPath, $compilerLog, $buildLog, $runtimeLog, $runtimeExitFile, (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))) {
     if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
 }
 
@@ -73,7 +75,8 @@ Write-Host ('Entry source: {0}' -f $lock.source.entry)
 Assert-VendorPins
 if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) { throw 'Vendored Sharnou Stage0 compiler is missing.' }
 if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw 'Vendored compiler regression suite is missing.' }
-if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine .sharnou entry source is missing.' }
+if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine verification .sharnou entry source is missing.' }
+if (-not (Test-Path -LiteralPath $interactiveSourcePath -PathType Leaf)) { throw 'Native Engine interactive .sharnou entry source is missing.' }
 
 Write-Host '=== Run pinned compiler regression suite ===' -ForegroundColor Cyan
 try {
@@ -90,17 +93,17 @@ Write-Host 'PASS: pinned Sharnou compiler regression suite 23/23.' -ForegroundCo
 
 Write-Host '=== Compile native Engine entry source ===' -ForegroundColor Cyan
 try {
-    & $compilerPath -Source $sourcePath -Output $outputPath *>&1 | Tee-Object -FilePath $buildLog
+    & $compilerPath -Source $sourcePath -Output $verificationPath *>&1 | Tee-Object -FilePath $buildLog
 } catch {
     Write-Host "Native Engine compilation failed: $($_.Exception.Message)" -ForegroundColor Red
     throw
 }
-if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Compiler returned without producing SharnouEngine.exe.' }
-if ((Get-Item -LiteralPath $outputPath).Length -lt 1024) { throw 'Generated Engine PE is unexpectedly small.' }
+if (-not (Test-Path -LiteralPath $verificationPath -PathType Leaf)) { throw 'Compiler returned without producing SharnouEngine.Verify.exe.' }
+if ((Get-Item -LiteralPath $verificationPath).Length -lt 1024) { throw 'Generated verification PE is unexpectedly small.' }
 
 Write-Host '=== Execute the generated native Engine runtime probe ===' -ForegroundColor Cyan
 $start = [System.Diagnostics.ProcessStartInfo]::new()
-$start.FileName = $outputPath
+$start.FileName = $verificationPath
 $start.WorkingDirectory = $repo
 $start.UseShellExecute = $false
 $start.CreateNoWindow = $true
@@ -144,7 +147,19 @@ try {
     $process.Dispose()
 }
 
-Write-Host 'PASS: generated executable completed the bounded native D3D11 clear/present probe.' -ForegroundColor Green
+Write-Host 'PASS: verification executable completed the bounded native D3D11 clear/present probe.' -ForegroundColor Green
+
+Write-Host '=== Compile the persistent interactive Engine executable ===' -ForegroundColor Cyan
+try {
+    & $compilerPath -Source $interactiveSourcePath -Output $outputPath *>&1 | Tee-Object -FilePath $buildLog -Append
+} catch {
+    Write-Host "Interactive Engine compilation failed: $($_.Exception.Message)" -ForegroundColor Red
+    throw
+}
+if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Compiler returned without producing the interactive SharnouEngine.exe.' }
+if ((Get-Item -LiteralPath $outputPath).Length -lt 1024) { throw 'Interactive Engine PE is unexpectedly small.' }
+Write-Host 'PASS: persistent interactive Sharnou Engine executable was generated; it remains open until its window is closed.' -ForegroundColor Green
+
 & (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1') -WriteEvidence
 
 
@@ -152,6 +167,7 @@ $exeHash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash
 $exeSize = (Get-Item -LiteralPath $outputPath).Length
 Write-Host 'NATIVE_BUILD_RESULT=PASS'
 Write-Host ('EXECUTABLE={0}' -f $outputPath)
+Write-Host ('VERIFICATION_EXECUTABLE={0}' -f $verificationPath)
 Write-Host ('EXECUTABLE_SIZE={0}' -f $exeSize)
 Write-Host ('EXECUTABLE_SHA256={0}' -f $exeHash)
 Write-Host ('EVIDENCE={0}' -f (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))

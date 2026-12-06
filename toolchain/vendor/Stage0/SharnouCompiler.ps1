@@ -1145,6 +1145,21 @@ float4 PSMain() : SV_TARGET {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x50, 0x28, 0x48, 0x83, 0xC4, 0x20))
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failStagingTexture
 
+    # Explicit 960x540 viewport; a newly created D3D11 context otherwise has no
+    # application viewport configured and indexed geometry can be clipped away.
+    $viewportSlot = $Scratch + 0x640
+    Emit-StoreBits32Frame -SlotPosition $viewportSlot -Value ([UInt32]0) # TopLeftX
+    Emit-StoreBits32Frame -SlotPosition ($viewportSlot + 4) -Value ([UInt32]0) # TopLeftY
+    Emit-StoreBits32Frame -SlotPosition ($viewportSlot + 8) -Value ([UInt32]0x44700000) # Width 960.0f
+    Emit-StoreBits32Frame -SlotPosition ($viewportSlot + 12) -Value ([UInt32]0x44070000) # Height 540.0f
+    Emit-StoreBits32Frame -SlotPosition ($viewportSlot + 16) -Value ([UInt32]0) # MinDepth
+    Emit-StoreBits32Frame -SlotPosition ($viewportSlot + 20) -Value ([UInt32]0x3F800000) # MaxDepth 1.0f
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x01, 0x00, 0x00, 0x00))
+    Emit-LeaRaxFrame -SlotPosition $viewportSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x160 # RSSetViewports
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
     # Bind the input layout, vertex/index buffers, triangle-list topology, and shaders.
     Emit-LoadRcxFrame -SlotPosition $ContextSlot
     Emit-LoadRaxFrame -SlotPosition $inputLayoutSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
@@ -2026,4 +2041,4 @@ Write-Host "Created native x64 PE32+ executable: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll'
 Write-Host "SHA-256: $sha256"
-Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
+Write-Warning 'The indexed renderer currently draws one deterministic triangle and captures one RGBA8 frame. General mesh/scene rendering, materials, depth testing, device-loss recovery, resize handling, and full Engine subsystems remain unsupported.' 

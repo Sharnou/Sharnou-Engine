@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-toolchain-contract/3",
-  "name": "Sharnou Engine Native Bootstrap and Interactive Window Toolchain",
+  "name": "Sharnou Engine Native Indexed-Triangle and Interactive Window Toolchain",
   "project": "honour-war",
   "platform": "Windows 10 x64",
   "owner": "Sharnou Engine",
@@ -36,12 +36,13 @@
     "runner": "GitHub Actions Windows Server 2022",
     "regression_suite": "23 compiler tests: 8 executable positive programs, 12 parser/type negative cases, 3 instruction-encoding checks",
     "interactive_source": "src/native/SharnouEngineInteractive.sharnou",
-    "verification_executable": "Build/Runtime/SharnouEngine.Verify.exe"
+    "verification_executable": "Build/Runtime/SharnouEngine.Verify.exe",
+    "pixel_verifier": "toolchain/verify-indexed-triangle-capture.ps1"
   },
   "runtime": {
     "graphics": "Direct3D 11 runtime on Windows",
     "initial_probe": "3-frame window/device/swapchain/render-target clear-and-present",
-    "geometry_rendering": false,
+    "geometry_rendering": true,
     "asset_scene_containers": [
       ".gltf",
       ".glb"
@@ -53,14 +54,31 @@
       ".avif"
     ],
     "gltf_texture_extension": "KHR_texture_basisu",
-    "interactive_window": "zero-frame D3D11 loop remains alive until the window is closed"
+    "interactive_window": "zero-frame D3D11 loop remains alive until the window is closed",
+    "indexed_triangle": {
+      "primitive_topology": "D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST",
+      "draw_call": "DrawIndexed(3,0,0)",
+      "vertex_count": 3,
+      "index_count": 3,
+      "index_type": "uint32",
+      "shader_compiler": "D3DCompiler_47.dll / D3DCompile",
+      "pixel_format": "R8G8B8A8_UNORM"
+    },
+    "capture": {
+      "source": "D3D11 staging texture copied from swap-chain render target and mapped D3D11_MAP_READ",
+      "file": "SharnouEngineFrameCapture.rgba",
+      "signature": "SNRGBA01",
+      "dimensions": "960x540",
+      "independent_verifier": "toolchain/verify-indexed-triangle-capture.ps1"
+    }
   },
   "limitations": [
     "Existing C++ Engine sources are reference-only and are not compiled.",
     "The Stage0 compiler is PowerShell-hosted; native self-hosting is not implemented.",
     "No C++ frontend exists.",
-    "No geometry, shader, PBR, animation, gameplay, dedicated server, or complete IDE runtime protocol is implemented by the bootstrap.",
-    "The interactive window has a bounded Windows CI lifetime and graceful-close test; long-duration stability, input controls, and resize handling are not qualified."
+    "The interactive window has a bounded Windows CI lifetime and graceful-close test; long-duration stability, input controls, and resize handling are not qualified.",
+    "The graphics milestone renders one deterministic indexed triangle only; general-purpose meshes, scenes, materials, depth testing, PBR, animation, and gameplay remain unimplemented.",
+    "D3DCompiler_47.dll is a Windows system DLL dependency; no compiler toolchain is downloaded or bootstrapped."
   ],
-  "status": "E0.1.1 interactive-window correction candidate; exact-head Windows qualification required; indexed geometry remains E0.2"
+  "status": "E0.2 indexed-triangle implementation candidate; exact-head Windows runtime, capture, and independent pixel qualification pending."
 }

@@ -1,0 +1,101 @@
+{
+  "schema": "sharnou-engine-native-build-lock/1",
+  "compiler": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "commit": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "language": ".sharnou",
+    "frontend": "Stage0/SharnouCompiler.ps1",
+    "pe_verifier": "Tools/SharnouPEVerify.ps1",
+    "native_executable": false,
+    "native_cpp_frontend": false,
+    "compiler_description": "PowerShell Stage0 frontend with Sharnou-owned AMD64 machine-code emitter and PE32+ image writer"
+  },
+  "vendored_files": [
+    {
+      "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
+      "sha1": "ee01ef77b068df5d149934fbf463c43b34c54bf3"
+    },
+    {
+      "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
+      "sha1": "3606b57920043882a2277ad41fd0e0578156944a"
+    },
+    {
+      "path": "toolchain/vendor/Tests/Test-Stage7A.ps1",
+      "sha1": "80d8df1c9a6da7c8fb6f2b414c2929f07ba44804"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/ComparisonPrecedence.sharnou",
+      "sha1": "ae21a1cb764d7392998247ca359a709dc2a50e68"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/Comparisons.sharnou",
+      "sha1": "509491756b473daf5f2ed8316a6835f24572e555"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/FunctionControlFlow.sharnou",
+      "sha1": "c75f9d825b1b8f818ac51d307c5a2fd20f172ef2"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/IfElse.sharnou",
+      "sha1": "dc4d00ecfa1c12d674d040dbeaa201ac9869313f"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/NestedControlFlow.sharnou",
+      "sha1": "ad879eee9b3408763180377b146a386f1a18e590"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/SignedComparisonEdges.sharnou",
+      "sha1": "3d5ec56439699204e2185e0cda7d1e3f94ea52b9"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/WhileFalse.sharnou",
+      "sha1": "0b67116f4beacef93c4c0de67b41e28f85cb9898"
+    },
+    {
+      "path": "toolchain/vendor/Examples/ControlFlow/WhileLoop.sharnou",
+      "sha1": "f9246c81e5924b380da97e26f726c60bd6b858bf"
+    }
+  ],
+  "source": {
+    "entry": "src/native/SharnouEngine.sharnou",
+    "sha256_required": true,
+    "legacy_cpp_sources": "reference-only; not compiled by this pipeline"
+  },
+  "output": {
+    "path": "Build/Runtime/SharnouEngine.exe",
+    "machine": "AMD64",
+    "pe_optional_header": "PE32+",
+    "subsystem": "Windows CUI",
+    "target": "windows-x64"
+  },
+  "runtime_probe": {
+    "intrinsic": "sh_d3d11_render_demo",
+    "frames": 3,
+    "verifies": [
+      "Win32 window creation",
+      "D3D11 device creation (hardware preferred, WARP fallback)",
+      "DXGI swap chain creation",
+      "render-target view creation",
+      "clear and present",
+      "message pump and COM release"
+    ],
+    "geometry_rendering": false,
+    "device_mode_reported_by_compiler": false
+  },
+  "build_policy": {
+    "compiler_downloads": false,
+    "external_compiler_fallback": false,
+    "build_runner": "GitHub Actions Windows Server 2022",
+    "local_development_toolchain_required": false
+  },
+  "acceptance_scope": {
+    "claims_native_pe_generation": true,
+    "claims_compiler_regression_suite": true,
+    "claims_d3d11_clear_present": true,
+    "claims_complete_engine": false,
+    "claims_cpp_compilation": false,
+    "claims_geometry_rendering": false,
+    "claims_sharnou_self_hosting": false,
+    "claims_ide_runtime_protocol": false
+  }
+}

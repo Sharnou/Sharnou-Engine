@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-toolchain-contract/3",
-  "name": "Sharnou Engine Native Bootstrap Toolchain",
+  "name": "Sharnou Engine Native Bootstrap and Interactive Window Toolchain",
   "project": "honour-war",
   "platform": "Windows 10 x64",
   "owner": "Sharnou Engine",
@@ -34,7 +34,9 @@
     "source": "src/native/SharnouEngine.sharnou",
     "output": "Build/Runtime/SharnouEngine.exe",
     "runner": "GitHub Actions Windows Server 2022",
-    "regression_suite": "23 compiler tests: 8 executable positive programs, 12 parser/type negative cases, 3 instruction-encoding checks"
+    "regression_suite": "23 compiler tests: 8 executable positive programs, 12 parser/type negative cases, 3 instruction-encoding checks",
+    "interactive_source": "src/native/SharnouEngineInteractive.sharnou",
+    "verification_executable": "Build/Runtime/SharnouEngine.Verify.exe"
   },
   "runtime": {
     "graphics": "Direct3D 11 runtime on Windows",
@@ -50,13 +52,15 @@
     "asset_visuals_2d": [
       ".avif"
     ],
-    "gltf_texture_extension": "KHR_texture_basisu"
+    "gltf_texture_extension": "KHR_texture_basisu",
+    "interactive_window": "zero-frame D3D11 loop remains alive until the window is closed"
   },
   "limitations": [
     "Existing C++ Engine sources are reference-only and are not compiled.",
     "The Stage0 compiler is PowerShell-hosted; native self-hosting is not implemented.",
     "No C++ frontend exists.",
-    "No geometry, shader, PBR, animation, gameplay, dedicated server, or complete IDE runtime protocol is implemented by the bootstrap."
+    "No geometry, shader, PBR, animation, gameplay, dedicated server, or complete IDE runtime protocol is implemented by the bootstrap.",
+    "The persistent interactive window is PE-verified but user-driven close behavior is not exercised by unattended CI."
   ],
-  "status": "E0.1 native Sharnou bootstrap build pipeline candidate; qualification requires same-head Windows execution and independently reverified artifact evidence"
+  "status": "E0.1.1 interactive-window correction candidate; exact-head Windows qualification required; indexed geometry remains E0.2"
 }

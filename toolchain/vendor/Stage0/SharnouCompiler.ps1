@@ -566,6 +566,11 @@ function Emit-DataAddress {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x05)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
     $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Data'; DispOffset = $dispOffset; Target = $DataItem })
 }
+function Emit-CodeAddress {
+    param([string] $Label)
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x05)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
+    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Code'; DispOffset = $dispOffset; Target = $Label })
+}
 function Emit-JumpConditional {
     param([byte] $ConditionCode, [string] $Label)
     Emit-Bytes -Bytes ([byte[]]@(0x0F, $ConditionCode)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
@@ -1415,10 +1420,25 @@ function Emit-D3D11RenderDemo {
     Emit-StoreBits32Frame -SlotPosition ($colorSlot + 8) -Value ([UInt32]0x3E75C28F)
     Emit-StoreBits32Frame -SlotPosition ($colorSlot + 12) -Value ([UInt32]0x3F800000)
 
-    # Make a visible, top-level window using the built-in STATIC window class.
+    # Register a Sharnou-owned Win32 window class with an explicit AMD64 WndProc.
+    # WNDCLASSEXA is 80 bytes on Win64.
+    $windowClassSlot = $scratch + 0x620
     Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30C0); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # GetModuleHandleA(NULL)
     Emit-StoreRaxFrame -SlotPosition ($scratch + 0xD0) # hInstance
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    for ($field = 0; $field -lt 10; $field++) { Emit-StoreZero64Frame -SlotPosition ($windowClassSlot + ($field * 8)) }
+    Emit-StoreBits32Frame -SlotPosition $windowClassSlot -Value ([UInt32]80) # cbSize
+    Emit-StoreBits32Frame -SlotPosition ($windowClassSlot + 4) -Value ([UInt32]3) # CS_HREDRAW | CS_VREDRAW
+    Emit-CodeAddress -Label '__sharnou_engine_wndproc'
+    Emit-StoreRaxFrame -SlotPosition ($windowClassSlot + 8) # lpfnWndProc
+    Emit-LoadRaxFrame -SlotPosition ($scratch + 0xD0)
+    Emit-StoreRaxFrame -SlotPosition ($windowClassSlot + 24) # hInstance
+    Emit-DataAddress -DataItem (Register-DataConstant -Value 'SharnouEngineNativeWindowV1')
+    Emit-StoreRaxFrame -SlotPosition ($windowClassSlot + 64) # lpszClassName
+    Emit-LeaRcxFrame -SlotPosition $windowClassSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3180); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # RegisterClassExA
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    # Create the visible top-level window using the registered Sharnou class.
+    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'SharnouEngineNativeWindowV1'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
     Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
     Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x10)) # WS_OVERLAPPEDWINDOW | WS_VISIBLE
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x60))
@@ -1885,6 +1905,17 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
 # WINAPI thread callback used by the thread/synchronization smoke-test intrinsic.
 Mark-CodeLabel -Label '__sharnou_worker'
 Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3)) # return DWORD 0
+
+# Win32 WNDPROC: HWND/UINT/WPARAM/LPARAM arrive in RCX/RDX/R8/R9.
+# Handle WM_CLOSE; delegate other messages (including SC_CLOSE) to DefWindowProcA.
+Mark-CodeLabel -Label '__sharnou_engine_wndproc'
+Emit-Bytes -Bytes ([byte[]]@(0x83, 0xFA, 0x10)) # cmp edx, WM_CLOSE
+Emit-JumpConditional -ConditionCode 0x85 -Label '__sharnou_engine_wndproc_default'
+Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x28)); Emit-CallIat -TargetRva ([UInt32]0x3120); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x28)) # DestroyWindow(hwnd)
+Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3))
+Mark-CodeLabel -Label '__sharnou_engine_wndproc_default'
+Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x28)); Emit-CallIat -TargetRva ([UInt32]0x3188); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x28, 0xC3)) # DefWindowProcA
+
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too large: $($codeBytes.Length) bytes; maximum is 16777216." }
@@ -1932,7 +1963,7 @@ $idata = [byte[]]::new(0x800)
 # Keep the eight 20-byte IMAGE_IMPORT_DESCRIPTOR rows and null terminator above 0x700.
 # The fixed IAT slots occupy 0x70..0x178, so descriptor storage must not overlap them.
 $descriptorBase = 0x700
-$importDirectorySize = 0xC8
+$importDirectorySize = 0xDC
 if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
@@ -1943,7 +1974,8 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'D3DCOMPILER_47.dll'; Names = @('D3DCompile') }
+    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'D3DCOMPILER_47.dll'; Names = @('D3DCompile') },
+    [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x640; Iat = 0x180; Dll = 'USER32.dll'; Names = @('RegisterClassExA', 'DefWindowProcA') }
 )
 $apiNameRvas = @{}
 $nameCursor = 0x300
@@ -1992,6 +2024,7 @@ $script:StdLibIatOffsets = @{
     'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168; 'D3DCompile' = [UInt32]0x178
+    'RegisterClassExA' = [UInt32]0x180; 'DefWindowProcA' = [UInt32]0x188
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -2019,7 +2052,7 @@ Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -B
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x118
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x120
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0

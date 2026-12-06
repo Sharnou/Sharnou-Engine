@@ -178,10 +178,10 @@ function Get-ActualPeProfile {
     $expectedModules = @('D3D11.dll', 'D3DCOMPILER_47.dll', 'DXGI.dll', 'KERNEL32.dll', 'USER32.dll')
     $expectedSymbols = @(
         'CloseHandle', 'CreateFileA', 'CreateMutexA', 'CreateThread',
-        'CreateWindowExA', 'CreateDXGIFactory', 'D3D11CreateDeviceAndSwapChain', 'D3DCompile',
+        'CreateWindowExA', 'CreateDXGIFactory', 'D3D11CreateDeviceAndSwapChain', 'D3DCompile', 'DefWindowProcA',
         'DestroyWindow', 'DispatchMessageA', 'ExitProcess', 'GetFileSizeEx',
         'GetModuleHandleA', 'GetStdHandle', 'IsWindow', 'PeekMessageA',
-        'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'ReadFile',
+        'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'ReadFile', 'RegisterClassExA',
         'ReleaseMutex', 'ShowWindow', 'TranslateMessage', 'UpdateWindow',
         'WaitForSingleObject', 'WriteFile', 'wsprintfA'
     ) | Sort-Object
@@ -238,8 +238,8 @@ if ($runtimeExit -cne '0') { Fail-Evidence "Native Engine runtime exit code is '
 $interactiveText = [System.IO.File]::ReadAllText($interactiveRuntimeLog)
 if ($interactiveText -notmatch '(?m)^EXIT_CODE=0\r?$') { Fail-Evidence 'Interactive Engine did not exit with code zero after the graceful-close test.' }
 if ($interactiveText -notmatch '(?m)^MAIN_WINDOW_HANDLE=[1-9][0-9]*\r?$') { Fail-Evidence 'Interactive Engine did not expose a nonzero main window handle.' }
-Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.2_INTERACTIVE_INDEXED_TRIANGLE' -Description 'interactive Engine profile'
-Assert-Contains -Text $interactiveText -Needle 'CLOSE_MESSAGE=WM_SYSCOMMAND_SC_CLOSE' -Description 'Windows title-bar Close command'
+Assert-Contains -Text $interactiveText -Needle 'BUILD_PROFILE=E0.3_INTERACTIVE_NATIVE_WNDPROC' -Description 'interactive Engine profile'
+Assert-Contains -Text $interactiveText -Needle 'CLOSE_MESSAGE=SEND_WM_SYSCOMMAND_SC_CLOSE' -Description 'Windows title-bar Close command'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS' -Description 'interactive Engine graceful-close'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS' -Description 'interactive indexed triangle'
 Assert-Contains -Text $interactiveText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba' -Description 'interactive GPU frame capture'
@@ -302,7 +302,7 @@ $facts = [ordered]@{
     }
     verification_executable = [ordered]@{
         path = 'Build/Runtime/SharnouEngine.Verify.exe'
-        role = 'bounded 3-frame E0.1 CI verification probe'
+        role = 'bounded 3-frame E0.2 indexed-triangle CI verification probe'
         sha256 = Get-FileSha256 -Path $verificationExePath
         size_bytes = (Get-Item -LiteralPath $verificationExePath).Length
         machine = $verificationPeProfile.machine
@@ -318,8 +318,8 @@ $facts = [ordered]@{
         exit_code = [int]$runtimeExit
         log_sha256 = Get-FileSha256 -Path $runtimeLog
         clear_present = 'PASS'
-        interactive_window = 'PASS: remained alive for 2 seconds, exposed a main window, accepted WM_SYSCOMMAND/SC_CLOSE (title-bar X), exited 0'
-        interactive_close_message = 'WM_SYSCOMMAND_SC_CLOSE'
+        interactive_window = 'PASS: remained alive for 2 seconds, exposed a main window, synchronously dispatched WM_SYSCOMMAND/SC_CLOSE through the registered WndProc, exited 0'
+        interactive_close_message = 'SEND_WM_SYSCOMMAND_SC_CLOSE'
         interactive_close_log_sha256 = Get-FileSha256 -Path $interactiveRuntimeLog
         interactive_close_exit_code = 0
         geometry_rendering = 'PASS_SINGLE_INDEXED_TRIANGLE'
@@ -344,7 +344,7 @@ $facts = [ordered]@{
 $manifest = [ordered]@{
     schema = 'sharnou-engine-build-evidence/1'
     generated_utc = [System.DateTime]::UtcNow.ToString('o')
-    qualification_scope = 'E0.2 single indexed D3D11 triangle, staging readback, independent full-frame pixel validation, and interactive graceful-close smoke test'
+    qualification_scope = 'E0.3 registered Win32 window class and synchronous WndProc close dispatch, plus inherited E0.2 indexed D3D11 triangle staging readback and independent full-frame pixel validation'
     outcome = 'PASS_FOR_DECLARED_SCOPE_ONLY'
     facts = $facts
     explicit_non_claims = @(
@@ -353,7 +353,7 @@ $manifest = [ordered]@{
         'No C++ frontend is implemented or claimed.',
         'Only one deterministic indexed triangle is rendered; a general mesh/scene renderer, depth-tested 3D scene, PBR materials, animation, and gameplay are not implemented.',
         'The captured-frame verifier qualifies the locked 960x540 RGBA8 triangle scene and is not a general screenshot or image codec.',
-        'The persistent interactive window was exercised for a bounded 2-second lifetime and closed through a Win32 WM_CLOSE request; long-duration stability is not claimed.',
+        'The persistent interactive window was exercised for a bounded 2-second lifetime and synchronously sent WM_SYSCOMMAND/SC_CLOSE through its registered WndProc; CI does not physically click the title-bar X and long-duration stability is not claimed.',
         'The D3D11 intrinsic does not report whether hardware or WARP created the device.',
         'The Sharnou-IDE --self-test and --runtime-test=300 integration contract is not implemented by this bootstrap.',
         'No release, installer, default-branch merge, or complete Engine acceptance is performed.'

@@ -2,11 +2,12 @@
 // A zero frame limit keeps the D3D11 window and render loop alive until the user closes it.
 // Uses the same indexed-triangle and GPU-capture renderer path as the bounded verification executable.
 print("SHARNOU ENGINE NATIVE RUNTIME");
-print("BUILD_PROFILE=E0.2_INTERACTIVE_INDEXED_TRIANGLE");
+print("BUILD_PROFILE=E0.3_INTERACTIVE_NATIVE_WNDPROC");
 print("TARGET=WINDOWS_AMD64_PE32_PLUS");
 let rendered_frames = sh_d3d11_render_demo("Sharnou Engine - Native D3D11", 0);
 if (rendered_frames >= 0) {
     print("RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS");
+    print("RUNTIME_WIN32_WINDOW_PROCEDURE=PASS");
     print("RUNTIME_D3D11_INDEXED_TRIANGLE=PASS");
     print("RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba");
     print("ENGINE_BUILD_RESULT=PASS");

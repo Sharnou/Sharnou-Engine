@@ -68,9 +68,10 @@ jobs:
           - GPU capture: D3D11 staging texture readback into SNRGBA01 RGBA8 capture.
           - Independent pixel scan: $($f.runtime.triangle_pixel_count) triangle-colored pixels.
           - Capture SHA-256: $($f.runtime.gpu_capture_sha256)
-          - Interactive close lifecycle: 2-second live-window check and Windows title-bar WM_SYSCOMMAND/SC_CLOSE exit test completed successfully.
+          - Interactive close lifecycle: registered Win32 WndProc and synchronous WM_SYSCOMMAND/SC_CLOSE dispatch test completed successfully.
+          - Rendering regression: inherited E0.2 indexed D3D11 triangle and independent RGBA8 capture verification passed.
 
-          This qualifies only the deterministic E0.2 triangle/capture vertical slice. The existing C++ Engine source tree, C++ frontend, general mesh/scene renderer, PBR, game runtime, full IDE runtime protocol, and complete Engine are not claimed as built or accepted.
+          This qualifies only the E0.3 window-class/WndProc close-dispatch scope plus the deterministic E0.2 triangle/capture vertical slice. The existing C++ Engine source tree, C++ frontend, general mesh/scene renderer, PBR, game runtime, full IDE runtime protocol, and complete Engine are not claimed as built or accepted.
           "@
           $summary | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 

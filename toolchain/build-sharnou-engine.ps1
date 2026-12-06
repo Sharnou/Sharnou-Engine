@@ -190,8 +190,8 @@ if (-not ('SharnouWindowCloseProbe' -as [type])) {
 using System;
 using System.Runtime.InteropServices;
 public static class SharnouWindowCloseProbe {
-    [DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
-    public static extern bool PostMessage(IntPtr hwnd, UInt32 message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hwnd, UInt32 message, IntPtr wParam, IntPtr lParam, UInt32 flags, UInt32 timeoutMilliseconds, out IntPtr messageResult);
 }
 '@
 }
@@ -217,11 +217,13 @@ try {
     $interactiveProcess.Refresh()
     $mainWindow = $interactiveProcess.MainWindowHandle
     if ($mainWindow -eq [IntPtr]::Zero) { throw 'Interactive Engine remained running but exposed no main window handle.' }
-    # Simulate the message the Windows title-bar X button sends: WM_SYSCOMMAND / SC_CLOSE.
-    $postedClose = [SharnouWindowCloseProbe]::PostMessage($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero)
-    if (-not $postedClose) {
+    # Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
+    # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.
+    $messageResult = [IntPtr]::Zero
+    $sendStatus = [SharnouWindowCloseProbe]::SendMessageTimeout($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero, [UInt32]0x0002, [UInt32]5000, [ref]$messageResult)
+    if ($sendStatus -eq [IntPtr]::Zero) {
         $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-        throw "Windows could not post WM_SYSCOMMAND/SC_CLOSE to the interactive Engine window (Win32 error $win32Error)."
+        throw "Windows did not synchronously dispatch WM_SYSCOMMAND/SC_CLOSE through the Engine WndProc (Win32 error $win32Error)."
     }
     if (-not $interactiveProcess.WaitForExit(10000)) {
         try { $interactiveProcess.Kill() } catch {}
@@ -230,10 +232,10 @@ try {
     }
     $interactiveStdout = $interactiveStdoutTask.Result
     $interactiveStderr = $interactiveStderrTask.Result
-    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`nCLOSE_MESSAGE=WM_SYSCOMMAND_SC_CLOSE`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
+    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`nCLOSE_MESSAGE=SEND_WM_SYSCOMMAND_SC_CLOSE`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
     Write-Utf8NoBom -Path $interactiveRuntimeLog -Text $interactiveText
     if ($interactiveProcess.ExitCode -ne 0) { throw "Interactive Engine exited with code $($interactiveProcess.ExitCode) after graceful close." }
-    foreach ($marker in @('BUILD_PROFILE=E0.2_INTERACTIVE_INDEXED_TRIANGLE','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','RUNTIME_D3D11_INDEXED_TRIANGLE=PASS','RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba','ENGINE_BUILD_RESULT=PASS')) {
+    foreach ($marker in @('BUILD_PROFILE=E0.3_INTERACTIVE_NATIVE_WNDPROC','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','RUNTIME_D3D11_INDEXED_TRIANGLE=PASS','RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba','ENGINE_BUILD_RESULT=PASS')) {
         if ($interactiveText.IndexOf($marker,[System.StringComparison]::Ordinal) -lt 0) { throw "Interactive Engine did not emit required close-test marker: $marker" }
     }
 } finally {

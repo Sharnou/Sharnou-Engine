@@ -1185,6 +1185,111 @@ float4 PSMain() : SV_TARGET {
         Emit-StoreZero64Frame -SlotPosition $blobSlot
     }
 }
+function Emit-D3D11CaptureFrame {
+    param([int] $Scratch, [int] $ContextSlot, [int] $BackBufferSlot, [int] $StagingSlot, [int] $RtvSlot)
+    $failLabel = '__runtime_fail'
+    $mappedSlot = $Scratch + 0x5C0
+    $mappedPointerSlot = $Scratch + 0x5D0
+    $rowPitchSlot = $Scratch + 0x5D8
+    $payloadSizeSlot = $Scratch + 0x5DC
+    $fileHandleSlot = $Scratch + 0x5E0
+    $writtenSlot = $Scratch + 0x5E8
+    $headerSlot = $Scratch + 0x600
+    foreach ($slot in @($mappedSlot, $mappedPointerSlot, $rowPitchSlot, $payloadSizeSlot, $fileHandleSlot, $writtenSlot)) {
+        Emit-StoreZero64Frame -SlotPosition $slot
+    }
+
+    # Copy the actual rendered swap-chain buffer into a CPU-readable staging texture.
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $StagingSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-LoadRaxFrame -SlotPosition $BackBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x178 # CopyResource
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    # Map(staging, 0, D3D11_MAP_READ, 0, &mapped).
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $StagingSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0, 0x41, 0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x30))
+    Emit-StackArgumentImmediate -Offset 0x20 -Value 0
+    Emit-LeaRaxFrame -SlotPosition $mappedSlot; Emit-StackArgumentRax -Offset 0x28
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x70 # Map
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+
+    # Capture the mapped pointer and actual driver-reported row pitch.
+    Emit-LoadRaxFrame -SlotPosition $mappedSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreRaxFrame -SlotPosition $mappedPointerSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($mappedSlot + 8))
+    Emit-Bytes -Bytes ([byte[]]@(0x3D)); Emit-I32 -Value 3840
+    Emit-JumpConditional -ConditionCode 0x82 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x3D)); Emit-I32 -Value 32768
+    Emit-JumpConditional -ConditionCode 0x87 -Label $failLabel
+    Emit-StoreEaxFrame -SlotPosition $rowPitchSlot
+    # payloadBytes = rowPitch * 540; the guarded row-pitch range prevents 32-bit overflow.
+    Emit-Bytes -Bytes ([byte[]]@(0x69, 0xC0)); Emit-I32 -Value 540
+    Emit-StoreEaxFrame -SlotPosition $payloadSizeSlot
+
+    # 24-byte SNRGBA01 header: magic[8], width, height, rowPitch, payloadBytes.
+    Emit-StoreBits32Frame -SlotPosition $headerSlot -Value ([UInt32]0x47524E53)
+    Emit-StoreBits32Frame -SlotPosition ($headerSlot + 4) -Value ([UInt32]0x31304142)
+    Emit-StoreBits32Frame -SlotPosition ($headerSlot + 8) -Value ([UInt32]960)
+    Emit-StoreBits32Frame -SlotPosition ($headerSlot + 12) -Value ([UInt32]540)
+    Emit-LoadEaxFrame -SlotPosition $rowPitchSlot; Emit-StoreEaxFrame -SlotPosition ($headerSlot + 16)
+    Emit-LoadEaxFrame -SlotPosition $payloadSizeSlot; Emit-StoreEaxFrame -SlotPosition ($headerSlot + 20)
+
+    # Create/truncate the capture in the process working directory. The independent
+    # verifier checks the header, exact payload size, and actual GPU-read pixels.
+    Emit-DataAddress -DataItem (Register-DataConstant -Value 'SharnouEngineFrameCapture.rgba')
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0xBA, 0x00, 0x00, 0x00, 0x40, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x40))
+    Emit-StackArgumentImmediate -Offset 0x20 -Value 2 # CREATE_ALWAYS
+    Emit-StackArgumentImmediate -Offset 0x28 -Value 0x80 # FILE_ATTRIBUTE_NORMAL
+    Emit-StackArgumentImmediate -Offset 0x30 -Value 0
+    Emit-CallIat -TargetRva ([UInt32]0x30A0) # CreateFileA
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x40))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreRaxFrame -SlotPosition $fileHandleSlot
+
+    # Write header first.
+    Emit-LoadRcxFrame -SlotPosition $fileHandleSlot
+    Emit-LeaRaxFrame -SlotPosition $headerSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x18, 0x00, 0x00, 0x00))
+    Emit-LeaR9Frame -SlotPosition $writtenSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30)); Emit-StackArgumentImmediate -Offset 0x20 -Value 0
+    Emit-CallIat -TargetRva ([UInt32]0x3078) # WriteFile
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-LoadEaxFrame -SlotPosition $writtenSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x18)); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+
+    # Write the mapped GPU row bytes, including any row-pitch padding.
+    Emit-LoadRcxFrame -SlotPosition $fileHandleSlot
+    Emit-LoadRaxFrame -SlotPosition $mappedPointerSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-LoadEaxFrame -SlotPosition $payloadSizeSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
+    Emit-LeaR9Frame -SlotPosition $writtenSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x30)); Emit-StackArgumentImmediate -Offset 0x20 -Value 0
+    Emit-CallIat -TargetRva ([UInt32]0x3078)
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x30, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-LoadEaxFrame -SlotPosition $writtenSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $payloadSizeSlot)
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+
+    Emit-LoadRcxFrame -SlotPosition $fileHandleSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-StoreZero64Frame -SlotPosition $fileHandleSlot
+
+    # Unmap and rebind the render target after CopyResource/Map.
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-LoadRaxFrame -SlotPosition $StagingSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC0, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x78 # Unmap
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+
+    Emit-LoadRcxFrame -SlotPosition $ContextSlot
+    Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x01, 0x00, 0x00, 0x00))
+    Emit-LeaRaxFrame -SlotPosition $RtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0, 0x45, 0x33, 0xC9))
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x108
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+}
 function Emit-D3D11RenderDemo {
     param([int] $BaseDepth, [object] $ArgumentSlots)
     $titleSlot = [int]$ArgumentSlots[0]

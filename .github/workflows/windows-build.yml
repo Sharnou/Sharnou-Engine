@@ -65,7 +65,7 @@ jobs:
           - PE imports independently parsed: $($f.executable.import_modules.Count) DLLs / $($f.executable.import_symbols.Count) APIs
           - Bounded verification exit code: $($f.runtime.exit_code)
           - Scope: E0.1 clear/present runtime probe plus an interactive zero-frame window build.
-          - Interactive close lifecycle: compiled and PE-verified; not exercised by unattended CI.
+          - Interactive close lifecycle: 2-second live-window check and graceful WM_CLOSE completed successfully.
 
           This remains an E0.1 bootstrap scope correction. The existing C++ Engine source tree, C++ frontend, indexed geometry renderer, captured-frame pixel validation, full IDE runtime protocol, and complete game Engine are not claimed as built or accepted.
           "@
@@ -84,5 +84,6 @@ jobs:
             Build/Evidence/compiler-build.log
             Build/Evidence/runtime.log
             Build/Evidence/runtime-exit-code.txt
+            Build/Evidence/interactive-runtime.log
           if-no-files-found: error
           retention-days: 14

@@ -155,6 +155,8 @@ try {
         $exitBits = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$process.ExitCode), 0)
         throw ("Generated Engine runtime exited with code {0} (HRESULT/NTSTATUS bits 0x{1:X8}): {2}." -f $process.ExitCode, $exitBits, $stage)
     }
+    Write-Host '=== Bounded native runtime output ===' -ForegroundColor Cyan
+    Write-Host $runtimeText
     $requiredMarkers = @(
         'RUNTIME_D3D11_CLEAR_PRESENT=PASS',
         'RUNTIME_D3D11_INDEXED_TRIANGLE=PASS',
@@ -169,9 +171,6 @@ try {
 } finally {
     $process.Dispose()
 }
-Write-Host '=== Bounded native runtime output ===' -ForegroundColor Cyan
-Write-Host $runtimeText
-
 Write-Host 'PASS: verification executable completed the bounded native D3D11 indexed-rendering probe.' -ForegroundColor Green
 
 Write-Host '=== Compile the persistent interactive Engine executable ===' -ForegroundColor Cyan

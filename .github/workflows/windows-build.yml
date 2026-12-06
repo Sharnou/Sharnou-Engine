@@ -64,10 +64,13 @@ jobs:
           - PE: $($f.executable.machine), $($f.executable.optional_header), subsystem $($f.executable.subsystem)
           - PE imports independently parsed: $($f.executable.import_modules.Count) DLLs / $($f.executable.import_symbols.Count) APIs
           - Bounded verification exit code: $($f.runtime.exit_code)
-          - Scope: E0.1 clear/present runtime probe plus an interactive zero-frame window build.
+          - Indexed renderer: triangle-list topology and DrawIndexed(3, 0, 0).
+          - GPU capture: D3D11 staging texture readback into SNRGBA01 RGBA8 capture.
+          - Independent pixel scan: $($f.runtime.triangle_pixel_count) triangle-colored pixels.
+          - Capture SHA-256: $($f.runtime.gpu_capture_sha256)
           - Interactive close lifecycle: 2-second live-window check and graceful WM_CLOSE completed successfully.
 
-          This remains an E0.1 bootstrap scope correction. The existing C++ Engine source tree, C++ frontend, indexed geometry renderer, captured-frame pixel validation, full IDE runtime protocol, and complete game Engine are not claimed as built or accepted.
+          This qualifies only the deterministic E0.2 triangle/capture vertical slice. The existing C++ Engine source tree, C++ frontend, general mesh/scene renderer, PBR, game runtime, full IDE runtime protocol, and complete Engine are not claimed as built or accepted.
           "@
           $summary | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
@@ -85,5 +88,8 @@ jobs:
             Build/Evidence/runtime.log
             Build/Evidence/runtime-exit-code.txt
             Build/Evidence/interactive-runtime.log
+            SharnouEngineFrameCapture.rgba
+            Build/Evidence/IndexedTrianglePixelVerification.json
+            toolchain/verify-indexed-triangle-capture.ps1
           if-no-files-found: error
           retention-days: 14

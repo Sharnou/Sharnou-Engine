@@ -28,11 +28,12 @@ The Windows build job:
 3. Compiles the bounded verification entry and runs it under the 90-second watchdog.
 4. Requires the three-frame D3D11 runtime markers and exit code zero.
 5. Compiles the interactive entry to the canonical `SharnouEngine.exe` path.
-6. Independently parses and PE-verifies both executable images.
-7. Records both executable SHA-256 values in the build evidence manifest.
-8. Uploads both executables and the build evidence.
+6. Launches the interactive executable, verifies that it remains alive for at least two seconds, observes a nonzero main-window handle, posts a graceful WM_CLOSE through the process API, and requires a clean exit within ten seconds.
+7. Independently parses and PE-verifies both executable images.
+8. Records both executable SHA-256 values and the interactive close-test log hash in the build evidence manifest.
+9. Uploads both executables and the build evidence.
 
-The interactive executable is compiled and its PE image is verified, but its user-driven window-close lifecycle is not exercised in unattended CI. This distinction is explicit in the evidence.
+The automated close test qualifies a short interactive-window lifecycle on the Windows runner. It does not claim long-duration stability or user-input behavior.
 
 ## Scope and non-claims
 

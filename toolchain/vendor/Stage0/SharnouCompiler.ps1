@@ -1078,7 +1078,7 @@ float4 PSMain() : SV_TARGET {
     $vertexWords = @(
         [UInt32]3206964838, [UInt32]3205287117, [UInt32]0,
         [UInt32]0,          [UInt32]0x3F266666, [UInt32]0,
-        [UInt32]0x3F266666, [UInt32]0xBF0CCCCD, [UInt32]0
+        [UInt32]0x3F266666, [UInt32]3205287117, [UInt32]0
     )
     for ($i = 0; $i -lt $vertexWords.Count; $i++) {
         Emit-StoreBits32Frame -SlotPosition ($vertexDataSlot + ($i * 4)) -Value $vertexWords[$i]

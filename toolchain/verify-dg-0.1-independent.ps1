@@ -353,7 +353,7 @@ function V-SelfTest {
     $failed=$false;try{[void](V-ParsePe $bad)}catch{$failed=$_.Exception.Message -match 'HEADER_SIZE'}
     if(-not $failed) { throw 'invalid SizeOfHeaders fixture was not rejected' }
     [void]$tests.Add(@{name='reject-invalid-header-size';outcome='PASS'})
-    $bad=[byte[]]$fixture.Clone();[BitConverter]::GetBytes([UInt32]0xfffffff0).CopyTo($bad,0x84+20+240+20)
+    $bad=[byte[]]$fixture.Clone();[BitConverter]::GetBytes([UInt32]4294967280).CopyTo($bad,0x84+20+240+20)
     $failed=$false;try{[void](V-ParsePe $bad)}catch{$failed=$_.Exception.Message -match 'BOUNDS'}
     if(-not $failed) { throw 'out-of-bounds raw section fixture was not rejected' }
     [void]$tests.Add(@{name='reject-out-of-file-section';outcome='PASS'})

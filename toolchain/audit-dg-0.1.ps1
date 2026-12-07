@@ -267,6 +267,7 @@ $queue=[Collections.Queue]::new();$queue.Enqueue([pscustomobject]@{path=$target;
 $visitedStates=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $expandedModules=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $nodePaths=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$moduleCache=@{}
 while($queue.Count -gt 0){
   $current=$queue.Dequeue();$currentPath=[IO.Path]::GetFullPath($current.path)
   $requiredKey='ROOT'
@@ -275,16 +276,25 @@ while($queue.Count -gt 0){
   if(-not $visitedStates.Add($stateKey)){continue}
   if($nodePaths.Count -ge 256 -and -not $nodePaths.Contains($currentPath)){[void]$graphBlockers.Add('Dependency closure exceeded the 256-module audit bound.');break}
   try{
-    if($currentPath.Equals($target,[StringComparison]::OrdinalIgnoreCase)){$currentBytes=$bytes;$currentPe=$pe;$currentHash=$h2}
-    else{
-      $beforeDep=(Get-FileHash -LiteralPath $currentPath -Algorithm SHA256).Hash.ToLowerInvariant()
-      $currentBytes=[IO.File]::ReadAllBytes($currentPath);$currentPe=Parse-Pe $currentBytes
-      $currentHash=(Get-FileHash -LiteralPath $currentPath -Algorithm SHA256).Hash.ToLowerInvariant()
-      if($beforeDep -cne $currentHash){throw "Dependency file changed while being parsed: $currentPath"}
+    if($moduleCache.ContainsKey($currentPath)){
+      $cached=$moduleCache[$currentPath]
+      $currentPe=$cached.pe;$currentHash=$cached.sha256;$currentSize=$cached.sizeBytes
+      $fvDep=$cached.fileVersion;$sigDep=$cached.signature
+    }else{
+      if($currentPath.Equals($target,[StringComparison]::OrdinalIgnoreCase)){
+        $currentBytes=$bytes;$currentPe=$pe;$currentHash=$h2
+      }else{
+        $beforeDep=(Get-FileHash -LiteralPath $currentPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $currentBytes=[IO.File]::ReadAllBytes($currentPath);$currentPe=Parse-Pe $currentBytes
+        $currentHash=(Get-FileHash -LiteralPath $currentPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if($beforeDep -cne $currentHash){throw "Dependency file changed while being parsed: $currentPath"}
+      }
+      $currentSize=[UInt64]$currentBytes.LongLength
+      $fvDep=[Diagnostics.FileVersionInfo]::GetVersionInfo($currentPath)
+      $sigDep=Get-AuthenticodeSignature -LiteralPath $currentPath
+      $moduleCache[$currentPath]=@{pe=$currentPe;sha256=$currentHash;sizeBytes=$currentSize;fileVersion=$fvDep.FileVersion;signature=$sigDep}
     }
-    $fvDep=[Diagnostics.FileVersionInfo]::GetVersionInfo($currentPath)
-    $sigDep=Get-AuthenticodeSignature -LiteralPath $currentPath
-    if($nodePaths.Add($currentPath)){[void]$graphNodes.Add(@{path=$currentPath;sha256=$currentHash;sizeBytes=[UInt64]$currentBytes.LongLength;machine=$currentPe.coff.machine;fileVersion=$fvDep.FileVersion;signatureStatus=[string]$sigDep.Status;signatureType=$(if($sigDep.PSObject.Properties['SignatureType']){[string]$sigDep.SignatureType}else{'NotExposed'});depth=[int]$current.depth;role=[string]$current.role})}
+    if($nodePaths.Add($currentPath)){[void]$graphNodes.Add(@{path=$currentPath;sha256=$currentHash;sizeBytes=$currentSize;machine=$currentPe.coff.machine;fileVersion=$fvDep.FileVersion;signatureStatus=[string]$sigDep.Status;signatureType=$(if($sigDep.PSObject.Properties['SignatureType']){[string]$sigDep.SignatureType}else{'NotExposed'});depth=[int]$current.depth;role=[string]$current.role})}
   }catch{
     [void]$graphBlockers.Add("Dependency parse/identity failure for $currentPath : $($_.Exception.Message)")
     continue

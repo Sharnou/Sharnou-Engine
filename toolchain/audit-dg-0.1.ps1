@@ -496,7 +496,32 @@ while($queue.Count -gt 0){
   }
 }
 $deps=@($graphEdges|Where-Object{$_.from -ceq $target})
-$closure=[ordered]@{complete=($graphBlockers.Count -eq 0);nodeCount=$graphNodes.Count;edgeCount=$graphEdges.Count;maximumDepth=32;maximumNodes=256;nodes=@($graphNodes.ToArray());edges=@($graphEdges.ToArray());apiSetResolutions=@($apiSetRecords.ToArray());blockers=@($graphBlockers.ToArray())}
+$staticUnresolved=@($graphEdges|Where-Object{$_.edgeKind -ne 'DelayImport' -and $_.status -ne 'RESOLVED_LOADED_MODULE'})
+$delayUnresolved=@($graphEdges|Where-Object{$_.edgeKind -eq 'DelayImport' -and $_.status -ne 'RESOLVED_LOADED_MODULE'})
+$delayApiSetUnresolved=@($delayUnresolved|Where-Object{$_.status -eq 'API_SET_HOST_UNRESOLVED'})
+$resolvedDependencyEdges=@($graphEdges|Where-Object{$_.status -eq 'RESOLVED_LOADED_MODULE'})
+$closure=[ordered]@{
+  complete=($graphBlockers.Count -eq 0)
+  inventoryComplete=($graphBlockers.Count -eq 0)
+  activeStaticAndForwarderResolutionComplete=($staticUnresolved.Count -eq 0)
+  delayImportInventoryComplete=$true
+  delayImportTargetResolutionComplete=($delayUnresolved.Count -eq 0)
+  allDependencyTargetsResolved=($staticUnresolved.Count -eq 0 -and $delayUnresolved.Count -eq 0)
+  nodeCount=$graphNodes.Count
+  edgeCount=$graphEdges.Count
+  resolvedEdgeCount=$resolvedDependencyEdges.Count
+  staticOrForwarderUnresolvedEdgeCount=$staticUnresolved.Count
+  delayImportEdgeCount=@($graphEdges|Where-Object{$_.edgeKind -eq 'DelayImport'}).Count
+  delayImportUnresolvedEdgeCount=$delayUnresolved.Count
+  unresolvedDelayApiSetEdgeCount=$delayApiSetUnresolved.Count
+  unresolvedDelayApiSetContracts=@($apiSetRecords|Where-Object{$_.outcome -eq 'UNRESOLVED'}|ForEach-Object{$_.contract}|Sort-Object -Unique)
+  maximumDepth=32
+  maximumNodes=256
+  nodes=@($graphNodes.ToArray())
+  edges=@($graphEdges.ToArray())
+  apiSetResolutions=@($apiSetRecords.ToArray())
+  blockers=@($graphBlockers.ToArray())
+}
 $block=[Collections.ArrayList]::new()
 if($sig.Status.ToString() -ne 'Valid'){[void]$block.Add("Signature $($sig.Status): $($sig.StatusMessage)")}
 if($sigType -match 'Ambiguous|Unknown'){[void]$block.Add('Embedded/catalog signature source unresolved')}
@@ -505,7 +530,7 @@ if($verdict -ne 'PASS'){[void]$block.Add('Independent parser disagreement')}
 if($d3d.Count -ne 1 -or $d3dCompile.Count -ne 1 -or @($pe.exports.namedExports|? name -ceq 'D3DCompile').Count -ne 1){[void]$block.Add('Engine D3DCompile import does not map exactly to target export')}
 foreach($x in $graphBlockers){[void]$block.Add($x)}
 if($closure.complete -eq $false){[void]$block.Add('Recursive dependency closure is incomplete')}
-if($tests.Count -lt 15){[void]$block.Add('Parser fixture set did not reach the current 15-case initial qualification threshold.')}
+if($tests.Count -lt 18){[void]$block.Add('Parser fixture set did not reach the current 18-case resource-aware initial qualification threshold.')}
 $facts=[ordered]@{
  schema='sharnou-dg-0.1-evidence/1';outcome=if($block.Count){'DEFER'}else{'CANDIDATE_FOR_INDEPENDENT_REVIEW'};blockers=@($block.ToArray())
  stableBinaryFacts=[ordered]@{
@@ -532,7 +557,11 @@ $lines.Add(('- Signature: {0} / {1}' -f $sig.Status,$sigType))
 $lines.Add(('- Export slots: {0}; named exports: {1}' -f $pe.exports.functionCount,$pe.exports.nameCount))
 $lines.Add(('- Import descriptors: {0}' -f $pe.imports.Count))
 $lines.Add(('- Delay-import descriptors: {0}' -f $pe.delayImports.Count))
-$lines.Add(('- Dependency closure: {0} nodes / {1} edges / complete={2}' -f $closure.nodeCount,$closure.edgeCount,$closure.complete))
+$lines.Add(('- Dependency inventory: {0} nodes / {1} edges / enumeration complete={2}' -f $closure.nodeCount,$closure.edgeCount,$closure.inventoryComplete))
+$lines.Add(('- Active static-import and forwarder resolution complete: {0} ({1} unresolved)' -f $closure.activeStaticAndForwarderResolutionComplete,$closure.staticOrForwarderUnresolvedEdgeCount))
+$lines.Add(('- Delay-import resolution complete: {0} ({1}/{2} unresolved/not loaded)' -f $closure.delayImportTargetResolutionComplete,$closure.delayImportUnresolvedEdgeCount,$closure.delayImportEdgeCount))
+$lines.Add(('- Unresolved delay API-set edges: {0} across {1} unique contracts' -f $closure.unresolvedDelayApiSetEdgeCount,$closure.unresolvedDelayApiSetContracts.Count))
+$lines.Add(('- PE resource entries: {0} across {1} resource directories' -f $pe.resourceInventory.dataEntryCount,$pe.resourceInventory.directoryCount))
 $lines.Add('')
 $lines.Add('## Requested exports')
 foreach($a in $apis){$lines.Add(('- {0}: {1} ({2})' -f $a.name,$a.present,($a.matches|ConvertTo-Json -Compress)))}

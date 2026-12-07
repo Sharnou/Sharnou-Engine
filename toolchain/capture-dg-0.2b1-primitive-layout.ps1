@@ -263,7 +263,7 @@ foreach($doc in $docs){
 Log "Pinned three first-party Microsoft LLP64/x64 layout and packing-rule excerpts."
 
 $scalarSpecs=@(
-    @{name="CHAR";canonical="char";width=1;signedness="signed char per Microsoft x64 INT8 scalar mapping";alignment=1},
+    @{name="CHAR";canonical="char";width=1;signedness="plain char; implementation-defined signedness; MSVC default assumed; /J override excluded";alignment=1},
     @{name="BYTE";canonical="unsigned char";width=1;signedness="unsigned";alignment=1},
     @{name="WORD";canonical="unsigned short";width=2;signedness="unsigned";alignment=2},
     @{name="SHORT";canonical="short";width=2;signedness="signed";alignment=2},
@@ -312,10 +312,10 @@ $layouts=@(
         type="GUID";source_declaration="GUID_struct";size_bytes=16;alignment_bytes=4
         pack_boundary_assumption=16;internal_padding_bytes=0;tail_padding_bytes=0
         members=@(
-            [pscustomobject]@{name="Data1";declared_type="unsigned long";size_bytes=4;alignment_bytes=4;offset_bytes=0;padding_before=0},
-            [pscustomobject]@{name="Data2";declared_type="unsigned short";size_bytes=2;alignment_bytes=2;offset_bytes=4;padding_before=0},
-            [pscustomobject]@{name="Data3";declared_type="unsigned short";size_bytes=2;alignment_bytes=2;offset_bytes=6;padding_before=0},
-            [pscustomobject]@{name="Data4";declared_type="unsigned char[8]";size_bytes=8;alignment_bytes=1;offset_bytes=8;padding_before=0}
+            [pscustomobject]@{name="Data1";declared_type="unsigned long";signedness="unsigned";size_bytes=4;alignment_bytes=4;offset_bytes=0;padding_before=0},
+            [pscustomobject]@{name="Data2";declared_type="unsigned short";signedness="unsigned";size_bytes=2;alignment_bytes=2;offset_bytes=4;padding_before=0},
+            [pscustomobject]@{name="Data3";declared_type="unsigned short";signedness="unsigned";size_bytes=2;alignment_bytes=2;offset_bytes=6;padding_before=0},
+            [pscustomobject]@{name="Data4";declared_type="unsigned char[8]";signedness="unsigned";size_bytes=8;alignment_bytes=1;offset_bytes=8;padding_before=0}
         )
         derivation="Offsets are sequentially aligned to each member alignment. Aggregate alignment is max(4,2,2,1)=4. Raw member end is byte 16, already divisible by 4; no tail padding."
     },
@@ -323,17 +323,61 @@ $layouts=@(
         type="D3D_SHADER_MACRO";source_declaration="D3D_SHADER_MACRO";size_bytes=16;alignment_bytes=8
         pack_boundary_assumption=16;internal_padding_bytes=0;tail_padding_bytes=0
         members=@(
-            [pscustomobject]@{name="Name";declared_type="LPCSTR";size_bytes=8;alignment_bytes=8;offset_bytes=0;padding_before=0},
-            [pscustomobject]@{name="Definition";declared_type="LPCSTR";size_bytes=8;alignment_bytes=8;offset_bytes=8;padding_before=0}
+            [pscustomobject]@{name="Name";declared_type="LPCSTR";signedness="pointer to const CHAR";size_bytes=8;alignment_bytes=8;offset_bytes=0;padding_before=0},
+            [pscustomobject]@{name="Definition";declared_type="LPCSTR";signedness="pointer to const CHAR";size_bytes=8;alignment_bytes=8;offset_bytes=8;padding_before=0}
         )
         derivation="Both members are 8-byte pointers. Aggregate alignment is 8; both offsets are naturally aligned and raw end 16 is divisible by 8; no padding."
     }
 )
 
 $enumContracts=@(
-    [pscustomobject]@{name="D3D_BLOB_PART";size_bytes=4;alignment_bytes=4;basis="Microsoft x64 ABI treats enums as 32-bit integers.";source_block="D3D_BLOB_PART"},
-    [pscustomobject]@{name="D3D_INCLUDE_TYPE";size_bytes=4;alignment_bytes=4;basis="Microsoft x64 ABI treats enums as 32-bit integers.";source_block="D3D_INCLUDE_TYPE";values=@("D3D_INCLUDE_LOCAL=0","D3D_INCLUDE_SYSTEM=1","D3D10_INCLUDE_LOCAL=D3D_INCLUDE_LOCAL=0","D3D10_INCLUDE_SYSTEM=D3D_INCLUDE_SYSTEM=1","D3D_INCLUDE_FORCE_DWORD=0x7fffffff")},
-    [pscustomobject]@{name="D3DCOMPILER_STRIP_FLAGS";size_bytes=4;alignment_bytes=4;basis="Microsoft x64 ABI treats enums as 32-bit integers.";source_block="D3DCOMPILER_STRIP_FLAGS";function_parameter_note="D3DStripShader declares uStripFlags as UINT, not D3DCOMPILER_STRIP_FLAGS."}
+    [pscustomobject]@{
+        name="D3D_BLOB_PART";size_bytes=4;alignment_bytes=4;signedness="signed 32-bit int";basis="Microsoft x64 ABI enum representation."
+        source_block="D3D_BLOB_PART"
+        values=@(
+            [pscustomobject]@{name="D3D_BLOB_INPUT_SIGNATURE_BLOB";value=0;expression="implicit initial enumerator"},
+            [pscustomobject]@{name="D3D_BLOB_OUTPUT_SIGNATURE_BLOB";value=1;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_INPUT_AND_OUTPUT_SIGNATURE_BLOB";value=2;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_PATCH_CONSTANT_SIGNATURE_BLOB";value=3;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_ALL_SIGNATURE_BLOB";value=4;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_DEBUG_INFO";value=5;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_LEGACY_SHADER";value=6;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_XNA_PREPASS_SHADER";value=7;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_XNA_SHADER";value=8;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_PDB";value=9;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_PRIVATE_DATA";value=10;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_ROOT_SIGNATURE";value=11;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_DEBUG_NAME";value=12;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_TEST_ALTERNATE_SHADER";value=32768;expression="0x8000"},
+            [pscustomobject]@{name="D3D_BLOB_TEST_COMPILE_DETAILS";value=32769;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_TEST_COMPILE_PERF";value=32770;expression="implicit successor"},
+            [pscustomobject]@{name="D3D_BLOB_TEST_COMPILE_REPORT";value=32771;expression="implicit successor"}
+        )
+    },
+    [pscustomobject]@{
+        name="D3D_INCLUDE_TYPE";size_bytes=4;alignment_bytes=4;signedness="signed 32-bit int";basis="Microsoft x64 ABI enum representation."
+        source_block="D3D_INCLUDE_TYPE"
+        values=@(
+            [pscustomobject]@{name="D3D_INCLUDE_LOCAL";value=0;expression="0"},
+            [pscustomobject]@{name="D3D_INCLUDE_SYSTEM";value=1;expression="(D3D_INCLUDE_LOCAL + 1)"},
+            [pscustomobject]@{name="D3D10_INCLUDE_LOCAL";value=0;expression="D3D_INCLUDE_LOCAL";alias_of="D3D_INCLUDE_LOCAL"},
+            [pscustomobject]@{name="D3D10_INCLUDE_SYSTEM";value=1;expression="D3D_INCLUDE_SYSTEM";alias_of="D3D_INCLUDE_SYSTEM"},
+            [pscustomobject]@{name="D3D_INCLUDE_FORCE_DWORD";value=2147483647;expression="0x7fffffff"}
+        )
+    },
+    [pscustomobject]@{
+        name="D3DCOMPILER_STRIP_FLAGS";size_bytes=4;alignment_bytes=4;signedness="signed 32-bit int";basis="Microsoft x64 ABI enum representation."
+        source_block="D3DCOMPILER_STRIP_FLAGS"
+        values=@(
+            [pscustomobject]@{name="D3DCOMPILER_STRIP_REFLECTION_DATA";value=1;expression="0x00000001"},
+            [pscustomobject]@{name="D3DCOMPILER_STRIP_DEBUG_INFO";value=2;expression="0x00000002"},
+            [pscustomobject]@{name="D3DCOMPILER_STRIP_TEST_BLOBS";value=4;expression="0x00000004"},
+            [pscustomobject]@{name="D3DCOMPILER_STRIP_PRIVATE_DATA";value=8;expression="0x00000008"},
+            [pscustomobject]@{name="D3DCOMPILER_STRIP_ROOT_SIGNATURE";value=16;expression="0x00000010"},
+            [pscustomobject]@{name="D3DCOMPILER_STRIP_FORCE_DWORD";value=2147483647;expression="0x7fffffff"}
+        )
+        function_parameter_note="D3DStripShader declares uStripFlags as UINT, not D3DCOMPILER_STRIP_FLAGS."
+    }
 )
 
 $typedefMissing=@($typedefRecords | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id)
@@ -344,6 +388,7 @@ $typeDefinitions=[pscustomobject]@{
     schema="sharnou-dg-0.2b1-type-definitions/1";status=$(if($layoutSourcesComplete){"SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"}else{"SOURCE_CAPTURE_INCOMPLETE"})
     source_sha=$env:GITHUB_SHA;sdk_include_version=$sdkVersion
     target_platform="Windows Server 2022 AMD64; LLP64; 64-bit pointers"
+    plain_char_contract="CHAR is typedef char; signedness of plain char is implementation-defined and may be changed by /J. This B.1 evidence preserves the exact char declaration and does not claim signedness under non-default /J."
     scalar_types=$scalarRecords;typedef_source_blocks=@($typedefRecords)
     special_declarations=@($specialRecords);function_declarations=@($functionRecords);refiid_source_context=$refiidRecord
     pointer_forms=@(
@@ -362,7 +407,9 @@ $typeDefinitions=[pscustomobject]@{
 $layoutCalculations=[pscustomobject]@{
     schema="sharnou-dg-0.2b1-layout-calculations/1";status=$(if($layoutSourcesComplete){"CALCULATED_PENDING_INDEPENDENT_VERIFICATION"}else{"CALCULATION_SOURCE_INCOMPLETE"})
     architecture="AMD64";data_model="LLP64";pointer_bytes=8;long_bytes=4;int_bytes=4
-    enum_bytes=4;enum_alignment_bytes=4
+    enum_bytes=4;enum_alignment_bytes=4;enum_signedness="signed 32-bit int"
+    by_value_aggregate_types=@();by_value_aggregate_analysis="The six captured WINAPI prototypes contain no GUID or D3D_SHADER_MACRO aggregate passed or returned by value; D3D_SHADER_MACRO appears through CONST D3D_SHADER_MACRO*, and result interfaces appear through pointer-to-pointer or void** forms."
+    by_value_analysis_source_api_ids=@("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble")
     default_x64_pack_boundary=16;pack_source="Microsoft /Zp page; Windows SDK assumes platform-default packing."
     layout_rule_summary="For x64 aggregates, aggregate alignment is max member alignment; each member is placed at its natural alignment subject to active packing; final size is a multiple of aggregate alignment."
     structs=$layouts;enum_contracts=$enumContracts
@@ -420,7 +467,7 @@ foreach($layout in $layouts){
 [void]$diff.AppendLine("Microsoft x64 platform documentation states the default /Zp boundary is 16 and that Windows SDK headers assume platform-default alignment. All relevant pragma/align source contexts are in SourceProvenance.json. The two derived aggregates have natural maximum field alignments of 4 and 8, so their computed member offsets/total sizes are not enlarged by a 16-byte cap.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Microsoft source rule summaries")
-foreach($doc in $docs){[void]$diff.AppendLine("- $($doc.id) — $($doc.url), last updated $($doc.last_updated), summary SHA-256 $($doc.verified_excerpt_sha256)")}
+foreach($doc in $docs){[void]$diff.AppendLine("- $($doc.id) — $($doc.url), last updated $($doc.last_updated), summary SHA-256 $($doc.summary_sha256), exact excerpt SHA-256 $($doc.verified_excerpt_sha256)")}
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("No function call frames, vtable offsets, API invocation or runtime behavior is qualified by B.1.")
 

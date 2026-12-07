@@ -495,9 +495,19 @@ foreach($line in $hashLines) {
     if($line -notmatch '^([0-9a-fA-F]{64})\s+(.+)$') { V-Fail 'HASH_LINE' $line }
     $expected=$Matches[1].ToLowerInvariant()
     $name=$Matches[2].Trim()
-    $candidates=@()
-    if($name -eq 'audit-dg-0.1.ps1') { $candidates=@((Join-Path (Split-Path -Parent $PSScriptRoot) 'toolchain/audit-dg-0.1.ps1')) }
-    else { $candidates=@((Join-Path $root $name)) }
+    $repoRoot=Split-Path -Parent $PSScriptRoot
+    $sourceMap=@{
+        'audit-dg-0.1.ps1' = (Join-Path $PSScriptRoot 'audit-dg-0.1.ps1')
+        'verify-dg-0.1-independent.ps1' = $PSCommandPath
+        'build-sharnou-engine.ps1' = (Join-Path $PSScriptRoot 'build-sharnou-engine.ps1')
+        'verify-sharnou-engine-build.ps1' = (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1')
+        'windows-build.yml' = (Join-Path $repoRoot '.github\workflows\windows-build.yml')
+        'compiler.lock.json' = (Join-Path $PSScriptRoot 'compiler.lock.json')
+        'sharnou-toolchain.contract.json' = (Join-Path $PSScriptRoot 'sharnou-toolchain.contract.json')
+        'SharnouEngine.sharnou' = (Join-Path $repoRoot 'src\native\SharnouEngine.sharnou')
+        'SharnouEngineInteractive.sharnou' = (Join-Path $repoRoot 'src\native\SharnouEngineInteractive.sharnou')
+    }
+    $candidates=if($sourceMap.ContainsKey($name)){@($sourceMap[$name])}else{@((Join-Path $root $name))}
     $existing=@($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     if($existing.Count -ne 1) { V-Fail 'HASH_FILE_MISSING' $name }
     $actual=(Get-FileHash -LiteralPath $existing[0] -Algorithm SHA256).Hash.ToLowerInvariant()

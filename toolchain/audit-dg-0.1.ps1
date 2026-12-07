@@ -43,6 +43,84 @@ function Read-Thunks([byte[]]$B,[UInt64]$R,[object[]]$S,[UInt64]$H,[string]$C){
   }
   if(-not $done){Fail-Dg 'THUNK_TERMINATOR' $C};return ,$out.ToArray()
 }
+function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S,[UInt64]$H){
+  if($R -eq 0 -and $Size -eq 0){return @{directoryCount=0;dataEntryCount=0;entries=@()}}
+  if($R -eq 0 -or $Size -lt 16){Fail-Dg 'RESOURCE_DIRECTORY' 'resource directory is missing or shorter than IMAGE_RESOURCE_DIRECTORY'}
+  $resourceMap={
+    param([UInt64]$Relative,[UInt64]$Length,[string]$Label)
+    if($Relative -gt $Size -or $Length -gt ($Size-$Relative)){Fail-Dg 'RESOURCE_RELATIVE_RANGE' "$Label relative=$Relative length=$Length size=$Size"}
+    if($R -gt ([UInt64]::MaxValue-$Relative)){Fail-Dg 'RESOURCE_RVA_OVERFLOW' $Label}
+    return (Map-Rva $B ($R+$Relative) $Length $S $H $Label)
+  }
+  $queue=[Collections.Queue]::new()
+  $queue.Enqueue([pscustomobject]@{relative=[UInt64]0;depth=0;path=[string[]]@()})
+  $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  $records=[Collections.ArrayList]::new()
+  $directoryCount=0
+  while($queue.Count -gt 0){
+    $item=$queue.Dequeue()
+    if($item.depth -gt 8){Fail-Dg 'RESOURCE_DEPTH' "depth=$($item.depth)"}
+    $dirKey=[string]$item.relative
+    if(-not $seen.Add($dirKey)){Fail-Dg 'RESOURCE_DIRECTORY_CYCLE' $dirKey}
+    if($directoryCount -ge 4096){Fail-Dg 'RESOURCE_DIRECTORY_LIMIT' 'more than 4096 resource directories'}
+    $directoryCount++
+    $dirOffset=&$resourceMap $item.relative 16 'resource directory header'
+    $named=[UInt64](Read16 $B ($dirOffset+12))
+    $ids=[UInt64](Read16 $B ($dirOffset+14))
+    $count=$named+$ids
+    if($count -gt 4096){Fail-Dg 'RESOURCE_ENTRY_LIMIT' "entries=$count"}
+    $entriesRelative=$item.relative+16
+    $entriesBytes=$count*8
+    $entriesOffset=&$resourceMap $entriesRelative $entriesBytes 'resource directory entries'
+    for($i=0;$i -lt $count;$i++){
+      $e=$entriesOffset+([UInt64]$i*8)
+      $nameField=[UInt64](Read32 $B $e)
+      $targetField=[UInt64](Read32 $B ($e+4))
+      $isNamed=(($nameField -band [UInt64]0x80000000) -ne 0)
+      if($i -lt $named -and -not $isNamed){Fail-Dg 'RESOURCE_NAME_ORDER' "named entry $i lacks string flag"}
+      if($i -ge $named -and $isNamed){Fail-Dg 'RESOURCE_ID_ORDER' "ID entry $i has name string flag"}
+      if($isNamed){
+        $nameRelative=$nameField -band [UInt64]0x7fffffff
+        $nameOffset=&$resourceMap $nameRelative 2 'resource name length'
+        $chars=[UInt64](Read16 $B $nameOffset)
+        if($chars -gt 512){Fail-Dg 'RESOURCE_NAME_LENGTH' "UTF-16 chars=$chars"}
+        $nameBytes=$chars*2
+        $stringOffset=&$resourceMap ($nameRelative+2) $nameBytes 'resource name string'
+        $name=[Text.Encoding]::Unicode.GetString($B,[int]$stringOffset,[int]$nameBytes)
+        $component='NAME:'+ $name
+      }else{
+        $resourceId=$nameField -band [UInt64]0x7fffffff
+        $component='ID:'+ [string]$resourceId
+      }
+      $nextPath=@($item.path)+@($component)
+      $isDirectory=(($targetField -band [UInt64]0x80000000) -ne 0)
+      $targetRelative=$targetField -band [UInt64]0x7fffffff
+      if($isDirectory){
+        if($item.depth -ge 8){Fail-Dg 'RESOURCE_DEPTH' ($nextPath -join '/')}
+        $queue.Enqueue([pscustomobject]@{relative=$targetRelative;depth=($item.depth+1);path=[string[]]$nextPath})
+      }else{
+        $dataOffset=&$resourceMap $targetRelative 16 'resource data entry'
+        $dataRva=[UInt64](Read32 $B $dataOffset)
+        $dataSize=[UInt64](Read32 $B ($dataOffset+4))
+        $codePage=[UInt64](Read32 $B ($dataOffset+8))
+        $reserved=[UInt64](Read32 $B ($dataOffset+12))
+        if($reserved -ne 0){Fail-Dg 'RESOURCE_RESERVED' "reserved=$reserved at $($nextPath -join '/')"}
+        if($dataSize -gt 0){[void](Map-Rva $B $dataRva $dataSize $S $H 'resource data bytes')}
+        elseif($dataRva -ne 0){[void](Map-Rva $B $dataRva 1 $S $H 'zero-sized resource data RVA')}
+        [void]$records.Add([ordered]@{
+          path=$nextPath
+          pathText=($nextPath -join '/')
+          dataEntryRelativeOffset=$targetRelative
+          dataRva=$dataRva
+          dataSize=$dataSize
+          codePage=$codePage
+        })
+      }
+    }
+  }
+  return @{directoryCount=$directoryCount;dataEntryCount=$records.Count;entries=@($records.ToArray())}
+}
+
 function Parse-Pe([byte[]]$B){
   if($B.Length -lt 64 -or $B[0] -ne 0x4d -or $B[1] -ne 0x5a){Fail-Dg 'DOS_SIGNATURE' 'invalid/truncated DOS header'}
   $p=[UInt64](Read32 $B 0x3c);Check-Range $B $p 24 'PE header'
@@ -65,7 +143,8 @@ function Parse-Pe([byte[]]$B){
   $imports=[Collections.ArrayList]::new();$id=$dm['IMPORT'];if($id.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($id.size/20));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$id.address+20*$i) 20 $ss.ToArray() $headers 'import desc';$oft=[UInt64](Read32 $B $d);$ts=[UInt64](Read32 $B ($d+4));$ch=[UInt64](Read32 $B ($d+8));$nr=[UInt64](Read32 $B ($d+12));$ft=[UInt64](Read32 $B ($d+16));if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};if(-not $nr -or -not $ft){Fail-Dg 'IMPORT_FIELDS' 'missing DLL name or IAT'};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'import DLL';$lk=if($oft){$oft}else{$ft};$th=Read-Thunks $B $lk $ss.ToArray() $headers $name;[void]$imports.Add(@{dll=$name;thunks=@($th);originalFirstThunk=$oft;firstThunk=$ft})};if(-not $done){Fail-Dg 'IMPORT_TERMINATOR' 'no null descriptor'}}
   $delays=[Collections.ArrayList]::new();$dd=$dm['DELAY_IMPORT'];if($dd.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($dd.size/32));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$dd.address+32*$i) 32 $ss.ToArray() $headers 'delay descriptor';$attr=[UInt32](Read32 $B $d);$f=@();for($k=1;$k -lt 8;$k++){$f += [UInt64](Read32 $B ($d+4*$k))};if($attr -eq 0 -and (($f|Measure-Object -Sum).Sum -eq 0)){$done=$true;break};if(($attr -band 0xfffffffe)-ne 0){Fail-Dg 'DELAY_ATTRIBUTES' "$attr"};$conv={param([UInt64]$v) if($v -eq 0){return [UInt64]0};if(($attr -band 1)-ne 0){return $v};if($v -lt $base){Fail-Dg 'DELAY_VA' 'delay VA underflow'};return ($v-$base)};$nr=&$conv $f[0];$iat=&$conv $f[2];$int=&$conv $f[3];if(-not $nr -or -not $iat -or -not $int){Fail-Dg 'DELAY_FIELDS' "$i"};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'delay DLL';$th=Read-Thunks $B $int $ss.ToArray() $headers $name;[void]$delays.Add(@{dll=$name;attributes=$attr;thunks=@($th)})};if(-not $done){Fail-Dg 'DELAY_TERMINATOR' 'no null delay descriptor'}}
   $security=$dm['SECURITY'];$cert=@{fileOffset=0;size=0;embeddedCertificateDirectoryPresent=$false};if($security){$cert.fileOffset=$security.address;$cert.size=$security.size;$cert.embeddedCertificateDirectoryPresent=[bool]($security.address -and $security.size)}
-  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=$imageSize;sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
+  $resourceDirectory=$dm['RESOURCE'];$resourceInventory=Read-ResourceInventory $B $resourceDirectory.address $resourceDirectory.size $ss.ToArray() $headers
+  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=$imageSize;sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;resourceInventory=$resourceInventory;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
 }
 function Independent-Core([byte[]]$B){
   if($B[0]-ne 0x4d -or $B[1]-ne 0x5a){throw 'Independent MZ failure'};$p=[BitConverter]::ToUInt32($B,0x3c);$c=[int]$p+4;$o=$c+20;$ns=[BitConverter]::ToUInt16($B,$c+2);$os=[BitConverter]::ToUInt16($B,$c+16);$hs=[BitConverter]::ToUInt32($B,$o+60);$er=[BitConverter]::ToUInt32($B,$o+112);$ez=[BitConverter]::ToUInt32($B,$o+116);$ir=[BitConverter]::ToUInt32($B,$o+120);$iz=[BitConverter]::ToUInt32($B,$o+124);$ss=@();$st=$o+$os

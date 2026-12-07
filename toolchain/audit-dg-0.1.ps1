@@ -112,7 +112,7 @@ function Run-Tests{
     @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='RVA_MAP'},
     @{name='duplicate-export-name';off=0x264;data=[BitConverter]::GetBytes([UInt32]0x10a0);expect='DUPLICATE_EXPORT_NAME'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},
-    @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]0xfffffff0);expect='RVA_MAP'},
+    @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]4294967280);expect='RVA_MAP'},
     @{name='import-descriptors-no-terminator';off=0x420;data=[BitConverter]::GetBytes([UInt32]0x1230);expect='IMPORT_TERMINATOR'},
     @{name='delay-import-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'},
     @{name='unterminated-export-name';off=0x2a0;data=[byte[]]@();expect='STRING_UNTERMINATED'}

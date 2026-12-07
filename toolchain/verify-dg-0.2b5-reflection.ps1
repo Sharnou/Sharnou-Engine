@@ -288,6 +288,60 @@ try{
 }finally{$b3.Dispose()}
 Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
 
+$b2=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip")
+try{
+    $b2ParameterDoc=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b2 "DG-0.2B.2-ParameterLocations.json")) | ConvertFrom-Json
+    $stdcallHtml=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b2 "Sources/MicrosoftLearn/stdcall.html"))
+    $x64Html=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b2 "Sources/MicrosoftLearn/x64-calling-convention.html"))
+    $stdcallPlain=GetPlainHtml $stdcallHtml
+    $x64Plain=GetPlainHtml $x64Html
+    $d3dReflectRows=@($b2ParameterDoc.parameters | Where-Object {$_.function -eq "D3DReflect"} | Sort-Object position)
+    $expectedD3DRegisters=@("RCX","RDX","R8","R9")
+    $b2PositionPass=$true
+    for($position=1;$position -le 4;$position++){
+        $row=@($d3dReflectRows | Where-Object {$_.position -eq $position})
+        if($row.Count -ne 1 -or $row[0].register -cne $expectedD3DRegisters[$position-1] -or $row[0].location_kind -cne "INTEGER_REGISTER"){$b2PositionPass=$false}
+    }
+    $b2MappingRule=([string]$b2ParameterDoc.mapping_rule).Contains("Integer/pointer parameters 1-4 in RCX,RDX,R8,R9")
+    $pInterface=@($d3dReflectRows | Where-Object {$_.position -eq 3 -and $_.name -eq "pInterface" -and $_.declared_type -eq "REFIID"})
+    $b2ReFiidPass=($pInterface.Count -eq 1 -and $pInterface[0].register -eq "R8" -and $pInterface[0].width_bytes -eq 8 -and $pInterface[0].pointer_depth -eq 1)
+}
+finally{$b2.Dispose()}
+
+$winntText=[string]$headerTexts["winnt.h"]
+$stdcallWinBranch=[regex]::Match($winntText,'(?ms)#if\s+defined\(_WIN32\)\s+\|\|\s+defined\(_MPPC_\).*?#ifdef\s+_68K_\s*#define\s+STDMETHODCALLTYPE\s+__cdecl\s*#else\s*#define\s+STDMETHODCALLTYPE\s+__stdcall\s*#endif')
+$stdcallLearnPass=$stdcallPlain.Contains("__stdcall is accepted and ignored by the compiler")
+$x64LearnPass=$x64Plain.Contains("Integer arguments are passed in registers RCX, RDX, R8, and R9.")
+
+$cppThisPass=($cppNormalized.Contains("#define THIS_") -and $cppNormalized.Contains("#define THIS void"))
+$cThisPass=($cNormalized.Contains("#define THIS_ INTERFACE FAR* This,") -and $cNormalized.Contains("#define THIS INTERFACE FAR* This"))
+$methodArgumentPass=$true
+$methodRegisterPass=$true
+foreach($method in $parsed){
+    $argumentText=[string]$method.arguments
+    $explicitText=""
+    if($argumentText -match '^\s*THIS_\s*(?<rest>.*)$'){
+        $explicitText=$Matches["rest"].Trim()
+    }elseif($argumentText -match '^\s*THIS\s*$'){
+        $explicitText=""
+    }else{
+        $methodArgumentPass=$false
+        continue
+    }
+    $explicitArgs=@()
+    if($explicitText.Length -gt 0){$explicitArgs=@($explicitText.Split(",") | ForEach-Object {$_.Trim()} | Where-Object {$_ -ne ""})}
+    if($explicitArgs.Count -gt 3){$methodArgumentPass=$false}
+    $record=$methods.methods[$parsed.IndexOf($method)]
+    if($record.this_pointer_register -cne "RCX" -or $explicitArgs.Count -ne $record.explicit_parameters.Count){$methodRegisterPass=$false}
+    $expectedRegisters=@("RDX","R8","R9")
+    for($argumentIndex=0;$argumentIndex -lt $record.explicit_parameters.Count;$argumentIndex++){
+        if($record.explicit_parameters[$argumentIndex].first_explicit_parameter_register -cne $expectedRegisters[$argumentIndex]){$methodRegisterPass=$false}
+    }
+}
+$registerSourcePass=($vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0)
+$callFramePass=($b2PositionPass -and $b2MappingRule -and $b2ReFiidPass -and $stdcallWinBranch.Success -and $stdcallLearnPass -and $x64LearnPass -and $cppThisPass -and $cThisPass -and $methodArgumentPass -and $methodRegisterPass -and $registerSourcePass)
+Check "this-pointer-and-x64-call-frame-reconciliation" $callFramePass "The C THIS_ macro contributes the explicit interface pointer in position 1 (RCX); C++ carries implicit this in RCX. B.2's accepted position map assigns explicit method parameters 1-3 to RDX/R8/R9. Microsoft winnt.h resolves the Windows STDMETHODCALLTYPE branch to __stdcall, and B.2 Microsoft Learn says __stdcall is accepted/ignored on x64; the native x64 register convention governs."
+
 $registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
 for($i=0;$i -lt 22;$i++){
     if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
@@ -329,17 +383,26 @@ try{
 $predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
 Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
 
+$candidateStatus=if($failed.Count -eq 0){"INDEPENDENT_VERIFICATION_PASS_PENDING_EXTERNAL_ZIP_INSPECTION"}else{"INDEPENDENT_VERIFICATION_FAILED"}
+foreach($name in @("DG-0.2B.5-Reflection-Declaration.json","DG-0.2B.5-Reflection-VTable.json","DG-0.2B.5-Reflection-Methods.json","DG-0.2B.5-Reflection-IID.json","DG-0.2B.5-Reflection-Semantics.json","DG-0.2B.5-SourceProvenance.json")){
+    $path=Join-Path $Out $name
+    $object=Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($null -ne $object.PSObject.Properties["status"]){$object.status=$candidateStatus}
+    [IO.File]::WriteAllText($path,($object|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
+}
+
 $failed=@($Checks|Where-Object {!$_.passed})
 $verification=[pscustomobject]@{
     schema="sharnou-dg-0.2b5-independent-verification/1"
     source_sha=$env:GITHUB_SHA
     verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
+    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions including THIS/THIS_; reconcile B.4 IUnknown slots; verify selected signatures and accepted B.1/B.2/B.3 type and x64 register facts; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
     passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
     checks=@($Checks)
     predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
     iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
     selected_methods=$selectedNames
+    b2_call_frame_reconciliation=@{mapping_rule=$b2ParameterDoc.mapping_rule;d3dreflect_parameter3_register=$pInterface[0].register;stdcall_header_branch=$stdcallWinBranch.Value;stdcall_x64_documentation="__stdcall is accepted and ignored by the compiler";integer_register_sequence=@("RCX","RDX","R8","R9");com_this_rule="C THIS_ contributes first pointer argument; C++ this is implicit first argument."}
     unresolved=@()
     excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
     result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})

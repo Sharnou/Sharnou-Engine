@@ -1,5 +1,5 @@
 name: DG-0.2B.6 Windows AMD64 ID3DInclude Callback Qualification
-# Re-run after B.6 signature-spelling correction.
+# Re-run after B.6 C vtable macro source-shape correction.
 
 on:
   push:

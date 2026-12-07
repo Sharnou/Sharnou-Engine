@@ -263,9 +263,11 @@ function Run-Tests{
     if($x.name -eq 'unterminated-export-name'){for($fillIndex=0x2a0;$fillIndex -lt $z.Length;$fillIndex++){$z[$fillIndex]=0x41}}
     elseif($x.name -eq 'import-descriptors-no-terminator'){[BitConverter]::GetBytes([UInt32]0x1230).CopyTo($z,0x420);[BitConverter]::GetBytes([UInt32]0x1260).CopyTo($z,0x424)}
     elseif($x.name -eq 'section-virtual-overlap'){
+      [BitConverter]::GetBytes([UInt16]2).CopyTo($z,0x86)
       $h=0x188+40;[Text.Encoding]::ASCII.GetBytes('.data').CopyTo($z,$h);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($z,$h+8);[BitConverter]::GetBytes([UInt32]0x1000).CopyTo($z,$h+12)
     }
     elseif($x.name -eq 'section-raw-overlap'){
+      [BitConverter]::GetBytes([UInt16]2).CopyTo($z,0x86)
       [BitConverter]::GetBytes([UInt32]0x3000).CopyTo($z,0x98+56)
       $h=0x188+40;[Text.Encoding]::ASCII.GetBytes('.data').CopyTo($z,$h);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($z,$h+8);[BitConverter]::GetBytes([UInt32]0x2000).CopyTo($z,$h+12);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($z,$h+16);[BitConverter]::GetBytes([UInt32]0x400).CopyTo($z,$h+20)
     }

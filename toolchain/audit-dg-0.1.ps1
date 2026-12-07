@@ -365,7 +365,7 @@ while($queue.Count -gt 0){
         $edgeStatus='HOST_NOT_LOADED_IN_TARGET_PROCESS'
       }
     }else{$edgeStatus='API_SET_HOST_UNRESOLVED'}
-    $edge=@{from=$currentPath;importName=$depName;edgeKind=$dep.kind;requestedThunks=@($dep.thunks);forwardedFrom=$dep.forwardedFrom;forwardedSymbol=$dep.forwardedSymbol;resolution=$resolution;hostModule=$apiHost;targetPath=$resolvedPath;targetSha256=$resolvedHash;status=$edgeStatus}
+    $forwardedFrom=$null;$forwardedSymbol=$null;if($dep.ContainsKey('forwardedFrom')){$forwardedFrom=$dep['forwardedFrom']};if($dep.ContainsKey('forwardedSymbol')){$forwardedSymbol=$dep['forwardedSymbol']};$edge=@{from=$currentPath;importName=$depName;edgeKind=$dep.kind;requestedThunks=@($dep.thunks);forwardedFrom=$forwardedFrom;forwardedSymbol=$forwardedSymbol;resolution=$resolution;hostModule=$apiHost;targetPath=$resolvedPath;targetSha256=$resolvedHash;status=$edgeStatus}
     [void]$graphEdges.Add($edge)
     if($dep.kind -ne 'DelayImport' -and $edgeStatus -ne 'RESOLVED_LOADED_MODULE'){
       [void]$graphBlockers.Add("Unresolved dependency edge [$($dep.kind)] $depName from $currentPath : $edgeStatus")

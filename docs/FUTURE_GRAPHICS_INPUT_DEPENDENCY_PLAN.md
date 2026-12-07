@@ -280,7 +280,7 @@ These are future specification targets only. They are not implemented, tested or
 
 | Order | Milestone | Scope | Main dependencies |
 |---|---|---|---|
-| DG-0.1 | Exact DLL identity and PE/API inventory | Obtain exact versioned binaries; hashes, signature, architecture, exports/ordinals/forwarders, imports, delay imports, resources and dependency graph | Exact target files and OS/Maya versions |
+| DG-0.1 | Exact DLL identity and PE/API inventory | First active audit: exact `D3DCompiler_47.dll` resolved by the AMD64 Engine process; hashes, signature, architecture, complete exports/ordinals/forwarders, imports, delay imports, resources and dependency graph. Other candidate DLLs require their own exact-binary inventory before use. | Exact target file and Windows build; other DLLs/OS/Maya versions remain separate evidence targets |
 | DG-0.2 | Function-contract and licensing decision | Reconcile documented APIs with exact binary exports, ABI, version, licensing, support, redistributability and security; select allowed calls | DG-0.1 |
 | GFX-0.1 | Sharnou shader ABI and COM ownership | AMD64 call ABI; `ID3DBlob`, `ID3D11ShaderReflection`, `ID3DInclude`; callback lifetime, vtable slots, HRESULT and reference-count tests; no foreign-language shim | DG-0.2 |
 | GFX-0.2 | Independent HLSL preprocessing | Separate `D3DPreprocess` operation, secure include resolver, macros, canonical source and include hashes, traversal/cycle/size rejection | GFX-0.1 |

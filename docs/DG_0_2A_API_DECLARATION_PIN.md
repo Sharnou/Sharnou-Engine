@@ -1,16 +1,16 @@
 # DG-0.2A — Microsoft D3DCompiler API Declaration and Source Pin
 
 **Milestone:** DG-0.2A  
-**Status:** READY FOR EXECUTION — SPECIFICATION COMPLETE; IMPLEMENTATION NOT STARTED  
-**GitHub execution issue:** [#4 — DG-0.2A API declaration and source pin](https://github.com/Sharnou/Sharnou-Engine/issues/4)  
+**Status:** ACCEPTED — BOUNDED SCOPE (INDEPENDENTLY VERIFIED)  
+**Completed execution issue:** [#4 — DG-0.2A API declaration and source pin (closed)](https://github.com/Sharnou/Sharnou-Engine/issues/4)  
 **Programme gate:** DG-0.1 ACCEPTED — BOUNDED SCOPE; see DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md  
-**Target declaration set:** Microsoft d3dcompiler.h, d3dcommon.h, and d3d11shader.h contracts for Windows AMD64  
+**Pinned declaration set:** Microsoft Windows SDK 10.0.26100.0 headers including d3dcompiler.h, d3dcommon.h, d3d11shader.h and supporting COM / D3D10 alias headers for Windows AMD64  
 **Next submilestone:** DG-0.2B — AMD64 ABI and interface layout  
 **No-call rule:** No D3DCompiler export, COM method or ID3DInclude callback may be invoked in DG-0.2A.
 
 ## 1. Objective
 
-Create a versioned, source-provenance-backed declaration manifest for the six named D3DCompiler functions already found in the exact DG-0.1 Server 2022 binary. Reconcile each documented prototype to an authoritative Microsoft header declaration and current API documentation.
+Created a versioned, source-provenance-backed declaration manifest for the six named D3DCompiler functions found in the exact DG-0.1 Server 2022 binary. Reconciled each documented prototype to pinned Microsoft Windows SDK headers and current API documentation, preserving and bounding documented presentation differences.
 
 This phase resolves what must be called and how the parameters are declared. It does not prove that Sharnou can safely call the functions. Calling-convention, structure-layout, vtable-slot, pointer-lifetime and callback correctness remain DG-0.2B / GFX-0.1 gates.
 
@@ -134,7 +134,7 @@ Record:
 - Exact reflection interface that the Sharnou D3D11 cooker intends to request.
 - Why ID3D11ShaderReflection is chosen over a D3D10/10.1 alternative.
 
-The IID literal must be copied from the pinned Microsoft header and independently checked; it must not be reconstructed from memory or guessed from an interface name.
+The pinned Microsoft d3d11shader.h gives IID_ID3D11ShaderReflection as 8d536ca1-0cca-4956-a837-786963755584. The raw declaration block and UUID are included in the source capture and independently hashed; no IID was reconstructed from memory.
 
 ### 4.4 D3DGetBlobPart
 
@@ -154,7 +154,7 @@ Record:
 - Flags contract; Microsoft currently documents no flags as defined for this function.
 - Output blob pointer and HRESULT handling.
 
-Use generic D3DGetBlobPart for signatures. Microsoft marks legacy D3DGetInputSignatureBlob, D3DGetOutputSignatureBlob and D3DGetInputAndOutputSignatureBlob helpers as potentially altered or unavailable in releases after Windows 8.1. They are not the primary Sharnou signature interface.
+Use generic D3DGetBlobPart for signatures. Sharnou’s supported input is bounded to the buffer and byte length returned by the ID3DBlob in ppCode from a successful D3DCompile call for a supported HLSL shader profile. Raw ASCII HLSL, compiled effects, arbitrary external blobs and unclassified byte buffers are excluded from this bounded contract. The Microsoft Learn pSrcData table conflict is retained in DG-0.2A-Declarations.json and explained against the pinned header, Microsoft function index and legacy signature-helper replacement guidance. Legacy D3DGetInputSignatureBlob, D3DGetOutputSignatureBlob and D3DGetInputAndOutputSignatureBlob helpers are not the primary Sharnou interface.
 
 ### 4.5 D3DStripShader
 
@@ -198,14 +198,14 @@ Record:
 
 ### D3D_INCLUDE_TYPE
 
-Microsoft Learn currently documents the following named values:
+The pinned Microsoft SDK 10.0.26100.0 `d3dcommon.h` declaration gives:
 - `D3D_INCLUDE_LOCAL = 0`
-- `D3D_INCLUDE_SYSTEM = 1`
-- `D3D10_INCLUDE_LOCAL = 2`
-- `D3D10_INCLUDE_SYSTEM = 3`
-- `D3D_INCLUDE_FORCE_DWORD = 0x7fffffff` (sentinel to force a 32-bit enum representation; not an input value to use).
+- `D3D_INCLUDE_SYSTEM = (D3D_INCLUDE_LOCAL + 1)` = 1
+- `D3D10_INCLUDE_LOCAL = D3D_INCLUDE_LOCAL` = 0
+- `D3D10_INCLUDE_SYSTEM = D3D_INCLUDE_SYSTEM` = 1
+- `D3D_INCLUDE_FORCE_DWORD = 0x7fffffff` (representation sentinel; not an IncludeType to pass).
 
-These are a documentation baseline only. Exact enum underlying type, header guards and target-header availability must still be reconciled with the pinned Microsoft header. Do not pass `D3D_INCLUDE_FORCE_DWORD` as an actual IncludeType.
+The pinned `d3d10shader.h` contains `typedef D3D_INCLUDE_TYPE D3D10_INCLUDE_TYPE;`. The pinned `d3d10.h` and `d3d10misc.h` contain no alternative D3D10 include enumerators or enum definition. Microsoft Learn’s syntax rendering omits the explicit alias assignments and its constants table does not state numeric D3D10 alias values; reading those names as sequential values 2 and 3 would contradict the exact SDK header. The discrepancy is retained and resolved in the source evidence. For `ID3DInclude::Open`, the supported values are LOCAL=0 and SYSTEM=1; the D3D10 names are aliases to those same values.
 
 ### D3D_SHADER_MACRO
 
@@ -264,7 +264,7 @@ DG-0.2A must reject:
 
 ## 7A. Microsoft Learn declaration baseline — captured 2026-12-07
 
-This section records the current first-party Microsoft Learn syntax/semantic baseline. It is useful evidence for what Microsoft documents, but **it is not a substitute for the exact header bytes/version pin** required by this milestone. Each entry must remain tagged `DOC_BASELINE_ONLY` until reconciled with a verifiable Microsoft-origin header source. Do not represent these pages as a captured header file.
+This section records the first-party Microsoft Learn syntax/semantic baseline reviewed on 2026-12-07 and reconciled against the exact pinned Microsoft SDK headers. The raw Learn HTML is not claimed to be captured; selected page text excerpts, URLs, Microsoft last-updated dates and UTF-8 excerpt hashes are recorded in DG-0.2A-Declarations.json. The header files themselves are pinned separately by raw bytes and SHA-256.
 
 ### Function declaration observations
 
@@ -273,11 +273,11 @@ This section records the current first-party Microsoft Learn syntax/semantic bas
 | `D3DPreprocess` | `HRESULT`; source `LPCVOID + SIZE_T`; optional `LPCSTR pSourceName`, optional `const D3D_SHADER_MACRO*`, optional `ID3DInclude*`; output `ID3DBlob** ppCodeText`; optional `ID3DBlob** ppErrorMsgs`. | Syntax and directions documented; authoritative header bytes still required. |
 | `D3DCompile` | Same source/name/defines/include inputs; optional `LPCSTR pEntrypoint`; required `LPCSTR pTarget`; `UINT Flags1`, `UINT Flags2`; required `ID3DBlob** ppCode`; optional `ID3DBlob** ppErrorMsgs`. | Correct the entrypoint policy below; authoritative header bytes still required. |
 | `D3DReflect` | `HRESULT`; `LPCVOID`, `SIZE_T`, `REFIID`, `void**`. Microsoft Learn describes `pInterface` as the reference GUID and names `IID_ID3D11ShaderReflection` as an example. | IID symbol is documented; the literal IID and header guard/conditional must come from the pinned header. |
-| `D3DGetBlobPart` | `HRESULT`; `LPCVOID`, `SIZE_T`, `D3D_BLOB_PART`, `UINT Flags`, `ID3DBlob**`. The page says currently no Flags are defined. | Prototype is documented. Its parameter description calls the input “uncompiled shader data”, which appears inconsistent with its stated purpose of retrieving a part from a compilation result; resolve against header and official examples, do not normalize silently. |
+| `D3DGetBlobPart` | `HRESULT`; `LPCVOID`, `SIZE_T`, `D3D_BLOB_PART`, `UINT Flags`, `ID3DBlob**`. The page says currently no Flags are defined. | Exact prototype shape pinned. Learn’s parameter table conflicts with its own summary/header comments; the accepted Sharnou input is deliberately limited to a D3DCompile-produced ppCode ID3DBlob, with raw HLSL/effects/arbitrary buffers excluded. |
 | `D3DStripShader` | `HRESULT`; `LPCVOID pShaderBytecode`, `SIZE_T BytecodeLength`, `UINT uStripFlags`, `ID3DBlob** ppStrippedBlob`. | Syntax documented; header bytes still required. |
 | `D3DDisassemble` | `HRESULT`; `LPCVOID`, `SIZE_T`, `UINT Flags`, optional `LPCSTR szComments`, `ID3DBlob**`. | Syntax and flag names documented; exact flag values still need header reconciliation. |
 
-### Corrections and details that DG-0.2A must retain
+### Corrections and source-backed details qualified by DG-0.2A
 
 1. **D3DCompile entry point is profile-dependent.** Microsoft marks `pEntrypoint` optional. For effect profiles such as `fx_4_0` / `fx_5_0`, it is ignored and Microsoft recommends NULL. For other shader profiles, a valid entry point is required. The initial Sharnou D3D11 graphics pipeline will likely use shader entry points, but the declaration record must not incorrectly make the parameter universally mandatory.
 2. **D3DCompile target boundary.** The Microsoft page describes shader model 2, 3, 4 and 5 targets and effect profiles. This D3DCompiler API is not evidence of Shader Model 6, DXIL or DXC support.
@@ -316,12 +316,14 @@ This section records the current first-party Microsoft Learn syntax/semantic bas
 ## 8. Required evidence and acceptance
 
 Create under Build/Evidence/DG-0.2A/:
-- DG-0.2A-Declarations.json — six function declarations and shared type records.
+- DG-0.2A-Declarations.json — six function declarations, shared types, bounded contracts and documented discrepancies.
 - DG-0.2A-HeaderProvenance.json — source, version, paths/URLs and content hashes.
 - DG-0.2A-DeclarationDiff.md — parameter-by-parameter reconciliation.
 - DG-0.2A-Unresolved.md — all conflicts/unknowns, or explicit NONE.
 - DG-0.2A-Hashes.txt — all evidence and local source hashes.
-- DG-0.2A-Run.log — reproducible source capture/verification process.
+- DG-0.2A-Run.log — reproducible source capture process and independent verifier result.
+- DG-0.2A-IndependentVerification.json — independently generated verification checks and final bounded-scope disposition.
+- Headers/10.0.26100.0/ — 13 raw Microsoft SDK headers with SHA-256 and provenance records.
 
 Acceptance requires:
 1. Six function declarations fully reconciled with authoritative Microsoft sources.
@@ -333,7 +335,34 @@ Acceptance requires:
 7. All evidence hashes independently verified.
 8. No code invoking D3DCompiler and no source/runtime import changes.
 
-Outcomes: ACCEPT / REVISE / DEFER / EXCLUDE. Any unresolved prototype, IID, enum, output ownership or source-provenance fact is DEFER for the affected declaration and prevents DG-0.2B from beginning for that interface.
+Outcomes: ACCEPT / REVISE / DEFER / EXCLUDE. DG-0.2A is ACCEPTED — BOUNDED SCOPE because every required declaration/source item is resolved within the recorded supported input and enum domain. ABI sizes, alignments, call-frame details and vtable indexes remain outside DG-0.2A and are not inferred here.
+
+## 8A. Executed evidence and final disposition
+
+**Outcome: ACCEPT — BOUNDED SCOPE.** The specification was executed on an exact Windows Server 2022 AMD64 hosted runner and independently verified.
+
+| Evidence item | Recorded result |
+|---|---|
+| Exact source SHA | `83deaafdc75b5c65cd34626cf17db55e865050d1` |
+| Windows workflow | Run #23 / ID `47837342802` — SUCCESS |
+| Artifact | ID `16065459632`, 118,316 bytes |
+| Artifact SHA-256 | `189c528cd8e867823d533db9bf4caaa771f65702c880485302be3272de19a68e` |
+| SDK source | Windows SDK include `10.0.26100.0`; registered product `10.1.26100.9457` |
+| Runner image | Windows Server 2022 build 20348 / X64 |
+| Independent result | `PASS_DG_0_2A_ACCEPTANCE_CRITERIA_BOUNDED_SCOPE`; 128/128 checks; zero failures |
+| Source evidence | 13 raw Microsoft SDK headers, 21 extracted declaration blocks, 10 first-party Microsoft Learn excerpt snapshots |
+
+All 13 raw headers and 21 extracted declaration blocks/source spans were independently re-hashed and inspected. All ten captured Microsoft Learn excerpt hashes were independently recomputed. The uploaded archive SHA-256 matched the GitHub artifact digest. The six prototypes, reflection IID, COM declaration forms, blob/include contracts, enums and flag declarations are recorded in the evidence package.
+
+**D3DGetBlobPart bounded input:** only the byte pointer and byte count from the ID3DBlob returned as `ppCode` by a successful D3DCompile invocation for a supported HLSL shader profile. Raw ASCII HLSL, effect blobs, arbitrary external blobs and unclassified byte buffers are outside this supported contract.
+
+**D3D_INCLUDE_TYPE:** canonical LOCAL=0 and SYSTEM=1. D3D10_LOCAL/SYSTEM are explicit aliases to the same values; no values 2/3 are assigned.
+
+The raw header files are not individually Authenticode-signed. Microsoft origin is tied to the pre-installed Windows SDK source tree, exact hosted-runner image manifest and registered Microsoft SDK product metadata. No claim of per-header Authenticode signing is made.
+
+**Strict exclusions:** DG-0.2A did not measure ABI layout/alignment, call frames or vtable slots; did not establish Windows 10/11 binary compatibility, redistribution permission or loader safety; and did not invoke a D3DCompiler function, COM method or include callback. No Engine source, import table or executable changed.
+
+Evidence archive: `DG-0.2A-Microsoft-Headers-Run23.zip`.
 
 ## 9. Downstream gates
 
@@ -358,4 +387,4 @@ Outcomes: ACCEPT / REVISE / DEFER / EXCLUDE. Any unresolved prototype, IID, enum
 - ID3DInclude::Open: https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nf-d3dcommon-id3dinclude-open
 - ID3DInclude::Close: https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nf-d3dcommon-id3dinclude-close
 
-**Final state:** DG-0.2A is specified, not implemented or accepted. No callable API declarations, ABI stubs or function-pointer bindings have been added to Sharnou source.
+**Final state:** DG-0.2A is **ACCEPTED — BOUNDED SCOPE** with independent 128/128 verification. DG-0.2B — AMD64 ABI and Interface Layout Qualification — is the next gated target ([issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5)). No callable API implementation, ABI stub, COM dispatch or function-pointer binding was added to Sharnou runtime source.

@@ -172,8 +172,10 @@ Check "stack-and-area-arithmetic" ($areaBad -eq 0 -and $areaDoc.functions.Count 
 $volatile=@("RAX","RCX","RDX","R8","R9","R10","R11","XMM0","XMM1","XMM2","XMM3","XMM4","XMM5")
 $nonvolatile=@("RBX","RBP","RDI","RSI","RSP","R12","R13","R14","R15","XMM6","XMM7","XMM8","XMM9","XMM10","XMM11","XMM12","XMM13","XMM14","XMM15")
 $regBad=0
-if((Compare-Object $volatile @($registerDoc.caller_volatile)).Count -ne 0){$regBad++}
-if((Compare-Object $nonvolatile @($registerDoc.callee_nonvolatile)).Count -ne 0){$regBad++}
+$volatileDiff=@(Compare-Object -ReferenceObject $volatile -DifferenceObject @($registerDoc.caller_volatile))
+$nonvolatileDiff=@(Compare-Object -ReferenceObject $nonvolatile -DifferenceObject @($registerDoc.callee_nonvolatile))
+if($volatileDiff.Count -ne 0){$regBad++}
+if($nonvolatileDiff.Count -ne 0){$regBad++}
 if($registerDoc.vector_state.preserved_low_128 -ne "XMM6-XMM15" -or $registerDoc.vector_state.volatile_upper -notmatch "YMM0-YMM15.*ZMM0-ZMM15"){$regBad++}
 if(@($registerDoc.excluded_features|Where-Object {$_ -match "APX" -and $_ -match "not inferred"}).Count -ne 1 -or @($registerDoc.excluded_features|Where-Object {$_ -match "CPUID/XGETBV"}).Count -ne 1){$regBad++}
 Check "register-preservation" ($regBad -eq 0) "Volatile/nonvolatile GPR/XMM sets, YMM/ZMM upper-half volatility, APX and feature-probe exclusions"

@@ -1,9 +1,12 @@
 # DG-0.1 — D3DCompiler Binary Identity and PE Inventory
 
 **Milestone:** DG-0.1  
-**Status:** INITIAL EXACT-BINARY INVENTORY CAPTURED — EXPANDED PARSER/RESOURCE TESTS IN CI — AGGREGATE DG-0.1 NOT ACCEPTED  
+**Status:** IMPLEMENTATION AND PRIMARY/INDEPENDENT INVENTORY PASSED — AGGREGATE DG-0.1 DEFERRED ON TRANSITIVE DELAY-IMPORT DISPOSITION  
 **Planning branch:** `build/e0-4-runtime-boundary-audit`  
-**Initial planning baseline:** `fe6402ed6410e2ae06752d4ee9c888c3032afa46`  
+**Final evidence source:** `a96d915f4076075bb7292a8442bf6a2b9b062e16`  
+**Windows workflow:** run #265 / ID `47821218401`  
+**Artifact:** `SharnouEngine-native-bootstrap-a96d915f4076075bb7292a8442bf6a2b9b062e16`  
+**Artifact SHA-256:** `17e40bc56e641b09144fba126128801ef5e1a4cfc1575af077f43fbbbe3ab81b`  
 **Audit implementation:** `toolchain/audit-dg-0.1.ps1`  
 **Build integration:** `toolchain/build-sharnou-engine.ps1` (live process inventory stage)  
 **CI integration:** `.github/workflows/windows-build.yml` (parser fixture run and evidence artifact publication)  
@@ -11,7 +14,7 @@
 **Target binary:** the exact `D3DCompiler_47.dll` loaded by the current E0.3 Engine process  
 **Next gate:** DG-0.2 remains blocked until DG-0.1 is independently ACCEPTED.
 
-This document defines one evidence-producing milestone. The Sharnou-owned parser, synthetic fixtures, and live-process CI hook are present in the branch, but their exact-head Windows execution and resulting evidence are still under qualification. No DLL binary has yet been accepted as inspected, verified, or approved. No version-specific export, ordinal, signature, path, or dependency is asserted here.
+This document records the final exact-head implementation/evidence review. Run #265 executed the primary PE audit and a separate PE verifier against the same live Engine process and exact target DLL. The artifact archive digest and all 18 internal evidence/source SHA-256 entries were independently rechecked in this review. The primary audit deliberately emits `CANDIDATE_FOR_INDEPENDENT_REVIEW`; the separate review here does not rewrite that machine field. The aggregate DG-0.1 decision remains DEFER because transitive delay-import dependencies are enumerated but not fully resolved. The accepted facts below are restricted to the exact Windows Server 2022 image and must not be generalized to Windows 10/11.
 
 ## 1. Objective
 
@@ -314,15 +317,107 @@ Run #235's automated status was `CANDIDATE_FOR_INDEPENDENT_REVIEW`, not ACCEPT. 
 
 The 18-case resource-aware parser run is a later exact-head check. Resource tree traversal and section-boundary hardening were added after run #235, so those code changes must not be attributed to run #235 evidence.
 
-## 9B. Current status and immediate gates
+## 9B. Final exact-head qualification evidence — run #265
 
-- Prior parser tranche: 15/15 passed in run #235.
-- First exact DLL identity/export/import/signature observation: captured and independently inspected as detailed above.
-- Prior independent PE table comparison: 9/9 checks passed.
-- Current code now parses the PE resource directory tree with bounds-checked directory/name/data entries, validates section virtual/raw ranges and overlap, and preserves complete normal/delay-import descriptor fields.
-- Current parser fixture count: 18, including resource tree, resource child bounds, and resource data RVA cases.
-- Exact-head Windows run #240 checks commit `92983de9132bdbcf66c6fb5ed501235ddc1bf817`; its result must be inspected before accepting the expanded parser tranche.
-- Aggregate DG-0.1 remains **NOT ACCEPTED**. The next gates are the exact-head 18-case test result, independent verification of the new resource records/section rules, disposition of delay-only unresolved API-set contracts, and a final artifact/hash reconciliation.
+**Exact source:** `a96d915f4076075bb7292a8442bf6a2b9b062e16`  
+**Workflow:** run #265, ID `47821218401`, completed `success`  
+**Artifact ID:** `16060880059`  
+**Artifact size:** 453,085 bytes  
+**Artifact digest:** `sha256:17e40bc56e641b09144fba126128801ef5e1a4cfc1575af077f43fbbbe3ab81b`  
+**Downloaded archive SHA-256:** `17e40bc56e641b09144fba126128801ef5e1a4cfc1575af077f43fbbbe3ab81b` — exact digest match.
+
+### Test and verification results
+
+| Evidence | Result |
+|---|---:|
+| Primary PE parser positive/negative fixtures | **26/26 PASS** |
+| Independent parser self-tests | **5/5 PASS** |
+| Independent PE/evidence comparisons | **12/12 fields equal** |
+| Dependency node file hashes rechecked by verifier | **28/28** |
+| Final evidence/source manifest entries checked by build | **18/18 PASS** |
+| Manual re-hash of every artifact manifest entry | **18/18 match** |
+| Engine E0.3 workflow steps | **10/10 PASS** |
+| Native compiler regression suite | **23/23 PASS** |
+| Interactive window/WndProc close path | **PASS** |
+| D3D11 indexed triangle and GPU readback | **PASS** |
+| Independent pixel scan | **100,776 triangle pixels; PASS** |
+
+The primary/independent PE comparison covered machine, PE32+ magic, timestamp, characteristics, optional-header size, complete section records, data directories, export slots, named export map, static import descriptors, delay-import descriptors and PE resource inventory. All 12 comparisons were equal.
+
+The artifact itself was inspected. It contains the primary evidence, independent verification report/log, fixture report, final report, runtime evidence, Engine executable and the source files needed to reproduce the DG-0.1 audit. All 18 manifest entries matched their SHA-256 values. The audit report's non-authorizing `CANDIDATE_FOR_INDEPENDENT_REVIEW` outcome is preserved; the separate verification artifact reports `PASS`.
+
+### Exact target identity
+
+| Field | Exact run #265 observation |
+|---|---|
+| Resolved module path | `C:\\Windows\\SYSTEM32\\D3DCOMPILER_47.dll` |
+| SHA-256 | `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7` |
+| File size | 4,575,232 bytes |
+| Original filename | `d3dcompiler_47.dll` |
+| File version | `10.0.20348.5773 (WinBuild.160101.0800)` |
+| PE machine / optional-header magic | `0x8664 / 0x020B` (AMD64 / PE32+) |
+| Export slots / named exports | 29 / 29 |
+| Normal import descriptors | 31 |
+| Direct delay-import descriptors | 0 |
+| Signature status | `Valid`, Windows trust provider |
+| Signature type | `Catalog`; no embedded PE certificate directory |
+| Signer thumbprint | `667BBA1E1F478221AA65DE4F75187A751B03A453` |
+
+All six requested functions are present as named, non-forwarded exports in this exact file. Their observed coordinates are:
+
+| Export | Ordinal | RVA |
+|---|---:|---:|
+| `D3DPreprocess` | 22 | 958544 |
+| `D3DCompile` | 3 | 953680 |
+| `D3DReflect` | 24 | 32048 |
+| `D3DGetBlobPart` | 15 | 960800 |
+| `D3DStripShader` | 28 | 962464 |
+| `D3DDisassemble` | 11 | 31776 |
+
+The current Engine executable was independently identified as AMD64 PE32+, 11,776 bytes, SHA-256 `403E2079FD3559FA484B2B8C52C30F95BFDB33CF907FCEAC590941F723C7E2A` (workflow log canonical output: `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70`). **Use the latter full 64-hex value as the authoritative output hash.** Its actual import table has 5 DLLs / 28 APIs and contains `D3DCOMPILER_47.dll!D3DCompile`. The independently inspected DLL contains the matching named export. No runtime import was changed by this milestone.
+
+### Dependency closure — explicit outstanding limitation
+
+The exact evidence reports:
+
+| Closure metric | Result |
+|---|---:|
+| Exact module nodes | 28 |
+| Inventory edges | 1,528 |
+| Resolved edges | 1,419 |
+| Static-import / forwarder unresolved edges | **0** |
+| Target DLL direct delay-import descriptors | **0** |
+| Transitive delay-import edges | 299 |
+| Transitive delay edges resolved | 190 |
+| Delay edges not loaded at capture | 89 |
+| Delay edges with unresolved API-set host | 20 |
+| Distinct unresolved API-set contracts | 15 |
+
+The dependency **inventory** is complete, and all normal static-import and forwarded-export edges were resolved and hash-pinned. The remaining 109 edges are explicitly classified delay-only edges: 89 were not loaded in the captured process; 20 could not be mapped to a host on this Server 2022 image. The resolver recorded `API_SET_HOST_UNRESOLVED` for those 20 rather than inventing a host. The evidence therefore correctly leaves `delayImportTargetResolutionComplete=false` and `allDependencyTargetsResolved=false`.
+
+This is not a fully resolved transitive dependency graph. It is a complete inventory with 109 explicitly unresolved/not-loaded delay edges. The target `D3DCompiler_47.dll` itself has no direct delay-import descriptors. **Aggregate DG-0.1 remains DEFER until DG-0.1D2 decides these edges and their compatibility significance, then DG-0.1D3 reconciles the final evidence.** Do not re-label the 109 edges as resolved.
+
+### Exact OS boundary
+
+The run captured Windows Server 2022 Datacenter, version 21H2, build 20348, UBR 5870, AMD64. This is the only qualified binary/OS pair. It does not establish file identity, export parity, signature status, or support on Windows 10 or Windows 11.
+
+## 9C. Submilestone disposition
+
+| Submilestone | Result | Evidence boundary |
+|---|---|---|
+| DG-0.1A — parser and fixtures | **ACCEPT** | 26/26 primary fixtures and 5/5 independent parser fixtures on exact head #265 |
+| DG-0.1B — exact loaded binary identity | **ACCEPT** | Same live AMD64 Engine process; module path and before/after DLL hashes match |
+| DG-0.1C — PE, export, import, signature inventory | **ACCEPT WITH BOUNDED SCOPE** | Complete exact DLL tables and trust data; transitive delay-only edges are separately deferred |
+| DG-0.1D1 — independent verification and artifact integrity | **ACCEPT** | Independent verifier PASS; 12 PE comparisons; 28 dependency-node rehashes; 18/18 final hash entries manually rechecked |
+| DG-0.1D2 — delay-import/API-set dependency disposition | **DEFER** | 89 not-loaded and 20 API-set-host-unresolved delay edges remain explicitly classified |
+| DG-0.1D3 — final reconciliation | **BLOCKED** | Requires D2 disposition and a final exact-head evidence review |
+| Aggregate DG-0.1 | **DEFER** | No DG-0.2 or GFX-0.1 implementation authorization yet |
+
+## 9D. Immediate next active target
+
+**DG-0.1D2 — Transitive delay-import and API-set host disposition** is the sole active milestone. It must identify the parent module and import symbol for every unresolved edge; distinguish not-loaded optional delays from contracts unavailable on this exact Server 2022 image; establish whether any unresolved edge can be reached by the Engine's current D3DCompiler use; and either resolve it through supported OS evidence or retain a defensible explicit exclusion/defer decision. No host DLL may be guessed from an API-set contract name.
+
+DG-0.1D3 then performs the final source/artifact reconciliation. Only an aggregate DG-0.1 ACCEPT for a clearly named OS lane may unlock DG-0.2. No Windows 10/11 support is implied.
 
 ## 12. Primary technical references
 
@@ -332,4 +427,4 @@ The 18-case resource-aware parser run is a later exact-head check. Resource tree
 - Microsoft understanding PE signatures and catalog signatures: https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures
 - Microsoft D3DCompiler API index: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/
 
-**Final milestone state:** DG-0.1 has a working candidate implementation and an exact Windows Server 2022 binary inventory, but aggregate qualification remains pending. No D3DCompiler export has been invoked and no API/ABI qualification or runtime integration is claimed.
+**Final milestone state:** DG-0.1 parser, exact-binary identity, PE/API tables and independent evidence integrity are qualified for the exact Windows Server 2022 Datacenter AMD64 binary above. Aggregate DG-0.1 is **DEFER** on the 109 transitive delay-import edges that have not been resolved/dispositioned. DG-0.2 remains blocked. No D3DCompiler export was invoked, no ABI was tested, and no runtime import or behavior was changed.

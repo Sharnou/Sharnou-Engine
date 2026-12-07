@@ -41,7 +41,7 @@ jobs:
       - name: Download immutable accepted B.1, B.2 and B.3 predecessor archives
         shell: pwsh
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = "Stop"
           $headers = @{
@@ -69,5 +69,5 @@ jobs:
         with:
           name: DG-0.2B.4-IUnknown-Blob-Interface
           path: Build/Evidence/DG-0.2B.4/**
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90

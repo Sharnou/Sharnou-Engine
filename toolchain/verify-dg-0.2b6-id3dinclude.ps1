@@ -44,7 +44,7 @@ $methodRx='(?ms)STDMETHOD(?:_\(\s*(?<return>[^,]+),\s*(?<name>\w+)\s*\)|\(\s*(?<
 $parsed=@([regex]::Matches($m.Value,$methodRx)|ForEach-Object {$n=if($_.Groups["name"].Success){$_.Groups["name"].Value}else{$_.Groups["hresult"].Value};$ret=if($_.Groups["return"].Success){$_.Groups["return"].Value.Trim()}else{"HRESULT"};[pscustomobject]@{name=$n;return_type=$ret;args=$_.Groups["args"].Value.Trim();source=$_.Value.Trim()}})
 $orderPass=($m.Success-and $parsed.Count-eq 2-and (($parsed|ForEach-Object {$_.name})-join ",")-ceq "Open,Close"-and !$m.Value.Contains("IUnknown")-and $m.Value-notmatch "MIDL_INTERFACE|DECLSPEC_UUID|IID_ID3DInclude")
 Check "interface-kind-and-complete-method-order" $orderPass "Exact source block has only Open then Close, no IUnknown base, no UUID/IID annotation and no third method."
-$openArgs=SplitArgs $parsed[0].args;$closeArgs=SplitArgs $parsed[1].args;$expectedOpen=@("D3D_INCLUDE_TYPE IncludeType","LPCSTR pFileName","LPCVOID pParentData","LPCVOID * ppData","UINT * pBytes")
+$openArgs=SplitArgs $parsed[0].args;$closeArgs=SplitArgs $parsed[1].args;$expectedOpen=@("D3D_INCLUDE_TYPE IncludeType","LPCSTR pFileName","LPCVOID pParentData","LPCVOID *ppData","UINT *pBytes")
 $sigPass=($parsed[0].return_type-eq "HRESULT"-and $parsed[1].return_type-eq "HRESULT"-and $openArgs.Count-eq 5-and $closeArgs.Count-eq 1)
 for($i=0;$i-lt 5;$i++){if((Normalize $openArgs[$i])-cne (Normalize $expectedOpen[$i])){$sigPass=$false}}
 if((Normalize $closeArgs[0])-cne "LPCVOID pData"){$sigPass=$false}

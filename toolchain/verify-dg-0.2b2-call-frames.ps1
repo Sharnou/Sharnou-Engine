@@ -87,7 +87,7 @@ foreach($page in $sourceDoc.microsoft_learn_pages){
     if($bytes.Length -ne [int]$page.byte_length -or (Sha $bytes) -ne [string]$page.sha256 -or [int]$page.http_status -ne 200){$pageBad++;continue}
     $html=[Text.Encoding]::UTF8.GetString($bytes)
     $plain=[Net.WebUtility]::HtmlDecode([regex]::Replace($html,'(?is)<script\b.*?</script>|<style\b.*?</style>',' '))
-    $plain=[regex]::Replace($plain,'(?s)<[^>]+>',' ');$plain=[regex]::Replace($plain,'\s+',' ').Trim()
+    $plain=[regex]::Replace($plain,'(?s)<[^>]+>',' ');$plain=[regex]::Replace($plain,'\s+',' ').Trim();$plain=[regex]::Replace($plain,'\s+([,.;:])','$1')
     foreach($ex in $page.verified_excerpts){$phrase=([regex]::Replace([string]$ex.text,'\s+',' ').Trim());if((ShaText ([string]$ex.text)) -ne [string]$ex.sha256_utf8 -or !$plain.Contains($phrase)){$pageBad++}}
 }
 Check "microsoft.learn.snapshots" ($pageBad -eq 0 -and $sourceDoc.microsoft_learn_pages.Count -eq 5) "Five first-party Microsoft Learn snapshots and excerpt hashes revalidated"

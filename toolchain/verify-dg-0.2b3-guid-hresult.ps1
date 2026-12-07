@@ -158,14 +158,14 @@ $manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Sort-Object FullName)){
     if($file.Name -eq "DG-0.2B.3-Hashes.txt"){continue}
     $bytes=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=$file.FullName.Substring($Out.Length).TrimStart([char]'\',[char]'/').Replace('\','/')
+    $relative = [IO.Path]::GetRelativePath($Out, $file.FullName).Replace([string][char]92, '/')
     $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $bytes),$relative,$bytes.Length))
 }
 [IO.File]::WriteAllText((Join-Path $Out "DG-0.2B.3-Hashes.txt"),(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
 $manifestText=GetText "DG-0.2B.3-Hashes.txt"
 $manifestOk=$true
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Where-Object {$_.Name -ne "DG-0.2B.3-Hashes.txt"})){
-    $relative=$file.FullName.Substring($Out.Length).TrimStart([char]'\',[char]'/').Replace('\','/')
+    $relative = [IO.Path]::GetRelativePath($Out, $file.FullName).Replace([string][char]92, '/')
     $line=[regex]::Escape($relative)
     if($manifestText -notmatch ("(?m)^[0-9a-f]{64}\s+"+$line+"\s+\("+$file.Length+" bytes\)$")){$manifestOk=$false}
 }
@@ -219,14 +219,14 @@ $manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Sort-Object FullName)){
     if($file.Name -eq "DG-0.2B.3-Hashes.txt"){continue}
     $bytes=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=$file.FullName.Substring($Out.Length).TrimStart([char]'\',[char]'/').Replace('\','/')
+    $relative = [IO.Path]::GetRelativePath($Out, $file.FullName).Replace([string][char]92, '/')
     $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $bytes),$relative,$bytes.Length))
 }
 [IO.File]::WriteAllText((Join-Path $Out "DG-0.2B.3-Hashes.txt"),(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
 $manifestText=GetText "DG-0.2B.3-Hashes.txt"
 $manifestOk=$true
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Where-Object {$_.Name -ne "DG-0.2B.3-Hashes.txt"})){
-    $relative=$file.FullName.Substring($Out.Length).TrimStart([char]'\',[char]'/').Replace('\','/')
+    $relative = [IO.Path]::GetRelativePath($Out, $file.FullName).Replace([string][char]92, '/')
     $line=[regex]::Escape($relative)
     if($manifestText -notmatch ("(?m)^[0-9a-f]{64}\s+"+$line+"\s+\("+$file.Length+" bytes\)$")){$manifestOk=$false}
 }

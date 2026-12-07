@@ -189,14 +189,32 @@ $winerrorSource = [string]$headerTexts["winerror.h"]
 $longPass = $winntSource.Contains("typedef long LONG;")
 $hresultNativePass = $winntSource.Contains("typedef _Return_type_success_(return >= 0) long HRESULT;")
 $hresultMidlPass = $winntSource.Contains("typedef LONG HRESULT;")
-$succeededPass = [regex]::IsMatch($winerrorSource,'(?m)^#define\s+SUCCEEDED\(hr\)\s+\(\(\(HRESULT\)\(hr\)\)\s+>=\s+0\)\s*
-$failedPass = [regex]::IsMatch($winerrorSource,'(?m)^#define\s+FAILED\(hr\)\s+\(\(\(HRESULT\)\(hr\)\)\s+<\s+0\)\s*
-$hresultCastPass = [regex]::IsMatch($winerrorSource,'(?m)^#define\s+_HRESULT_TYPEDEF_\(_sc\)\s+\(\(HRESULT\)_sc\)\s*
-$sOkSourcePass = [regex]::IsMatch($winerrorSource,'(?m)^#define\s+S_OK\s+\(\(HRESULT\)0L\)\s*
-$sFalseSourcePass = [regex]::IsMatch($winerrorSource,'(?m)^#define\s+S_FALSE\s+\(\(HRESULT\)1L\)\s*
+function FindDefineLine([string]$Source,[string]$Macro,[string]$Value) {
+    $prefix = "#define " + $Macro
+    foreach ($sourceLine in ($Source -split [char]10)) {
+        $trimmed = $sourceLine.Trim()
+        if ($trimmed.StartsWith($prefix,[StringComparison]::Ordinal)) {
+            $tail = $trimmed.Substring($prefix.Length).Trim()
+            if ($tail -ceq $Value) { return $trimmed }
+        }
+    }
+    return $null
+}
+$succeededLine = FindDefineLine $winerrorSource "SUCCEEDED(hr)" "(((HRESULT)(hr)) >= 0)"
+$failedLine = FindDefineLine $winerrorSource "FAILED(hr)" "(((HRESULT)(hr)) < 0)"
+$hresultCastLine = FindDefineLine $winerrorSource "_HRESULT_TYPEDEF_(_sc)" "((HRESULT)_sc)"
+$sOkLine = FindDefineLine $winerrorSource "S_OK" "((HRESULT)0L)"
+$sFalseLine = FindDefineLine $winerrorSource "S_FALSE" "((HRESULT)1L)"
+$eFailWindowsLine = FindDefineLine $winerrorSource "E_FAIL" "_HRESULT_TYPEDEF_(0x80004005L)"
+$eFailOtherLine = FindDefineLine $winerrorSource "E_FAIL" "_HRESULT_TYPEDEF_(0x80000008L)"
+$succeededPass = ($null -ne $succeededLine)
+$failedPass = ($null -ne $failedLine)
+$hresultCastPass = ($null -ne $hresultCastLine)
+$sOkSourcePass = ($null -ne $sOkLine)
+$sFalseSourcePass = ($null -ne $sFalseLine)
 $windowsGuardAt = $winerrorSource.IndexOf("#if defined(_WIN32) && !defined(_MAC)",[StringComparison]::Ordinal)
-$eFailWindowsMatch = [regex]::Match($winerrorSource,'(?m)^#define\s+E_FAIL\s+_HRESULT_TYPEDEF_\(0x80004005L\)\s*
-$eFailOtherMatch = [regex]::Match($winerrorSource,'(?m)^#define\s+E_FAIL\s+_HRESULT_TYPEDEF_\(0x80000008L\)\s*
+$eFailWindowsAt = if ($null -ne $eFailWindowsLine) { $winerrorSource.IndexOf($eFailWindowsLine,[StringComparison]::Ordinal) } else { -1 }
+$eFailOtherAt = if ($null -ne $eFailOtherLine) { $winerrorSource.IndexOf($eFailOtherLine,[StringComparison]::Ordinal) } else { -1 }
 $elseBetween = $false
 if ($eFailWindowsAt -ge 0 -and $eFailOtherAt -gt $eFailWindowsAt) {
     $elseBetween = $winerrorSource.Substring($eFailWindowsAt,$eFailOtherAt-$eFailWindowsAt).Contains("#else")

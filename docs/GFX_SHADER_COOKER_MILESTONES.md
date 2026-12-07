@@ -304,7 +304,7 @@ Outcomes are ACCEPT / REVISE / DEFER / EXCLUDE. Documentation, API presence or o
 
 ## 13. Immediate next action
 
-**DG-0.2A — Microsoft API declarations and source provenance** is the next active specification target. The full gated sequence is recorded in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
+**DG-0.2A — Microsoft API declarations and source provenance** is the next active specification target. Its detailed execution contract is [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md); the complete gated sequence is in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
 
 ## 14. Primary references
 

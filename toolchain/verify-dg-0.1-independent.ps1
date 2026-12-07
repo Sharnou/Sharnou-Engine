@@ -131,7 +131,7 @@ function V-Resources([byte[]]$B,[UInt64]$Root,[UInt64]$DirectorySize,[object[]]$
                 $reserved=[UInt64](V-U32 $B ($data+12))
                 if($reserved -ne 0) { V-Fail 'RESOURCE_RESERVED' "$reserved" }
                 if($dataSize -gt 0) { [void](V-RvaToOffset $B $dataRva $dataSize $Sections $Headers 'resource payload') }
-                [void]$entries.Add([ordered]@{pathText=($nextPath -join '/');dataRva=$dataRva;dataSize=$dataSize;codePage=$codePage})
+                [void]$entries.Add([ordered]@{path=@($nextPath);pathText=($nextPath -join '/');dataEntryRelativeOffset=$targetRel;dataRva=$dataRva;dataSize=$dataSize;codePage=$codePage})
             }
         }
     }
@@ -179,7 +179,7 @@ function V-ParsePe([byte[]]$B) {
             if($rawPointer -lt $headerSize) { V-Fail 'SECTION_HEADER_OVERLAP' $name }
             V-Check $B $rawPointer $rawSize "$name raw data"
         }
-        [void]$sections.Add([ordered]@{name=$name;virtualSize=$virtualSize;virtualAddress=$virtualAddress;rawSize=$rawSize;rawPointer=$rawPointer;characteristics=('0x{0:X8}' -f $flags)})
+        [void]$sections.Add([ordered]@{name=$name;virtualSize=$virtualSize;virtualAddress=$virtualAddress;rawSize=$rawSize;rawPointer=$rawPointer;virtualSpan=$span;flags=('0x{0:X8}' -f $flags)})
     }
     $dirs=[Collections.ArrayList]::new()
     $dirNames=@('EXPORT','IMPORT','RESOURCE','EXCEPTION','SECURITY','BASERELOC','DEBUG','ARCHITECTURE','GLOBALPTR','TLS','LOAD_CONFIG','BOUND_IMPORT','IAT','DELAY_IMPORT','CLR','RESERVED')
@@ -233,9 +233,18 @@ function V-ParsePe([byte[]]$B) {
                     $kind='address'
                 }
             }
+            $sectionName=$null
+            if($kind -eq 'address') {
+                foreach($section in $sections) {
+                    $start=[UInt64]$section.virtualAddress
+                    $span=[Math]::Max([UInt64]$section.virtualSize,[UInt64]$section.rawSize)
+                    if($rva -ge $start -and $span -gt 0 -and ($rva-$start) -lt $span) { $sectionName=[string]$section.name; break }
+                }
+                if($null -eq $sectionName) { V-Fail 'EXPORT_SECTION' "$rva" }
+            }
             $names=@()
             if($namesByIndex.ContainsKey($i)) { $names=@($namesByIndex[$i].ToArray()) }
-            [void]$exportSlots.Add([ordered]@{ordinal=($ordinalBase+$i);rva=$rva;kind=$kind;forwarder=$forwarder;names=$names})
+            [void]$exportSlots.Add([ordered]@{ordinal=($ordinalBase+$i);rva=$rva;kind=$kind;section=$sectionName;forwarder=$forwarder;names=$names})
         }
     } else { $ordinalBase=[UInt64]0;$functionCount=[UInt64]0;$nameCount=[UInt64]0 }
     $imports=[Collections.ArrayList]::new()
@@ -277,12 +286,15 @@ function V-ParsePe([byte[]]$B) {
                 return ($Value-$imageBase)
             }
             $nameValue=&$convert $values[0]
+            $moduleValue=&$convert $values[1]
             $iatValue=&$convert $values[2]
             $intValue=&$convert $values[3]
+            $boundValue=&$convert $values[4]
+            $unloadValue=&$convert $values[5]
             if($nameValue -eq 0 -or $iatValue -eq 0 -or $intValue -eq 0) { V-Fail 'DELAY_DESCRIPTOR' "$i" }
             $dll=V-AsciiAtRva $B $nameValue @($sections.ToArray()) $headerSize 'delay import DLL'
             $thunks=V-Thunks $B $intValue @($sections.ToArray()) $headerSize $dll
-            [void]$delays.Add([ordered]@{dll=$dll;attributes=$attrs;nameField=$values[0];moduleHandleField=$values[1];iatField=$values[2];intField=$values[3];boundIatField=$values[4];unloadIatField=$values[5];timeDateStamp=$values[6];thunks=@($thunks)})
+            [void]$delays.Add([ordered]@{dll=$dll;attributes=$attrs;nameField=$values[0];moduleHandleField=$values[1];iatField=$values[2];intField=$values[3];boundIatField=$values[4];unloadIatField=$values[5];timeDateStamp=$values[6];nameRva=$nameValue;moduleHandleRva=$moduleValue;iatRva=$iatValue;intRva=$intValue;boundIatRva=$boundValue;unloadIatRva=$unloadValue;thunks=@($thunks)})
         }
         if(-not $terminated) { V-Fail 'DELAY_TERMINATOR' 'null descriptor absent' }
     }
@@ -396,10 +408,33 @@ $d3dCompile=@($compilerImports[0].thunks | Where-Object { $_.kind -eq 'name' -an
 if($d3dCompile.Count -ne 1) { V-Fail 'ENGINE_IMPORT_SYMBOL' 'expected exactly one named D3DCompile import' }
 
 $primaryPe=$primary.stableBinaryFacts.pe
+$primarySections=@($primaryPe.sections | ForEach-Object {
+    [ordered]@{
+        name=[string]$_.name;virtualSize=[UInt64]$_.virtualSize;virtualAddress=[UInt64]$_.va
+        rawSize=[UInt64]$_.raw;rawPointer=[UInt64]$_.ptr;virtualSpan=[UInt64]$_.virtualSpan;flags=[string]$_.flags
+    }
+})
 $checks=[Collections.ArrayList]::new()
+function V-Normalize($Value) {
+    if($null -eq $Value) { return $null }
+    if($Value -is [string] -or $Value.GetType().IsValueType) { return $Value }
+    if($Value -is [System.Collections.IDictionary]) {
+        $normalized=[ordered]@{}
+        foreach($key in @($Value.Keys | Sort-Object -CaseSensitive)) { $normalized[[string]$key]=V-Normalize $Value[$key] }
+        return $normalized
+    }
+    if($Value -is [System.Collections.IEnumerable]) {
+        $items=[Collections.ArrayList]::new()
+        foreach($item in $Value) { [void]$items.Add((V-Normalize $item)) }
+        return ,@($items.ToArray())
+    }
+    $object=[ordered]@{}
+    foreach($property in @($Value.PSObject.Properties | Sort-Object Name -CaseSensitive)) { $object[$property.Name]=V-Normalize $property.Value }
+    return $object
+}
 function V-CheckEqual([string]$Name,$A,$B) {
-    $left=ConvertTo-Json -InputObject $A -Depth 50 -Compress
-    $right=ConvertTo-Json -InputObject $B -Depth 50 -Compress
+    $left=ConvertTo-Json -InputObject (V-Normalize $A) -Depth 60 -Compress
+    $right=ConvertTo-Json -InputObject (V-Normalize $B) -Depth 60 -Compress
     $equal=$left -ceq $right
     [void]$script:checks.Add([ordered]@{field=$Name;equal=$equal})
     if(-not $equal) { V-Fail 'FIELD_MISMATCH' $Name }
@@ -409,7 +444,7 @@ V-CheckEqual 'PE optional-header magic' $parsed.magic $primaryPe.optional.magic
 V-CheckEqual 'PE timestamp' $parsed.timestamp $primaryPe.coff.timestamp
 V-CheckEqual 'PE characteristics' $parsed.characteristics $primaryPe.coff.characteristics
 V-CheckEqual 'PE optional header size' $parsed.optionalHeaderSize $primaryPe.coff.optionalHeaderSize
-V-CheckEqual 'PE section records' @($parsed.sections) @($primaryPe.sections)
+V-CheckEqual 'PE section records' @($parsed.sections) $primarySections
 V-CheckEqual 'PE data directories' @($parsed.directories) @($primaryPe.directories)
 V-CheckEqual 'PE export slots' @($parsed.exports.slots) @($primaryPe.exports.functions)
 V-CheckEqual 'PE named export map' @($parsed.exports.named) @($primaryPe.exports.namedExports)

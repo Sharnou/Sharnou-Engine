@@ -50,9 +50,72 @@ The documented `d3dcompiler.h` function surface includes:
 | `D3DReadFileToBlob` | Read a file into a compiler blob | Cooker utility; not required in shipped runtime |
 | `D3DWriteBlobToFile` | Write a blob to disk | Cooker utility; not required in shipped runtime |
 
-**Adopt first:** `D3DCompile`, `D3DPreprocess`, `D3DReflect`, `D3DGetBlobPart`, `D3DStripShader`, `D3DDisassemble`. The other documented functions remain optional/deferred and must pass function-availability checks against the exact Windows binary before use.
+**Decision for the six requested functions:** all six are important enough to add to the future Sharnou shader toolchain, but they have different criticality and must not all become game-runtime dependencies.
 
-**Architecture decision:** use D3DCompiler in a controlled Windows shader-cooking/validation lane, not as a permanent gameplay-time service. Produce a versioned Sharnou shader package containing bytecode, stage/profile, entry-point identity, reflection metadata, input-layout contract, resource bindings, compiler identity, source/include hashes and package hash. The runtime should load validated bytecode and create D3D11 shader objects without compiling HLSL. Remove the runtime `D3DCompile` import only after the bytecode path independently passes and the source/bytecode provenance is reproducible. Do not claim this eliminates all shader compiler licensing/deployment obligations until the actual toolchain and redistribution conditions are checked.
+| Function | Sharnou-owned stage | Priority | Independent invocation rule |
+|---|---|---|---|
+| `D3DPreprocess` | Preprocess HLSL, resolve approved macros/includes, preserve diagnostic line mapping | REQUIRED pipeline capability | Expose a standalone preprocess/validate operation. Use a Sharnou-owned `ID3DInclude` resolver with project-root containment, path canonicalization, include-cycle/depth/size limits and per-include SHA-256. Do not accept arbitrary working-directory or network includes. |
+| `D3DCompile` | Compile the already-preprocessed HLSL into the selected D3D11 shader profile (initially the profiles required by the active D3D11 renderer) | REQUIRED | Expose a compile-only operation taking source bytes, source identity, entry point, profile and explicit flags. Capture HRESULT, compiler diagnostics and bytecode. |
+| `D3DReflect` | Inspect compiled shader stage, input/output parameters, resource bindings, constant buffers, variables and sizes | REQUIRED | Expose a reflection-only operation over existing bytecode. Copy all required reflection data into a Sharnou-owned manifest before releasing the COM reflection interface. |
+| `D3DGetBlobPart` | Extract input/output signature blobs and other specifically approved compiler blob parts | REQUIRED | Expose a signature-extraction operation over compiled bytecode. Prefer this generic API over the legacy input/output signature helper exports; record the exact `D3D_BLOB_PART` selected. |
+| `D3DStripShader` | Produce release bytecode with explicitly selected debug/test/private/reflection data removed | CONDITIONAL RELEASE STEP | Expose a strip operation, but only after reflection/signature metadata has been captured, validated and persisted. Retain an unstripped debug package. Never strip reflection before the Sharnou manifest is safely written and verified. |
+| `D3DDisassemble` | Produce readable shader assembly for IDE diagnostics and failed-build investigation | OPTIONAL DEVELOPER TOOL | Expose a disassemble-only operation over bytecode. It is not required to build or launch the game and must not be called in the normal frame loop. |
+
+**These are six exports from one compiler DLL, not six independent DLLs.** They are independently callable stages behind six Sharnou-owned operations, but share the compiler's blob and COM ABI contracts. They are not six separately redistributable runtime components.
+
+### Independent execution boundary
+
+Implement a Sharnou-owned `ShaderCooker` capability as part of the existing Sharnou-IDE build pipeline and Windows CI. Do not introduce a new user-installed prerequisite. The cooker must have its own input/output contract, logs, versioned test fixtures and failure isolation; it must run separately from the game process.
+
+The current E0.3 native executable imports `D3DCompile`. That is accepted only as a temporary bootstrap arrangement. The intended final boundary is:
+
+- The build/authoring shader-cooking lane may call the audited Windows `D3DCompiler_47.dll` exports.
+- The shipped `SharnouEngine.exe` consumes only a verified Sharnou shader package and creates D3D11 shader objects from bytecode.
+- The game runtime must not import or load `D3DCompiler_47.dll` after the bytecode-only migration is qualified.
+- The compiler DLL is not a replacement for, or an external compiler for, the Sharnou language/native executable toolchain. Its approved scope is HLSL shader authoring/cooking only.
+- No C++, MSVC, Clang, MinGW, CMake, external assembler/linker, generated C++ shim or hidden toolchain may be introduced to bridge the calls.
+
+### ABI and ownership prerequisite
+
+Before calling any of the six exports from Sharnou-native code, qualify the actual AMD64 ABI for:
+
+- `ID3DBlob` buffer-pointer, buffer-size and `Release` vtable calls.
+- `ID3D11ShaderReflection` interface identity, method slots, descriptors and `Release`.
+- `ID3DInclude` callback object layout, `Open`/`Close` calling convention, callback lifetime and error propagation.
+- HRESULT handling, null output pointers, byte-length bounds, allocation ownership and COM reference counts.
+
+All compiler-created blobs/interfaces must be released exactly once. Copy bytes/metadata into Sharnou-owned bounded storage before releasing their COM objects. Never free compiler-owned memory with an unrelated allocator. If the current Sharnou compiler cannot safely implement the required COM interfaces or callbacks, stop at the ABI milestone and extend the Sharnou compiler/runtime itself; do not work around it with a C++ wrapper.
+
+### Package and pipeline contract
+
+Create a versioned Sharnou shader package (proposed identifier: `SHSP`; schema/version must be frozen by its own milestone) with at least:
+
+- Shader stage, target profile, entry point and declared feature requirements.
+- Original HLSL source SHA-256 and canonical preprocessed-source SHA-256.
+- Complete include manifest with normalized project-relative paths and each include SHA-256.
+- Macro/define set and compiler flags.
+- Exact `D3DCompiler_47.dll` file version, PE identity, SHA-256, OS build and architecture used for cooking.
+- Compiled bytecode length and SHA-256.
+- Reflection manifest: input/output signatures, resource slots/types, constant-buffer sizes, variable offsets/types and stage.
+- Extracted signature-part hashes and the exact `D3D_BLOB_PART` values.
+- Strip flags, original-bytecode hash and final-bytecode hash.
+- Debug/disassembly references where applicable, without requiring them in release packages.
+- Package hash, schema version and explicit compatibility policy.
+
+Do not promise bit-for-bit determinism across different compiler DLL versions or Windows builds. First prove repeatability under an exact pinned compiler binary and OS image, then record the environment identity in every build result.
+
+### Function-specific acceptance
+
+1. `D3DPreprocess`: positive macro/include fixtures, nested include fixture, duplicate/cycle fixture, path traversal rejection, missing include, oversized input and deterministic include hash report.
+2. `D3DCompile`: valid vertex/pixel shader fixtures, invalid syntax/type fixtures, missing entry point, unsupported profile, compiler warnings, nonzero HRESULT and empty/null output handling.
+3. `D3DReflect`: exact expected stage, semantics, resource bindings, constant-buffer sizes and offsets compared against frozen fixtures; malformed bytecode rejected without crash.
+4. `D3DGetBlobPart`: input/output signature extraction, unsupported/absent part, byte-count/hash checks and agreement with reflection metadata.
+5. `D3DStripShader`: debug and release variants; each allowed strip flag tested individually; reflection sidecar persisted before stripping; final bytecode revalidated by D3D11 shader-object creation and pixel regression.
+6. `D3DDisassemble`: expected readable output for known fixtures, bounded output size, malformed-bytecode handling and confirmation that disassembly is never required at runtime.
+
+**Criticality adjustment:** `D3DCompile`, `D3DReflect` and `D3DGetBlobPart` are required for the first production shader cooker. `D3DPreprocess` is required for the explicit, secure preprocessing/include stage when that stage is used; the pipeline must not preprocess the same source inconsistently. `D3DStripShader` is a release optimization only. `D3DDisassemble` is a developer diagnostic only.
+
+**Runtime transition:** D3D11 shader creation accepts compiled shader bytecode. After the Sharnou package loader has passed independent Windows tests, the runtime should create the required shader objects from validated bytecode, remove the `D3DCompile` import, and prove that the interactive window, indexed triangle, GPU capture and all pixel checks remain unchanged.
 
 ### 2.2 Windows.Graphics.Printing3D — OPTIONAL IDE/CONTENT EXPORT, NOT GAME RUNTIME
 
@@ -219,10 +282,15 @@ These are future specification targets only. They are not implemented, tested or
 |---|---|---|---|
 | DG-0.1 | Exact DLL identity and PE/API inventory | Obtain exact versioned binaries; hashes, signature, architecture, exports/ordinals/forwarders, imports, delay imports, resources and dependency graph | Exact target files and OS/Maya versions |
 | DG-0.2 | Function-contract and licensing decision | Reconcile documented APIs with exact binary exports, ABI, version, licensing, support, redistributability and security; select allowed calls | DG-0.1 |
-| GFX-0.1 | Sharnou shader package contract | Versioned bytecode container, shader stage/profile, entry point, reflection, input layout, bindings, source/include/compiler hashes | DG-0.2 |
-| GFX-0.2 | Shader cooker and reflection validator | Use selected D3DCompiler functions in the Windows authoring/build lane; diagnostics, reflection, signature validation, deterministic package output | GFX-0.1 |
-| GFX-0.3 | Runtime bytecode-only loading | Load verified bytecode; create D3D11 shader objects; run positive/negative fixtures; remove runtime D3DCompile import only after parity evidence | GFX-0.2 |
-| GFX-0.4 | GPU adapter and driver report | DXGI adapter enumeration, D3D11 feature/format support, selected-device provenance, hardware/software distinction, device-loss diagnostics | Existing native D3D11 path |
+| GFX-0.1 | Sharnou shader ABI and COM ownership | AMD64 call ABI; `ID3DBlob`, `ID3D11ShaderReflection`, `ID3DInclude`; callback lifetime, vtable slots, HRESULT and reference-count tests; no foreign-language shim | DG-0.2 |
+| GFX-0.2 | Independent HLSL preprocessing | Separate `D3DPreprocess` operation, secure include resolver, macros, canonical source and include hashes, traversal/cycle/size rejection | GFX-0.1 |
+| GFX-0.3 | Independent HLSL compilation | Separate `D3DCompile` operation, explicit stage/profile/entry/flags, diagnostics, compiler identity and bounded bytecode output | GFX-0.1, GFX-0.2 |
+| GFX-0.4 | Shader reflection and signature extraction | Separate `D3DReflect` and `D3DGetBlobPart` operations; frozen reflection/signature manifest; input-layout/resource/constant-buffer validation | GFX-0.3 |
+| GFX-0.5 | Shader release stripping | Separate `D3DStripShader` operation; debug/release packages; strip only after metadata is externalized and verified | GFX-0.4 |
+| GFX-0.6 | Shader disassembly diagnostics | Separate `D3DDisassemble` operation; diagnostic artifacts and malformed-bytecode tests; never a runtime dependency | GFX-0.3 |
+| GFX-0.7 | Integrated Sharnou ShaderCooker | Orchestrate independently callable stages inside Sharnou-IDE/Windows CI; versioned SHSP package, compiler/environment provenance and reproducibility report | GFX-0.2 through GFX-0.6 |
+| GFX-0.8 | Runtime bytecode-only shader loading | Load verified bytecode, create D3D11 shader objects, preserve indexed-triangle/pixel capture behavior, remove `D3DCompile` from game executable imports only after parity | GFX-0.7 |
+| GFX-0.9 | GPU adapter and driver report | DXGI adapter enumeration, D3D11 feature/format support, selected-device provenance, hardware/software distinction and device-loss diagnostics | Existing native D3D11 path |
 | IN-0.1 | Raw Input keyboard/mouse backend | Raw mouse, high-rate deltas, keyboard, device list/hot-plug, focus/reset and queue bounds | DG-0.2, current WndProc |
 | IN-0.2 | XInput controller backend | State, capabilities, connection changes, vibration, dead zones and controller tests | IN-0.1, DG-0.2 |
 | IN-0.3 | Optional DirectInput 8 compatibility backend | Isolated joystick/wheel/flight-stick/force-feedback support only where device tests demonstrate need | DG-0.1, DG-0.2, IN-0.2 |
@@ -277,6 +345,12 @@ Missing binaries, unknown versions, unsupported API calls, inconclusive hardware
 - Microsoft D3DCompile: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dcompile
 - Microsoft D3DPreprocess: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dpreprocess
 - Microsoft D3DReflect/compile targets: https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/
+- Microsoft D3DReflect: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect
+- Microsoft D3DGetBlobPart: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetblobpart
+- Microsoft D3DStripShader: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dstripshader
+- Microsoft D3DCOMPILER_STRIP_FLAGS: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/ne-d3dcompiler-d3dcompiler_strip_flags
+- Microsoft D3DDisassemble: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3ddisassemble
+- Microsoft D3D11 CreateVertexShader from compiled bytecode: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11device-createvertexshader
 - Microsoft Windows.Graphics.Printing3D namespace: https://learn.microsoft.com/en-us/uwp/api/windows.graphics.printing3d
 - Microsoft Raw Input: https://learn.microsoft.com/en-us/windows/win32/inputdev/raw-input
 - Microsoft Raw Input functions: https://learn.microsoft.com/en-us/windows/win32/api/winuser/

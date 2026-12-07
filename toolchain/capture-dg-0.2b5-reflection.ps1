@@ -207,10 +207,10 @@ for($i=0;$i -lt $matches.Count;$i++){
 if(@($methodRecords|Where-Object {$_.category -eq "IUnknown_override"}).Count -ne 3){throw "IUnknown override count is not exactly three."}
 
 $basisTypes=[string]$Texts["basetyps.h"]
-$cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else'
-$cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
-$cppMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
-$cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
+$cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct'
+$cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
+$cppMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct')
+$cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
 if(!$cppMacroBody.Success -or !$cMacroBody.Success){throw "basetyps.h does not expose independently capturable C++ and C interface macro branches."}
 $cppMacros=$cppMacroBody.Groups["body"].Value
 $cMacros=$cMacroBody.Groups["body"].Value
@@ -236,8 +236,8 @@ $spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Te
 $spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
 $spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
 $spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
-$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
-$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>' $Texts $Paths))
 $spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))

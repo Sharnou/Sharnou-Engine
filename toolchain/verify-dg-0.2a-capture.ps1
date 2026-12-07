@@ -188,9 +188,9 @@ $d3d10Shader=$rawMap["d3d10shader.h"]
 $d3d10Header=$rawMap["d3d10.h"]
 $d3d10Misc=$rawMap["d3d10misc.h"]
 $includeSourceFacts=($includePage.captured_text -match "D3D10_INCLUDE_LOCAL" -and
-    $commonHeader -match "D3D10_INCLUDE_LOCAL\\s*=\\s*D3D_INCLUDE_LOCAL" -and
-    $commonHeader -match "D3D10_INCLUDE_SYSTEM\\s*=\\s*D3D_INCLUDE_SYSTEM" -and
-    $d3d10Shader -match "typedef\\s+D3D_INCLUDE_TYPE\\s+D3D10_INCLUDE_TYPE" -and
+    $commonHeader -match "D3D10_INCLUDE_LOCAL\s*=\s*D3D_INCLUDE_LOCAL" -and
+    $commonHeader -match "D3D10_INCLUDE_SYSTEM\s*=\s*D3D_INCLUDE_SYSTEM" -and
+    $d3d10Shader -match "typedef\s+D3D_INCLUDE_TYPE\s+D3D10_INCLUDE_TYPE" -and
     $d3d10Header -notmatch "D3D10_INCLUDE_(LOCAL|SYSTEM)" -and
     $d3d10Misc -notmatch "D3D10_INCLUDE_(LOCAL|SYSTEM)")
 Add-Check "d3d10-alias-source-reconciliation" $includeSourceFacts "d3dcommon.h explicitly maps aliases to canonical enum values and d3d10shader.h typedefs the same enum; no alternate D3D10 values exist in d3d10.h or d3d10misc.h."

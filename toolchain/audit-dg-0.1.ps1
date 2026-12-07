@@ -113,13 +113,14 @@ function Run-Tests{
     @{name='duplicate-export-name';off=0x264;data=[BitConverter]::GetBytes([UInt32]0x10a0);expect='DUPLICATE_EXPORT_NAME'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},
     @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]4294967280);expect='RVA_MAP'},
-    @{name='import-descriptors-no-terminator';off=0x420;data=[BitConverter]::GetBytes([UInt32]0x1230);expect='IMPORT_TERMINATOR'},
+    @{name='import-descriptors-no-terminator';off=0x420;data=[byte[]]@();expect='IMPORT_TERMINATOR'},
     @{name='delay-import-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'},
     @{name='unterminated-export-name';off=0x2a0;data=[byte[]]@();expect='STRING_UNTERMINATED'}
   )
   foreach($x in $cases){
     $z=[byte[]]$b.Clone()
     if($x.name -eq 'unterminated-export-name'){for($fillIndex=0x2a0;$fillIndex -lt $z.Length;$fillIndex++){$z[$fillIndex]=0x41}}
+    elseif($x.name -eq 'import-descriptors-no-terminator'){[BitConverter]::GetBytes([UInt32]0x1230).CopyTo($z,0x420);[BitConverter]::GetBytes([UInt32]0x1260).CopyTo($z,0x424)}
     else{[Array]::Copy($x.data,0,$z,$x.off,$x.data.Length)}
     $err='';try{[void](Parse-Pe $z)}catch{$err=$_.Exception.Message}
     if($err -notmatch [regex]::Escape($x.expect)){throw "Test $($x.name) expected $($x.expect), got $err"}

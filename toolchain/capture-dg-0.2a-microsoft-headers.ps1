@@ -285,6 +285,7 @@ $docSnapshots=@(
         captured_text=(@("D3DGetBlobPart: Retrieves a specific part from a compilation result.","D3DGetInputAndOutputSignatureBlob, D3DGetInputSignatureBlob and D3DGetOutputSignatureBlob pages instruct callers to use D3DGetBlobPart with the corresponding D3D_BLOB_PART signature value.") -join [Environment]::NewLine)
     }
 )
+Log "Pinning $($docSnapshots.Count) Microsoft Learn evidence excerpts and preserving documented discrepancies with a bounded D3DGetBlobPart input contract."
 $documentationEvidence=@()
 foreach ($doc in $docSnapshots) {
     $documentationEvidence += [pscustomobject]@{

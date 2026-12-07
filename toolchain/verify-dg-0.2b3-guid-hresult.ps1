@@ -89,7 +89,7 @@ if($iidParsed){
     for($i=0;$i -lt 2;$i++){$mem[6+$i]=[byte](($iVals[2] -shr (8*$i)) -band 255)}
     for($i=0;$i -lt 8;$i++){$mem[8+$i]=[byte]$iVals[$i+3]}
 }
-$canonical=if($iidParsed){('{0:X8}-{1:X4}-{2:X4}-{3:X2}{4:X2}-{5:X2}{6:X2}{7:X2}{8:X2}{9:X2}' -f $iVals[0],$iVals[1],$iVals[2],$iVals[3],$iVals[4],$iVals[5],$iVals[6],$iVals[7],$iVals[8],$iVals[9],$iVals[10])}else{""}
+$canonical=if($iidParsed){('{0:X8}-{1:X4}-{2:X4}-{3:X2}{4:X2}-{5:X2}{6:X2}{7:X2}{8:X2}{9:X2}{10:X2}' -f $iVals[0],$iVals[1],$iVals[2],$iVals[3],$iVals[4],$iVals[5],$iVals[6],$iVals[7],$iVals[8],$iVals[9],$iVals[10])}else{""}
 $memoryHex=(($mem | ForEach-Object {"{0:X2}" -f $_}) -join " ")
 $iidPass=($iidParsed -and $iidMatch.Groups["uuid"].Value.ToUpperInvariant() -eq $canonical -and $iid.interface -eq "ID3D11ShaderReflection" -and $iid.iid_symbol -eq "IID_ID3D11ShaderReflection" -and $iid.canonical_guid_text -eq $canonical -and $iid.source_uuid_annotation -eq $iidMatch.Groups["uuid"].Value -and $iid.memory_bytes_hex -eq $memoryHex -and (($iid.memory_bytes -join ",") -eq (@($mem | ForEach-Object {[int]$_}) -join ",")) -and $iid.guid_initializer_field_count -eq 11)
 $warningPass=$d3d.Contains("The ID3D11ShaderReflection IID may change from SDK version to SDK version")

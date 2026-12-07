@@ -304,7 +304,11 @@ Outcomes are ACCEPT / REVISE / DEFER / EXCLUDE. Documentation, API presence or o
 
 ## 13. Immediate next action
 
-**DG-0.2A — Microsoft API declarations and source provenance** is the next active specification target. Its detailed execution contract is [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md); the complete gated sequence is in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
+**DG-0.2A — Microsoft API declarations and source provenance is ACCEPTED — BOUNDED SCOPE.** Its exact source capture and independent 128/128 verification are recorded in [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md). The next gated prerequisite is **DG-0.2B.1 — Windows AMD64 primitive types and data layout**, tracked in [issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). The complete DG-0.2B–F sequence is specified in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
+
+## 13A. DG-0.2A qualification boundary
+
+DG-0.2A closed the source/declaration question only. It pinned six Microsoft API prototypes and the supporting headers/interfaces and bounded enum/input semantics. It did **not** qualify call frames, primitive layouts, COM vtable slots, any Windows client DLL, redistribution, module loading, or runtime functionality. ShaderCooker milestones remain blocked; the next authorized work is DG-0.2B.1 only, not GFX-0.1.
 
 ## 14. Primary references
 

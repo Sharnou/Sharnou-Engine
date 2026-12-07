@@ -208,18 +208,1185 @@ if(@($methodRecords|Where-Object {$_.category -eq "IUnknown_override"}).Count -n
 
 $basisTypes=[string]$Texts["basetyps.h"]
 $cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else'
-$cGate='(?s)#else(?<body>.*?)#endif'
+$cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
 $cppMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
 $cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)#endif')
 if(!$cppMacroBody.Success -or !$cMacroBody.Success){throw "basetyps.h does not expose independently capturable C++ and C interface macro branches."}
 $cppMacros=$cppMacroBody.Groups["body"].Value
 $cMacros=$cMacroBody.Groups["body"].Value
-if(!$cppMacros.Contains("DECLARE_INTERFACE_(i,b) interface i : public b") -or !$cppMacros.Contains("STDMETHOD(m) virtual HRESULT STDMETHODCALLTYPE m") -or !$cppMacros.Contains("STDMETHOD_(t,m) virtual t STDMETHODCALLTYPE m")){
-    throw "Microsoft basetyps.h C++ interface/virtual-method expansion did not match expected source."
+$cppMacroPass = (
+    [regex]::IsMatch($cppMacros,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+interface\s+DECLSPEC_NOVTABLE\s+iface\s*:\s*public\s+baseiface\s*
+
+$spanList=[Collections.Generic.List[object]]::new()
+$spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
+$spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#else(?<body>.*?)#endif' $Texts $Paths))
+$spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_DESC\s*\{.*?\}\s*D3D11_SHADER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_INPUT_BIND_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_INPUT_BIND_DESC\s*\{.*?\}\s*D3D11_SHADER_INPUT_BIND_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SIGNATURE_PARAMETER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SIGNATURE_PARAMETER_DESC\s*\{.*?\}\s*D3D11_SIGNATURE_PARAMETER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_CXX_DECLARATION" "Unknwnbase.h" '(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_C_VTABLE" "Unknwnbase.h" '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $Texts $Paths))
+
+$methodDocSpecs=@(
+    @{id="ID3D11ShaderReflection-Interface";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection";anchor="inherits from the IUnknown interface"},
+    @{id="D3DReflect-Output";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect";anchor="Gets a pointer to a reflection interface"},
+    @{id="GetDesc";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getdesc";anchor="Get a shader description"},
+    @{id="GetResourceBindingDesc";url="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getresourcebindingdesc";anchor="Get a description of how a resource is bound"},
+    @{id="GetThreadGroupSize";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getthreadgroupsize";anchor="Retrieves the sizes"},
+    @{id="GetRequiresFlags";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getrequiresflags";anchor="Gets a group of flags"}
+)
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate -bor [Net.DecompressionMethods]::Brotli
+$client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(90)
+$null=$client.DefaultRequestHeaders.UserAgent.ParseAdd("Sharnou-DG-0.2B.5-Evidence/1.0")
+$Docs=[Collections.Generic.List[object]]::new()
+try{
+    foreach($doc in $methodDocSpecs){
+        $fetched=[DateTime]::UtcNow
+        $response=$client.GetAsync($doc.url).GetAwaiter().GetResult()
+        $status=[int]$response.StatusCode
+        $raw=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        if($status -ne 200 -or $raw.Length -lt 500){throw "Official Microsoft documentation fetch failed: $($doc.id), HTTP=$status, bytes=$($raw.Length)"}
+        $html=[Text.Encoding]::UTF8.GetString($raw);$plain=GetPlainHtml $html
+        $excerpt=GetExcerpt $plain $doc.anchor
+        if([string]::IsNullOrWhiteSpace($excerpt)){throw "Required Microsoft Learn excerpt anchor not found: $($doc.id)"}
+        $relative="Docs/Microsoft-Learn/$($doc.id).html"
+        [IO.File]::WriteAllBytes((Join-Path $Out ($relative.Replace("/",[IO.Path]::DirectorySeparatorChar))),$raw)
+        $contentType=$null;if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.ToString()}
+        $Docs.Add([pscustomobject]@{
+            id=$doc.id;url=$doc.url;http_status=$status;fetched_utc=$fetched.ToString("o");content_type=$contentType
+            evidence_copy=$relative;byte_length=$raw.Length;sha256=HashBytes $raw
+            excerpt_anchor=$doc.anchor;excerpt_text=$excerpt;excerpt_sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($excerpt))
+            source="Official Microsoft Learn"
+        })
+        Log "DOC $($doc.id) HTTP=$status bytes=$($raw.Length) sha256=$(HashBytes $raw)"
+        $response.Dispose()
+    }
+}finally{$client.Dispose();$handler.Dispose()}
+
+$iidObject=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-iid/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";iid_symbol="IID_ID3D11ShaderReflection"
+    source_uuid_annotation=$uuidMatch.Groups["uuid"].Value
+    source_iid_initializer=$iidDefine.Value.Trim()
+    source_guid_values=@($iidValues)
+    canonical_guid_text=$canonical
+    native_guid_memory_bytes_hex=$nativeHex
+    native_guid_memory_bytes=@($guidBytes|ForEach-Object {[int]$_})
+    source_version_warning=$warning.Value
+    accepted_b3_iid="8D536CA1-0CCA-4956-A837-786963755584"
+    sdk_include_version=$SdkVersion
+    sdk_version_boundary="The Microsoft SDK header explicitly warns this IID may change when the reflection API changes. This evidence qualifies only SDK include 10.0.26100.0."
 }
-if(!$cMacros.Contains("DECLARE_INTERFACE_(iface,baseiface) DECLARE_INTERFACE(iface)") -or !$cMacros.Contains("HRESULT (STDMETHODCALLTYPE *m)") -or !$cMacros.Contains("t (STDMETHODCALLTYPE *m)") -or !$cMacros.Contains("INTERFACE *,")){
-    throw "Microsoft basetyps.h C vtable/function-pointer expansion did not match expected source."
+$declaration=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-declaration/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";declaration_macro="DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown)"
+    base_interface="IUnknown";cpp_inheritance="public IUnknown"
+    source_header="d3d11shader.h";source_span_id="ID3D11SHADERREFLECTION_INTERFACE_BLOCK"
+    c_mode="DECLARE_INTERFACE_(iface,baseiface) expands through DECLARE_INTERFACE(iface) to a C struct containing a vtable pointer and a vtable struct."
+    cpp_mode="DECLARE_INTERFACE_(i,b) expands to interface i : public b; STDMETHOD/STDMETHOD_ expand to virtual methods."
+    c_method_count=$methodRecords.Count;cpp_declared_method_count=$methodRecords.Count
+    inherited_override_names=@("QueryInterface","AddRef","Release")
+    direct_method_count=($methodRecords.Count-3)
+    complete_method_order=@($expectedNames)
+    iid=$canonical
+    selected_subset=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
+    no_runtime_object_creation=$true;no_method_dispatch=$true;no_runtime_vtable_read=$true
 }
+$slots=[Collections.Generic.List[object]]::new()
+foreach($m in $methodRecords){
+    $slots.Add([pscustomobject]@{
+        index=$m.index;method=$m.name;source_category=$m.category
+        origin=$(if($m.index -lt 3){"IUnknown"}else{"ID3D11ShaderReflection"})
+        function_pointer_width_bytes=8;calling_convention=$m.calling_convention
+    })
+}
+$vtable=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-vtable/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    base_interface="IUnknown";base_slot_order=@("QueryInterface","AddRef","Release")
+    base_slot_count=3;direct_method_count=19;complete_slot_count=$slots.Count
+    pointer_width_bytes=8;amd64_vtable_pointer_array_bytes=($slots.Count*8)
+    c_slots=@($slots);cpp_effective_slots=@($slots)
+    derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
+    this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
+    maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
+    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    no_runtime_vtable_inspection=$true
+}
+$selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
+$methods=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-methods/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    complete_method_count=$methodRecords.Count;methods=@($methodRecords)
+    selected_subset=@($selected|ForEach-Object {$_.name})
+    selected_method_rationale="Initial ABI-only subset comprises four documented methods with caller-provided descriptor/scalar outputs or scalar returns; pointer-returning child-reflection methods are declaration-qualified but excluded from the initial selected subset because this milestone does not establish their ownership/lifetime contract."
+    excluded_from_selected_subset=@($methodRecords|Where-Object {!$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
+    no_invocation_authorized=$true
+}
+$semantics=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-semantics/1";status="DOCUMENTED_SELECTED_METHOD_SUMMARIES_ONLY"
+    selected_methods=@(
+        @{name="GetDesc";vtable_index=3;documentation_id="GetDesc";bounded_semantics="Microsoft documents this as retrieving a D3D11_SHADER_DESC through the caller-provided output pointer."},
+        @{name="GetResourceBindingDesc";vtable_index=6;documentation_id="GetResourceBindingDesc";bounded_semantics="Microsoft documents that ResourceIndex selects a shader resource binding and pDesc receives the D3D11_SHADER_INPUT_BIND_DESC."},
+        @{name="GetThreadGroupSize";vtable_index=20;documentation_id="GetThreadGroupSize";bounded_semantics="Microsoft documents X/Y/Z thread-dimension outputs and a UINT total thread count; the three output pointers are marked optional in the documentation."},
+        @{name="GetRequiresFlags";vtable_index=21;documentation_id="GetRequiresFlags";bounded_semantics="Microsoft documents a UINT64 bitset describing shader requirement flags."}
+    )
+    acquisition_documentation_id="D3DReflect-Output"
+    excluded_semantics=@(
+        "No reflection object acquisition, method call, output contents, error behavior, internal implementation, threading behavior, or descriptor/data lifetime is claimed.",
+        "Pointer-returning child reflection methods are captured as ABI declarations but excluded from the selected subset; their ownership/lifetime is not qualified here.",
+        "D3DReflect is documented as the acquisition API but is not called by this milestone."
+    )
+    raw_method_docs=@($Docs|ForEach-Object {$_.id})
+    no_runtime_reflection=$true
+}
+$provenance=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-source-provenance/1";status="MICROSOFT_SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    captured_utc=$Started.ToString("o");sdk_include_version=$SdkVersion
+    runner_image=@{runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;image_os=$env:ImageOS;image_version=$env:ImageVersion;os_caption=$os.Caption;os_version=$os.Version;os_build=$os.BuildNumber;os_architecture=$os.OSArchitecture;github_sha=$env:GITHUB_SHA;github_ref=$env:GITHUB_REF;run_id=$env:GITHUB_RUN_ID;run_attempt=$env:GITHUB_RUN_ATTEMPT}
+    selected_headers=@($Headers);source_spans=@($spanList);documentation_snapshots=@($Docs)
+    immutable_predecessors=@(
+        @{milestone="DG-0.2B.1";source_sha="41698202aa2de0f0e0b11cd73e8f8f09f4fb58e7";artifact_id="16073760561";artifact_bytes=639092;artifact_sha256="3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0";manifest_records=24;zip_entries=32},
+        @{milestone="DG-0.2B.2";source_sha="f750696c13e9c7b67461d67dfcb93f1923985bec";artifact_id="16076343609";artifact_bytes=297747;artifact_sha256="668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2";manifest_records=22;zip_entries=23},
+        @{milestone="DG-0.2B.3";source_sha="ace6f1f9b80977effce5c35ed939142aa622ff0a";artifact_id="16079838043";artifact_bytes=514122;artifact_sha256="404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe";manifest_records=18;zip_entries=19},
+        @{milestone="DG-0.2B.4";source_sha="0600c952bfc30c30486473ed4efb692b0f828991";artifact_id="16083880212";artifact_bytes=778683;artifact_sha256="9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a";manifest_records=37;zip_entries=38}
+    )
+    capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
+}
+$diff=[Text.StringBuilder]::new()
+[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
+[void]$diff.AppendLine("Source SHA: $env:GITHUB_SHA. SDK: $SdkVersion. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Identity")
+[void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Interface and vtable")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Complete method list")
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Initial documented ABI subset")
+[void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Excluded")
+[void]$diff.AppendLine("No runtime acquisition/invocation, no returned child-interface ownership/lifetime claim, no output descriptor lifetime claim, no implementation/loader guarantee, no engine/runtime/import/executable changes.")
+$unresolved=@"
+# DG-0.2B.5 unresolved and excluded scope
+
+No known unresolved IID, base-interface, method-order, C/C++ macro-correspondence, method-index or selected-method signature fact remains in the proposed source-backed ABI scope, subject to the independent verifier and external ZIP inspection.
+
+Explicit exclusions:
+- This is a declaration/vtable contract only. It does not qualify D3DReflect runtime behavior, reflection output contents, method failure conditions, concurrency or implementation behavior.
+- The selected subset is GetDesc, GetResourceBindingDesc, GetThreadGroupSize and GetRequiresFlags. All other methods are captured in the full source inventory but are not selected for initial use in this milestone.
+- Ownership/lifetime of pointer-returning child-reflection methods and the validity/lifetime of descriptor/data beyond caller-managed storage are not claimed.
+- No reflection object was created and no method, QueryInterface, callback, D3DCompiler function or runtime vtable was accessed.
+
+The source candidate cannot be accepted until the separate verifier passes and the downloaded package is re-inspected against GitHub's artifact digest, ZIP CRC and complete non-self-referential manifest.
+"@
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Declaration.json") $declaration
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-VTable.json") $vtable
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Methods.json") $methods
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-IID.json") $iidObject
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Semantics.json") $semantics
+WriteJson (Join-Path $Out "DG-0.2B.5-SourceProvenance.json") $provenance
+WriteText (Join-Path $Out "DG-0.2B.5-DeclarationDiff.md") $diff.ToString()
+WriteText (Join-Path $Out "DG-0.2B.5-Unresolved.md") $unresolved
+Log "Captured $($Headers.Count) Microsoft SDK headers, $($spanList.Count) exact source spans, $($Docs.Count) official Microsoft Learn pages."
+Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct methods=19; AMD64 vtable bytes=$($methodRecords.Count*8)."
+Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
+WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
+if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
+) -and
+    [regex]::IsMatch($cppMacros,'(?m)^#define\s+STDMETHOD\(method\)\s+virtual\s+COM_DECLSPEC_NOTHROW\s+HRESULT\s+STDMETHODCALLTYPE\s+method\s*
+
+$spanList=[Collections.Generic.List[object]]::new()
+$spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
+$spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#else(?<body>.*?)#endif' $Texts $Paths))
+$spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_DESC\s*\{.*?\}\s*D3D11_SHADER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_INPUT_BIND_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_INPUT_BIND_DESC\s*\{.*?\}\s*D3D11_SHADER_INPUT_BIND_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SIGNATURE_PARAMETER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SIGNATURE_PARAMETER_DESC\s*\{.*?\}\s*D3D11_SIGNATURE_PARAMETER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_CXX_DECLARATION" "Unknwnbase.h" '(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_C_VTABLE" "Unknwnbase.h" '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $Texts $Paths))
+
+$methodDocSpecs=@(
+    @{id="ID3D11ShaderReflection-Interface";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection";anchor="inherits from the IUnknown interface"},
+    @{id="D3DReflect-Output";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect";anchor="Gets a pointer to a reflection interface"},
+    @{id="GetDesc";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getdesc";anchor="Get a shader description"},
+    @{id="GetResourceBindingDesc";url="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getresourcebindingdesc";anchor="Get a description of how a resource is bound"},
+    @{id="GetThreadGroupSize";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getthreadgroupsize";anchor="Retrieves the sizes"},
+    @{id="GetRequiresFlags";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getrequiresflags";anchor="Gets a group of flags"}
+)
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate -bor [Net.DecompressionMethods]::Brotli
+$client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(90)
+$null=$client.DefaultRequestHeaders.UserAgent.ParseAdd("Sharnou-DG-0.2B.5-Evidence/1.0")
+$Docs=[Collections.Generic.List[object]]::new()
+try{
+    foreach($doc in $methodDocSpecs){
+        $fetched=[DateTime]::UtcNow
+        $response=$client.GetAsync($doc.url).GetAwaiter().GetResult()
+        $status=[int]$response.StatusCode
+        $raw=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        if($status -ne 200 -or $raw.Length -lt 500){throw "Official Microsoft documentation fetch failed: $($doc.id), HTTP=$status, bytes=$($raw.Length)"}
+        $html=[Text.Encoding]::UTF8.GetString($raw);$plain=GetPlainHtml $html
+        $excerpt=GetExcerpt $plain $doc.anchor
+        if([string]::IsNullOrWhiteSpace($excerpt)){throw "Required Microsoft Learn excerpt anchor not found: $($doc.id)"}
+        $relative="Docs/Microsoft-Learn/$($doc.id).html"
+        [IO.File]::WriteAllBytes((Join-Path $Out ($relative.Replace("/",[IO.Path]::DirectorySeparatorChar))),$raw)
+        $contentType=$null;if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.ToString()}
+        $Docs.Add([pscustomobject]@{
+            id=$doc.id;url=$doc.url;http_status=$status;fetched_utc=$fetched.ToString("o");content_type=$contentType
+            evidence_copy=$relative;byte_length=$raw.Length;sha256=HashBytes $raw
+            excerpt_anchor=$doc.anchor;excerpt_text=$excerpt;excerpt_sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($excerpt))
+            source="Official Microsoft Learn"
+        })
+        Log "DOC $($doc.id) HTTP=$status bytes=$($raw.Length) sha256=$(HashBytes $raw)"
+        $response.Dispose()
+    }
+}finally{$client.Dispose();$handler.Dispose()}
+
+$iidObject=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-iid/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";iid_symbol="IID_ID3D11ShaderReflection"
+    source_uuid_annotation=$uuidMatch.Groups["uuid"].Value
+    source_iid_initializer=$iidDefine.Value.Trim()
+    source_guid_values=@($iidValues)
+    canonical_guid_text=$canonical
+    native_guid_memory_bytes_hex=$nativeHex
+    native_guid_memory_bytes=@($guidBytes|ForEach-Object {[int]$_})
+    source_version_warning=$warning.Value
+    accepted_b3_iid="8D536CA1-0CCA-4956-A837-786963755584"
+    sdk_include_version=$SdkVersion
+    sdk_version_boundary="The Microsoft SDK header explicitly warns this IID may change when the reflection API changes. This evidence qualifies only SDK include 10.0.26100.0."
+}
+$declaration=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-declaration/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";declaration_macro="DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown)"
+    base_interface="IUnknown";cpp_inheritance="public IUnknown"
+    source_header="d3d11shader.h";source_span_id="ID3D11SHADERREFLECTION_INTERFACE_BLOCK"
+    c_mode="DECLARE_INTERFACE_(iface,baseiface) expands through DECLARE_INTERFACE(iface) to a C struct containing a vtable pointer and a vtable struct."
+    cpp_mode="DECLARE_INTERFACE_(i,b) expands to interface i : public b; STDMETHOD/STDMETHOD_ expand to virtual methods."
+    c_method_count=$methodRecords.Count;cpp_declared_method_count=$methodRecords.Count
+    inherited_override_names=@("QueryInterface","AddRef","Release")
+    direct_method_count=($methodRecords.Count-3)
+    complete_method_order=@($expectedNames)
+    iid=$canonical
+    selected_subset=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
+    no_runtime_object_creation=$true;no_method_dispatch=$true;no_runtime_vtable_read=$true
+}
+$slots=[Collections.Generic.List[object]]::new()
+foreach($m in $methodRecords){
+    $slots.Add([pscustomobject]@{
+        index=$m.index;method=$m.name;source_category=$m.category
+        origin=$(if($m.index -lt 3){"IUnknown"}else{"ID3D11ShaderReflection"})
+        function_pointer_width_bytes=8;calling_convention=$m.calling_convention
+    })
+}
+$vtable=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-vtable/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    base_interface="IUnknown";base_slot_order=@("QueryInterface","AddRef","Release")
+    base_slot_count=3;direct_method_count=19;complete_slot_count=$slots.Count
+    pointer_width_bytes=8;amd64_vtable_pointer_array_bytes=($slots.Count*8)
+    c_slots=@($slots);cpp_effective_slots=@($slots)
+    derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
+    this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
+    maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
+    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    no_runtime_vtable_inspection=$true
+}
+$selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
+$methods=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-methods/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    complete_method_count=$methodRecords.Count;methods=@($methodRecords)
+    selected_subset=@($selected|ForEach-Object {$_.name})
+    selected_method_rationale="Initial ABI-only subset comprises four documented methods with caller-provided descriptor/scalar outputs or scalar returns; pointer-returning child-reflection methods are declaration-qualified but excluded from the initial selected subset because this milestone does not establish their ownership/lifetime contract."
+    excluded_from_selected_subset=@($methodRecords|Where-Object {!$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
+    no_invocation_authorized=$true
+}
+$semantics=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-semantics/1";status="DOCUMENTED_SELECTED_METHOD_SUMMARIES_ONLY"
+    selected_methods=@(
+        @{name="GetDesc";vtable_index=3;documentation_id="GetDesc";bounded_semantics="Microsoft documents this as retrieving a D3D11_SHADER_DESC through the caller-provided output pointer."},
+        @{name="GetResourceBindingDesc";vtable_index=6;documentation_id="GetResourceBindingDesc";bounded_semantics="Microsoft documents that ResourceIndex selects a shader resource binding and pDesc receives the D3D11_SHADER_INPUT_BIND_DESC."},
+        @{name="GetThreadGroupSize";vtable_index=20;documentation_id="GetThreadGroupSize";bounded_semantics="Microsoft documents X/Y/Z thread-dimension outputs and a UINT total thread count; the three output pointers are marked optional in the documentation."},
+        @{name="GetRequiresFlags";vtable_index=21;documentation_id="GetRequiresFlags";bounded_semantics="Microsoft documents a UINT64 bitset describing shader requirement flags."}
+    )
+    acquisition_documentation_id="D3DReflect-Output"
+    excluded_semantics=@(
+        "No reflection object acquisition, method call, output contents, error behavior, internal implementation, threading behavior, or descriptor/data lifetime is claimed.",
+        "Pointer-returning child reflection methods are captured as ABI declarations but excluded from the selected subset; their ownership/lifetime is not qualified here.",
+        "D3DReflect is documented as the acquisition API but is not called by this milestone."
+    )
+    raw_method_docs=@($Docs|ForEach-Object {$_.id})
+    no_runtime_reflection=$true
+}
+$provenance=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-source-provenance/1";status="MICROSOFT_SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    captured_utc=$Started.ToString("o");sdk_include_version=$SdkVersion
+    runner_image=@{runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;image_os=$env:ImageOS;image_version=$env:ImageVersion;os_caption=$os.Caption;os_version=$os.Version;os_build=$os.BuildNumber;os_architecture=$os.OSArchitecture;github_sha=$env:GITHUB_SHA;github_ref=$env:GITHUB_REF;run_id=$env:GITHUB_RUN_ID;run_attempt=$env:GITHUB_RUN_ATTEMPT}
+    selected_headers=@($Headers);source_spans=@($spanList);documentation_snapshots=@($Docs)
+    immutable_predecessors=@(
+        @{milestone="DG-0.2B.1";source_sha="41698202aa2de0f0e0b11cd73e8f8f09f4fb58e7";artifact_id="16073760561";artifact_bytes=639092;artifact_sha256="3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0";manifest_records=24;zip_entries=32},
+        @{milestone="DG-0.2B.2";source_sha="f750696c13e9c7b67461d67dfcb93f1923985bec";artifact_id="16076343609";artifact_bytes=297747;artifact_sha256="668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2";manifest_records=22;zip_entries=23},
+        @{milestone="DG-0.2B.3";source_sha="ace6f1f9b80977effce5c35ed939142aa622ff0a";artifact_id="16079838043";artifact_bytes=514122;artifact_sha256="404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe";manifest_records=18;zip_entries=19},
+        @{milestone="DG-0.2B.4";source_sha="0600c952bfc30c30486473ed4efb692b0f828991";artifact_id="16083880212";artifact_bytes=778683;artifact_sha256="9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a";manifest_records=37;zip_entries=38}
+    )
+    capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
+}
+$diff=[Text.StringBuilder]::new()
+[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
+[void]$diff.AppendLine("Source SHA: $env:GITHUB_SHA. SDK: $SdkVersion. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Identity")
+[void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Interface and vtable")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Complete method list")
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Initial documented ABI subset")
+[void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Excluded")
+[void]$diff.AppendLine("No runtime acquisition/invocation, no returned child-interface ownership/lifetime claim, no output descriptor lifetime claim, no implementation/loader guarantee, no engine/runtime/import/executable changes.")
+$unresolved=@"
+# DG-0.2B.5 unresolved and excluded scope
+
+No known unresolved IID, base-interface, method-order, C/C++ macro-correspondence, method-index or selected-method signature fact remains in the proposed source-backed ABI scope, subject to the independent verifier and external ZIP inspection.
+
+Explicit exclusions:
+- This is a declaration/vtable contract only. It does not qualify D3DReflect runtime behavior, reflection output contents, method failure conditions, concurrency or implementation behavior.
+- The selected subset is GetDesc, GetResourceBindingDesc, GetThreadGroupSize and GetRequiresFlags. All other methods are captured in the full source inventory but are not selected for initial use in this milestone.
+- Ownership/lifetime of pointer-returning child-reflection methods and the validity/lifetime of descriptor/data beyond caller-managed storage are not claimed.
+- No reflection object was created and no method, QueryInterface, callback, D3DCompiler function or runtime vtable was accessed.
+
+The source candidate cannot be accepted until the separate verifier passes and the downloaded package is re-inspected against GitHub's artifact digest, ZIP CRC and complete non-self-referential manifest.
+"@
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Declaration.json") $declaration
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-VTable.json") $vtable
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Methods.json") $methods
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-IID.json") $iidObject
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Semantics.json") $semantics
+WriteJson (Join-Path $Out "DG-0.2B.5-SourceProvenance.json") $provenance
+WriteText (Join-Path $Out "DG-0.2B.5-DeclarationDiff.md") $diff.ToString()
+WriteText (Join-Path $Out "DG-0.2B.5-Unresolved.md") $unresolved
+Log "Captured $($Headers.Count) Microsoft SDK headers, $($spanList.Count) exact source spans, $($Docs.Count) official Microsoft Learn pages."
+Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct methods=19; AMD64 vtable bytes=$($methodRecords.Count*8)."
+Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
+WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
+if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
+) -and
+    [regex]::IsMatch($cppMacros,'(?m)^#define\s+STDMETHOD_\(type,method\)\s+virtual\s+COM_DECLSPEC_NOTHROW\s+type\s+STDMETHODCALLTYPE\s+method\s*
+
+$spanList=[Collections.Generic.List[object]]::new()
+$spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
+$spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#else(?<body>.*?)#endif' $Texts $Paths))
+$spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_DESC\s*\{.*?\}\s*D3D11_SHADER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_INPUT_BIND_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_INPUT_BIND_DESC\s*\{.*?\}\s*D3D11_SHADER_INPUT_BIND_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SIGNATURE_PARAMETER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SIGNATURE_PARAMETER_DESC\s*\{.*?\}\s*D3D11_SIGNATURE_PARAMETER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_CXX_DECLARATION" "Unknwnbase.h" '(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_C_VTABLE" "Unknwnbase.h" '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $Texts $Paths))
+
+$methodDocSpecs=@(
+    @{id="ID3D11ShaderReflection-Interface";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection";anchor="inherits from the IUnknown interface"},
+    @{id="D3DReflect-Output";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect";anchor="Gets a pointer to a reflection interface"},
+    @{id="GetDesc";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getdesc";anchor="Get a shader description"},
+    @{id="GetResourceBindingDesc";url="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getresourcebindingdesc";anchor="Get a description of how a resource is bound"},
+    @{id="GetThreadGroupSize";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getthreadgroupsize";anchor="Retrieves the sizes"},
+    @{id="GetRequiresFlags";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getrequiresflags";anchor="Gets a group of flags"}
+)
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate -bor [Net.DecompressionMethods]::Brotli
+$client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(90)
+$null=$client.DefaultRequestHeaders.UserAgent.ParseAdd("Sharnou-DG-0.2B.5-Evidence/1.0")
+$Docs=[Collections.Generic.List[object]]::new()
+try{
+    foreach($doc in $methodDocSpecs){
+        $fetched=[DateTime]::UtcNow
+        $response=$client.GetAsync($doc.url).GetAwaiter().GetResult()
+        $status=[int]$response.StatusCode
+        $raw=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        if($status -ne 200 -or $raw.Length -lt 500){throw "Official Microsoft documentation fetch failed: $($doc.id), HTTP=$status, bytes=$($raw.Length)"}
+        $html=[Text.Encoding]::UTF8.GetString($raw);$plain=GetPlainHtml $html
+        $excerpt=GetExcerpt $plain $doc.anchor
+        if([string]::IsNullOrWhiteSpace($excerpt)){throw "Required Microsoft Learn excerpt anchor not found: $($doc.id)"}
+        $relative="Docs/Microsoft-Learn/$($doc.id).html"
+        [IO.File]::WriteAllBytes((Join-Path $Out ($relative.Replace("/",[IO.Path]::DirectorySeparatorChar))),$raw)
+        $contentType=$null;if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.ToString()}
+        $Docs.Add([pscustomobject]@{
+            id=$doc.id;url=$doc.url;http_status=$status;fetched_utc=$fetched.ToString("o");content_type=$contentType
+            evidence_copy=$relative;byte_length=$raw.Length;sha256=HashBytes $raw
+            excerpt_anchor=$doc.anchor;excerpt_text=$excerpt;excerpt_sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($excerpt))
+            source="Official Microsoft Learn"
+        })
+        Log "DOC $($doc.id) HTTP=$status bytes=$($raw.Length) sha256=$(HashBytes $raw)"
+        $response.Dispose()
+    }
+}finally{$client.Dispose();$handler.Dispose()}
+
+$iidObject=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-iid/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";iid_symbol="IID_ID3D11ShaderReflection"
+    source_uuid_annotation=$uuidMatch.Groups["uuid"].Value
+    source_iid_initializer=$iidDefine.Value.Trim()
+    source_guid_values=@($iidValues)
+    canonical_guid_text=$canonical
+    native_guid_memory_bytes_hex=$nativeHex
+    native_guid_memory_bytes=@($guidBytes|ForEach-Object {[int]$_})
+    source_version_warning=$warning.Value
+    accepted_b3_iid="8D536CA1-0CCA-4956-A837-786963755584"
+    sdk_include_version=$SdkVersion
+    sdk_version_boundary="The Microsoft SDK header explicitly warns this IID may change when the reflection API changes. This evidence qualifies only SDK include 10.0.26100.0."
+}
+$declaration=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-declaration/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";declaration_macro="DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown)"
+    base_interface="IUnknown";cpp_inheritance="public IUnknown"
+    source_header="d3d11shader.h";source_span_id="ID3D11SHADERREFLECTION_INTERFACE_BLOCK"
+    c_mode="DECLARE_INTERFACE_(iface,baseiface) expands through DECLARE_INTERFACE(iface) to a C struct containing a vtable pointer and a vtable struct."
+    cpp_mode="DECLARE_INTERFACE_(i,b) expands to interface i : public b; STDMETHOD/STDMETHOD_ expand to virtual methods."
+    c_method_count=$methodRecords.Count;cpp_declared_method_count=$methodRecords.Count
+    inherited_override_names=@("QueryInterface","AddRef","Release")
+    direct_method_count=($methodRecords.Count-3)
+    complete_method_order=@($expectedNames)
+    iid=$canonical
+    selected_subset=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
+    no_runtime_object_creation=$true;no_method_dispatch=$true;no_runtime_vtable_read=$true
+}
+$slots=[Collections.Generic.List[object]]::new()
+foreach($m in $methodRecords){
+    $slots.Add([pscustomobject]@{
+        index=$m.index;method=$m.name;source_category=$m.category
+        origin=$(if($m.index -lt 3){"IUnknown"}else{"ID3D11ShaderReflection"})
+        function_pointer_width_bytes=8;calling_convention=$m.calling_convention
+    })
+}
+$vtable=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-vtable/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    base_interface="IUnknown";base_slot_order=@("QueryInterface","AddRef","Release")
+    base_slot_count=3;direct_method_count=19;complete_slot_count=$slots.Count
+    pointer_width_bytes=8;amd64_vtable_pointer_array_bytes=($slots.Count*8)
+    c_slots=@($slots);cpp_effective_slots=@($slots)
+    derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
+    this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
+    maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
+    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    no_runtime_vtable_inspection=$true
+}
+$selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
+$methods=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-methods/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    complete_method_count=$methodRecords.Count;methods=@($methodRecords)
+    selected_subset=@($selected|ForEach-Object {$_.name})
+    selected_method_rationale="Initial ABI-only subset comprises four documented methods with caller-provided descriptor/scalar outputs or scalar returns; pointer-returning child-reflection methods are declaration-qualified but excluded from the initial selected subset because this milestone does not establish their ownership/lifetime contract."
+    excluded_from_selected_subset=@($methodRecords|Where-Object {!$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
+    no_invocation_authorized=$true
+}
+$semantics=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-semantics/1";status="DOCUMENTED_SELECTED_METHOD_SUMMARIES_ONLY"
+    selected_methods=@(
+        @{name="GetDesc";vtable_index=3;documentation_id="GetDesc";bounded_semantics="Microsoft documents this as retrieving a D3D11_SHADER_DESC through the caller-provided output pointer."},
+        @{name="GetResourceBindingDesc";vtable_index=6;documentation_id="GetResourceBindingDesc";bounded_semantics="Microsoft documents that ResourceIndex selects a shader resource binding and pDesc receives the D3D11_SHADER_INPUT_BIND_DESC."},
+        @{name="GetThreadGroupSize";vtable_index=20;documentation_id="GetThreadGroupSize";bounded_semantics="Microsoft documents X/Y/Z thread-dimension outputs and a UINT total thread count; the three output pointers are marked optional in the documentation."},
+        @{name="GetRequiresFlags";vtable_index=21;documentation_id="GetRequiresFlags";bounded_semantics="Microsoft documents a UINT64 bitset describing shader requirement flags."}
+    )
+    acquisition_documentation_id="D3DReflect-Output"
+    excluded_semantics=@(
+        "No reflection object acquisition, method call, output contents, error behavior, internal implementation, threading behavior, or descriptor/data lifetime is claimed.",
+        "Pointer-returning child reflection methods are captured as ABI declarations but excluded from the selected subset; their ownership/lifetime is not qualified here.",
+        "D3DReflect is documented as the acquisition API but is not called by this milestone."
+    )
+    raw_method_docs=@($Docs|ForEach-Object {$_.id})
+    no_runtime_reflection=$true
+}
+$provenance=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-source-provenance/1";status="MICROSOFT_SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    captured_utc=$Started.ToString("o");sdk_include_version=$SdkVersion
+    runner_image=@{runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;image_os=$env:ImageOS;image_version=$env:ImageVersion;os_caption=$os.Caption;os_version=$os.Version;os_build=$os.BuildNumber;os_architecture=$os.OSArchitecture;github_sha=$env:GITHUB_SHA;github_ref=$env:GITHUB_REF;run_id=$env:GITHUB_RUN_ID;run_attempt=$env:GITHUB_RUN_ATTEMPT}
+    selected_headers=@($Headers);source_spans=@($spanList);documentation_snapshots=@($Docs)
+    immutable_predecessors=@(
+        @{milestone="DG-0.2B.1";source_sha="41698202aa2de0f0e0b11cd73e8f8f09f4fb58e7";artifact_id="16073760561";artifact_bytes=639092;artifact_sha256="3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0";manifest_records=24;zip_entries=32},
+        @{milestone="DG-0.2B.2";source_sha="f750696c13e9c7b67461d67dfcb93f1923985bec";artifact_id="16076343609";artifact_bytes=297747;artifact_sha256="668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2";manifest_records=22;zip_entries=23},
+        @{milestone="DG-0.2B.3";source_sha="ace6f1f9b80977effce5c35ed939142aa622ff0a";artifact_id="16079838043";artifact_bytes=514122;artifact_sha256="404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe";manifest_records=18;zip_entries=19},
+        @{milestone="DG-0.2B.4";source_sha="0600c952bfc30c30486473ed4efb692b0f828991";artifact_id="16083880212";artifact_bytes=778683;artifact_sha256="9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a";manifest_records=37;zip_entries=38}
+    )
+    capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
+}
+$diff=[Text.StringBuilder]::new()
+[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
+[void]$diff.AppendLine("Source SHA: $env:GITHUB_SHA. SDK: $SdkVersion. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Identity")
+[void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Interface and vtable")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Complete method list")
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Initial documented ABI subset")
+[void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Excluded")
+[void]$diff.AppendLine("No runtime acquisition/invocation, no returned child-interface ownership/lifetime claim, no output descriptor lifetime claim, no implementation/loader guarantee, no engine/runtime/import/executable changes.")
+$unresolved=@"
+# DG-0.2B.5 unresolved and excluded scope
+
+No known unresolved IID, base-interface, method-order, C/C++ macro-correspondence, method-index or selected-method signature fact remains in the proposed source-backed ABI scope, subject to the independent verifier and external ZIP inspection.
+
+Explicit exclusions:
+- This is a declaration/vtable contract only. It does not qualify D3DReflect runtime behavior, reflection output contents, method failure conditions, concurrency or implementation behavior.
+- The selected subset is GetDesc, GetResourceBindingDesc, GetThreadGroupSize and GetRequiresFlags. All other methods are captured in the full source inventory but are not selected for initial use in this milestone.
+- Ownership/lifetime of pointer-returning child-reflection methods and the validity/lifetime of descriptor/data beyond caller-managed storage are not claimed.
+- No reflection object was created and no method, QueryInterface, callback, D3DCompiler function or runtime vtable was accessed.
+
+The source candidate cannot be accepted until the separate verifier passes and the downloaded package is re-inspected against GitHub's artifact digest, ZIP CRC and complete non-self-referential manifest.
+"@
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Declaration.json") $declaration
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-VTable.json") $vtable
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Methods.json") $methods
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-IID.json") $iidObject
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Semantics.json") $semantics
+WriteJson (Join-Path $Out "DG-0.2B.5-SourceProvenance.json") $provenance
+WriteText (Join-Path $Out "DG-0.2B.5-DeclarationDiff.md") $diff.ToString()
+WriteText (Join-Path $Out "DG-0.2B.5-Unresolved.md") $unresolved
+Log "Captured $($Headers.Count) Microsoft SDK headers, $($spanList.Count) exact source spans, $($Docs.Count) official Microsoft Learn pages."
+Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct methods=19; AMD64 vtable bytes=$($methodRecords.Count*8)."
+Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
+WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
+if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
+)
+)
+$cMacroPass = (
+    [regex]::IsMatch($cMacros,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+DECLARE_INTERFACE\(iface\)\s*
+
+$spanList=[Collections.Generic.List[object]]::new()
+$spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
+$spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#else(?<body>.*?)#endif' $Texts $Paths))
+$spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_DESC\s*\{.*?\}\s*D3D11_SHADER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_INPUT_BIND_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_INPUT_BIND_DESC\s*\{.*?\}\s*D3D11_SHADER_INPUT_BIND_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SIGNATURE_PARAMETER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SIGNATURE_PARAMETER_DESC\s*\{.*?\}\s*D3D11_SIGNATURE_PARAMETER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_CXX_DECLARATION" "Unknwnbase.h" '(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_C_VTABLE" "Unknwnbase.h" '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $Texts $Paths))
+
+$methodDocSpecs=@(
+    @{id="ID3D11ShaderReflection-Interface";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection";anchor="inherits from the IUnknown interface"},
+    @{id="D3DReflect-Output";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect";anchor="Gets a pointer to a reflection interface"},
+    @{id="GetDesc";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getdesc";anchor="Get a shader description"},
+    @{id="GetResourceBindingDesc";url="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getresourcebindingdesc";anchor="Get a description of how a resource is bound"},
+    @{id="GetThreadGroupSize";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getthreadgroupsize";anchor="Retrieves the sizes"},
+    @{id="GetRequiresFlags";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getrequiresflags";anchor="Gets a group of flags"}
+)
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate -bor [Net.DecompressionMethods]::Brotli
+$client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(90)
+$null=$client.DefaultRequestHeaders.UserAgent.ParseAdd("Sharnou-DG-0.2B.5-Evidence/1.0")
+$Docs=[Collections.Generic.List[object]]::new()
+try{
+    foreach($doc in $methodDocSpecs){
+        $fetched=[DateTime]::UtcNow
+        $response=$client.GetAsync($doc.url).GetAwaiter().GetResult()
+        $status=[int]$response.StatusCode
+        $raw=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        if($status -ne 200 -or $raw.Length -lt 500){throw "Official Microsoft documentation fetch failed: $($doc.id), HTTP=$status, bytes=$($raw.Length)"}
+        $html=[Text.Encoding]::UTF8.GetString($raw);$plain=GetPlainHtml $html
+        $excerpt=GetExcerpt $plain $doc.anchor
+        if([string]::IsNullOrWhiteSpace($excerpt)){throw "Required Microsoft Learn excerpt anchor not found: $($doc.id)"}
+        $relative="Docs/Microsoft-Learn/$($doc.id).html"
+        [IO.File]::WriteAllBytes((Join-Path $Out ($relative.Replace("/",[IO.Path]::DirectorySeparatorChar))),$raw)
+        $contentType=$null;if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.ToString()}
+        $Docs.Add([pscustomobject]@{
+            id=$doc.id;url=$doc.url;http_status=$status;fetched_utc=$fetched.ToString("o");content_type=$contentType
+            evidence_copy=$relative;byte_length=$raw.Length;sha256=HashBytes $raw
+            excerpt_anchor=$doc.anchor;excerpt_text=$excerpt;excerpt_sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($excerpt))
+            source="Official Microsoft Learn"
+        })
+        Log "DOC $($doc.id) HTTP=$status bytes=$($raw.Length) sha256=$(HashBytes $raw)"
+        $response.Dispose()
+    }
+}finally{$client.Dispose();$handler.Dispose()}
+
+$iidObject=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-iid/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";iid_symbol="IID_ID3D11ShaderReflection"
+    source_uuid_annotation=$uuidMatch.Groups["uuid"].Value
+    source_iid_initializer=$iidDefine.Value.Trim()
+    source_guid_values=@($iidValues)
+    canonical_guid_text=$canonical
+    native_guid_memory_bytes_hex=$nativeHex
+    native_guid_memory_bytes=@($guidBytes|ForEach-Object {[int]$_})
+    source_version_warning=$warning.Value
+    accepted_b3_iid="8D536CA1-0CCA-4956-A837-786963755584"
+    sdk_include_version=$SdkVersion
+    sdk_version_boundary="The Microsoft SDK header explicitly warns this IID may change when the reflection API changes. This evidence qualifies only SDK include 10.0.26100.0."
+}
+$declaration=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-declaration/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";declaration_macro="DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown)"
+    base_interface="IUnknown";cpp_inheritance="public IUnknown"
+    source_header="d3d11shader.h";source_span_id="ID3D11SHADERREFLECTION_INTERFACE_BLOCK"
+    c_mode="DECLARE_INTERFACE_(iface,baseiface) expands through DECLARE_INTERFACE(iface) to a C struct containing a vtable pointer and a vtable struct."
+    cpp_mode="DECLARE_INTERFACE_(i,b) expands to interface i : public b; STDMETHOD/STDMETHOD_ expand to virtual methods."
+    c_method_count=$methodRecords.Count;cpp_declared_method_count=$methodRecords.Count
+    inherited_override_names=@("QueryInterface","AddRef","Release")
+    direct_method_count=($methodRecords.Count-3)
+    complete_method_order=@($expectedNames)
+    iid=$canonical
+    selected_subset=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
+    no_runtime_object_creation=$true;no_method_dispatch=$true;no_runtime_vtable_read=$true
+}
+$slots=[Collections.Generic.List[object]]::new()
+foreach($m in $methodRecords){
+    $slots.Add([pscustomobject]@{
+        index=$m.index;method=$m.name;source_category=$m.category
+        origin=$(if($m.index -lt 3){"IUnknown"}else{"ID3D11ShaderReflection"})
+        function_pointer_width_bytes=8;calling_convention=$m.calling_convention
+    })
+}
+$vtable=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-vtable/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    base_interface="IUnknown";base_slot_order=@("QueryInterface","AddRef","Release")
+    base_slot_count=3;direct_method_count=19;complete_slot_count=$slots.Count
+    pointer_width_bytes=8;amd64_vtable_pointer_array_bytes=($slots.Count*8)
+    c_slots=@($slots);cpp_effective_slots=@($slots)
+    derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
+    this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
+    maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
+    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    no_runtime_vtable_inspection=$true
+}
+$selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
+$methods=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-methods/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    complete_method_count=$methodRecords.Count;methods=@($methodRecords)
+    selected_subset=@($selected|ForEach-Object {$_.name})
+    selected_method_rationale="Initial ABI-only subset comprises four documented methods with caller-provided descriptor/scalar outputs or scalar returns; pointer-returning child-reflection methods are declaration-qualified but excluded from the initial selected subset because this milestone does not establish their ownership/lifetime contract."
+    excluded_from_selected_subset=@($methodRecords|Where-Object {!$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
+    no_invocation_authorized=$true
+}
+$semantics=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-semantics/1";status="DOCUMENTED_SELECTED_METHOD_SUMMARIES_ONLY"
+    selected_methods=@(
+        @{name="GetDesc";vtable_index=3;documentation_id="GetDesc";bounded_semantics="Microsoft documents this as retrieving a D3D11_SHADER_DESC through the caller-provided output pointer."},
+        @{name="GetResourceBindingDesc";vtable_index=6;documentation_id="GetResourceBindingDesc";bounded_semantics="Microsoft documents that ResourceIndex selects a shader resource binding and pDesc receives the D3D11_SHADER_INPUT_BIND_DESC."},
+        @{name="GetThreadGroupSize";vtable_index=20;documentation_id="GetThreadGroupSize";bounded_semantics="Microsoft documents X/Y/Z thread-dimension outputs and a UINT total thread count; the three output pointers are marked optional in the documentation."},
+        @{name="GetRequiresFlags";vtable_index=21;documentation_id="GetRequiresFlags";bounded_semantics="Microsoft documents a UINT64 bitset describing shader requirement flags."}
+    )
+    acquisition_documentation_id="D3DReflect-Output"
+    excluded_semantics=@(
+        "No reflection object acquisition, method call, output contents, error behavior, internal implementation, threading behavior, or descriptor/data lifetime is claimed.",
+        "Pointer-returning child reflection methods are captured as ABI declarations but excluded from the selected subset; their ownership/lifetime is not qualified here.",
+        "D3DReflect is documented as the acquisition API but is not called by this milestone."
+    )
+    raw_method_docs=@($Docs|ForEach-Object {$_.id})
+    no_runtime_reflection=$true
+}
+$provenance=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-source-provenance/1";status="MICROSOFT_SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    captured_utc=$Started.ToString("o");sdk_include_version=$SdkVersion
+    runner_image=@{runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;image_os=$env:ImageOS;image_version=$env:ImageVersion;os_caption=$os.Caption;os_version=$os.Version;os_build=$os.BuildNumber;os_architecture=$os.OSArchitecture;github_sha=$env:GITHUB_SHA;github_ref=$env:GITHUB_REF;run_id=$env:GITHUB_RUN_ID;run_attempt=$env:GITHUB_RUN_ATTEMPT}
+    selected_headers=@($Headers);source_spans=@($spanList);documentation_snapshots=@($Docs)
+    immutable_predecessors=@(
+        @{milestone="DG-0.2B.1";source_sha="41698202aa2de0f0e0b11cd73e8f8f09f4fb58e7";artifact_id="16073760561";artifact_bytes=639092;artifact_sha256="3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0";manifest_records=24;zip_entries=32},
+        @{milestone="DG-0.2B.2";source_sha="f750696c13e9c7b67461d67dfcb93f1923985bec";artifact_id="16076343609";artifact_bytes=297747;artifact_sha256="668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2";manifest_records=22;zip_entries=23},
+        @{milestone="DG-0.2B.3";source_sha="ace6f1f9b80977effce5c35ed939142aa622ff0a";artifact_id="16079838043";artifact_bytes=514122;artifact_sha256="404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe";manifest_records=18;zip_entries=19},
+        @{milestone="DG-0.2B.4";source_sha="0600c952bfc30c30486473ed4efb692b0f828991";artifact_id="16083880212";artifact_bytes=778683;artifact_sha256="9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a";manifest_records=37;zip_entries=38}
+    )
+    capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
+}
+$diff=[Text.StringBuilder]::new()
+[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
+[void]$diff.AppendLine("Source SHA: $env:GITHUB_SHA. SDK: $SdkVersion. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Identity")
+[void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Interface and vtable")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Complete method list")
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Initial documented ABI subset")
+[void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Excluded")
+[void]$diff.AppendLine("No runtime acquisition/invocation, no returned child-interface ownership/lifetime claim, no output descriptor lifetime claim, no implementation/loader guarantee, no engine/runtime/import/executable changes.")
+$unresolved=@"
+# DG-0.2B.5 unresolved and excluded scope
+
+No known unresolved IID, base-interface, method-order, C/C++ macro-correspondence, method-index or selected-method signature fact remains in the proposed source-backed ABI scope, subject to the independent verifier and external ZIP inspection.
+
+Explicit exclusions:
+- This is a declaration/vtable contract only. It does not qualify D3DReflect runtime behavior, reflection output contents, method failure conditions, concurrency or implementation behavior.
+- The selected subset is GetDesc, GetResourceBindingDesc, GetThreadGroupSize and GetRequiresFlags. All other methods are captured in the full source inventory but are not selected for initial use in this milestone.
+- Ownership/lifetime of pointer-returning child-reflection methods and the validity/lifetime of descriptor/data beyond caller-managed storage are not claimed.
+- No reflection object was created and no method, QueryInterface, callback, D3DCompiler function or runtime vtable was accessed.
+
+The source candidate cannot be accepted until the separate verifier passes and the downloaded package is re-inspected against GitHub's artifact digest, ZIP CRC and complete non-self-referential manifest.
+"@
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Declaration.json") $declaration
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-VTable.json") $vtable
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Methods.json") $methods
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-IID.json") $iidObject
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Semantics.json") $semantics
+WriteJson (Join-Path $Out "DG-0.2B.5-SourceProvenance.json") $provenance
+WriteText (Join-Path $Out "DG-0.2B.5-DeclarationDiff.md") $diff.ToString()
+WriteText (Join-Path $Out "DG-0.2B.5-Unresolved.md") $unresolved
+Log "Captured $($Headers.Count) Microsoft SDK headers, $($spanList.Count) exact source spans, $($Docs.Count) official Microsoft Learn pages."
+Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct methods=19; AMD64 vtable bytes=$($methodRecords.Count*8)."
+Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
+WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
+if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
+) -and
+    [regex]::IsMatch($cMacros,'(?m)^#define\s+STDMETHOD\(method\)\s+HRESULT\s+\(STDMETHODCALLTYPE\s+\*\s*method\)\s*
+
+$spanList=[Collections.Generic.List[object]]::new()
+$spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
+$spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#else(?<body>.*?)#endif' $Texts $Paths))
+$spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_DESC\s*\{.*?\}\s*D3D11_SHADER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_INPUT_BIND_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_INPUT_BIND_DESC\s*\{.*?\}\s*D3D11_SHADER_INPUT_BIND_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SIGNATURE_PARAMETER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SIGNATURE_PARAMETER_DESC\s*\{.*?\}\s*D3D11_SIGNATURE_PARAMETER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_CXX_DECLARATION" "Unknwnbase.h" '(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_C_VTABLE" "Unknwnbase.h" '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $Texts $Paths))
+
+$methodDocSpecs=@(
+    @{id="ID3D11ShaderReflection-Interface";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection";anchor="inherits from the IUnknown interface"},
+    @{id="D3DReflect-Output";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect";anchor="Gets a pointer to a reflection interface"},
+    @{id="GetDesc";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getdesc";anchor="Get a shader description"},
+    @{id="GetResourceBindingDesc";url="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getresourcebindingdesc";anchor="Get a description of how a resource is bound"},
+    @{id="GetThreadGroupSize";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getthreadgroupsize";anchor="Retrieves the sizes"},
+    @{id="GetRequiresFlags";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getrequiresflags";anchor="Gets a group of flags"}
+)
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate -bor [Net.DecompressionMethods]::Brotli
+$client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(90)
+$null=$client.DefaultRequestHeaders.UserAgent.ParseAdd("Sharnou-DG-0.2B.5-Evidence/1.0")
+$Docs=[Collections.Generic.List[object]]::new()
+try{
+    foreach($doc in $methodDocSpecs){
+        $fetched=[DateTime]::UtcNow
+        $response=$client.GetAsync($doc.url).GetAwaiter().GetResult()
+        $status=[int]$response.StatusCode
+        $raw=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        if($status -ne 200 -or $raw.Length -lt 500){throw "Official Microsoft documentation fetch failed: $($doc.id), HTTP=$status, bytes=$($raw.Length)"}
+        $html=[Text.Encoding]::UTF8.GetString($raw);$plain=GetPlainHtml $html
+        $excerpt=GetExcerpt $plain $doc.anchor
+        if([string]::IsNullOrWhiteSpace($excerpt)){throw "Required Microsoft Learn excerpt anchor not found: $($doc.id)"}
+        $relative="Docs/Microsoft-Learn/$($doc.id).html"
+        [IO.File]::WriteAllBytes((Join-Path $Out ($relative.Replace("/",[IO.Path]::DirectorySeparatorChar))),$raw)
+        $contentType=$null;if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.ToString()}
+        $Docs.Add([pscustomobject]@{
+            id=$doc.id;url=$doc.url;http_status=$status;fetched_utc=$fetched.ToString("o");content_type=$contentType
+            evidence_copy=$relative;byte_length=$raw.Length;sha256=HashBytes $raw
+            excerpt_anchor=$doc.anchor;excerpt_text=$excerpt;excerpt_sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($excerpt))
+            source="Official Microsoft Learn"
+        })
+        Log "DOC $($doc.id) HTTP=$status bytes=$($raw.Length) sha256=$(HashBytes $raw)"
+        $response.Dispose()
+    }
+}finally{$client.Dispose();$handler.Dispose()}
+
+$iidObject=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-iid/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";iid_symbol="IID_ID3D11ShaderReflection"
+    source_uuid_annotation=$uuidMatch.Groups["uuid"].Value
+    source_iid_initializer=$iidDefine.Value.Trim()
+    source_guid_values=@($iidValues)
+    canonical_guid_text=$canonical
+    native_guid_memory_bytes_hex=$nativeHex
+    native_guid_memory_bytes=@($guidBytes|ForEach-Object {[int]$_})
+    source_version_warning=$warning.Value
+    accepted_b3_iid="8D536CA1-0CCA-4956-A837-786963755584"
+    sdk_include_version=$SdkVersion
+    sdk_version_boundary="The Microsoft SDK header explicitly warns this IID may change when the reflection API changes. This evidence qualifies only SDK include 10.0.26100.0."
+}
+$declaration=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-declaration/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";declaration_macro="DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown)"
+    base_interface="IUnknown";cpp_inheritance="public IUnknown"
+    source_header="d3d11shader.h";source_span_id="ID3D11SHADERREFLECTION_INTERFACE_BLOCK"
+    c_mode="DECLARE_INTERFACE_(iface,baseiface) expands through DECLARE_INTERFACE(iface) to a C struct containing a vtable pointer and a vtable struct."
+    cpp_mode="DECLARE_INTERFACE_(i,b) expands to interface i : public b; STDMETHOD/STDMETHOD_ expand to virtual methods."
+    c_method_count=$methodRecords.Count;cpp_declared_method_count=$methodRecords.Count
+    inherited_override_names=@("QueryInterface","AddRef","Release")
+    direct_method_count=($methodRecords.Count-3)
+    complete_method_order=@($expectedNames)
+    iid=$canonical
+    selected_subset=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
+    no_runtime_object_creation=$true;no_method_dispatch=$true;no_runtime_vtable_read=$true
+}
+$slots=[Collections.Generic.List[object]]::new()
+foreach($m in $methodRecords){
+    $slots.Add([pscustomobject]@{
+        index=$m.index;method=$m.name;source_category=$m.category
+        origin=$(if($m.index -lt 3){"IUnknown"}else{"ID3D11ShaderReflection"})
+        function_pointer_width_bytes=8;calling_convention=$m.calling_convention
+    })
+}
+$vtable=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-vtable/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    base_interface="IUnknown";base_slot_order=@("QueryInterface","AddRef","Release")
+    base_slot_count=3;direct_method_count=19;complete_slot_count=$slots.Count
+    pointer_width_bytes=8;amd64_vtable_pointer_array_bytes=($slots.Count*8)
+    c_slots=@($slots);cpp_effective_slots=@($slots)
+    derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
+    this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
+    maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
+    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    no_runtime_vtable_inspection=$true
+}
+$selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
+$methods=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-methods/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    complete_method_count=$methodRecords.Count;methods=@($methodRecords)
+    selected_subset=@($selected|ForEach-Object {$_.name})
+    selected_method_rationale="Initial ABI-only subset comprises four documented methods with caller-provided descriptor/scalar outputs or scalar returns; pointer-returning child-reflection methods are declaration-qualified but excluded from the initial selected subset because this milestone does not establish their ownership/lifetime contract."
+    excluded_from_selected_subset=@($methodRecords|Where-Object {!$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
+    no_invocation_authorized=$true
+}
+$semantics=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-semantics/1";status="DOCUMENTED_SELECTED_METHOD_SUMMARIES_ONLY"
+    selected_methods=@(
+        @{name="GetDesc";vtable_index=3;documentation_id="GetDesc";bounded_semantics="Microsoft documents this as retrieving a D3D11_SHADER_DESC through the caller-provided output pointer."},
+        @{name="GetResourceBindingDesc";vtable_index=6;documentation_id="GetResourceBindingDesc";bounded_semantics="Microsoft documents that ResourceIndex selects a shader resource binding and pDesc receives the D3D11_SHADER_INPUT_BIND_DESC."},
+        @{name="GetThreadGroupSize";vtable_index=20;documentation_id="GetThreadGroupSize";bounded_semantics="Microsoft documents X/Y/Z thread-dimension outputs and a UINT total thread count; the three output pointers are marked optional in the documentation."},
+        @{name="GetRequiresFlags";vtable_index=21;documentation_id="GetRequiresFlags";bounded_semantics="Microsoft documents a UINT64 bitset describing shader requirement flags."}
+    )
+    acquisition_documentation_id="D3DReflect-Output"
+    excluded_semantics=@(
+        "No reflection object acquisition, method call, output contents, error behavior, internal implementation, threading behavior, or descriptor/data lifetime is claimed.",
+        "Pointer-returning child reflection methods are captured as ABI declarations but excluded from the selected subset; their ownership/lifetime is not qualified here.",
+        "D3DReflect is documented as the acquisition API but is not called by this milestone."
+    )
+    raw_method_docs=@($Docs|ForEach-Object {$_.id})
+    no_runtime_reflection=$true
+}
+$provenance=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-source-provenance/1";status="MICROSOFT_SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    captured_utc=$Started.ToString("o");sdk_include_version=$SdkVersion
+    runner_image=@{runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;image_os=$env:ImageOS;image_version=$env:ImageVersion;os_caption=$os.Caption;os_version=$os.Version;os_build=$os.BuildNumber;os_architecture=$os.OSArchitecture;github_sha=$env:GITHUB_SHA;github_ref=$env:GITHUB_REF;run_id=$env:GITHUB_RUN_ID;run_attempt=$env:GITHUB_RUN_ATTEMPT}
+    selected_headers=@($Headers);source_spans=@($spanList);documentation_snapshots=@($Docs)
+    immutable_predecessors=@(
+        @{milestone="DG-0.2B.1";source_sha="41698202aa2de0f0e0b11cd73e8f8f09f4fb58e7";artifact_id="16073760561";artifact_bytes=639092;artifact_sha256="3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0";manifest_records=24;zip_entries=32},
+        @{milestone="DG-0.2B.2";source_sha="f750696c13e9c7b67461d67dfcb93f1923985bec";artifact_id="16076343609";artifact_bytes=297747;artifact_sha256="668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2";manifest_records=22;zip_entries=23},
+        @{milestone="DG-0.2B.3";source_sha="ace6f1f9b80977effce5c35ed939142aa622ff0a";artifact_id="16079838043";artifact_bytes=514122;artifact_sha256="404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe";manifest_records=18;zip_entries=19},
+        @{milestone="DG-0.2B.4";source_sha="0600c952bfc30c30486473ed4efb692b0f828991";artifact_id="16083880212";artifact_bytes=778683;artifact_sha256="9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a";manifest_records=37;zip_entries=38}
+    )
+    capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
+}
+$diff=[Text.StringBuilder]::new()
+[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
+[void]$diff.AppendLine("Source SHA: $env:GITHUB_SHA. SDK: $SdkVersion. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Identity")
+[void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Interface and vtable")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Complete method list")
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Initial documented ABI subset")
+[void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Excluded")
+[void]$diff.AppendLine("No runtime acquisition/invocation, no returned child-interface ownership/lifetime claim, no output descriptor lifetime claim, no implementation/loader guarantee, no engine/runtime/import/executable changes.")
+$unresolved=@"
+# DG-0.2B.5 unresolved and excluded scope
+
+No known unresolved IID, base-interface, method-order, C/C++ macro-correspondence, method-index or selected-method signature fact remains in the proposed source-backed ABI scope, subject to the independent verifier and external ZIP inspection.
+
+Explicit exclusions:
+- This is a declaration/vtable contract only. It does not qualify D3DReflect runtime behavior, reflection output contents, method failure conditions, concurrency or implementation behavior.
+- The selected subset is GetDesc, GetResourceBindingDesc, GetThreadGroupSize and GetRequiresFlags. All other methods are captured in the full source inventory but are not selected for initial use in this milestone.
+- Ownership/lifetime of pointer-returning child-reflection methods and the validity/lifetime of descriptor/data beyond caller-managed storage are not claimed.
+- No reflection object was created and no method, QueryInterface, callback, D3DCompiler function or runtime vtable was accessed.
+
+The source candidate cannot be accepted until the separate verifier passes and the downloaded package is re-inspected against GitHub's artifact digest, ZIP CRC and complete non-self-referential manifest.
+"@
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Declaration.json") $declaration
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-VTable.json") $vtable
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Methods.json") $methods
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-IID.json") $iidObject
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Semantics.json") $semantics
+WriteJson (Join-Path $Out "DG-0.2B.5-SourceProvenance.json") $provenance
+WriteText (Join-Path $Out "DG-0.2B.5-DeclarationDiff.md") $diff.ToString()
+WriteText (Join-Path $Out "DG-0.2B.5-Unresolved.md") $unresolved
+Log "Captured $($Headers.Count) Microsoft SDK headers, $($spanList.Count) exact source spans, $($Docs.Count) official Microsoft Learn pages."
+Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct methods=19; AMD64 vtable bytes=$($methodRecords.Count*8)."
+Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
+WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
+if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
+) -and
+    [regex]::IsMatch($cMacros,'(?m)^#define\s+STDMETHOD_\(type,method\)\s+type\s+\(STDMETHODCALLTYPE\s+\*\s*method\)\s*
+
+$spanList=[Collections.Generic.List[object]]::new()
+$spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
+$spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
+$spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#else(?<body>.*?)#endif' $Texts $Paths))
+$spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_DESC\s*\{.*?\}\s*D3D11_SHADER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SHADER_INPUT_BIND_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SHADER_INPUT_BIND_DESC\s*\{.*?\}\s*D3D11_SHADER_INPUT_BIND_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "D3D11_SIGNATURE_PARAMETER_DESC" "d3d11shader.h" '(?ms)typedef struct _D3D11_SIGNATURE_PARAMETER_DESC\s*\{.*?\}\s*D3D11_SIGNATURE_PARAMETER_DESC;' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_CXX_DECLARATION" "Unknwnbase.h" '(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};' $Texts $Paths))
+$spanList.Add((GetSpan "IUnknown_C_VTABLE" "Unknwnbase.h" '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $Texts $Paths))
+
+$methodDocSpecs=@(
+    @{id="ID3D11ShaderReflection-Interface";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection";anchor="inherits from the IUnknown interface"},
+    @{id="D3DReflect-Output";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect";anchor="Gets a pointer to a reflection interface"},
+    @{id="GetDesc";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getdesc";anchor="Get a shader description"},
+    @{id="GetResourceBindingDesc";url="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getresourcebindingdesc";anchor="Get a description of how a resource is bound"},
+    @{id="GetThreadGroupSize";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getthreadgroupsize";anchor="Retrieves the sizes"},
+    @{id="GetRequiresFlags";url="https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nf-d3d11shader-id3d11shaderreflection-getrequiresflags";anchor="Gets a group of flags"}
+)
+$handler=[Net.Http.HttpClientHandler]::new()
+$handler.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate -bor [Net.DecompressionMethods]::Brotli
+$client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(90)
+$null=$client.DefaultRequestHeaders.UserAgent.ParseAdd("Sharnou-DG-0.2B.5-Evidence/1.0")
+$Docs=[Collections.Generic.List[object]]::new()
+try{
+    foreach($doc in $methodDocSpecs){
+        $fetched=[DateTime]::UtcNow
+        $response=$client.GetAsync($doc.url).GetAwaiter().GetResult()
+        $status=[int]$response.StatusCode
+        $raw=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        if($status -ne 200 -or $raw.Length -lt 500){throw "Official Microsoft documentation fetch failed: $($doc.id), HTTP=$status, bytes=$($raw.Length)"}
+        $html=[Text.Encoding]::UTF8.GetString($raw);$plain=GetPlainHtml $html
+        $excerpt=GetExcerpt $plain $doc.anchor
+        if([string]::IsNullOrWhiteSpace($excerpt)){throw "Required Microsoft Learn excerpt anchor not found: $($doc.id)"}
+        $relative="Docs/Microsoft-Learn/$($doc.id).html"
+        [IO.File]::WriteAllBytes((Join-Path $Out ($relative.Replace("/",[IO.Path]::DirectorySeparatorChar))),$raw)
+        $contentType=$null;if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.ToString()}
+        $Docs.Add([pscustomobject]@{
+            id=$doc.id;url=$doc.url;http_status=$status;fetched_utc=$fetched.ToString("o");content_type=$contentType
+            evidence_copy=$relative;byte_length=$raw.Length;sha256=HashBytes $raw
+            excerpt_anchor=$doc.anchor;excerpt_text=$excerpt;excerpt_sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($excerpt))
+            source="Official Microsoft Learn"
+        })
+        Log "DOC $($doc.id) HTTP=$status bytes=$($raw.Length) sha256=$(HashBytes $raw)"
+        $response.Dispose()
+    }
+}finally{$client.Dispose();$handler.Dispose()}
+
+$iidObject=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-iid/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";iid_symbol="IID_ID3D11ShaderReflection"
+    source_uuid_annotation=$uuidMatch.Groups["uuid"].Value
+    source_iid_initializer=$iidDefine.Value.Trim()
+    source_guid_values=@($iidValues)
+    canonical_guid_text=$canonical
+    native_guid_memory_bytes_hex=$nativeHex
+    native_guid_memory_bytes=@($guidBytes|ForEach-Object {[int]$_})
+    source_version_warning=$warning.Value
+    accepted_b3_iid="8D536CA1-0CCA-4956-A837-786963755584"
+    sdk_include_version=$SdkVersion
+    sdk_version_boundary="The Microsoft SDK header explicitly warns this IID may change when the reflection API changes. This evidence qualifies only SDK include 10.0.26100.0."
+}
+$declaration=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-declaration/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    interface="ID3D11ShaderReflection";declaration_macro="DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown)"
+    base_interface="IUnknown";cpp_inheritance="public IUnknown"
+    source_header="d3d11shader.h";source_span_id="ID3D11SHADERREFLECTION_INTERFACE_BLOCK"
+    c_mode="DECLARE_INTERFACE_(iface,baseiface) expands through DECLARE_INTERFACE(iface) to a C struct containing a vtable pointer and a vtable struct."
+    cpp_mode="DECLARE_INTERFACE_(i,b) expands to interface i : public b; STDMETHOD/STDMETHOD_ expand to virtual methods."
+    c_method_count=$methodRecords.Count;cpp_declared_method_count=$methodRecords.Count
+    inherited_override_names=@("QueryInterface","AddRef","Release")
+    direct_method_count=($methodRecords.Count-3)
+    complete_method_order=@($expectedNames)
+    iid=$canonical
+    selected_subset=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
+    no_runtime_object_creation=$true;no_method_dispatch=$true;no_runtime_vtable_read=$true
+}
+$slots=[Collections.Generic.List[object]]::new()
+foreach($m in $methodRecords){
+    $slots.Add([pscustomobject]@{
+        index=$m.index;method=$m.name;source_category=$m.category
+        origin=$(if($m.index -lt 3){"IUnknown"}else{"ID3D11ShaderReflection"})
+        function_pointer_width_bytes=8;calling_convention=$m.calling_convention
+    })
+}
+$vtable=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-vtable/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    base_interface="IUnknown";base_slot_order=@("QueryInterface","AddRef","Release")
+    base_slot_count=3;direct_method_count=19;complete_slot_count=$slots.Count
+    pointer_width_bytes=8;amd64_vtable_pointer_array_bytes=($slots.Count*8)
+    c_slots=@($slots);cpp_effective_slots=@($slots)
+    derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
+    this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
+    maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
+    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    no_runtime_vtable_inspection=$true
+}
+$selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
+$methods=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-methods/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    complete_method_count=$methodRecords.Count;methods=@($methodRecords)
+    selected_subset=@($selected|ForEach-Object {$_.name})
+    selected_method_rationale="Initial ABI-only subset comprises four documented methods with caller-provided descriptor/scalar outputs or scalar returns; pointer-returning child-reflection methods are declaration-qualified but excluded from the initial selected subset because this milestone does not establish their ownership/lifetime contract."
+    excluded_from_selected_subset=@($methodRecords|Where-Object {!$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
+    no_invocation_authorized=$true
+}
+$semantics=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-reflection-semantics/1";status="DOCUMENTED_SELECTED_METHOD_SUMMARIES_ONLY"
+    selected_methods=@(
+        @{name="GetDesc";vtable_index=3;documentation_id="GetDesc";bounded_semantics="Microsoft documents this as retrieving a D3D11_SHADER_DESC through the caller-provided output pointer."},
+        @{name="GetResourceBindingDesc";vtable_index=6;documentation_id="GetResourceBindingDesc";bounded_semantics="Microsoft documents that ResourceIndex selects a shader resource binding and pDesc receives the D3D11_SHADER_INPUT_BIND_DESC."},
+        @{name="GetThreadGroupSize";vtable_index=20;documentation_id="GetThreadGroupSize";bounded_semantics="Microsoft documents X/Y/Z thread-dimension outputs and a UINT total thread count; the three output pointers are marked optional in the documentation."},
+        @{name="GetRequiresFlags";vtable_index=21;documentation_id="GetRequiresFlags";bounded_semantics="Microsoft documents a UINT64 bitset describing shader requirement flags."}
+    )
+    acquisition_documentation_id="D3DReflect-Output"
+    excluded_semantics=@(
+        "No reflection object acquisition, method call, output contents, error behavior, internal implementation, threading behavior, or descriptor/data lifetime is claimed.",
+        "Pointer-returning child reflection methods are captured as ABI declarations but excluded from the selected subset; their ownership/lifetime is not qualified here.",
+        "D3DReflect is documented as the acquisition API but is not called by this milestone."
+    )
+    raw_method_docs=@($Docs|ForEach-Object {$_.id})
+    no_runtime_reflection=$true
+}
+$provenance=[pscustomobject]@{
+    schema="sharnou-dg-0.2b5-source-provenance/1";status="MICROSOFT_SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
+    captured_utc=$Started.ToString("o");sdk_include_version=$SdkVersion
+    runner_image=@{runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;image_os=$env:ImageOS;image_version=$env:ImageVersion;os_caption=$os.Caption;os_version=$os.Version;os_build=$os.BuildNumber;os_architecture=$os.OSArchitecture;github_sha=$env:GITHUB_SHA;github_ref=$env:GITHUB_REF;run_id=$env:GITHUB_RUN_ID;run_attempt=$env:GITHUB_RUN_ATTEMPT}
+    selected_headers=@($Headers);source_spans=@($spanList);documentation_snapshots=@($Docs)
+    immutable_predecessors=@(
+        @{milestone="DG-0.2B.1";source_sha="41698202aa2de0f0e0b11cd73e8f8f09f4fb58e7";artifact_id="16073760561";artifact_bytes=639092;artifact_sha256="3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0";manifest_records=24;zip_entries=32},
+        @{milestone="DG-0.2B.2";source_sha="f750696c13e9c7b67461d67dfcb93f1923985bec";artifact_id="16076343609";artifact_bytes=297747;artifact_sha256="668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2";manifest_records=22;zip_entries=23},
+        @{milestone="DG-0.2B.3";source_sha="ace6f1f9b80977effce5c35ed939142aa622ff0a";artifact_id="16079838043";artifact_bytes=514122;artifact_sha256="404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe";manifest_records=18;zip_entries=19},
+        @{milestone="DG-0.2B.4";source_sha="0600c952bfc30c30486473ed4efb692b0f828991";artifact_id="16083880212";artifact_bytes=778683;artifact_sha256="9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a";manifest_records=37;zip_entries=38}
+    )
+    capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
+}
+$diff=[Text.StringBuilder]::new()
+[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
+[void]$diff.AppendLine("Source SHA: $env:GITHUB_SHA. SDK: $SdkVersion. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Identity")
+[void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Interface and vtable")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Complete method list")
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Initial documented ABI subset")
+[void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Excluded")
+[void]$diff.AppendLine("No runtime acquisition/invocation, no returned child-interface ownership/lifetime claim, no output descriptor lifetime claim, no implementation/loader guarantee, no engine/runtime/import/executable changes.")
+$unresolved=@"
+# DG-0.2B.5 unresolved and excluded scope
+
+No known unresolved IID, base-interface, method-order, C/C++ macro-correspondence, method-index or selected-method signature fact remains in the proposed source-backed ABI scope, subject to the independent verifier and external ZIP inspection.
+
+Explicit exclusions:
+- This is a declaration/vtable contract only. It does not qualify D3DReflect runtime behavior, reflection output contents, method failure conditions, concurrency or implementation behavior.
+- The selected subset is GetDesc, GetResourceBindingDesc, GetThreadGroupSize and GetRequiresFlags. All other methods are captured in the full source inventory but are not selected for initial use in this milestone.
+- Ownership/lifetime of pointer-returning child-reflection methods and the validity/lifetime of descriptor/data beyond caller-managed storage are not claimed.
+- No reflection object was created and no method, QueryInterface, callback, D3DCompiler function or runtime vtable was accessed.
+
+The source candidate cannot be accepted until the separate verifier passes and the downloaded package is re-inspected against GitHub's artifact digest, ZIP CRC and complete non-self-referential manifest.
+"@
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Declaration.json") $declaration
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-VTable.json") $vtable
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Methods.json") $methods
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-IID.json") $iidObject
+WriteJson (Join-Path $Out "DG-0.2B.5-Reflection-Semantics.json") $semantics
+WriteJson (Join-Path $Out "DG-0.2B.5-SourceProvenance.json") $provenance
+WriteText (Join-Path $Out "DG-0.2B.5-DeclarationDiff.md") $diff.ToString()
+WriteText (Join-Path $Out "DG-0.2B.5-Unresolved.md") $unresolved
+Log "Captured $($Headers.Count) Microsoft SDK headers, $($spanList.Count) exact source spans, $($Docs.Count) official Microsoft Learn pages."
+Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct methods=19; AMD64 vtable bytes=$($methodRecords.Count*8)."
+Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
+WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
+if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
+) -and
+    $cMacros.Contains("typedef interface iface") -and
+    $cMacros.Contains("struct iface##Vtbl") -and
+    $cMacros.Contains("lpVtbl")
+)
+if(!$cppMacroPass){throw "Microsoft basetyps.h C++ macro expansion did not match exact source: public base inheritance and virtual STDMETHODCALLTYPE declarations."}
+if(!$cMacroPass){throw "Microsoft basetyps.h C macro expansion did not match exact source: interface/vtable typedef and STDMETHODCALLTYPE function-pointer declarations."}
 
 $spanList=[Collections.Generic.List[object]]::new()
 $spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))

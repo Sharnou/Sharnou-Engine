@@ -12,10 +12,20 @@ function Read16([byte[]]$B,[UInt64]$O){Check-Range $B $O 2 'u16';[BitConverter]:
 function Read32([byte[]]$B,[UInt64]$O){Check-Range $B $O 4 'u32';[BitConverter]::ToUInt32($B,[int]$O)}
 function Read64([byte[]]$B,[UInt64]$O){Check-Range $B $O 8 'u64';[BitConverter]::ToUInt64($B,[int]$O)}
 function Map-Rva([byte[]]$B,[UInt64]$R,[UInt64]$N,[object[]]$S,[UInt64]$H,[string]$C){
-  if($R -lt $H){Check-Range $B $R $N $C;return $R}
-  $hits=@();foreach($s in $S){$v=[UInt64]$s.va;$z=[UInt64]$s.raw;if($R -ge $v -and ($R-$v) -le $z -and $N -le ($z-($R-$v))){$hits+=,$s}}
+  if($R -lt $H){
+    if($N -gt ($H-$R)){Fail-Dg 'RVA_HEADER_BOUNDARY' "$C crosses SizeOfHeaders"}
+    Check-Range $B $R $N $C
+    return $R
+  }
+  $hits=@()
+  foreach($section in $S){
+    $v=[UInt64]$section.va;$z=[UInt64]$section.raw
+    if($R -ge $v -and ($R-$v) -le $z -and $N -le ($z-($R-$v))){$hits+=,$section}
+  }
   if($hits.Count -ne 1){Fail-Dg 'RVA_MAP' "$C matches=$($hits.Count) RVA=$R"}
-  $o=[UInt64]$hits[0].ptr+($R-[UInt64]$hits[0].va);Check-Range $B $o $N $C;return $o
+  $o=[UInt64]$hits[0].ptr+($R-[UInt64]$hits[0].va)
+  Check-Range $B $o $N $C
+  return $o
 }
 function Find-ExportRvaSection([UInt64]$R,[object[]]$S,[UInt64]$ImageSize,[string]$C){
   if($R -eq 0 -or $R -ge $ImageSize){Fail-Dg 'EXPORT_RVA_IMAGE_RANGE' "$C RVA=$R imageSize=$ImageSize"}
@@ -128,10 +138,36 @@ function Parse-Pe([byte[]]$B){
   $c=$p+4;$machine=Read16 $B $c;$nsec=Read16 $B ($c+2);$stamp=Read32 $B ($c+4);$os=Read16 $B ($c+16);$chars=Read16 $B ($c+18)
   if($nsec -lt 1 -or $nsec -gt 96){Fail-Dg 'SECTION_COUNT' "$nsec"}
   $o=$c+20;Check-Range $B $o $os 'optional header';if($os -lt 112 -or (Read16 $B $o) -ne 0x20b){Fail-Dg 'PE32_PLUS' 'expected PE32+'}
-  $base=Read64 $B ($o+24);$imageSize=[UInt64](Read32 $B ($o+56));$headers=[UInt64](Read32 $B ($o+60));$nd=Read32 $B ($o+108)
+  $base=Read64 $B ($o+24);$imageSize=[UInt64](Read32 $B ($o+56));$headers=[UInt64](Read32 $B ($o+60));$sectionAlignment=[UInt64](Read32 $B ($o+32));$fileAlignment=[UInt64](Read32 $B ($o+36));$nd=Read32 $B ($o+108)
   if($nd -gt 16 -or $os -lt (112+$nd*8)){Fail-Dg 'DIRECTORY_COUNT' "$nd"}
+  if($headers -eq 0 -or $headers -gt [UInt64]$B.LongLength -or $imageSize -lt $headers){Fail-Dg 'HEADER_SIZE' "headers=$headers image=$imageSize"}
+  if($sectionAlignment -eq 0 -or $fileAlignment -eq 0){Fail-Dg 'PE_ALIGNMENT' 'zero section/file alignment'}
   $ss=[Collections.ArrayList]::new();$st=$o+$os;Check-Range $B $st ([UInt64]$nsec*40) 'section table'
-  for($i=0;$i -lt $nsec;$i++){$h=$st+($i*40);$nm=[Text.Encoding]::ASCII.GetString($B,[int]$h,8).Trim([char[]]@(0));$raw=Read32 $B ($h+16);$ptr=Read32 $B ($h+20);if($raw){Check-Range $B $ptr $raw "$nm raw"};[void]$ss.Add(@{name=$nm;va=[UInt64](Read32 $B ($h+12));raw=[UInt64]$raw;ptr=[UInt64]$ptr;virtualSize=[UInt64](Read32 $B ($h+8));flags=('0x{0:X8}' -f (Read32 $B ($h+36)))})}
+  if(($st+([UInt64]$nsec*40)) -gt $headers){Fail-Dg 'SECTION_TABLE_HEADERS' 'section table exceeds SizeOfHeaders'}
+  for($i=0;$i -lt $nsec;$i++){
+    $h=$st+($i*40);$nm=[Text.Encoding]::ASCII.GetString($B,[int]$h,8).Trim([char[]]@(0))
+    $virtualSize=[UInt64](Read32 $B ($h+8));$va=[UInt64](Read32 $B ($h+12));$raw=[UInt64](Read32 $B ($h+16));$ptr=[UInt64](Read32 $B ($h+20));$span=[Math]::Max($virtualSize,$raw)
+    if($span -gt 0){
+      if($va -lt $headers -or $va -gt $imageSize -or $span -gt ($imageSize-$va)){Fail-Dg 'SECTION_VIRTUAL_RANGE' "$nm RVA=$va span=$span image=$imageSize"}
+      if(($va % $sectionAlignment) -ne 0){Fail-Dg 'SECTION_VIRTUAL_ALIGNMENT' "$nm RVA=$va alignment=$sectionAlignment"}
+    }
+    if($raw -gt 0){
+      if($ptr -lt $headers){Fail-Dg 'SECTION_RAW_OVERLAPS_HEADERS' "$nm rawPointer=$ptr headers=$headers"}
+      if(($ptr % $fileAlignment) -ne 0){Fail-Dg 'SECTION_RAW_ALIGNMENT' "$nm rawPointer=$ptr alignment=$fileAlignment"}
+      Check-Range $B $ptr $raw "$nm raw"
+    }
+    [void]$ss.Add(@{name=$nm;va=$va;raw=$raw;ptr=$ptr;virtualSize=$virtualSize;virtualSpan=$span;flags=('0x{0:X8}' -f (Read32 $B ($h+36)))})
+  }
+  $byVirtual=@($ss.ToArray()|Sort-Object { [UInt64]$_.va })
+  for($i=1;$i -lt $byVirtual.Count;$i++){
+    $previous=$byVirtual[$i-1];$current=$byVirtual[$i]
+    if(([UInt64]$current.va) -lt ([UInt64]$previous.va+[UInt64]$previous.virtualSpan)){Fail-Dg 'SECTION_VIRTUAL_OVERLAP' "$($previous.name)/$($current.name)"}
+  }
+  $byRaw=@($ss.ToArray()|Where-Object{[UInt64]$_.raw -gt 0}|Sort-Object { [UInt64]$_.ptr })
+  for($i=1;$i -lt $byRaw.Count;$i++){
+    $previous=$byRaw[$i-1];$current=$byRaw[$i]
+    if(([UInt64]$current.ptr) -lt ([UInt64]$previous.ptr+[UInt64]$previous.raw)){Fail-Dg 'SECTION_RAW_OVERLAP' "$($previous.name)/$($current.name)"}
+  }
   $dn=@('EXPORT','IMPORT','RESOURCE','EXCEPTION','SECURITY','BASERELOC','DEBUG','ARCHITECTURE','GLOBALPTR','TLS','LOAD_CONFIG','BOUND_IMPORT','IAT','DELAY_IMPORT','CLR','RESERVED');$dirs=[Collections.ArrayList]::new();$dm=@{}
   for($i=0;$i -lt $nd;$i++){$r=[UInt64](Read32 $B ($o+112+8*$i));$z=[UInt64](Read32 $B ($o+116+8*$i));if(($r -eq 0)-xor($z -eq 0)){Fail-Dg 'DIRECTORY_HALF_SET' $dn[$i]};if($r){if($i -eq 4){Check-Range $B $r $z 'certificate table'}else{[void](Map-Rva $B $r $z $ss.ToArray() $headers ($dn[$i]+' directory'))}};$d=@{name=$dn[$i];address=$r;size=$z};$dm[$dn[$i]]=$d;[void]$dirs.Add($d)}
   $func=[Collections.ArrayList]::new();$named=[Collections.ArrayList]::new();$dll=$null;$ordinalBase=[UInt64]0;$ed=$dm['EXPORT']
@@ -140,11 +176,11 @@ function Parse-Pe([byte[]]$B){
     for($i=0;$i -lt $nn;$i++){$nr=Read32 $B ($no+4*$i);$name=Read-RvaString $B $nr $ss.ToArray() $headers "export name $i";if(-not $unique.Add($name)){Fail-Dg 'DUPLICATE_EXPORT_NAME' $name};$idx=Read16 $B ($oo+2*$i);if($idx -ge $nf){Fail-Dg 'NAME_ORDINAL_RANGE' $name};if(-not $byIndex.ContainsKey([int]$idx)){$byIndex[[int]$idx]=[Collections.ArrayList]::new()};[void]$byIndex[[int]$idx].Add($name);[void]$named.Add(@{name=$name;ordinal=($ordinalBase+$idx)})}
     $end=[UInt64]$ed.address+[UInt64]$ed.size;for($i=0;$i -lt $nf;$i++){$r=[UInt64](Read32 $B ($eo+4*$i));$kind='unassigned';$fwd=$null;if($r){if($r -ge $ed.address -and $r -lt $end){$kind='forwarder';$fwd=Read-RvaString $B $r $ss.ToArray() $headers 'export forwarder' ($end-$r)}else{$kind='address';$sectionName=Find-ExportRvaSection $r $ss.ToArray() $imageSize 'export RVA'}};$names=@();if($byIndex.ContainsKey($i)){$names=@($byIndex[$i].ToArray())};[void]$func.Add(@{ordinal=($ordinalBase+$i);rva=$r;kind=$kind;section=$(if($kind -eq 'address'){$sectionName}else{$null});forwarder=$fwd;names=$names})}
   }
-  $imports=[Collections.ArrayList]::new();$id=$dm['IMPORT'];if($id.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($id.size/20));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$id.address+20*$i) 20 $ss.ToArray() $headers 'import desc';$oft=[UInt64](Read32 $B $d);$ts=[UInt64](Read32 $B ($d+4));$ch=[UInt64](Read32 $B ($d+8));$nr=[UInt64](Read32 $B ($d+12));$ft=[UInt64](Read32 $B ($d+16));if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};if(-not $nr -or -not $ft){Fail-Dg 'IMPORT_FIELDS' 'missing DLL name or IAT'};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'import DLL';$lk=if($oft){$oft}else{$ft};$th=Read-Thunks $B $lk $ss.ToArray() $headers $name;[void]$imports.Add(@{dll=$name;thunks=@($th);originalFirstThunk=$oft;firstThunk=$ft})};if(-not $done){Fail-Dg 'IMPORT_TERMINATOR' 'no null descriptor'}}
-  $delays=[Collections.ArrayList]::new();$dd=$dm['DELAY_IMPORT'];if($dd.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($dd.size/32));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$dd.address+32*$i) 32 $ss.ToArray() $headers 'delay descriptor';$attr=[UInt32](Read32 $B $d);$f=@();for($k=1;$k -lt 8;$k++){$f += [UInt64](Read32 $B ($d+4*$k))};if($attr -eq 0 -and (($f|Measure-Object -Sum).Sum -eq 0)){$done=$true;break};if(($attr -band 0xfffffffe)-ne 0){Fail-Dg 'DELAY_ATTRIBUTES' "$attr"};$conv={param([UInt64]$v) if($v -eq 0){return [UInt64]0};if(($attr -band 1)-ne 0){return $v};if($v -lt $base){Fail-Dg 'DELAY_VA' 'delay VA underflow'};return ($v-$base)};$nr=&$conv $f[0];$iat=&$conv $f[2];$int=&$conv $f[3];if(-not $nr -or -not $iat -or -not $int){Fail-Dg 'DELAY_FIELDS' "$i"};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'delay DLL';$th=Read-Thunks $B $int $ss.ToArray() $headers $name;[void]$delays.Add(@{dll=$name;attributes=$attr;thunks=@($th)})};if(-not $done){Fail-Dg 'DELAY_TERMINATOR' 'no null delay descriptor'}}
+  $imports=[Collections.ArrayList]::new();$id=$dm['IMPORT'];if($id.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($id.size/20));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$id.address+20*$i) 20 $ss.ToArray() $headers 'import desc';$oft=[UInt64](Read32 $B $d);$ts=[UInt64](Read32 $B ($d+4));$ch=[UInt64](Read32 $B ($d+8));$nr=[UInt64](Read32 $B ($d+12));$ft=[UInt64](Read32 $B ($d+16));if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};if(-not $nr -or -not $ft){Fail-Dg 'IMPORT_FIELDS' 'missing DLL name or IAT'};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'import DLL';$lk=if($oft){$oft}else{$ft};$th=Read-Thunks $B $lk $ss.ToArray() $headers $name;[void]$imports.Add(@{dll=$name;thunks=@($th);originalFirstThunk=$oft;timeDateStamp=$ts;forwarderChain=$ch;firstThunk=$ft})};if(-not $done){Fail-Dg 'IMPORT_TERMINATOR' 'no null descriptor'}}
+  $delays=[Collections.ArrayList]::new();$dd=$dm['DELAY_IMPORT'];if($dd.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($dd.size/32));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$dd.address+32*$i) 32 $ss.ToArray() $headers 'delay descriptor';$attr=[UInt32](Read32 $B $d);$f=@();for($k=1;$k -lt 8;$k++){$f += [UInt64](Read32 $B ($d+4*$k))};if($attr -eq 0 -and (($f|Measure-Object -Sum).Sum -eq 0)){$done=$true;break};if(($attr -band 0xfffffffe)-ne 0){Fail-Dg 'DELAY_ATTRIBUTES' "$attr"};$conv={param([UInt64]$v) if($v -eq 0){return [UInt64]0};if(($attr -band 1)-ne 0){return $v};if($v -lt $base){Fail-Dg 'DELAY_VA' 'delay VA underflow'};return ($v-$base)};$nr=&$conv $f[0];$hm=&$conv $f[1];$iat=&$conv $f[2];$int=&$conv $f[3];$boundIat=&$conv $f[4];$unloadIat=&$conv $f[5];if(-not $nr -or -not $iat -or -not $int){Fail-Dg 'DELAY_FIELDS' "$i"};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'delay DLL';$th=Read-Thunks $B $int $ss.ToArray() $headers $name;[void]$delays.Add(@{dll=$name;attributes=$attr;nameField=$f[0];moduleHandleField=$f[1];iatField=$f[2];intField=$f[3];boundIatField=$f[4];unloadIatField=$f[5];timeDateStamp=$f[6];nameRva=$nr;moduleHandleRva=$hm;iatRva=$iat;intRva=$int;boundIatRva=$boundIat;unloadIatRva=$unloadIat;thunks=@($th)})};if(-not $done){Fail-Dg 'DELAY_TERMINATOR' 'no null delay descriptor'}}
   $security=$dm['SECURITY'];$cert=@{fileOffset=0;size=0;embeddedCertificateDirectoryPresent=$false};if($security){$cert.fileOffset=$security.address;$cert.size=$security.size;$cert.embeddedCertificateDirectoryPresent=[bool]($security.address -and $security.size)}
   $resourceDirectory=$dm['RESOURCE'];if($null -eq $resourceDirectory){$resourceDirectory=@{address=[UInt64]0;size=[UInt64]0}};$resourceInventory=Read-ResourceInventory $B $resourceDirectory.address $resourceDirectory.size $ss.ToArray() $headers
-  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=$imageSize;sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;resourceInventory=$resourceInventory;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
+  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=$imageSize;sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());sectionAlignment=$sectionAlignment;fileAlignment=$fileAlignment;directories=@($dirs.ToArray());securityDirectory=$cert;resourceInventory=$resourceInventory;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
 }
 function Independent-Core([byte[]]$B){
   if($B[0]-ne 0x4d -or $B[1]-ne 0x5a){throw 'Independent MZ failure'};$p=[BitConverter]::ToUInt32($B,0x3c);$c=[int]$p+4;$o=$c+20;$ns=[BitConverter]::ToUInt16($B,$c+2);$os=[BitConverter]::ToUInt16($B,$c+16);$hs=[BitConverter]::ToUInt32($B,$o+60);$er=[BitConverter]::ToUInt32($B,$o+112);$ez=[BitConverter]::ToUInt32($B,$o+116);$ir=[BitConverter]::ToUInt32($B,$o+120);$iz=[BitConverter]::ToUInt32($B,$o+124);$ss=@();$st=$o+$os

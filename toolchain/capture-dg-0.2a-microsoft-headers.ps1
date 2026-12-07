@@ -354,7 +354,7 @@ $documentationDiscrepancies=@(
 $allShapesMatch=(@($reconciliation | Where-Object {$_.shape_result -ne "MATCH"}).Count -eq 0)
 $allSemanticsMatch=(@($reconciliation | Where-Object {$_.semantic_result -notin @("MATCH","MATCH_BOUNDED_COMPILED_SHADER_BLOB")}).Count -eq 0)
 $boundedApis=@($reconciliation | Where-Object {$_.semantic_result -eq "MATCH_BOUNDED_COMPILED_SHADER_BLOB"} | Select-Object -ExpandProperty api)
-$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch -or @($documentationDiscrepancies | Where-Object {$_.resolution -ne "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE"}).Count -gt 0) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"}
+$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch -or @($documentationDiscrepancies | Where-Object {$_.resolution -ne "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE"}).Count -gt 0) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE_PENDING_INDEPENDENT_ACCEPTANCE"}
 
 $declarations=[pscustomobject]@{
     schema="sharnou-dg-0.2a-declarations/3";status=$status

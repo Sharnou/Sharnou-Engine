@@ -373,16 +373,6 @@ WriteText (Join-Path $Out "DG-0.2B.4-Run.log") (($Log -join $NL)+$NL)
 if ($unknownMethodNames.Count -ne 3 -or $blobCNames.Count -ne 5 -or $spans.Count -lt 14 -or $DocRecords.Count -ne $documentation.Count) {
     throw "Unexpected captured method, source or documentation set."
 }
- $HeaderTexts $HeaderPaths),
-    (GetSpan "ULONG_UNSIGNED_LONG_ALIAS" "minwindef.h" '(?m)^typedef unsigned long ULONG;\s*$' $HeaderTexts $HeaderPaths),
-    (GetSpan "SIZE_T_ULONG_PTR_ALIAS" "basetsd.h" '(?m)^typedef ULONG_PTR SIZE_T, \*PSIZE_T;\s*$' $HeaderTexts $HeaderPaths),
-    (GetSpan "LPVOID_VOID_POINTER_ALIAS" "minwindef.h" '(?m)^typedef void far\s+\*LPVOID;\s*$' $HeaderTexts $HeaderPaths),
-    (GetSpan "ULONG_PTR_WIN64_BRANCH" "basetsd.h" '(?ms)#if defined\(_WIN64\)\s*\r?\n\s*typedef __int64 INT_PTR, \*PINT_PTR;\s*\r?\n\s*typedef unsigned __int64 UINT_PTR, \*PUINT_PTR;\s*\r?\n\s*typedef __int64 LONG_PTR, \*PLONG_PTR;\s*\r?\n\s*typedef unsigned __int64 ULONG_PTR, \*PULONG_PTR;' $HeaderTexts $HeaderPaths),
-    (GetSpan "STDMETHODCALLTYPE_WINDOWS_BRANCH" "winnt.h" '(?ms)#if defined\(_WIN32\) \|\| defined\(_MPPC_\)\s*\r?\n.*?#define STDMETHODCALLTYPE\s+__stdcall' $HeaderTexts $HeaderPaths),
-    (GetSpan "HRESULT_SIGNED_ALIAS" "winnt.h" '(?ms)#ifndef _HRESULT_DEFINED\s*\r?\n#define _HRESULT_DEFINED\s*\r?\n#ifdef __midl\s*\r?\ntypedef LONG HRESULT;\s*\r?\n#else\s*\r?\ntypedef _Return_type_success_\(return >= 0\) long HRESULT;\s*\r?\n#endif // __midl\s*\r?\n#endif // !_HRESULT_DEFINED' $HeaderTexts $HeaderPaths),
-    (GetSpan "D3DCOMPILE_OUTPUT_BLOBS" "d3dcompiler.h" '(?ms)HRESULT WINAPI\s*\r?\nD3DCompile\(.*?ID3DBlob\*\* ppCode,.*?ID3DBlob\*\* ppErrorMsgs\);' $HeaderTexts $HeaderPaths)
-)) { $spans.Add($span) }
-
 $sdkProducts = @()
 foreach ($registryPath in @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*")) {
     foreach ($entry in @(Get-ItemProperty -Path $registryPath -ErrorAction SilentlyContinue)) {

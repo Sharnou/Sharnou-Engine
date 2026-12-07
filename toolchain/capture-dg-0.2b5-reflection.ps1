@@ -188,7 +188,7 @@ for($i=0;$i -lt $matches.Count;$i++){
     if(!$contracts.ContainsKey($name)){throw "No explicit ABI contract for source method $name"}
     $contract=$contracts[$name]
     $ret=if($m.Groups["return"].Success){$m.Groups["return"].Value.Trim()}else{"HRESULT"}
-    if($ret -cne $contract.return){throw "Return type mismatch for ${name}: source=$ret expected=$($contract.return)"}
+    if((([regex]::Replace($ret,"\s*\*\s*","*")).Trim()) -cne (([regex]::Replace([string]$contract.return,"\s*\*\s*","*")).Trim())){throw "Return type mismatch for ${name}: source=$ret expected=$($contract.return)"}
     $args=$m.Groups["args"].Value
     foreach($param in $contract.params){
         if(!$args.Contains($param.name) -or !$args.Contains($param.type.Replace(" *","*")) -and !$args.Contains($param.type)){throw "Source argument token mismatch for ${name}::$($param.name) ($($param.type))."}

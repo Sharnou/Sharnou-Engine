@@ -105,17 +105,29 @@ foreach($span in $prov.source_spans){
 }
 Check "source.exact-spans" ($prov.source_spans.Count -eq 14 -and @($spanResults | Where-Object {$_ -eq $false}).Count -eq 0) "All exact source snippets occur at their recorded line spans and their UTF-8 snippet hashes match."
 $guidSource=[string]$headerTexts["guiddef.h"]
-$guidBranchStart=$guidSource.IndexOf("typedef struct _GUID {",[StringComparison]::Ordinal)
-$guidBranchEnd=if($guidBranchStart -ge 0){$guidSource.IndexOf("} GUID;", $guidBranchStart,[StringComparison]::Ordinal)}else{-1}
+$guidBranchStart=$guidSource.IndexOf("typedef struct _GUID {")
+$guidBranchEnd=-1
+if($guidBranchStart -ge 0){$guidBranchEnd=$guidSource.IndexOf("} GUID;",$guidBranchStart)}
 $guidBranchSuccess=($guidBranchStart -ge 0 -and $guidBranchEnd -gt $guidBranchStart)
-$guidFieldsSource=if($guidBranchSuccess){$guidSource.Substring($guidBranchStart,$guidBranchEnd+7-$guidBranchStart)}else{""}
-
-$fieldPattern='(?m)^\s*unsigned (long|short|char)\s+(Data[1234])\s*(\[\s*8\s*\])?\s*;\s*$'
-$fieldMatches=[regex]::Matches($guidFieldsSource,$fieldPattern)
-$parsedFieldNames=@($fieldMatches | ForEach-Object {$_.Groups[2].Value})
+$guidFieldsSource=""
+if($guidBranchSuccess){$guidFieldsSource=$guidSource.Substring($guidBranchStart,$guidBranchEnd+7-$guidBranchStart)}
 $expectedNames=@("Data1","Data2","Data3","Data4")
+$parsedFieldNames=[Collections.Generic.List[string]]::new()
+$fieldTypesPass=$true
+foreach($sourceLine in ($guidFieldsSource -split "\r?\n")){
+    $trimmed=$sourceLine.Trim()
+    if($trimmed.StartsWith("unsigned ",[StringComparison]::Ordinal)){
+        $matchedName=$null
+        foreach($fieldName in $expectedNames){if($trimmed.Contains($fieldName)){$matchedName=$fieldName;break}}
+        if($null -eq $matchedName){$fieldTypesPass=$false;continue}
+        $parsedFieldNames.Add($matchedName)
+        if($matchedName -eq "Data1" -and !$trimmed.StartsWith("unsigned long ",[StringComparison]::Ordinal)){$fieldTypesPass=$false}
+        if(($matchedName -eq "Data2" -or $matchedName -eq "Data3") -and !$trimmed.StartsWith("unsigned short ",[StringComparison]::Ordinal)){$fieldTypesPass=$false}
+        if($matchedName -eq "Data4" -and (!$trimmed.StartsWith("unsigned char ",[StringComparison]::Ordinal) -or !$trimmed.Contains("[ 8 ]"))){$fieldTypesPass=$false}
+    }
+}
 $fieldValues=$guid.fields
-$fieldPass=($guidBranchSuccess -and $fieldMatches.Count -eq 4 -and (($parsedFieldNames -join ",") -eq ($expectedNames -join ",")) -and $guid.aggregate_size_bytes -eq 16 -and $guid.aggregate_alignment_bytes -eq 4)
+$fieldPass=($guidBranchSuccess -and $fieldTypesPass -and $parsedFieldNames.Count -eq 4 -and (($parsedFieldNames -join ",") -eq ($expectedNames -join ",")) -and $guid.aggregate_size_bytes -eq 16 -and $guid.aggregate_alignment_bytes -eq 4)
 $expectedOffsets=@(0,4,6,8);$expectedWidths=@(4,2,2,8);$expectedAlign=@(4,2,2,1)
 for($i=0;$i -lt 4;$i++){
     $fieldPass=$fieldPass -and $fieldValues[$i].name -eq $expectedNames[$i] -and $fieldValues[$i].offset_bytes -eq $expectedOffsets[$i] -and $fieldValues[$i].width_bytes -eq $expectedWidths[$i] -and $fieldValues[$i].alignment_bytes -eq $expectedAlign[$i] -and $fieldValues[$i].signedness -eq "unsigned"

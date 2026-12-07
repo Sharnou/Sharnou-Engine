@@ -240,7 +240,7 @@ $spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+d
 $spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>' $Texts $Paths))
 $spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
-$spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))
+$spanList.Add((GetSpan "LPCSTR_TYPE" "winnt.h" '(?m)^typedef _Null_terminated_ CONST CHAR \*LPCSTR, \*PCSTR;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "UINT64_TYPE" "basetsd.h" '(?m)^typedef unsigned __int64\s+UINT64,\s*\*PUINT64;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "D3D_FEATURE_LEVEL_ENUM" "d3dcommon.h" '(?ms)enum D3D_FEATURE_LEVEL\s*\{.*?\}\s*D3D_FEATURE_LEVEL;' $Texts $Paths))
 $spanList.Add((GetSpan "D3D_PRIMITIVE_ENUM" "d3dcommon.h" '(?ms)enum D3D_PRIMITIVE\s*\{.*?\}\s*D3D_PRIMITIVE;' $Texts $Paths))

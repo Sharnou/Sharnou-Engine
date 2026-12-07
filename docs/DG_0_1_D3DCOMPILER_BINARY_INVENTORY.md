@@ -1,7 +1,7 @@
 # DG-0.1 — D3DCompiler Binary Identity and PE Inventory
 
 **Milestone:** DG-0.1  
-**Status:** IMPLEMENTATION AND PRIMARY/INDEPENDENT INVENTORY PASSED — AGGREGATE DG-0.1 DEFERRED ON TRANSITIVE DELAY-IMPORT DISPOSITION  
+**Status:** ACCEPTED — BOUNDED SCOPE; TRANSITIVE DELAY-ONLY EDGES EXCLUDED  
 **Planning branch:** `build/e0-4-runtime-boundary-audit`  
 **Final evidence source:** `a96d915f4076075bb7292a8442bf6a2b9b062e16`  
 **Windows workflow:** run #265 / ID `47821218401`  

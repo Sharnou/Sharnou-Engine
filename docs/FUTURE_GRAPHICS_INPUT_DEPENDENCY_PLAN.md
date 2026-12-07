@@ -10,9 +10,9 @@
 
 The goal is to add useful graphics, content-authoring and input capabilities—not to enlarge the executable's import table. Each candidate below is classified independently.
 
-**Important evidence limitation:** the DLL binaries themselves (including exact Windows build, Maya version, architecture and SHA-256) were not supplied for this review. Therefore this is an independent review of the documented API surfaces and available file-identity evidence, not a byte-level export-table audit of those exact files. A DLL's exported PE names, ordinals, forwarded exports, imports, delay imports and actual ABI cannot be certified from its filename. Likewise, Autodesk C++ class methods and WinRT interface methods are not equivalent to a flat PE export list. No claim is made that every export in an unknown binary has been enumerated.
+**Evidence status updated 2026-12-07:** the exact Windows Server 2022 Datacenter AMD64 `D3DCompiler_47.dll` was inspected and DG-0.1 was ACCEPTED within a bounded scope. Exact file SHA-256: `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7`; workflow run #265 / ID `47821218401`; source `a96d915f4076075bb7292a8442bf6a2b9b062e16`. The accepted scope includes the target DLL's full PE/export/import inventory, valid catalog signature, all direct static imports and forwarder dependencies. It does not claim a fully resolved transitive Windows-module delay-import graph: 89 delay edges were not loaded and 20 API-set host mappings remained unresolved, and all 109 are explicitly excluded from the target dependency support claim. See `docs/DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md` for the exact boundary.
 
-Before any DLL-backed feature is implemented, DG-0.1 must inspect the exact binary for that Windows/Maya release. Unknown, mismatched, unsigned, unlicensed or unsupported binaries remain excluded.
+**Remaining evidence limitation:** other Windows 10/11 images, Maya versions, Printing3D components and all other candidate DLLs remain uninspected at the byte/export level. Their exact paths, versions, PE identities, exports, imports, signatures, licensing and ABI cannot be certified from filenames or documentation. Autodesk C++ class methods and WinRT interface methods are not equivalent to a flat PE export list. Every other binary requires its own exact-target inventory before implementation.
 
 ## 2. Independent candidate assessment
 
@@ -280,8 +280,8 @@ These are future specification targets only. They are not implemented, tested or
 
 | Order | Milestone | Scope | Main dependencies |
 |---|---|---|---|
-| DG-0.1 | Exact DLL identity and PE/API inventory | First active audit: exact `D3DCompiler_47.dll` resolved by the AMD64 Engine process; hashes, signature, architecture, complete exports/ordinals/forwarders, imports, delay imports, resources and dependency graph. Other candidate DLLs require their own exact-binary inventory before use. | Exact target file and Windows build; other DLLs/OS/Maya versions remain separate evidence targets |
-| DG-0.2 | Function-contract and licensing decision | Reconcile documented APIs with exact binary exports, ABI, version, licensing, support, redistributability and security; select allowed calls | DG-0.1 |
+| DG-0.1 | Exact DLL identity and PE/API inventory | **ACCEPT — BOUNDED SCOPE** for `D3DCompiler_47.dll` SHA `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7` on Windows Server 2022 Datacenter AMD64 build 20348 UBR 5870; exact target PE/export/import/signature and direct static/forwarder path inspected. 109 transitive delay-only edges explicitly excluded. | Completed on workflow #265; other OS/DLL candidates remain unqualified |
+| DG-0.2 | API/ABI, Windows support, redistribution and loader qualification | Reconcile declarations/IIDs/types/vtables with exact binary; qualify edition/build matrix, license/redist path and secure module loading | DG-0.1 bounded ACCEPT |
 | GFX-0.1 | Sharnou shader ABI and COM ownership | AMD64 call ABI; `ID3DBlob`, `ID3D11ShaderReflection`, `ID3DInclude`; callback lifetime, vtable slots, HRESULT and reference-count tests; no foreign-language shim | DG-0.2 |
 | GFX-0.2 | Independent HLSL preprocessing | Separate `D3DPreprocess` operation, secure include resolver, macros, canonical source and include hashes, traversal/cycle/size rejection | GFX-0.1 |
 | GFX-0.3 | Independent HLSL compilation | Separate `D3DCompile` operation, explicit stage/profile/entry/flags, diagnostics, compiler identity and bounded bytecode output | GFX-0.1, GFX-0.2 |

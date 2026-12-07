@@ -457,6 +457,6 @@ WriteText (Join-Path $out "DG-0.2A-DeclarationDiff.md") $diff.ToString()
 WriteText (Join-Path $out "DG-0.2A-Unresolved.md") $unresolved.ToString()
 WriteText (Join-Path $out "DG-0.2A-Hashes.txt") (($hashLines -join $script:NL)+$script:NL)
 Log "Source capture complete: $($files.Count) raw headers; $($extracts.Count) extraction records; missing=$($missing.Count)."
-Log "Evidence outcome: REVISE pending D3DGetBlobPart semantics and independent review. No D3DCompiler export, COM method or callback was invoked; no Engine runtime file changed."
+Log "Evidence outcome: bounded D3DGetBlobPart reconciliation recorded; final acceptance depends on the independent verifier. No D3DCompiler export, COM method or callback was invoked; no Engine runtime file changed."
 WriteText (Join-Path $out "DG-0.2A-Run.log") (($script:LogLines -join $script:NL)+$script:NL)
 if ($missingFunctions.Count -gt 0) { throw "One or more of the six API prototype blocks were not extracted: $($missingFunctions -join ', ')" }

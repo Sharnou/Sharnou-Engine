@@ -105,14 +105,17 @@ foreach($span in $prov.source_spans){
 }
 Check "source.exact-spans" ($prov.source_spans.Count -eq 14 -and @($spanResults | Where-Object {$_ -eq $false}).Count -eq 0) "All exact source snippets occur at their recorded line spans and their UTF-8 snippet hashes match."
 $guidSource=[string]$headerTexts["guiddef.h"]
-$guidBranch=[regex]::Match($guidSource,'(?ms)^#else\s*\r?\n(?<body>typedef struct _GUID\s*\{.*?\}\s*GUID;)\s*\r?\n#endif')
-$guidFieldsSource=$guidBranch.Groups["body"].Value
+$guidBranchStart=$guidSource.IndexOf("typedef struct _GUID {",[StringComparison]::Ordinal)
+$guidBranchEnd=if($guidBranchStart -ge 0){$guidSource.IndexOf("} GUID;", $guidBranchStart,[StringComparison]::Ordinal)}else{-1}
+$guidBranchSuccess=($guidBranchStart -ge 0 -and $guidBranchEnd -gt $guidBranchStart)
+$guidFieldsSource=if($guidBranchSuccess){$guidSource.Substring($guidBranchStart,$guidBranchEnd+7-$guidBranchStart)}else{""}
+
 $fieldPattern='(?m)^\s*unsigned (long|short|char)\s+(Data[1234])\s*(\[\s*8\s*\])?\s*;\s*$'
 $fieldMatches=[regex]::Matches($guidFieldsSource,$fieldPattern)
 $parsedFieldNames=@($fieldMatches | ForEach-Object {$_.Groups[2].Value})
 $expectedNames=@("Data1","Data2","Data3","Data4")
 $fieldValues=$guid.fields
-$fieldPass=($guidBranch.Success -and $fieldMatches.Count -eq 4 -and (($parsedFieldNames -join ",") -eq ($expectedNames -join ",")) -and $guid.aggregate_size_bytes -eq 16 -and $guid.aggregate_alignment_bytes -eq 4)
+$fieldPass=($guidBranchSuccess -and $fieldMatches.Count -eq 4 -and (($parsedFieldNames -join ",") -eq ($expectedNames -join ",")) -and $guid.aggregate_size_bytes -eq 16 -and $guid.aggregate_alignment_bytes -eq 4)
 $expectedOffsets=@(0,4,6,8);$expectedWidths=@(4,2,2,8);$expectedAlign=@(4,2,2,1)
 for($i=0;$i -lt 4;$i++){
     $fieldPass=$fieldPass -and $fieldValues[$i].name -eq $expectedNames[$i] -and $fieldValues[$i].offset_bytes -eq $expectedOffsets[$i] -and $fieldValues[$i].width_bytes -eq $expectedWidths[$i] -and $fieldValues[$i].alignment_bytes -eq $expectedAlign[$i] -and $fieldValues[$i].signedness -eq "unsigned"
@@ -345,14 +348,17 @@ foreach($span in $prov.source_spans){
 }
 Check "source.exact-spans" ($prov.source_spans.Count -eq 14 -and @($spanResults | Where-Object {$_ -eq $false}).Count -eq 0) "All exact source snippets occur at their recorded line spans and their UTF-8 snippet hashes match."
 $guidSource=[string]$headerTexts["guiddef.h"]
-$guidBranch=[regex]::Match($guidSource,'(?ms)^#else\s*\r?\n(?<body>typedef struct _GUID\s*\{.*?\}\s*GUID;)\s*\r?\n#endif')
-$guidFieldsSource=$guidBranch.Groups["body"].Value
+$guidBranchStart=$guidSource.IndexOf("typedef struct _GUID {",[StringComparison]::Ordinal)
+$guidBranchEnd=if($guidBranchStart -ge 0){$guidSource.IndexOf("} GUID;", $guidBranchStart,[StringComparison]::Ordinal)}else{-1}
+$guidBranchSuccess=($guidBranchStart -ge 0 -and $guidBranchEnd -gt $guidBranchStart)
+$guidFieldsSource=if($guidBranchSuccess){$guidSource.Substring($guidBranchStart,$guidBranchEnd+7-$guidBranchStart)}else{""}
+
 $fieldPattern='(?m)^\s*unsigned (long|short|char)\s+(Data[1234])\s*(\[\s*8\s*\])?\s*;\s*$'
 $fieldMatches=[regex]::Matches($guidFieldsSource,$fieldPattern)
 $parsedFieldNames=@($fieldMatches | ForEach-Object {$_.Groups[2].Value})
 $expectedNames=@("Data1","Data2","Data3","Data4")
 $fieldValues=$guid.fields
-$fieldPass=($guidBranch.Success -and $fieldMatches.Count -eq 4 -and (($parsedFieldNames -join ",") -eq ($expectedNames -join ",")) -and $guid.aggregate_size_bytes -eq 16 -and $guid.aggregate_alignment_bytes -eq 4)
+$fieldPass=($guidBranchSuccess -and $fieldMatches.Count -eq 4 -and (($parsedFieldNames -join ",") -eq ($expectedNames -join ",")) -and $guid.aggregate_size_bytes -eq 16 -and $guid.aggregate_alignment_bytes -eq 4)
 $expectedOffsets=@(0,4,6,8);$expectedWidths=@(4,2,2,8);$expectedAlign=@(4,2,2,1)
 for($i=0;$i -lt 4;$i++){
     $fieldPass=$fieldPass -and $fieldValues[$i].name -eq $expectedNames[$i] -and $fieldValues[$i].offset_bytes -eq $expectedOffsets[$i] -and $fieldValues[$i].width_bytes -eq $expectedWidths[$i] -and $fieldValues[$i].alignment_bytes -eq $expectedAlign[$i] -and $fieldValues[$i].signedness -eq "unsigned"

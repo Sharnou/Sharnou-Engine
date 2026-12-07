@@ -220,7 +220,7 @@ $predecessorPinPass = ($prov.immutable_predecessors.Count -eq 2 -and $prov.immut
 Check "predecessor.pins-and-runner" $predecessorPinPass "The exact accepted B.1/B.2 archive hashes and pinned Windows Server 2022 AMD64 image are referenced."
 $predecessorResults = @()
 $predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 8
-$predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
+$predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 1
 $b2Archive = [System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip")
 try {
     $b2ParameterBytes = ReadZipEntryBytes $b2Archive "DG-0.2B.2-ParameterLocations.json"

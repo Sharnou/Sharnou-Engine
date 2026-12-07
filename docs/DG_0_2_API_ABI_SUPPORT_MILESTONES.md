@@ -1,7 +1,7 @@
 # DG-0.2 — D3DCompiler API, ABI, OS Support, and Redistribution Qualification
 
-**Status:** SPECIFICATION GENERATED — IMPLEMENTATION NOT STARTED — DG-0.1 ACCEPTED WITH EXPLICIT DELAY-EDGE EXCLUSIONS  
-**Next gated target:** DG-0.2A — Microsoft API declarations and source provenance  
+**Status:** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B–F SPECIFIED, NOT IMPLEMENTED OR ACCEPTED  
+**Next gated target:** DG-0.2B.1 — Windows AMD64 primitive types and data layout  
 **Accepted target lane inherited from DG-0.1:** Windows Server 2022 Datacenter AMD64, build 20348 UBR 5870  
 **Exact target DLL inherited from DG-0.1:** `C:\Windows\System32\D3DCompiler_47.dll`, SHA-256 `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7`  
 **DG-0.1 source evidence:** commit `a96d915f4076075bb7292a8442bf6a2b9b062e16`, workflow run #265 / ID `47821218401`, artifact digest `sha256:17e40bc56e641b09144fba126128801ef5e1a4cfc1575af077f43fbbbe3ab81b`.
@@ -75,13 +75,33 @@ Record for each export:
 - Which output objects or buffers are caller-owned and must be released.
 - Any documented Windows minimum-client/server requirement and version caveat.
 
-### Acceptance
+### Acceptance and execution result
 
-Every symbol declaration is reconciled with Microsoft documentation and the pinned header declaration. All types and names agree. No guessed prototype, undocumented export or ordinal-based binding is allowed. Any documentation/header conflict is recorded and blocks the affected function until resolved.
+DG-0.2A is **ACCEPTED — BOUNDED SCOPE**. Its six declarations, shared interface/types, enums, flags, IID and bounded input domains are pinned to exact Microsoft Windows SDK 10.0.26100.0 header bytes and independently checked Microsoft Learn excerpts. The accepted boundaries and the two documented presentation discrepancies are recorded in [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
 
-No function call or executable code change is permitted in DG-0.2A.
+Execution evidence: source commit `83deaafdc75b5c65cd34626cf17db55e865050d1`; Windows workflow run #23 / ID `47837342802` SUCCESS; artifact ID `16065459632`, 118,316 bytes, SHA-256 `189c528cd8e867823d533db9bf4caaa771f65702c880485302be3272de19a68e`; independent verifier `PASS_DG_0_2A_ACCEPTANCE_CRITERIA_BOUNDED_SCOPE`, 128/128 checks, zero failures. The evidence contains 13 raw Microsoft SDK headers, 21 extracted declaration blocks and ten captured Microsoft Learn excerpts.
+
+DG-0.2A does not qualify ABI layout, call frames, vtable indexes, Windows 10/11 support, redistribution or loader security. It did not invoke a D3DCompiler export, COM method or callback, and did not change Engine runtime source/imports/executable.
 
 ## 4. DG-0.2B — AMD64 ABI, structures, IID and interface contract
+
+### 4.0 Sequential DG-0.2B submilestones
+
+DG-0.2A is the accepted predecessor. Execution starts with **DG-0.2B.1 only**. Each B submilestone must pass an exact-head Windows qualification run, then have its raw evidence artifact inspected and independently re-hashed before the next B submilestone is promoted.
+
+| Order | Submilestone | Required qualification | Exit gate |
+|---|---|---|---|
+| B.1 | Primitive types and data layout | Pin exact Microsoft definitions for fixed-width, pointer-sized, Windows base, GUID and HRESULT types; calculate widths, signedness, alignment, structure offsets and enum representation | Independent type/layout verifier passes with no unexplained assumptions |
+| B.2 | Windows x64 call ABI | Map all six function calls, integer/pointer registers, stack-passed arguments, 32-byte shadow store, stack alignment, caller/callee ownership and volatile/nonvolatile register constraints | Each declaration has a complete call-frame map, independently reproduced |
+| B.3 | GUID, REFIID and HRESULT | Pin GUID field order/byte representation, IID_ID3D11ShaderReflection, pointer semantics for REFIID, signed HRESULT success/failure classification | Exact source-to-layout and signedness checks pass |
+| B.4 | IUnknown and blob interfaces | Pin IUnknown, ID3D10Blob/ID3DBlob inheritance, method order, signatures, vtable indexes, borrowed buffer and Release lifetime rules | Full supported vtable map and ownership model independently verified |
+| B.5 | Shader reflection interface | Pin ID3D11ShaderReflection IID, complete declaration order, required descriptor layouts and only the reflection subset proposed for Sharnou | Each selected method slot derives from exact declaration order; unsupported methods remain excluded |
+| B.6 | Include callback ABI and lifetime | Pin ID3DInclude::Open/Close signatures, non-IUnknown interface form, calling convention, UINT byte count, include enum and borrowed-buffer lifetime | Parameter/callback maps and balanced lifetime invariants independently verified |
+| B.7 | Aggregate ABI evidence | Re-hash source and per-stage artifacts; independent verifier re-evaluates arithmetic, source spans, call frames and vtable maps | ACCEPT / REVISE / DEFER / EXCLUDE recorded for the exact source head and evidence package |
+
+**B authorization boundary:** no D3DCompiler export call, COM method dispatch, ID3DInclude callback invocation, API wrapper, function pointer binding, runtime integration or executable/import change is authorized in DG-0.2B. The work is source/layout/call-frame qualification only. Actual runtime probes, if later approved, belong after the full DG-0.2F aggregate gate.
+
+**Execution tracker:** [DG-0.2B — AMD64 ABI and Interface Layout Qualification, issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). B.1 is the only next target; B.2–B.7 must not run ahead.
 
 ### 4.1 Primitive Windows AMD64 ABI facts
 
@@ -98,7 +118,7 @@ The table must include byte size, alignment, signedness, register/pointer semant
 
 ### 4.2 Function declarations to reconcile
 
-The following declarations are a readable contract checklist, not code to paste into an implementation. DG-0.2A must verify every spelling/type against the pinned Microsoft declarations before marking them fixed.
+The following declarations are a readable contract checklist, not code to paste into an implementation. DG-0.2A has verified their declaration spelling, parameter order and types against the pinned Microsoft headers. Their Windows AMD64 call-frame mapping remains DG-0.2B.2.
 
 ```text
 HRESULT D3DPreprocess(
@@ -160,7 +180,8 @@ HRESULT D3DDisassemble(
 
 Pin the declaration, size, alignment and sentinel rules for:
 - `D3D_SHADER_MACRO`: array of name/definition string pointers; record exact terminator requirements. Do not scan past a missing terminator.
-- `D3D_INCLUDE_TYPE`: exact enum width and all values used.
+- `D3D_INCLUDE_TYPE`: exact enum width and supported values. DG-0.2A pins `D3D_INCLUDE_LOCAL=0`, `D3D_INCLUDE_SYSTEM=1`; the D3D10 names alias those same values, not 2/3.
+- `D3DGetBlobPart`: supported input is limited to the `ID3DBlob` returned through `D3DCompile`'s `ppCode` for a supported HLSL profile; raw HLSL, compiled effects and arbitrary external buffers are outside the supported contract.
 - `D3D_BLOB_PART`: exact enum width and the exact input-signature/output-signature members selected by the Sharnou contract.
 - Compile flags and disassembly flags: exact integer width and accepted bit masks.
 - `D3DCOMPILER_STRIP_FLAGS`: exact constants and restrictions below.
@@ -329,6 +350,12 @@ The older E0.x Engine sequence is unchanged. Input, camera, Maya, subdivision an
 - `D3DDisassemble`: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3ddisassemble
 - D3DCompiler header: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/
 
+### AMD64 ABI and COM layout references
+- Microsoft x64 calling convention: https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention
+- Microsoft x64 software conventions/register usage: https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions
+- Microsoft IUnknown interface and vtable prefix: https://learn.microsoft.com/en-us/windows/win32/api/unknwn/nn-unknwn-iunknown
+- Microsoft IUnknown and interface inheritance: https://learn.microsoft.com/en-us/windows/win32/com/iunknown-and-interface-inheritance
+
 ### Interface and flags
 - `ID3DInclude`: https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nn-d3dcommon-id3dinclude
 - `ID3DInclude::Open`: https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nf-d3dcommon-id3dinclude-open
@@ -343,4 +370,4 @@ The older E0.x Engine sequence is unchanged. Input, camera, Maya, subdivision an
 - DirectX SDK redistribution note: https://learn.microsoft.com/en-us/windows/desktop/directx-sdk--august-2009-
 - GDK Framework Packages: https://learn.microsoft.com/en-us/gaming/gdk/docs/gdk-dev/overviews/gdk-framework-packages
 
-**Final state:** DG-0.2 is fully specified but not implemented or accepted. DG-0.2A is the next gated target. No D3DCompiler function has been called and no API/ABI wrapper is authorized.
+**Final state:** DG-0.2A is **ACCEPTED — BOUNDED SCOPE**. DG-0.2B.1 is the next gated implementation/evidence target; DG-0.2B.2–B.7, DG-0.2C–F and GFX-0.1 remain sequentially blocked. The aggregate DG-0.2 programme is not accepted. No D3DCompiler function, COM method or callback has been called, and no API/ABI wrapper or runtime import change is authorized.

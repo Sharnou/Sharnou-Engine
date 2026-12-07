@@ -28,8 +28,8 @@ if (!(Test-Path -LiteralPath $provenancePath -PathType Leaf)) { throw "Missing h
 $d=Get-Content -LiteralPath $declarationsPath -Raw | ConvertFrom-Json
 $p=Get-Content -LiteralPath $provenancePath -Raw | ConvertFrom-Json
 
-Add-Check "declaration-schema" ($d.schema -eq "sharnou-dg-0.2a-declarations/2") "Observed $($d.schema)"
-Add-Check "provenance-schema" ($p.schema -eq "sharnou-dg-0.2a-header-provenance/2") "Observed $($p.schema)"
+Add-Check "declaration-schema" ($d.schema -eq "sharnou-dg-0.2a-declarations/3") "Observed $($d.schema)"
+Add-Check "provenance-schema" ($p.schema -eq "sharnou-dg-0.2a-header-provenance/3") "Observed $($p.schema)"
 Add-Check "capture-source-sha" ($p.runner_image.github_sha -eq $env:GITHUB_SHA) "Manifest SHA $($p.runner_image.github_sha); workflow SHA $env:GITHUB_SHA"
 Add-Check "runner-image" ($p.runner_image.os_build -eq "20348" -and $p.runner_image.runner_arch -eq "X64" -and $p.runner_image.image_version -eq "20261129.381.1") "OS build=$($p.runner_image.os_build), arch=$($p.runner_image.runner_arch), image=$($p.runner_image.image_version)"
 Add-Check "sdk-version" ($p.sdk_include_version -eq "10.0.26100.0" -and $p.documented_sdk_product_version -eq "10.1.26100.9457") "Include=$($p.sdk_include_version); product=$($p.documented_sdk_product_version)"

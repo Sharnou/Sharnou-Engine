@@ -1,0 +1,56 @@
+name: DG-0.2B.1 Windows AMD64 Primitive Layout
+
+on:
+  push:
+    branches:
+      - "build/e0-4-runtime-boundary-audit"
+    paths:
+      - "toolchain/capture-dg-0.2b1-primitive-layout.ps1"
+      - "toolchain/verify-dg-0.2b1-primitive-layout.ps1"
+      - ".github/workflows/dg-0-2b1-primitive-layout.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify-primitive-layout:
+    name: Capture Microsoft source and independently verify B.1 layouts
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Verify fixed runner and SDK provenance boundary
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          if ($os.BuildNumber -ne "20348") {
+            throw "Expected Windows Server 2022 build 20348; found $($os.BuildNumber)."
+          }
+          if ($env:RUNNER_ARCH -ne "X64") {
+            throw "Expected AMD64 runner; found $($env:RUNNER_ARCH)."
+          }
+          Write-Host "OS: $($os.Caption) $($os.Version) build $($os.BuildNumber)"
+          Write-Host "Architecture: $($env:RUNNER_ARCH)"
+          Write-Host "Runner image: $env:ImageOS $env:ImageVersion"
+          Write-Host "Source SHA: $env:GITHUB_SHA"
+          Write-Host "This job reads the preinstalled Microsoft Windows SDK only; no SDK/toolchain is installed."
+
+      - name: Capture exact Microsoft primitive and structure declarations
+        shell: pwsh
+        run: .\toolchain\capture-dg-0.2b1-primitive-layout.ps1
+
+      - name: Independently verify source hashes and layout arithmetic
+        shell: pwsh
+        run: .\toolchain\verify-dg-0.2b1-primitive-layout.ps1
+
+      - name: Upload raw headers and qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DG-0.2B.1-Primitive-Layout
+          path: Build/Evidence/DG-0.2B.1/**
+          if-no-files-found: error
+          retention-days: 90

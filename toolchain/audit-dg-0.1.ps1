@@ -99,11 +99,11 @@ function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S
         $name=[Text.Encoding]::Unicode.GetString($B,[int]$stringOffset,[int]$nameBytes)
         $component='NAME:'+ $name
       }else{
-        $resourceId=$nameField -band [UInt64]0x7fffffff
+        $resourceId=$nameField -band [UInt64]2147483647
         $component='ID:'+ [string]$resourceId
       }
       $nextPath=@($item.path)+@($component)
-      $isDirectory=(($targetField -band [UInt64]0x80000000) -ne 0)
+      $isDirectory=(($targetField -band [UInt64]2147483648) -ne 0)
       $targetRelative=$targetField -band [UInt64]0x7fffffff
       if($isDirectory){
         if($item.depth -ge 8){Fail-Dg 'RESOURCE_DEPTH' ($nextPath -join '/')}

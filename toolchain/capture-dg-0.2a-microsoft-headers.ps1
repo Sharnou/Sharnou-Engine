@@ -71,7 +71,7 @@ foreach ($root in @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*
     $base=$root -replace '\\\*$',''
     if (Test-Path -LiteralPath $base) {
         $registry += @(Get-ItemProperty -Path $root -ErrorAction SilentlyContinue |
-            Where-Object {$_.DisplayName -match "Windows Software Development Kit|Windows SDK"} |
+            Where-Object {$_.PSObject.Properties.Name -contains "DisplayName" -and $_.DisplayName -match "Windows Software Development Kit|Windows SDK"} |
             ForEach-Object {[pscustomobject]@{display_name=$_.DisplayName;display_version=$_.DisplayVersion;publisher=$_.Publisher;install_location=$_.InstallLocation;install_date=$_.InstallDate;registry_path=$_.PSPath}})
     }
 }

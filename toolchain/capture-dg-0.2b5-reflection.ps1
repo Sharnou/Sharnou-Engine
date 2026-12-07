@@ -210,7 +210,7 @@ $basisTypes=[string]$Texts["basetyps.h"]
 $cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else'
 $cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
 $cppMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
-$cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)#endif')
+$cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
 if(!$cppMacroBody.Success -or !$cMacroBody.Success){throw "basetyps.h does not expose independently capturable C++ and C interface macro branches."}
 $cppMacros=$cppMacroBody.Groups["body"].Value
 $cMacros=$cMacroBody.Groups["body"].Value

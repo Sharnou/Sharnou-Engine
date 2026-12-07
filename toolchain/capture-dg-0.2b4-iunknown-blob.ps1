@@ -168,7 +168,7 @@ $spans = [Collections.Generic.List[object]]::new()
 foreach ($span in @(
     (GetSpan "IUNKNOWN_CPP_DECLARATION" $unknownCppHeader $unknownCppPattern $HeaderTexts $HeaderPaths),
     (GetSpan "IUNKNOWN_C_VTABLE" $unknownCHeader '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $HeaderTexts $HeaderPaths),
-    (GetSpan "IUNKNOWN_C_INTERFACE_POINTER" $unknownCHeader '(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths),
+    (GetSpan "IUNKNOWN_C_INTERFACE_POINTER" $unknownInterfaceCHeader '(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths),
     (GetSpan "ID3D10BLOB_CPP_INHERITANCE_AND_METHODS" "d3dcommon.h" $blobCppPattern $HeaderTexts $HeaderPaths),
     (GetSpan "ID3D10BLOB_C_VTABLE" "d3dcommon.h" '(?ms)typedef struct ID3D10BlobVtbl\s*\{.*?\}\s*ID3D10BlobVtbl;' $HeaderTexts $HeaderPaths),
     (GetSpan "ID3D10BLOB_C_INTERFACE_POINTER" "d3dcommon.h" '(?ms)interface ID3D10Blob\s*\{\s*CONST_VTBL\s+struct ID3D10BlobVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths),

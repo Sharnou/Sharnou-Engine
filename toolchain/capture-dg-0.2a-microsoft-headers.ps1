@@ -119,7 +119,7 @@ foreach ($name in $required) {
 
 # Capture the SDK's COM declaration/macro headers needed to interpret the
 # ID3DInclude and ID3D11ShaderReflection source forms without a foreign mirror.
-$supportHeaderNames=@("combaseapi.h","unknwnbase.h","unknwn.h","rpcndr.h","guiddef.h","wtypesbase.h","objbase.h")
+$supportHeaderNames=@("combaseapi.h","unknwnbase.h","unknwn.h","rpcndr.h","guiddef.h","wtypesbase.h","objbase.h","d3d10.h","d3d10misc.h","d3d10shader.h")
 $supportDirectory=Join-Path $headerOut (Join-Path $selected.version_text "Support")
 New-Item -ItemType Directory -Path $supportDirectory -Force | Out-Null
 $supportHeaderRecords=@()
@@ -283,6 +283,17 @@ $docSnapshots=@(
         id="D3DCompilerFunctionIndex";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/"
         microsoft_last_updated="2023-01-24";captured_review_date="2026-12-07"
         captured_text=(@("D3DGetBlobPart: Retrieves a specific part from a compilation result.","D3DGetInputAndOutputSignatureBlob, D3DGetInputSignatureBlob and D3DGetOutputSignatureBlob pages instruct callers to use D3DGetBlobPart with the corresponding D3D_BLOB_PART signature value.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3D_INCLUDE_TYPE";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/ne-d3dcommon-d3d_include_type"
+        microsoft_last_updated="2024-02-22";captured_review_date="2026-12-07"
+        captured_text=(@(
+            "Purpose: Values indicate the location of a shader include file.",
+            "Note: For Direct3D 10, this API has a type alias beginning D3D10_ instead of D3D_; these aliases are defined in d3d10.h, d3d10misc.h and d3d10shader.h.",
+            "Syntax: typedef enum _D3D_INCLUDE_TYPE { D3D_INCLUDE_LOCAL = 0, D3D_INCLUDE_SYSTEM, D3D10_INCLUDE_LOCAL, D3D10_INCLUDE_SYSTEM, D3D_INCLUDE_FORCE_DWORD = 0x7fffffff } D3D_INCLUDE_TYPE;",
+            "Constants table: D3D_INCLUDE_LOCAL has explicit Value 0; D3D_INCLUDE_SYSTEM is described as system directory without an explicit numeric value; D3D10_INCLUDE_LOCAL and D3D10_INCLUDE_SYSTEM describe local/system directories without explicit numeric values; D3D_INCLUDE_FORCE_DWORD has explicit Value 0x7fffffff and must not be used.",
+            "The page says D3D_INCLUDE_TYPE is passed to ID3DInclude::Open IncludeType."
+        ) -join [Environment]::NewLine)
     }
 )
 Log "Pinning $($docSnapshots.Count) Microsoft Learn evidence excerpts and preserving documented discrepancies with a bounded D3DGetBlobPart input contract."
@@ -319,12 +330,21 @@ $documentationDiscrepancies=@(
         supported_interpretation="Sharnou supports only the compiled shader ID3DBlob produced by D3DCompile."
         unsupported_interpretations=@("raw uncompiled HLSL input","compiled effect input","arbitrary blob input")
         no_silent_normalization=$true
+    },
+    [pscustomobject]@{
+        api="D3D_INCLUDE_TYPE"
+        field="D3D10_INCLUDE_LOCAL and D3D10_INCLUDE_SYSTEM enumerator values"
+        discrepancy="Microsoft Learn's syntax presents D3D10_INCLUDE_LOCAL and D3D10_INCLUDE_SYSTEM as sequential enum entries after the canonical LOCAL=0 and SYSTEM entries, which visually implies values 2 and 3. The constants table does not state numeric values for those two D3D10 names and notes that their aliases are defined in d3d10.h, d3d10misc.h and d3d10shader.h. The pinned d3dcommon.h declaration explicitly maps D3D10_INCLUDE_LOCAL to D3D_INCLUDE_LOCAL and D3D10_INCLUDE_SYSTEM to D3D_INCLUDE_SYSTEM, i.e. the same values 0 and 1. The three referenced D3D10 headers must be inspected before final resolution."
+        resolution="PENDING_D3D10_HEADER_SOURCE_REVIEW"
+        resolution_basis=@("The exact pinned d3dcommon.h source is authoritative for the D3D_INCLUDE_TYPE enum used by ID3DInclude::Open; D3D10 header alias source files are captured in this run for direct examination.")
+        supported_interpretation="Not accepted until all three Microsoft D3D10 headers have been examined."
+        no_silent_normalization=$true
     }
 )
 $allShapesMatch=(@($reconciliation | Where-Object {$_.shape_result -ne "MATCH"}).Count -eq 0)
 $allSemanticsMatch=(@($reconciliation | Where-Object {$_.semantic_result -notin @("MATCH","MATCH_BOUNDED_COMPILED_SHADER_BLOB")}).Count -eq 0)
 $boundedApis=@($reconciliation | Where-Object {$_.semantic_result -eq "MATCH_BOUNDED_COMPILED_SHADER_BLOB"} | Select-Object -ExpandProperty api)
-$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch -or @($documentationDiscrepancies | Where-Object {$_.resolution -ne "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE"}).Count -gt 0) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE_PENDING_INDEPENDENT_ACCEPTANCE"}
+$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch -or @($documentationDiscrepancies | Where-Object {$_.resolution -ne "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE"}).Count -gt 0) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"}
 
 $declarations=[pscustomobject]@{
     schema="sharnou-dg-0.2a-declarations/3";status=$status
@@ -397,6 +417,7 @@ foreach ($entry in $reconciliation) {
 [void]$diff.AppendLine("## Shared declarations, include callback and interface identity")
 [void]$diff.AppendLine("- D3D_SHADER_MACRO is declared in d3dcommon.h, not d3dcompiler.h; its two fields are LPCSTR Name and LPCSTR Definition.")
 [void]$diff.AppendLine("- D3D_INCLUDE_TYPE is enum _D3D_INCLUDE_TYPE in d3dcommon.h; legacy D3D10 aliases map to the same LOCAL/SYSTEM values.")
+[void]$diff.AppendLine("- D3D_INCLUDE_TYPE Learn discrepancy is open: Learn's syntax layout implies sequential D3D10 values, while the exact d3dcommon.h declaration maps the D3D10 names to the canonical LOCAL/SYSTEM values. Raw Microsoft d3d10.h, d3d10misc.h and d3d10shader.h sources are captured under Headers/<SDK-version>/Support/ and must be inspected before this discrepancy is resolved.")
 [void]$diff.AppendLine("- ID3DBlob is typedef ID3D10Blob; ID3D10Blob inherits IUnknown and declares GetBufferPointer/GetBufferSize.")
 [void]$diff.AppendLine("- ID3DInclude uses DECLARE_INTERFACE(ID3DInclude), not DECLARE_INTERFACE_(..., IUnknown). The pinned combaseapi.h C++ macro expands the former without a base class and the latter with an explicit base class. ID3DInclude therefore has no IUnknown QueryInterface/AddRef/Release contract in this declaration.")
 [void]$diff.AppendLine("- ID3DInclude::Open uses UINT* pBytes, LPCVOID* ppData, and the corresponding Close receives the borrowed data pointer. Buffer lifetime must remain valid until Close.")
@@ -427,6 +448,9 @@ $unresolved=[System.Text.StringBuilder]::new()
 [void]$unresolved.AppendLine("- Supporting interfaces, enums, flag macros, the include sentinel, callback definitions, ID3DBlob alias, reflection interface and IID were captured.")
 [void]$unresolved.AppendLine("- Raw header bytes, declaration blocks and captured Microsoft Learn excerpts have SHA-256 records; Learn excerpts retain URLs, Microsoft last-updated dates and review date.")
 [void]$unresolved.AppendLine("- The only material text discrepancy, D3DGetBlobPart pSrcData, is retained verbatim and resolved for Sharnou by a bounded compiled-HLSL input contract supported by the function index and legacy signature replacement documentation.")
+[void]$unresolved.AppendLine()
+[void]$unresolved.AppendLine("## Additional enum discrepancy under review")
+[void]$unresolved.AppendLine("- D3D_INCLUDE_TYPE: the pinned d3dcommon.h aliases D3D10_INCLUDE_LOCAL/SYSTEM to the canonical D3D_INCLUDE_LOCAL/SYSTEM values, while the Microsoft Learn syntax presentation can be read as sequential 2/3 values. The page points to three D3D10 headers for the alias definitions. Those three exact Microsoft headers have now been added to the raw source capture. Final resolution is pending inspection of their contents; do not assign D3D10 alias values from the Learn syntax row alone.")
 [void]$unresolved.AppendLine()
 [void]$unresolved.AppendLine("## Bounded D3DGetBlobPart support")
 [void]$unresolved.AppendLine("- Accepted only: the byte buffer and byte length from the ID3DBlob returned through ppCode by a successful D3DCompile operation for a supported HLSL shader profile.")

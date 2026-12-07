@@ -113,12 +113,76 @@ $eAlt=[regex]::Match($winerror,'(?m)^#define E_FAIL\s+_HRESULT_TYPEDEF_\(0x80000
 $eGuard=[regex]::Match($winerror,'(?m)^#if defined\(_WIN32\) && !defined\(_MAC\)\s*$')
 $sok=[regex]::Match($winerror,'(?m)^#define S_OK\s+\(\(HRESULT\)0L\)\s*$')
 $sfalse=[regex]::Match($winerror,'(?m)^#define S_FALSE\s+\(\(HRESULT\)1L\)\s*$')
-$hresultSourcePass=($longPass -and $hresultPass -and $successPass -and $failedPass -and $typedefPass -and $eWin.Success -and $eAlt.Success -and $eGuard.Success -and $sok.Success -and $sfalse.Success -and $hr.width_bytes -eq 4 -and $hr.signedness -eq "signed")
+$elseAfterWindowsEFail=$false
+if($eWin.Success -and $eAlt.Success -and $eAlt.Index -gt $eWin.Index){
+    $middle=$winerror.Substring($eWin.Index,$eAlt.Index-$eWin.Index)
+    $elseAfterWindowsEFail=[regex]::IsMatch($middle,'(?m)^#else\s*
 Check "hresult-source-contract" $hresultSourcePass "LONG/HRESULT source branches, signed comparisons, helper macro and selected/alternate HRESULT constants were independently reparsed."
 $examplePass=$true
 $expectedValues=@{S_OK=[long]0;S_FALSE=[long]1;E_FAIL=[long]-2147467259}
 foreach($example in $hr.examples){
-    $u=ParseHex32 ([string]$example.unsigned_hex).Substring(2)
+    $hexText=([string]$example.unsigned_hex).Substring(2); $u=ParseHex32 $hexText
+    if($u -ge 2147483648){$signed=[long]$u-4294967296}else{$signed=[long]$u}
+    $want=$expectedValues[[string]$example.name]
+    $examplePass=$examplePass -and $signed -eq $want -and $example.signed_int32_value -eq $signed -and $example.succeeded -eq ($signed -ge 0) -and $example.failed -eq ($signed -lt 0)
+}
+$examplePass=$examplePass -and $expectedValues.S_FALSE -ne 0 -and $hr.examples[1].succeeded -eq $true -and $hr.examples[1].failed -eq $false
+Check "hresult-signed-arithmetic" $examplePass "S_OK=0 succeeds; S_FALSE=1 is a nonzero success; E_FAIL=0x80004005 is signed -2147467259 and fails."
+$predecessorPass=($prov.immutable_predecessors.Count -eq 2 -and $prov.immutable_predecessors[0].artifact_sha256 -eq "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" -and $prov.immutable_predecessors[1].artifact_sha256 -eq "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" -and $prov.runner_image.github_sha -eq $env:GITHUB_SHA -and $prov.runner_image.image_version -eq "20261129.381.1")
+Check "predecessor-and-runner-pins" $predecessorPass "Accepted B.1/B.2 artifact digests and exact Windows Server 2022 AMD64 image are recorded."
+$boundaryPass=($iid.no_runtime_iid_lookup -and $iid.no_com_method_invocation -and $refiid.no_reference_binding_probe -and $refiid.no_function_pointer_binding -and $refiid.no_is_equal_iid_call -and $refiid.no_query_interface -and $hr.arithmetic_only -and $hr.no_target_function_called -and $hr.no_runtime_hresult_observed)
+Check "negative-runtime-boundary" $boundaryPass "All evidence remains source/arithmetic-only; no runtime, COM, callback or D3DCompiler operation is authorized or recorded."
+$unresolved=GetText "DG-0.2B.3-Unresolved.md"
+$unresolvedPass=($unresolved -match "no known missing GUID/IID/REFIID/HRESULT fact" -and $unresolved -match "remain mandatory before ACCEPT")
+Check "bounded-unresolved-record" $unresolvedPass "No unknown semantic fact is reported in scope; independent artifact inspection remains an acceptance gate."
+$failed=@($Checks | Where-Object {!$_.passed})
+$verification=[pscustomobject]@{
+    schema="sharnou-dg-0.2b3-independent-verification/1";source_sha=$env:GITHUB_SHA
+    verifier="Separate PowerShell implementation; reparses raw captured headers and independently reconstructs GUID bytes and signed HRESULT examples."
+    method="Rehash every SDK header; revalidate source spans; reparse GUID fields, IID UUID annotation and DEFINE_GUID initializer; rebuild bytes using integer shifts; compare C/C++ REFIID source with accepted B.2 R8 placement; re-evaluate signed HRESULT macros and constants."
+    passed_checks=$Checks.Count-$failed.Count;failed_checks=$failed.Count;checks=@($Checks);unresolved=@()
+    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_3_GUID_REFIID_HRESULT"}else{"FAIL_DG_0_2B_3"})
+    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_ZIP_INSPECTION"}else{"REVISE"})
+    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
+}
+$verificationPath=Join-Path $Out "DG-0.2B.3-IndependentVerification.json"
+[IO.File]::WriteAllText($verificationPath,($verification | ConvertTo-Json -Depth 30),[Text.UTF8Encoding]::new($false))
+$runPath=Join-Path $Out "DG-0.2B.3-Run.log"
+$runText=[IO.File]::ReadAllText($runPath)
+$runText += ("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
+[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
+$manifestLines=[Collections.Generic.List[string]]::new()
+$manifestLines.Add("DG-0.2B.3 SHA-256 manifest; excludes itself.")
+$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
+$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
+foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Sort-Object FullName)){
+    if($file.Name -eq "DG-0.2B.3-Hashes.txt"){continue}
+    $bytes=[IO.File]::ReadAllBytes($file.FullName)
+    $relative=$file.FullName.Substring($Out.Length).TrimStart([char]'\',[char]'/').Replace('\','/')
+    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $bytes),$relative,$bytes.Length))
+}
+[IO.File]::WriteAllText((Join-Path $Out "DG-0.2B.3-Hashes.txt"),(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+$manifestText=GetText "DG-0.2B.3-Hashes.txt"
+$manifestOk=$true
+foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Where-Object {$_.Name -ne "DG-0.2B.3-Hashes.txt"})){
+    $relative=$file.FullName.Substring($Out.Length).TrimStart([char]'\',[char]'/').Replace('\','/')
+    $line=[regex]::Escape($relative)
+    if($manifestText -notmatch ("(?m)^[0-9a-f]{64}\s+"+$line+"\s+\("+$file.Length+" bytes\)$")){$manifestOk=$false}
+}
+if(!$manifestOk){throw "Final SHA-256 manifest failed self-audit."}
+if($failed.Count -gt 0){
+    $details=($failed | ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
+    throw "Independent DG-0.2B.3 verification failed: $details"
+}
+Write-Host "PASS_DG_0_2B_3_GUID_REFIID_HRESULT: $($Checks.Count)/$($Checks.Count); manifest entries=$($manifestLines.Count-3)."
+)
+}
+$hresultSourcePass=($longPass -and $hresultPass -and $successPass -and $failedPass -and $typedefPass -and $eWin.Success -and $eAlt.Success -and $eGuard.Success -and $eGuard.Index -lt $eWin.Index -and $elseAfterWindowsEFail -and $sok.Success -and $sfalse.Success -and $hr.width_bytes -eq 4 -and $hr.signedness -eq "signed")
+Check "hresult-source-contract" $hresultSourcePass "LONG/HRESULT source branches, signed comparisons, helper macro and selected/alternate HRESULT constants were independently reparsed."
+$examplePass=$true
+$expectedValues=@{S_OK=[long]0;S_FALSE=[long]1;E_FAIL=[long]-2147467259}
+foreach($example in $hr.examples){
+    $hexText=([string]$example.unsigned_hex).Substring(2); $u=ParseHex32 $hexText
     if($u -ge 2147483648){$signed=[long]$u-4294967296}else{$signed=[long]$u}
     $want=$expectedValues[[string]$example.name]
     $examplePass=$examplePass -and $signed -eq $want -and $example.signed_int32_value -eq $signed -and $example.succeeded -eq ($signed -ge 0) -and $example.failed -eq ($signed -lt 0)

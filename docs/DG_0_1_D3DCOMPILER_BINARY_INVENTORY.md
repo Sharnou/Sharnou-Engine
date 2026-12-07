@@ -1,7 +1,7 @@
 # DG-0.1 — D3DCompiler Binary Identity and PE Inventory
 
 **Milestone:** DG-0.1  
-**Status:** PARSER/CI IMPLEMENTATION ADDED — WINDOWS QUALIFICATION IN PROGRESS — NOT ACCEPTED  
+**Status:** INITIAL EXACT-BINARY INVENTORY CAPTURED — EXPANDED PARSER/RESOURCE TESTS IN CI — AGGREGATE DG-0.1 NOT ACCEPTED  
 **Planning branch:** `build/e0-4-runtime-boundary-audit`  
 **Initial planning baseline:** `fe6402ed6410e2ae06752d4ee9c888c3032afa46`  
 **Audit implementation:** `toolchain/audit-dg-0.1.ps1`  
@@ -227,7 +227,7 @@ The package may contain hashes, metadata, table records and logs. It must not co
 - Missing module, ambiguous same-name module or inaccessible resolved path.
 - Signature status unknown/invalid/revoked and catalog/embedded-signature distinction.
 
-All malformed fixtures must be rejected without out-of-bounds reads, unbounded loops, hangs or process crashes. Fixture tests do not replace parsing the real target DLL. The first implementation currently contains one composite positive fixture and seven negative fixtures (eight tests total). This is only the initial parser test set: the remaining cases above still have to be added, tested and independently inspected before the full fixture criterion can pass.
+All malformed fixtures must be rejected without out-of-bounds reads, unbounded loops, hangs or process crashes. Fixture tests do not replace parsing the real target DLL. The first parser test tranche reached 15/15 in Windows CI. The current implementation expands this to 18 tests by adding a PE resource-tree positive fixture, an out-of-directory child-pointer rejection and an invalid resource-data RVA rejection. The exact-head Windows execution for the 18-test tranche is run #240 and was in progress at the latest recorded status. This remains an initial subset: other listed malformed directory, section-overlap, certificate, delay-VA and resource-name cases still require dedicated fixtures.
 
 ## 8. Acceptance criteria and decision rules
 
@@ -270,7 +270,61 @@ The DG-0.1 work is decomposed into sequential submilestones DG-0.1A (parser/fixt
 
 **Current implementation caution:** the first Windows self-test attempt failed on PowerShell syntax; a follow-up exposed a byte-buffer variable-shadowing issue; a subsequent fixture run exposed a signed-to-unsigned overflow in a negative test-vector constructor. These are implementation defects, not accepted test results. The repaired exact-head run must pass before DG-0.1A is considered qualified.
 
-## 11. Primary technical references
+## 9A. First exact-binary observation — Windows Server 2022 AMD64
+
+**Evidence source:** GitHub Actions workflow run #235, run ID `47812910971`, source commit `9205c213d143a426336c38f1fa8b5d02f264472e`, artifact ID `16056491968`. The artifact archive SHA-256 was independently recomputed as `f36ca66402cc4768228205ffc3f0e2940133c4356724afb59a706ca436cbcb47`, matching the GitHub artifact digest. All seven entries in `DG-0.1-Hashes.txt` were independently re-hashed and matched. This is a recorded observation from that exact source revision; it is not yet the final expanded resource-aware run.
+
+| Field | Observed value |
+|---|---|
+| Loaded path | `C:\Windows\SYSTEM32\D3DCOMPILER_47.dll` |
+| Size | 4,575,232 bytes |
+| SHA-256 | `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7` |
+| File version | `10.0.20348.5773` |
+| Original filename | `d3dcompiler_47.dll` |
+| PE machine / optional header | AMD64 `0x8664` / PE32+ `0x020B` |
+| Sections | 6 |
+| Subsystem | 3 (Windows CUI) |
+| Export slots / names | 29 / 29 |
+| Static import descriptors / delay-import descriptors | 31 / 0 |
+| Signature | Windows trust provider: Valid; signature type: Catalog; not an embedded PE certificate |
+| Signer | Microsoft Windows; thumbprint `667BBA1E1F478221AA65DE4F75187A751B03A453` |
+
+All six planned functions are named exports in this exact file. The following are observed name/ordinal/RVA tuples, not guessed ordinals:
+
+| Export | Ordinal | RVA |
+|---|---:|---:|
+| `D3DPreprocess` | 22 | 958544 |
+| `D3DCompile` | 3 | 953680 |
+| `D3DReflect` | 24 | 32048 |
+| `D3DGetBlobPart` | 15 | 960800 |
+| `D3DStripShader` | 28 | 962464 |
+| `D3DDisassemble` | 11 | 31776 |
+
+The live Engine executable SHA-256 was `403e2079fd3559fa484b2b8c52c30f95aa85e5f6c2e1b74e45aa0cfbf523db70`. Its actual PE import table contains `D3DCOMPILER_47.dll!D3DCompile`, and the exact loaded DLL contains exactly one matching named export. No other D3DCompiler API is claimed to be imported by the current Engine executable.
+
+The audited host was Windows Server 2022 Datacenter, version 21H2, build 20348, UBR 5870, AMD64. This observation does **not** qualify Windows 10 or Windows 11.
+
+### Dependency-closure interpretation
+
+The run captured 28 exact loaded PE module identities and 1,528 graph edges. The independently implemented second parser agreed on nine checks: machine, export count, export names, name-to-ordinal map, ordinal set, forwarded exports, normal import modules, normal import names, and delay-import module names. The parser test artifact reported 15/15 for the then-current fixture tranche.
+
+Of the 1,528 edges, 1,419 resolved to exact loaded module paths and SHA-256 identities. The remaining 109 edges were delay-import edges: 89 delay imports whose targets were not loaded during the snapshot, and 20 delay-import API-set edges across 15 distinct contracts for which the host could not be mapped on this Server 2022 image. No unresolved edge was reported in the static-import or imported-forwarder portion of this captured graph. The 15 API-set contracts and 20 affected edges remain explicitly recorded; they are not silently treated as resolved or as DLL files.
+
+Run #235's automated status was `CANDIDATE_FOR_INDEPENDENT_REVIEW`, not ACCEPT. It recorded zero parser/dependency blockers but did not complete human approval of the unresolved optional delay-import mapping records. The report's original `dependencyClosure.complete` flag meant graph enumeration had completed; subsequent code has added separate fields for enumeration completeness, static/forwarder resolution, delay-import target resolution, and unresolved contract counts to eliminate ambiguity.
+
+The 18-case resource-aware parser run is a later exact-head check. Resource tree traversal and section-boundary hardening were added after run #235, so those code changes must not be attributed to run #235 evidence.
+
+## 9B. Current status and immediate gates
+
+- Prior parser tranche: 15/15 passed in run #235.
+- First exact DLL identity/export/import/signature observation: captured and independently inspected as detailed above.
+- Prior independent PE table comparison: 9/9 checks passed.
+- Current code now parses the PE resource directory tree with bounds-checked directory/name/data entries, validates section virtual/raw ranges and overlap, and preserves complete normal/delay-import descriptor fields.
+- Current parser fixture count: 18, including resource tree, resource child bounds, and resource data RVA cases.
+- Exact-head Windows run #240 checks commit `92983de9132bdbcf66c6fb5ed501235ddc1bf817`; its result must be inspected before accepting the expanded parser tranche.
+- Aggregate DG-0.1 remains **NOT ACCEPTED**. The next gates are the exact-head 18-case test result, independent verification of the new resource records/section rules, disposition of delay-only unresolved API-set contracts, and a final artifact/hash reconciliation.
+
+## 12. Primary technical references
 
 - Microsoft PE format, including export, import and delay-import directory layouts: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
 - Microsoft `Get-AuthenticodeSignature`: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature
@@ -278,4 +332,4 @@ The DG-0.1 work is decomposed into sequential submilestones DG-0.1A (parser/fixt
 - Microsoft understanding PE signatures and catalog signatures: https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures
 - Microsoft D3DCompiler API index: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/
 
-**Final milestone state:** DG-0.1 is now specified as the next active target. No implementation, binary audit, API call qualification or acceptance is claimed by this document.
+**Final milestone state:** DG-0.1 has a working candidate implementation and an exact Windows Server 2022 binary inventory, but aggregate qualification remains pending. No D3DCompiler export has been invoked and no API/ABI qualification or runtime integration is claimed.

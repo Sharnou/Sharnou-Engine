@@ -206,9 +206,24 @@ Check "base-and-direct-method-boundary" (($baseNames -join ",") -eq "QueryInterf
 
 $macroSource=[string]$headerTexts["basetyps.h"]
 $cppBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
-$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)#endif')
-$cppText=$cppBranch.Groups["body"].Value;$cText=$cBranch.Groups["body"].Value
-$macroPass=($cppBranch.Success -and $cBranch.Success -and $cppText.Contains("DECLARE_INTERFACE_(i,b) interface i : public b") -and $cppText.Contains("STDMETHOD(m) virtual HRESULT STDMETHODCALLTYPE m") -and $cppText.Contains("STDMETHOD_(t,m) virtual t STDMETHODCALLTYPE m") -and $cText.Contains("DECLARE_INTERFACE_(iface,baseiface) DECLARE_INTERFACE(iface)") -and $cText.Contains("STDMETHOD(m) HRESULT (STDMETHODCALLTYPE *m)") -and $cText.Contains("STDMETHOD_(t,m) t (STDMETHODCALLTYPE *m)") -and $cText.Contains("typedef interface iface") -and $cText.Contains("struct iface##Vtbl"))
+$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
+$cppText=$cppBranch.Groups['body'].Value;$cText=$cBranch.Groups['body'].Value
+$cppNormalized=[regex]::Replace($cppText,'\s+',' ').Trim()
+$cNormalized=[regex]::Replace($cText,'\s+',' ').Trim()
+$cppMacroPass=(
+    $cppNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) interface DECLSPEC_NOVTABLE iface : public baseiface') -and
+    $cppNormalized.Contains('#define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method') -and
+    $cppNormalized.Contains('#define STDMETHOD_(type,method) virtual COM_DECLSPEC_NOTHROW type STDMETHODCALLTYPE method')
+)
+$cMacroPass=(
+    $cNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) DECLARE_INTERFACE(iface)') -and
+    $cNormalized.Contains('#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('#define STDMETHOD_(type,method) type (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('typedef interface iface') -and
+    $cNormalized.Contains('struct iface##Vtbl') -and
+    $cNormalized.Contains('lpVtbl')
+)
+$macroPass=($cppBranch.Success -and $cBranch.Success -and $cppMacroPass -and $cMacroPass)
 Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
 Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
 
@@ -284,7 +299,7 @@ $selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subs
 $selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
 $selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
 foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
+    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or @($provenance.documentation_snapshots | Where-Object {$_.id -eq $s.documentation_id}).Count -ne 1){$selectedPass=$false}
 }
 Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
 

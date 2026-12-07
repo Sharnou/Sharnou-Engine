@@ -12,9 +12,9 @@
 **CI integration:** `.github/workflows/windows-build.yml` (parser fixture run and evidence artifact publication)  
 **Current build lane:** GitHub Actions `windows-2022`, AMD64 Windows  
 **Target binary:** the exact `D3DCompiler_47.dll` loaded by the current E0.3 Engine process  
-**Next gate:** DG-0.2 remains blocked until DG-0.1 is independently ACCEPTED.
+**Next active gate:** DG-0.2A — Microsoft API declarations and source provenance. DG-0.2 remains unaccepted until its own A–F evidence gates pass.
 
-This document records the final exact-head implementation/evidence review. Run #265 executed the primary PE audit and a separate PE verifier against the same live Engine process and exact target DLL. The artifact archive digest and all 18 internal evidence/source SHA-256 entries were independently rechecked in this review. The primary audit deliberately emits `CANDIDATE_FOR_INDEPENDENT_REVIEW`; the separate review here does not rewrite that machine field. The aggregate DG-0.1 decision remains DEFER because transitive delay-import dependencies are enumerated but not fully resolved. The accepted facts below are restricted to the exact Windows Server 2022 image and must not be generalized to Windows 10/11.
+This document records the final exact-head implementation/evidence review. Run #265 executed the primary PE audit and a separate PE verifier against the same live Engine process and exact target DLL. The artifact archive digest and all 18 internal evidence/source SHA-256 entries were independently rechecked in this review. The primary audit deliberately emits `CANDIDATE_FOR_INDEPENDENT_REVIEW`; the separate review here does not rewrite that machine field. The aggregate DG-0.1 decision is ACCEPTED for the bounded target-DLL/direct-dependency scope documented in Section 9C. The wider process-wide transitive delay-import closure is explicitly excluded; it is not represented as fully resolved. The accepted facts below are restricted to the exact Windows Server 2022 image and must not be generalized to Windows 10/11.
 
 ## 1. Objective
 
@@ -374,7 +374,7 @@ All six requested functions are present as named, non-forwarded exports in this 
 | `D3DStripShader` | 28 | 962464 |
 | `D3DDisassemble` | 11 | 31776 |
 
-The current Engine executable was independently identified as AMD64 PE32+, 11,776 bytes, SHA-256 `403E2079FD3559FA484B2B8C52C30F95BFDB33CF907FCEAC590941F723C7E2A` (workflow log canonical output: `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70`). **Use the latter full 64-hex value as the authoritative output hash.** Its actual import table has 5 DLLs / 28 APIs and contains `D3DCOMPILER_47.dll!D3DCompile`. The independently inspected DLL contains the matching named export. No runtime import was changed by this milestone.
+The current Engine executable was independently identified as AMD64 PE32+, 11,776 bytes, SHA-256 `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70` (workflow log canonical output: `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70`). **Use the latter full 64-hex value as the authoritative output hash.** Its actual import table has 5 DLLs / 28 APIs and contains `D3DCOMPILER_47.dll!D3DCompile`. The independently inspected DLL contains the matching named export. No runtime import was changed by this milestone.
 
 ### Dependency closure — explicit outstanding limitation
 

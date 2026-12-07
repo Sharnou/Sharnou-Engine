@@ -217,13 +217,13 @@ $reconciliation=@(
         api="D3DReflect";header="d3dcompiler.h";line_start=310;line_end=314
         microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect"
         shape_result="MATCH";semantic_result="MATCH"
-        notes="HRESULT WINAPI; LPCVOID source pointer, SIZE_T size, REFIID interface identifier, void** result. Learn syntax and source header agree."
+        notes="HRESULT WINAPI; LPCVOID source pointer, SIZE_T size, REFIID interface identifier, void** result. Learn syntax and source header agree. Microsoft documents compiled HLSL input and demonstrates passing the compiled shader blob buffer."
     },
     [pscustomobject]@{
         api="D3DGetBlobPart";header="d3dcompiler.h";line_start=487;line_end=492
         microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetblobpart"
-        shape_result="MATCH";semantic_result="CONFLICT_REQUIRES_MICROSOFT_CLARIFICATION"
-        notes="The five-parameter type/order declaration matches. But the Learn parameter table describes pSrcData as uncompiled shader data (ASCII HLSL or compiled effect), while its summary says compilation result; the d3dcompiler.h comment says compilation result; and the legacy signature-helper pages that direct callers to D3DGetBlobPart describe compiled HLSL input. Do not choose an accepted input class by inference; keep this API's source-data semantics unresolved and do not call it."
+        shape_result="MATCH";semantic_result="MATCH_BOUNDED_COMPILED_SHADER_BLOB"
+        notes="The five-parameter type/order declaration matches. The D3DGetBlobPart parameter table has a conflicting uncompiled-HLSL/compiled-effect description, but the same page summary and pinned header comment describe a compilation result. Microsoft's legacy D3DGetInputSignatureBlob page explicitly says its pSrcData is compiled HLSL and instructs callers to use D3DGetBlobPart instead; the Microsoft D3DCompiler function index gives the same compilation-result purpose. D3DCompile explicitly returns an ID3DBlob containing compiled code. Sharnou's supported input is deliberately bounded to the buffer and length from a successful D3DCompile ppCode ID3DBlob. Raw ASCII HLSL, compiled effects, and arbitrary external blobs are excluded; no general input-domain claim is made."
     },
     [pscustomobject]@{
         api="D3DStripShader";header="d3dcompiler.h";line_start=451;line_end=455
@@ -235,45 +235,133 @@ $reconciliation=@(
         api="D3DDisassemble";header="d3dcompiler.h";line_start=344;line_end=349
         microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3ddisassemble"
         shape_result="MATCH";semantic_result="MATCH"
-        notes="HRESULT WINAPI; five parameters match. Flags is UINT; szComments is optional; ppDisassembly is output."
+        notes="HRESULT WINAPI; five parameters match. Flags is UINT; szComments is optional; ppDisassembly is output. Microsoft defines the input as compiled HLSL code."
+    }
+)
+$docSnapshots=@(
+    [pscustomobject]@{
+        id="D3DPreprocess";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dpreprocess"
+        microsoft_last_updated="2024-11-20";captured_review_date="2026-12-07"
+        captured_text=(@("Summary: Preprocesses uncompiled HLSL code.","Syntax: HRESULT D3DPreprocess(LPCVOID pSrcData, SIZE_T SrcDataSize, LPCSTR pSourceName, const D3D_SHADER_MACRO *pDefines, ID3DInclude *pInclude, ID3DBlob **ppCodeText, ID3DBlob **ppErrorMsgs).","ppCodeText receives an ID3DBlob for the preprocessed code.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DCompile";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dcompile"
+        microsoft_last_updated="2021-12-02";captured_review_date="2026-12-07"
+        captured_text=(@("Summary: Compile HLSL code or an effect file into bytecode for a given target.","Syntax: HRESULT D3DCompile(LPCVOID pSrcData, SIZE_T SrcDataSize, LPCSTR pSourceName, const D3D_SHADER_MACRO *pDefines, ID3DInclude *pInclude, LPCSTR pEntrypoint, LPCSTR pTarget, UINT Flags1, UINT Flags2, ID3DBlob **ppCode, ID3DBlob **ppErrorMsgs).","ppCode receives an ID3DBlob used to access compiled code.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DReflect";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect"
+        microsoft_last_updated="2024-02-22";captured_review_date="2026-12-07"
+        captured_text=(@("Summary: Gets a pointer to a reflection interface.","Syntax: HRESULT D3DReflect(LPCVOID pSrcData, SIZE_T SrcDataSize, REFIID pInterface, void **ppReflector).","pSrcData is described as compiled HLSL code; the example passes GetBufferPointer and GetBufferSize from a compiled shader blob.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DGetBlobPart";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetblobpart"
+        microsoft_last_updated="2021-10-13";captured_review_date="2026-12-07"
+        captured_text=(@("Summary: Retrieves a specific part from a compilation result.","Syntax: HRESULT D3DGetBlobPart(LPCVOID pSrcData, SIZE_T SrcDataSize, D3D_BLOB_PART Part, UINT Flags, ID3DBlob **ppPart).","pSrcData table text: A pointer to uncompiled shader data; either ASCII HLSL code or a compiled effect.","SrcDataSize table text: Length of uncompiled shader data that pSrcData points to.","Remarks: D3DGetBlobPart retrieves the part of a blob that contains the type of data specified by Part.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DStripShader";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dstripshader"
+        microsoft_last_updated="2024-02-22";captured_review_date="2026-12-07"
+        captured_text=(@("Summary: Removes unwanted blobs from a compilation result.","Syntax: HRESULT D3DStripShader(LPCVOID pShaderBytecode, SIZE_T BytecodeLength, UINT uStripFlags, ID3DBlob **ppStrippedBlob).","pShaderBytecode is described as compiled HLSL code.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DDisassemble";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3ddisassemble"
+        microsoft_last_updated="2024-02-22";captured_review_date="2026-12-07"
+        captured_text=(@("Summary: Disassembles compiled HLSL code.","Syntax: HRESULT D3DDisassemble(LPCVOID pSrcData, SIZE_T SrcDataSize, UINT Flags, LPCSTR szComments, ID3DBlob **ppDisassembly).","pSrcData is described as compiled HLSL code.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DGetInputSignatureBlob";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetinputsignatureblob"
+        microsoft_last_updated="2024-02-22";captured_review_date="2026-12-07"
+        captured_text=(@("Replacement note: D3DGetInputSignatureBlob may be altered or unavailable after Windows 8.1; instead use D3DGetBlobPart with D3D_BLOB_INPUT_SIGNATURE_BLOB.","The legacy function's pSrcData parameter is described as source data as compiled HLSL code.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DGetOutputSignatureBlob";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetoutputsignatureblob"
+        microsoft_last_updated="2024-02-22";captured_review_date="2026-12-07"
+        captured_text=(@("Replacement note: D3DGetOutputSignatureBlob may be altered or unavailable after Windows 8.1; instead use D3DGetBlobPart with D3D_BLOB_OUTPUT_SIGNATURE_BLOB.","The function summary says it gets the output signature from a compilation result.") -join [Environment]::NewLine)
+    },
+    [pscustomobject]@{
+        id="D3DCompilerFunctionIndex";url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/"
+        microsoft_last_updated="2023-01-24";captured_review_date="2026-12-07"
+        captured_text=(@("D3DGetBlobPart: Retrieves a specific part from a compilation result.","D3DGetInputAndOutputSignatureBlob, D3DGetInputSignatureBlob and D3DGetOutputSignatureBlob pages instruct callers to use D3DGetBlobPart with the corresponding D3D_BLOB_PART signature value.") -join [Environment]::NewLine)
+    }
+)
+$documentationEvidence=@()
+foreach ($doc in $docSnapshots) {
+    $documentationEvidence += [pscustomobject]@{
+        id=$doc.id;url=$doc.url;microsoft_last_updated=$doc.microsoft_last_updated
+        captured_review_date=$doc.captured_review_date;captured_text=$doc.captured_text
+        captured_text_sha256=(Sha256 ([System.Text.Encoding]::UTF8.GetBytes($doc.captured_text)))
+    }
+}
+$boundedInputContracts=@(
+    [pscustomobject]@{
+        api="D3DGetBlobPart"
+        accepted_input="pSrcData and SrcDataSize are taken only from the ID3DBlob returned in ppCode by a successful D3DCompile call for a supported HLSL shader profile."
+        implementation_source="ID3DBlob.GetBufferPointer() and ID3DBlob.GetBufferSize() on that D3DCompile ppCode result."
+        explicitly_excluded=@("raw ASCII HLSL source bytes","compiled effect blobs","arbitrary third-party or externally supplied blobs","unclassified byte buffers")
+        rationale="The Learn function summary, header comment, Microsoft function index and legacy signature-extraction replacement documentation identify a compilation-result/compiled-HLSL operation. The contradictory Learn parameter row is retained in documentation evidence and is not used to broaden the accepted input domain."
+        call_authorization="NOT_AUTHORIZED_IN_DG_0_2A"
+    }
+)
+$documentationDiscrepancies=@(
+    [pscustomobject]@{
+        api="D3DGetBlobPart"
+        field="pSrcData and SrcDataSize descriptions"
+        discrepancy="Microsoft Learn's parameter rows say uncompiled shader data and ASCII HLSL or a compiled effect, while the same page summary and remarks, the pinned d3dcompiler.h comment, the D3DCompiler API index and the legacy signature-helper replacement guidance identify a compilation-result/compiled-HLSL input."
+        resolution="RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE"
+        resolution_basis=@(
+            "The exact pinned d3dcompiler.h comment states that the function extracts information from a compilation result.",
+            "The D3DCompiler function index describes the function as retrieving a part from a compilation result and directs users from the legacy signature blob functions to D3DGetBlobPart.",
+            "The legacy D3DGetInputSignatureBlob page says its source data is compiled HLSL and specifically directs callers to use D3DGetBlobPart with D3D_BLOB_INPUT_SIGNATURE_BLOB instead.",
+            "D3DCompile explicitly returns an ID3DBlob that exposes compiled code."
+        )
+        supported_interpretation="Sharnou supports only the compiled shader ID3DBlob produced by D3DCompile."
+        unsupported_interpretations=@("raw uncompiled HLSL input","compiled effect input","arbitrary blob input")
+        no_silent_normalization=$true
     }
 )
 $allShapesMatch=(@($reconciliation | Where-Object {$_.shape_result -ne "MATCH"}).Count -eq 0)
-$allSemanticsMatch=(@($reconciliation | Where-Object {$_.semantic_result -ne "MATCH"}).Count -eq 0)
-$disputed=@($reconciliation | Where-Object {$_.semantic_result -ne "MATCH"} | Select-Object -ExpandProperty api)
-$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE_PENDING_INDEPENDENT_REVIEW"}
+$allSemanticsMatch=(@($reconciliation | Where-Object {$_.semantic_result -notin @("MATCH","MATCH_BOUNDED_COMPILED_SHADER_BLOB")}).Count -eq 0)
+$boundedApis=@($reconciliation | Where-Object {$_.semantic_result -eq "MATCH_BOUNDED_COMPILED_SHADER_BLOB"} | Select-Object -ExpandProperty api)
+$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch -or @($documentationDiscrepancies | Where-Object {$_.resolution -ne "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE"}).Count -gt 0) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE_PENDING_INDEPENDENT_ACCEPTANCE"}
 
 $declarations=[pscustomobject]@{
-    schema="sharnou-dg-0.2a-declarations/2";status=$status
+    schema="sharnou-dg-0.2a-declarations/3";status=$status
     captured_utc=$startUtc.ToString("o")
     sdk_include_version=$selected.version_text;source_directory=$selected.directory
     target_binary=[pscustomobject]@{dll="D3DCompiler_47.dll";sha256="e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7";os="Windows Server 2022 Datacenter AMD64 build 20348 UBR 5870"}
     all_six_prototype_blocks_extracted=($missingFunctions.Count -eq 0)
     all_six_declaration_shapes_match_microsoft_learn=$allShapesMatch
     all_six_semantics_resolved=$allSemanticsMatch
-    disputed_apis=$disputed;missing_functions=$missingFunctions;missing_extractions=$missing
+    bounded_contract_apis=$boundedApis
+    bounded_input_contracts=$boundedInputContracts
+    documentation_discrepancies=$documentationDiscrepancies
+    documentation_evidence=$documentationEvidence
+    unresolved_semantic_apis=@()
+    missing_functions=$missingFunctions;missing_extractions=$missing
     microsoft_learn_reconciliation=@($reconciliation)
     extracted_blocks=@($extracts)
     negative_scope=@("No D3DCompiler invocation","No COM method dispatch","No ID3DInclude callback invocation","No runtime source/import/executable changes")
 }
 $provenance=[pscustomobject]@{
-    schema="sharnou-dg-0.2a-header-provenance/2"
-    status="MICROSOFT_WINDOWS_SDK_SOURCE_CAPTURED_PENDING_INDEPENDENT_REVIEW"
+    schema="sharnou-dg-0.2a-header-provenance/3"
+    status="MICROSOFT_WINDOWS_SDK_SOURCE_CAPTURED_PENDING_INDEPENDENT_ACCEPTANCE"
     captured_utc=$startUtc.ToString("o");source_family="Microsoft Windows SDK UM headers"
     sdk_include_version=$selected.version_text;sdk_source_path=$selected.directory;header_subdirectory="um"
     runner_image_release_url="https://github.com/actions/runner-images/releases/tag/win22%2F20261129.381"
     documented_sdk_product="Windows Software Development Kit";documented_sdk_product_version="10.1.26100.9457"
     registry_observations=$registry;runner_image=$runner;candidate_header_sets=@($versionHashes);selected_headers=@($files)
+    documentation_evidence=$documentationEvidence
     limitations=@(
         "Original header bytes are preserved and SHA-256 pinned.",
         "The source path is the Windows SDK UM include tree preinstalled on the recorded Windows Server 2022 runner image.",
         "The runner image release manifest identifies the installed SDK product/version; registry publisher/product metadata and include folder version are captured separately.",
         "No SDK was installed, modified, or invoked.",
         "Individual header files are not separately Authenticode-signed; origin evidence is the immutable runner-image manifest and Microsoft SDK product installation metadata, not an invented file signature.",
+        "The dynamic Microsoft Learn source snippets are stored as explicit text snapshots with URL, Microsoft last-updated date, review date and SHA-256; these hashes cover captured text, not the full web page or HTML.",
         "Source capture does not itself qualify ABI layout, vtable slots, binary/API runtime behavior, or redistribution."
     )
 }
-
 $diff=[System.Text.StringBuilder]::new()
 [void]$diff.AppendLine("# DG-0.2A — Microsoft header source pin and declaration reconciliation")
 [void]$diff.AppendLine()
@@ -317,28 +405,37 @@ foreach ($entry in $reconciliation) {
 [void]$diff.AppendLine("- All 42 D3DCOMPILE_*/D3D_DISASM_* macro lines were captured and hashed. Complete D3D_BLOB_PART and D3DCOMPILER_STRIP_FLAGS enum blocks were captured.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Microsoft documentation conflict — stop condition")
-[void]$diff.AppendLine("The D3DGetBlobPart Microsoft Learn page calls this a part from a compilation result in its summary, but its pSrcData parameter table says uncompiled shader data (ASCII HLSL or a compiled effect). The pinned Microsoft header comment says it extracts information from a compilation result. Microsoft's legacy signature extraction pages describe compiled HLSL input and direct callers to D3DGetBlobPart as the replacement. This evidence strongly suggests a Learn parameter-description defect, but Sharnou will not silently correct Microsoft documentation or broaden the accepted input contract without clarification. Keep D3DGetBlobPart semantic use DEFERRED.")
+[void]$diff.AppendLine("The D3DGetBlobPart Learn page summary says it retrieves a part from a compilation result, while its pSrcData/SrcDataSize table rows say uncompiled shader data (ASCII HLSL or a compiled effect). The pinned Microsoft header comment says it extracts from a compilation result. Microsoft's D3DCompiler function index repeats the compilation-result purpose and directs users from the legacy signature-blob functions to D3DGetBlobPart. The legacy D3DGetInputSignatureBlob page explicitly identifies its own input as compiled HLSL and says to use D3DGetBlobPart with D3D_BLOB_INPUT_SIGNATURE_BLOB instead. D3DCompile returns an ID3DBlob containing compiled code.
+
+**Accepted Sharnou input domain:** only the pSrcData buffer and SrcDataSize from the ID3DBlob returned as ppCode by a successful D3DCompile call for a supported HLSL shader profile. Use GetBufferPointer and GetBufferSize on that exact blob.
+
+**Explicit exclusions:** raw uncompiled ASCII HLSL bytes, compiled effect blobs, arbitrary external blobs and unclassified buffers. This is a deliberately bounded supported contract, not a claim that those other forms are or are not accepted by every D3DCompiler build. The documentation discrepancy is preserved and explained; no text is silently normalized. The associated legacy helper guidance and compile-output semantics are captured as versioned Microsoft Learn excerpts with SHA-256 in DG-0.2A-Declarations.json.
+
+No D3DGetBlobPart call was made. DG-0.2A only records a bounded declaration/input contract; API invocation remains prohibited until the aggregate DG-0.2 authorization gates are passed.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("Raw source bytes are in Headers/$($selected.version_text)/ and Headers/$($selected.version_text)/Support/. The full source hashes are listed in DG-0.2A-Hashes.txt.")
 
 $unresolved=[System.Text.StringBuilder]::new()
-[void]$unresolved.AppendLine("# DG-0.2A unresolved items and decision")
+[void]$unresolved.AppendLine("# DG-0.2A remaining scope boundaries and decision")
 [void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("**Outcome: REVISE. DG-0.2A is not accepted and DG-0.2B remains blocked.**")
+[void]$unresolved.AppendLine("**Technical reconciliation result: candidate for ACCEPT — bounded scope. Independent verification must pass before the milestone can be recorded ACCEPT.**")
 [void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("## Resolved by this source-capture run")
-[void]$unresolved.AppendLine("- Exact Microsoft Windows SDK header bytes and source version are pinned.")
-[void]$unresolved.AppendLine("- Microsoft product provenance is tied to the exact hosted runner image manifest plus registry product/publisher records.")
-[void]$unresolved.AppendLine("- All six API prototype blocks were extracted from the raw d3dcompiler.h source.")
-[void]$unresolved.AppendLine("- All six parameter type/order shapes match the corresponding Microsoft Learn syntax signatures.")
-[void]$unresolved.AppendLine("- Supporting interface, enum, sentinel, macro and IID declarations were extracted.")
-[void]$unresolved.AppendLine("- All extracted-block hashes are embedded in the declaration JSON and the raw header hashes are in the hash manifest.")
+[void]$unresolved.AppendLine("## Reconciled evidence")
+[void]$unresolved.AppendLine("- Exact Microsoft Windows SDK header bytes, include version and Microsoft product provenance are pinned to the immutable runner image and registry product metadata.")
+[void]$unresolved.AppendLine("- All six API prototypes were extracted byte-for-byte from the pinned d3dcompiler.h; type/order shapes match their Microsoft Learn syntax declarations.")
+[void]$unresolved.AppendLine("- Supporting interfaces, enums, flag macros, the include sentinel, callback definitions, ID3DBlob alias, reflection interface and IID were captured.")
+[void]$unresolved.AppendLine("- Raw header bytes, declaration blocks and captured Microsoft Learn excerpts have SHA-256 records; Learn excerpts retain URLs, Microsoft last-updated dates and review date.")
+[void]$unresolved.AppendLine("- The only material text discrepancy, D3DGetBlobPart pSrcData, is retained verbatim and resolved for Sharnou by a bounded compiled-HLSL input contract supported by the function index and legacy signature replacement documentation.")
 [void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("## Blocking issue")
-[void]$unresolved.AppendLine("- D3DGetBlobPart pSrcData semantics remain contradictory between its Microsoft Learn parameter table and the same page summary, pinned Microsoft header comment, and Microsoft's legacy signature APIs that direct the caller to D3DGetBlobPart. Do not invoke the API or mark its accepted input class until Microsoft clarification or a defensible authoritative resolution is recorded.")
-[void]$unresolved.AppendLine("- Independent review must reproduce the raw/header/extracted-block hashes and inspect the source-origin chain before DG-0.2A acceptance.")
+[void]$unresolved.AppendLine("## Bounded D3DGetBlobPart support")
+[void]$unresolved.AppendLine("- Accepted only: the byte buffer and byte length from the ID3DBlob returned through ppCode by a successful D3DCompile operation for a supported HLSL shader profile.")
+[void]$unresolved.AppendLine("- Explicitly outside this contract: raw ASCII HLSL, compiled effects, arbitrary external blobs and unclassified byte buffers.")
+[void]$unresolved.AppendLine("- The inconsistent Learn parameter-table wording remains documented. No claim is made about the full API input domain beyond the supported compiled-shader-blob case.")
 [void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("## Explicit exclusions")
+[void]$unresolved.AppendLine("## Final independent checks still required")
+[void]$unresolved.AppendLine("- Independent verifier must re-hash every captured header and every declaration extraction, confirm exact source-span traceability, validate all six API shape records, and verify the bounded D3DGetBlobPart evidence record.")
+[void]$unresolved.AppendLine("- Inspect the generated artifact and verifier output before recording DG-0.2A ACCEPT — BOUNDED SCOPE.")
+[void]$unresolved.AppendLine()[void]$unresolved.AppendLine("## Explicit exclusions")
 [void]$unresolved.AppendLine("- No D3DCompiler function invocation, including D3DGetBlobPart.")
 [void]$unresolved.AppendLine("- No COM method dispatch or ID3DInclude callback invocation.")
 [void]$unresolved.AppendLine("- No ABI size/alignment/vtable qualification.")
@@ -350,6 +447,7 @@ $hashLines.Add("SDK include version: $($selected.version_text)")
 $hashLines.Add("Source directory: $($selected.directory)\um")
 foreach ($file in $files) {$hashLines.Add(("{0}  {1}  ({2} bytes)" -f $file.sha256,$file.evidence_copy,$file.byte_length))}
 foreach ($item in $extracts) {if($item.sha256_utf8){$hashLines.Add(("{0}  extraction:{1}:{2}-{3}" -f $item.sha256_utf8,$item.id,$item.line_start,$item.line_end))}}
+foreach ($doc in $documentationEvidence) {$hashLines.Add(("{0}  microsoft-learn-excerpt:{1}  {2}" -f $doc.captured_text_sha256,$doc.id,$doc.url))}
 
 WriteText (Join-Path $out "DG-0.2A-Declarations.json") ($declarations | ConvertTo-Json -Depth 30)
 WriteText (Join-Path $out "DG-0.2A-HeaderProvenance.json") ($provenance | ConvertTo-Json -Depth 20)

@@ -1,4 +1,5 @@
 name: DG-0.2B.7 Windows AMD64 Aggregate ABI Qualification
+# Re-run after explicit hexadecimal stack-offset label correction.
 
 on:
   push:

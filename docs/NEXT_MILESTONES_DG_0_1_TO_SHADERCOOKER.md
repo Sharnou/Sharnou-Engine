@@ -118,6 +118,8 @@ The complete record is in [DG-0.1 inventory and final disposition](DG_0_1_D3DCOM
 **Status:** SPECIFICATION GENERATED; implementation and acceptance pending.  
 **Next active target:** **DG-0.2A — Microsoft API declarations and source provenance**.
 
+**Execution tracker:** [GitHub issue #4 — DG-0.2A](https://github.com/Sharnou/Sharnou-Engine/issues/4). The detailed contract is [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
+
 Detailed active milestone specification: [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
 
 | Order | Milestone | Required proof | Exit gate |

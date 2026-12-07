@@ -112,14 +112,14 @@ function Run-Tests{
     @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='RVA_MAP'},
     @{name='duplicate-export-name';off=0x264;data=[BitConverter]::GetBytes([UInt32]0x10a0);expect='DUPLICATE_EXPORT_NAME'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},
-    @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]::MaxValue);expect='RVA_MAP'},
+    @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]0xfffffff0);expect='RVA_MAP'},
     @{name='import-descriptors-no-terminator';off=0x420;data=[BitConverter]::GetBytes([UInt32]0x1230);expect='IMPORT_TERMINATOR'},
     @{name='delay-import-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'},
-    @{name='unterminated-export-name';off=0x2a0;data=([byte[]]::new(0x560)|ForEach-Object{[byte]0x41});expect='STRING_UNTERMINATED'}
+    @{name='unterminated-export-name';off=0x2a0;data=[byte[]]@();expect='STRING_UNTERMINATED'}
   )
   foreach($x in $cases){
     $z=[byte[]]$b.Clone()
-    if($x.name -eq 'unterminated-export-name'){[Array]::Fill[byte]($z,[byte]0x41,0x2a0,($z.Length-0x2a0))}
+    if($x.name -eq 'unterminated-export-name'){for($fillIndex=0x2a0;$fillIndex -lt $z.Length;$fillIndex++){$z[$fillIndex]=0x41}}
     else{[Array]::Copy($x.data,0,$z,$x.off,$x.data.Length)}
     $err='';try{[void](Parse-Pe $z)}catch{$err=$_.Exception.Message}
     if($err -notmatch [regex]::Escape($x.expect)){throw "Test $($x.name) expected $($x.expect), got $err"}
@@ -385,7 +385,7 @@ if($verdict -ne 'PASS'){[void]$block.Add('Independent parser disagreement')}
 if($d3d.Count -ne 1 -or $d3dCompile.Count -ne 1 -or @($pe.exports.namedExports|? name -ceq 'D3DCompile').Count -ne 1){[void]$block.Add('Engine D3DCompile import does not map exactly to target export')}
 foreach($x in $graphBlockers){[void]$block.Add($x)}
 if($closure.complete -eq $false){[void]$block.Add('Recursive dependency closure is incomplete')}
-if($tests.Count -lt 8){[void]$block.Add('Parser fixture set did not reach the currently required 8 initial fixtures.')}
+if($tests.Count -lt 15){[void]$block.Add('Parser fixture set did not reach the current 15-case initial qualification threshold.')}
 $facts=[ordered]@{
  schema='sharnou-dg-0.1-evidence/1';outcome=if($block.Count){'DEFER'}else{'CANDIDATE_FOR_INDEPENDENT_REVIEW'};blockers=@($block.ToArray())
  stableBinaryFacts=[ordered]@{

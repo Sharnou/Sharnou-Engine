@@ -304,7 +304,7 @@ Outcomes are ACCEPT / REVISE / DEFER / EXCLUDE. Documentation, API presence or o
 
 ## 13. Immediate next action
 
-**DG-0.2A — Microsoft API declarations and source provenance is ACCEPTED — BOUNDED SCOPE.** Its exact source capture and independent 128/128 verification are recorded in [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md). The next gated prerequisite is **DG-0.2B.1 — Windows AMD64 primitive types and data layout**, tracked in [issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). The complete DG-0.2B–F sequence is specified in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
+**DG-0.2A — Microsoft API declarations and source provenance is ACCEPTED — BOUNDED SCOPE.** Its exact source capture and independent 128/128 verification are recorded in [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md). The next gated prerequisite is **DG-0.2B.1 — Windows AMD64 primitive types and data layout**, defined in [the B.1 specification](DG_0_2B_1_PRIMITIVE_TYPES_LAYOUT.md) and tracked in [issue #6](https://github.com/Sharnou/Sharnou-Engine/issues/6) under parent [issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). The complete DG-0.2B–F sequence is specified in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
 
 ## 13A. DG-0.2A qualification boundary
 

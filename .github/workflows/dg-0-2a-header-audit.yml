@@ -43,7 +43,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DG-0.2A-Microsoft-Headers-\${{ github.sha }}
+          name: DG-0.2A-Microsoft-Headers
           path: Build/Evidence/DG-0.2A/**
           if-no-files-found: error
           retention-days: 90

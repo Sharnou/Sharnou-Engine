@@ -61,20 +61,52 @@ $compile=[string]$headerTexts["d3dcompiler.h"];$compileDecl=[regex]::Match($comp
 $includePass=($compileDecl.Success-and $preDecl.Success-and ($compileDecl.Value -match 'ID3DInclude\s*\*\s*pInclude')-and ($preDecl.Value -match 'ID3DInclude\s*\*\s*pInclude'))
 Check "compiler-entrypoint-contract" $includePass "Both exact pinned function prototypes accept ID3DInclude*; no entry point was called."
 $widthPass=([string]$headerTexts["minwindef.h"]-match 'typedef\s+unsigned\s+int\s+UINT;'-and [string]$headerTexts["winnt.h"]-match 'STDMETHODCALLTYPE\s+__stdcall'-and [string]$headerTexts["winnt.h"]-match 'HRESULT' -and [string]$headerTexts["winnt.h"]-match 'LPCSTR')
-Check "scalar-pointer-and-calling-convention-provenance" $widthPass "Header aliases and calling-convention spelling are source-pinned and reconciled with accepted B.1/B.2/B.3 facts."
+Check "scalar-pointer-and-calling-convention-provenance" $widthPass "Pinned Microsoft header aliases and STDMETHODCALLTYPE spelling are present; widths and signedness are cross-checked below against B.1."
 $enumSource=[regex]::Match($common,'(?ms)typedef\s+enum\s+_D3D_INCLUDE_TYPE\s*\{.*?\}\s*D3D_INCLUDE_TYPE\s*;').Value
-$enumPass=($enumSource.Contains("D3D_INCLUDE_LOCAL = 0")-and $enumSource.Contains("D3D_INCLUDE_SYSTEM")-and $enumSource.Contains("D3D10_INCLUDE_LOCAL = D3D_INCLUDE_LOCAL")-and $enumSource.Contains("D3D10_INCLUDE_SYSTEM = D3D_INCLUDE_SYSTEM")-and $enumSource.Contains("D3D_INCLUDE_FORCE_DWORD = 0x7fffffff"))
-Check "include-enum-values-and-aliases" $enumPass "Pinned source establishes LOCAL=0, SYSTEM=1, D3D10 aliases and FORCE_DWORD sentinel; B.1 establishes signed 32-bit enum."
+$localMatch=[regex]::Match($enumSource,'(?m)D3D_INCLUDE_LOCAL\s*=\s*(?<expr>0)\s*,')
+$systemMatch=[regex]::Match($enumSource,'(?m)D3D_INCLUDE_SYSTEM\s*=\s*\(\s*(?<base>D3D_INCLUDE_LOCAL)\s*\+\s*(?<increment>1)\s*\)\s*,')
+$d3d10LocalMatch=[regex]::Match($enumSource,'(?m)D3D10_INCLUDE_LOCAL\s*=\s*(?<alias>D3D_INCLUDE_LOCAL)\s*,')
+$d3d10SystemMatch=[regex]::Match($enumSource,'(?m)D3D10_INCLUDE_SYSTEM\s*=\s*(?<alias>D3D_INCLUDE_SYSTEM)\s*,')
+$forceMatch=[regex]::Match($enumSource,'(?m)D3D_INCLUDE_FORCE_DWORD\s*=\s*(?<hex>0x7fffffff)\b')
+$enumRecords=@($declaration.include_type_enum.values)
+$enumRecordPass=($enumRecords.Count -eq 5 -and
+ @($enumRecords|Where-Object {$_.name -eq "D3D_INCLUDE_LOCAL" -and $_.value -eq 0 -and $_.expression -eq "0"}).Count -eq 1 -and
+ @($enumRecords|Where-Object {$_.name -eq "D3D_INCLUDE_SYSTEM" -and $_.value -eq 1}).Count -eq 1 -and
+ @($enumRecords|Where-Object {$_.name -eq "D3D10_INCLUDE_LOCAL" -and $_.value -eq 0 -and $_.expression -eq "D3D_INCLUDE_LOCAL"}).Count -eq 1 -and
+ @($enumRecords|Where-Object {$_.name -eq "D3D10_INCLUDE_SYSTEM" -and $_.value -eq 1 -and $_.expression -eq "D3D_INCLUDE_SYSTEM"}).Count -eq 1 -and
+ @($enumRecords|Where-Object {$_.name -eq "D3D_INCLUDE_FORCE_DWORD" -and $_.value -eq 2147483647}).Count -eq 1)
+$enumPass=($localMatch.Success -and $systemMatch.Success -and $d3d10LocalMatch.Success -and $d3d10SystemMatch.Success -and $forceMatch.Success -and $enumRecordPass)
+Check "include-enum-values-and-aliases" $enumPass "Exact Microsoft source expressions independently parsed: LOCAL=0, SYSTEM=(LOCAL+1), D3D10 aliases, FORCE_DWORD=0x7fffffff; recorded evaluated values reconciled."
+$B1=[IO.Compression.ZipFile]::OpenRead((Join-Path $Pred "DG-0.2B.1-Baseline.zip"))
+try {
+ $b1Types=[Text.Encoding]::UTF8.GetString((ReadZipEntry $B1 "DG-0.2B.1-TypeDefinitions.json")) | ConvertFrom-Json
+ $b1Layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $B1 "DG-0.2B.1-LayoutCalculations.json")) | ConvertFrom-Json
+} finally {$B1.Dispose()}
+$uintType=@($b1Types.scalar_types|Where-Object {$_.name -eq "UINT"})
+$hrType=@($b1Types.scalar_types|Where-Object {$_.name -eq "HRESULT"})
+$lpcstrType=@($b1Types.scalar_types|Where-Object {$_.name -eq "LPCSTR"})
+$lpcvoidType=@($b1Types.scalar_types|Where-Object {$_.name -eq "LPCVOID"})
+$B2=[IO.Compression.ZipFile]::OpenRead((Join-Path $Pred "DG-0.2B.2-Call-Frame-ABI.zip"))
+try {$b2Locations=[Text.Encoding]::UTF8.GetString((ReadZipEntry $B2 "DG-0.2B.2-ParameterLocations.json")) | ConvertFrom-Json} finally {$B2.Dispose()}
+$compileRows=@($b2Locations.parameters|Where-Object {$_.function -eq "D3DCompile"}|Sort-Object position)
+$b2Stack5=@($compileRows|Where-Object {$_.position -eq 5 -and $_.location_kind -eq "STACK_ARGUMENT" -and $_.callee_entry_stack_offset -eq "0x28"})
+$b2Stack6=@($compileRows|Where-Object {$_.position -eq 6 -and $_.location_kind -eq "STACK_ARGUMENT" -and $_.callee_entry_stack_offset -eq "0x30"})
+$b2RegisterMap=([string]$b2Locations.mapping_rule).Contains("Integer/pointer parameters 1-4 in RCX,RDX,R8,R9") -and @($compileRows|Where-Object {$_.position -eq 1 -and $_.register -eq "RCX"}).Count -eq 1 -and @($compileRows|Where-Object {$_.position -eq 2 -and $_.register -eq "RDX"}).Count -eq 1 -and @($compileRows|Where-Object {$_.position -eq 3 -and $_.register -eq "R8"}).Count -eq 1 -and @($compileRows|Where-Object {$_.position -eq 4 -and $_.register -eq "R9"}).Count -eq 1 -and $b2Stack5.Count -eq 1 -and $b2Stack6.Count -eq 1
+$b1Widths=($b1Layout.pointer_bytes -eq 8 -and $b1Layout.enum_bytes -eq 4 -and $b1Layout.enum_signedness -eq "signed 32-bit int" -and $uintType.Count -eq 1 -and $uintType[0].width_bytes -eq 4 -and $uintType[0].signedness -eq "unsigned" -and $hrType.Count -eq 1 -and $hrType[0].width_bytes -eq 4 -and $hrType[0].signedness -eq "signed" -and $lpcstrType.Count -eq 1 -and $lpcstrType[0].width_bytes -eq 8 -and $lpcvoidType.Count -eq 1 -and $lpcvoidType[0].width_bytes -eq 8)
+Check "b1-b2-accepted-abi-reconciliation" ($b1Widths -and $b2RegisterMap -and $declaration.include_type_enum.width_bytes -eq 4 -and $declaration.include_type_enum.underlying_contract -eq "signed 32-bit int") "Independently reread accepted B.1 type/layout records and B.2 positional register/stack rules. UINT=4 unsigned, HRESULT=4 signed, pointers=8, enum=4 signed; B.2 proves first four positional registers and arg5/arg6 callee offsets 0x28/0x30."
 $callOpen=($frame.open.arguments.Count-eq 6-and $frame.open.arguments[0].location-eq "RCX"-and $frame.open.arguments[1].location-eq "RDX"-and $frame.open.arguments[2].location-eq "R8"-and $frame.open.arguments[3].location-eq "R9"-and $frame.open.arguments[4].location-eq "callee [RSP+0x28]"-and $frame.open.arguments[5].location-eq "callee [RSP+0x30]"-and $frame.open.stack_arguments-eq 2-and $frame.open.minimum_outgoing_argument_area_bytes-eq 48)
 $callClose=($frame.close.arguments.Count-eq 2-and $frame.close.arguments[0].location-eq "RCX"-and $frame.close.arguments[1].location-eq "RDX"-and $frame.close.stack_arguments-eq 0-and $frame.close.minimum_outgoing_argument_area_bytes-eq 32)
 Check "amd64-open-close-call-frames" ($callOpen-and $callClose-and $open.stack_argument_count-eq 2-and $close.stack_argument_count-eq 0) "Open uses this+5 explicit args: four registers then two stack slots; Close uses RCX/RDX; shadow-space/alignment arithmetic replayed."
-$docsOpen=([string]$docPlain["ID3DInclude-Open"]).Contains("remains valid until")-and ([string]$docPlain["ID3DInclude-Open"]).Contains("number of bytes")
-$docsClose=([string]$docPlain["ID3DInclude-Close"]).Contains("corresponding ID3DInclude::Open")-and ([string]$docPlain["ID3DInclude-Close"]).Contains("guaranteed to be called before the API")
-$docsParent=([string]$docPlain["Compile-an-Effect"]).Contains("compiler might pass NULL in pParentData")
-Check "documented-buffer-validity-and-close-pairing" ($docsOpen-and $docsClose) "Official Learn states Open data remains valid until Close; successful Open's Close is guaranteed before using API returns and receives corresponding pointer."
-Check "documented-parent-data-nullability" $docsParent "Official Compile an Effect guide says compiler may pass NULL in pParentData."
+$openDoc=[string]$docPlain["ID3DInclude-Open"]
+$closeDoc=[string]$docPlain["ID3DInclude-Close"]
+$effectDoc=[string]$docPlain["Compile-an-Effect"]
+$docsOpen=($openDoc.Contains("remains valid until") -and $openDoc.Contains("number of bytes") -and $openDoc.Contains("must return S_OK"))
+$docsClose=($closeDoc.Contains("corresponding ID3DInclude::Open") -and $closeDoc.Contains("guaranteed to be called before the API") -and $closeDoc.Contains("should return S_OK"))
+$docsParent=($openDoc.Contains("Pointer to the container that includes the #include file") -and $openDoc.Contains("compiler might pass NULL in pParentData") -and $effectDoc.Contains("might not point to the container") -and $effectDoc.Contains("compiler might pass NULL in pParentData") -and $effectDoc.Contains("search its own list of include locations"))
+Check "documented-buffer-validity-close-pairing-and-s_ok" ($docsOpen-and $docsClose) "Official Learn establishes Open must return S_OK, Close should return S_OK, ppData validity through Close, matching pData, successful-Open Close guarantee and failure consequences."
+Check "documented-parent-data-caveat" $docsParent "Official docs say pParentData may be NULL or may not identify the containing include; the implementation should search its own include locations."
 $excludedText=($life.excluded|ConvertTo-Json -Compress)
-$lifePass=($life.supported.Count-ge 6-and $life.excluded.Count-ge 5-and $life.unresolved.Count-eq 0-and $excludedText.Contains("allocator"))
+$lifePass=($life.supported.Count-ge 8-and $life.excluded.Count-ge 5-and $life.unresolved.Count-eq 0-and $excludedText.Contains("allocator"))
 Check "lifetime-claims-classified" $lifePass "Supported claims carry Microsoft source IDs; allocator, handler lifetime, ordering and concurrency edges are explicitly excluded."
 $policyText=($life.implementation_policy -join " ")
 $policyPass=($life.implementation_policy.Count-eq 2-and $policyText.Contains("conservative") -and $policyText.Contains("not a separately stated"))

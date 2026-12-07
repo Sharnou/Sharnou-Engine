@@ -184,7 +184,7 @@ $contracts=@{
 for($i=0;$i -lt $matches.Count;$i++){
     $m=$matches[$i]
     $name=if($m.Groups["name"].Success){$m.Groups["name"].Value}else{$m.Groups["hresult"].Value}
-    if($name -cne $expectedNames[$i]){throw "Method source sequence mismatch at slot $i: found=$name expected=$($expectedNames[$i])"}
+    if($name -cne $expectedNames[$i]){throw "Method source sequence mismatch at slot ${i}: found=$name expected=$($expectedNames[$i])"}
     if(!$contracts.ContainsKey($name)){throw "No explicit ABI contract for source method $name"}
     $contract=$contracts[$name]
     $ret=if($m.Groups["return"].Success){$m.Groups["return"].Value.Trim()}else{"HRESULT"}

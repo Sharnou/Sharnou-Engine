@@ -1,6 +1,6 @@
 # DG-0.2 — D3DCompiler API, ABI, OS Support, and Redistribution Qualification
 
-**Status:** SPECIFICATION GENERATED — IMPLEMENTATION NOT STARTED — BLOCKED UNTIL THE DG-0.1 ACCEPTANCE BOUNDARY IS REVIEWED  
+**Status:** SPECIFICATION GENERATED — IMPLEMENTATION NOT STARTED — DG-0.1 ACCEPTED WITH EXPLICIT DELAY-EDGE EXCLUSIONS  
 **Next gated target:** DG-0.2A — Microsoft API declarations and source provenance  
 **Accepted target lane inherited from DG-0.1:** Windows Server 2022 Datacenter AMD64, build 20348 UBR 5870  
 **Exact target DLL inherited from DG-0.1:** `C:\Windows\System32\D3DCompiler_47.dll`, SHA-256 `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7`  

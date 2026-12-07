@@ -21,7 +21,7 @@ function Read-RvaString([byte[]]$B,[UInt64]$R,[object[]]$S,[UInt64]$H,[string]$C
   $o=Map-Rva $B $R 1 $S $H $C;$limit=[UInt64]$B.LongLength
   foreach($s in $S){$v=[UInt64]$s.va;$z=[UInt64]$s.raw;if($R -ge $v -and $R -lt ($v+$z)){$limit=[UInt64]$s.ptr+$z;break}}
   $limit=[Math]::Min($limit,($o+$Max));$sb=[Text.StringBuilder]::new()
-  for($i=$o;$i -lt $limit;$i++){$b=$B[[int]$i];if($b -eq 0){return $sb.ToString()};if($b -gt 127){Fail-Dg 'NON_ASCII' $C};[void]$sb.Append([char]$b)}
+  for($i=$o;$i -lt $limit;$i++){$byteValue=$B[[int]$i];if($byteValue -eq 0){return $sb.ToString()};if($byteValue -gt 127){Fail-Dg 'NON_ASCII' $C};[void]$sb.Append([char]$byteValue)}
   Fail-Dg 'STRING_UNTERMINATED' $C
 }
 function Read-Thunks([byte[]]$B,[UInt64]$R,[object[]]$S,[UInt64]$H,[string]$C){

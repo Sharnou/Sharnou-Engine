@@ -87,8 +87,16 @@ foreach ($definition in $definitions) {
 $sdkProducts = @()
 foreach ($registryPath in @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*")) {
     foreach ($entry in @(Get-ItemProperty -Path $registryPath -ErrorAction SilentlyContinue)) {
-        if ($entry.DisplayName -eq "Windows Software Development Kit - Windows 10.0.26100.9457") {
-            $sdkProducts += [pscustomobject]@{display_name=$entry.DisplayName;display_version=$entry.DisplayVersion;publisher=$entry.Publisher;registry_path=$registryPath}
+        $displayName = $entry.PSObject.Properties["DisplayName"]
+        if ($null -ne $displayName -and $displayName.Value -eq "Windows Software Development Kit - Windows 10.0.26100.9457") {
+            $version = $entry.PSObject.Properties["DisplayVersion"]
+            $publisher = $entry.PSObject.Properties["Publisher"]
+            $sdkProducts += [pscustomobject]@{
+                display_name=$displayName.Value
+                display_version=$(if($null -ne $version){$version.Value}else{$null})
+                publisher=$(if($null -ne $publisher){$publisher.Value}else{$null})
+                registry_path=$registryPath
+            }
         }
     }
 }

@@ -33,6 +33,9 @@ $interactiveRuntimeLog = Join-Path $evidenceRoot 'interactive-runtime.log'
 $capturePath = Join-Path $repo 'SharnouEngineFrameCapture.rgba'
 $pixelReportPath = Join-Path $evidenceRoot 'IndexedTrianglePixelVerification.json'
 $pixelVerifierPath = Join-Path $PSScriptRoot 'verify-indexed-triangle-capture.ps1'
+$dgAuditScript = Join-Path $PSScriptRoot 'audit-dg-0.1.ps1'
+$dgEvidenceRoot = Join-Path $evidenceRoot 'DG-0.1'
+$dgAuditConsoleLog = Join-Path $dgEvidenceRoot 'DG-0.1-Console.log'
 
 function Get-GitBlobSha1 {
     param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $RelativePath)
@@ -81,6 +84,7 @@ Assert-VendorPins
 if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) { throw 'Vendored Sharnou Stage0 compiler is missing.' }
 if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw 'Vendored compiler regression suite is missing.' }
 if (-not (Test-Path -LiteralPath $pixelVerifierPath -PathType Leaf)) { throw 'Independent indexed-triangle pixel verifier is missing.' }
+if (-not (Test-Path -LiteralPath $dgAuditScript -PathType Leaf)) { throw 'DG-0.1 PE inventory implementation is missing.' }
 if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine verification .sharnou entry source is missing.' }
 if (-not (Test-Path -LiteralPath $interactiveSourcePath -PathType Leaf)) { throw 'Native Engine interactive .sharnou entry source is missing.' }
 
@@ -217,6 +221,32 @@ try {
     $interactiveProcess.Refresh()
     $mainWindow = $interactiveProcess.MainWindowHandle
     if ($mainWindow -eq [IntPtr]::Zero) { throw 'Interactive Engine remained running but exposed no main window handle.' }
+    # Inspect the exact compiler module loaded by this live AMD64 Engine process.
+    # The inventory runs in the runner-provided 64-bit PowerShell 7 host and does not load the DLL into the audit process.
+    New-Item -ItemType Directory -Path $dgEvidenceRoot -Force | Out-Null
+    $dgPwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($null -eq $dgPwsh) {
+        Write-Utf8NoBom -Path (Join-Path $dgEvidenceRoot 'DG-0.1-Run.log') -Text ('OUTCOME=DEFER' + [Environment]::NewLine + 'REASON=PowerShell 7 executable was not available on the hosted Windows runner.')
+        Write-Host 'DG01_RESULT=DEFER (pwsh unavailable)' -ForegroundColor Yellow
+    } else {
+        & $dgPwsh.Source -NoLogo -NoProfile -File $dgAuditScript -ProcessId $interactiveProcess.Id -EnginePath $outputPath -EvidenceRoot $dgEvidenceRoot *> $dgAuditConsoleLog
+        $dgAuditExitCode = $LASTEXITCODE
+        if ($dgAuditExitCode -ne 0) {
+            $failureText = 'OUTCOME=DEFER' + [Environment]::NewLine + "AUDIT_EXIT_CODE=$dgAuditExitCode" + [Environment]::NewLine + 'See DG-0.1-Console.log for parser failure details.'
+            Write-Utf8NoBom -Path (Join-Path $dgEvidenceRoot 'DG-0.1-RunnerFailure.log') -Text $failureText
+            Write-Host "DG01_RESULT=DEFER (audit exit $dgAuditExitCode)" -ForegroundColor Yellow
+        } else {
+            $dgEvidencePath = Join-Path $dgEvidenceRoot 'DG-0.1-Evidence.json'
+            if (Test-Path -LiteralPath $dgEvidencePath -PathType Leaf) {
+                $dgResult = Get-Content -LiteralPath $dgEvidencePath -Raw | ConvertFrom-Json
+                Write-Host ("DG01_RESULT={0}" -f $dgResult.outcome) -ForegroundColor Cyan
+            } else {
+                Write-Utf8NoBom -Path (Join-Path $dgEvidenceRoot 'DG-0.1-RunnerFailure.log') -Text ('OUTCOME=DEFER' + [Environment]::NewLine + 'REASON=Audit exited without producing the required evidence manifest.')
+                Write-Host 'DG01_RESULT=DEFER (evidence manifest missing)' -ForegroundColor Yellow
+            }
+        }
+    }
+
     # Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
     # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.
     $messageResult = [IntPtr]::Zero

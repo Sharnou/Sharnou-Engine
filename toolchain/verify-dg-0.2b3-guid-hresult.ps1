@@ -44,6 +44,7 @@ function VerifyPredecessor([string]$Path,[string]$ZipSha,[long]$ZipBytes,[string
         $manifest = [Text.Encoding]::UTF8.GetString((ReadZipEntry $zip $ManifestName))
         $rows = [Collections.Generic.List[object]]::new()
         foreach ($line in ($manifest -split [char]10)) {
+            $line = $line.TrimEnd([char]13)
             $first = $line.IndexOf("  ",[StringComparison]::Ordinal)
             $last = $line.LastIndexOf("  (",[StringComparison]::Ordinal)
             if ($first -eq 64 -and $last -gt $first -and $line.EndsWith(" bytes)",[StringComparison]::Ordinal)) {

@@ -24,7 +24,7 @@ function TypeContract([string]$type){$k=($type -replace '\s+',' ').Trim();switch
 "UINT"{return @{width=4;sign="unsigned";depth=0;const="value";alias=$null;c=$null;cpp=$null}}
 default{throw "Unmapped declared parameter type '$type'."}
 }}
-function ParseParameter([string]$raw,[int]$index,[string]$fn){$nm=[regex]::Match($raw,'(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*$');if(!$nm.Success){throw "Cannot parse argument name: $raw"};$name=$nm.Groups["name"].Value;$left=$raw.Substring(0,$nm.Index).TrimEnd();$tm=[regex]::Match($left,'(?<type>(?:CONST\s+)?(?:D3D_SHADER_MACRO|ID3DInclude|ID3DBlob|LPCVOID|SIZE_T|LPCSTR|REFIID|D3D_BLOB_PART|UINT|void)\s*(?:\*+)?)\s*$');if(!$tm.Success){throw "Cannot parse type in $fn argument $index: $raw"};$type=($tm.Groups["type"].Value -replace '\s+',' ' -replace '\s*\*','*').Trim();$sal=$left.Substring(0,$tm.Index).Trim();if(!$sal){throw "Missing SAL annotation on $fn.$name"};$c=TypeContract $type;$dir="UNRESOLVED";if($sal -match '(?i)_Out'){$dir="OUT"}elseif($sal -match '(?i)_In'){$dir="IN"};[pscustomobject]@{function=$fn;position=$index;name=$name;declared_type=$type;sal_annotation=$sal;sal_direction=$dir;width_bytes=$c.width;signedness=$c.sign;pointer_depth=$c.depth;abi_class="INTEGER_OR_POINTER";constness=$c.const;source_alias=$c.alias;refiid_c_form=$c.c;refiid_cpp_form=$c.cpp}}
+function ParseParameter([string]$raw,[int]$index,[string]$fn){$nm=[regex]::Match($raw,'(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*$');if(!$nm.Success){throw "Cannot parse argument name: $raw"};$name=$nm.Groups["name"].Value;$left=$raw.Substring(0,$nm.Index).TrimEnd();$tm=[regex]::Match($left,'(?<type>(?:CONST\s+)?(?:D3D_SHADER_MACRO|ID3DInclude|ID3DBlob|LPCVOID|SIZE_T|LPCSTR|REFIID|D3D_BLOB_PART|UINT|void)\s*(?:\*+)?)\s*$');if(!$tm.Success){throw "Cannot parse type in ${fn} argument ${index}: $raw"};$type=($tm.Groups["type"].Value -replace '\s+',' ' -replace '\s*\*','*').Trim();$sal=$left.Substring(0,$tm.Index).Trim();if(!$sal){throw "Missing SAL annotation on ${fn}.${name}"};$c=TypeContract $type;$dir="UNRESOLVED";if($sal -match '(?i)_Out'){$dir="OUT"}elseif($sal -match '(?i)_In'){$dir="IN"};[pscustomobject]@{function=$fn;position=$index;name=$name;declared_type=$type;sal_annotation=$sal;sal_direction=$dir;width_bytes=$c.width;signedness=$c.sign;pointer_depth=$c.depth;abi_class="INTEGER_OR_POINTER";constness=$c.const;source_alias=$c.alias;refiid_c_form=$c.c;refiid_cpp_form=$c.cpp}}
 
 $started=[DateTime]::UtcNow
 $out=[IO.Path]::GetFullPath($OutputDirectory)
@@ -87,7 +87,7 @@ foreach($name in $baseline.Keys){
     $m=[regex]::Match($block.text,'(?s)\b'+[regex]::Escape($name)+'\s*\((?<args>.*?)\)\s*;')
     if(!$m.Success){throw "Cannot isolate prototype argument text $name"}
     $raw=SplitParams $m.Groups["args"].Value
-    if($raw.Count -ne $expectedCounts[$name]){throw "Parameter count mismatch $name: actual=$($raw.Count) expected=$($expectedCounts[$name])"}
+    if($raw.Count -ne $expectedCounts[$name]){throw "Parameter count mismatch ${name}: actual=$($raw.Count) expected=$($expectedCounts[$name])"}
     $fnParams=[Collections.Generic.List[object]]::new()
     for($i=0;$i -lt $raw.Count;$i++){
         $p=ParseParameter $raw[$i] ($i+1) $name

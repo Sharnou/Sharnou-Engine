@@ -256,7 +256,7 @@ function Run-Tests{
     @{name='certificate-directory-file-range';off=0;data=[byte[]]@();expect='BOUNDS'},
     @{name='unterminated-export-forwarder';off=0;data=[byte[]]@();expect='STRING_UNTERMINATED'},
     @{name='delay-descriptors-no-terminator';off=0;data=[byte[]]@();expect='DELAY_TERMINATOR'},
-    @{name='resource-directory-cycle';off=0x554;data=[BitConverter]::GetBytes([UInt32]2147483648);expect='RESOURCE_CYCLE'}
+    @{name='resource-directory-cycle';off=0x554;data=[BitConverter]::GetBytes([UInt32]2147483648);expect='RESOURCE_DIRECTORY_CYCLE'}
   )
   foreach($x in $cases){
     $z=[byte[]]$b.Clone()

@@ -183,7 +183,10 @@ $other=@(
 foreach ($pair in $other) {
     foreach ($record in (Extract $pair[0] $pair[1] $pair[2] $pair[3] "$($pair[0]) supporting declaration")) { $extracts.Add($record) }
 }
-foreach ($record in (Extract "D3D10_INCLUDE_TYPE_alias" "d3d10shader.h" $texts["d3d10shader.h"] '(?m)^\\s*typedef\\s+D3D_INCLUDE_TYPE\\s+D3D10_INCLUDE_TYPE\\s*;\\s*@($compiler -split "\r?\n" | Where-Object {$_ -match '^\s*#\s*define\s+(D3DCOMPILE_[A-Z0-9_]+|D3D_DISASM_[A-Z0-9_]+)\b'})
+foreach ($record in (Extract "D3D10_INCLUDE_TYPE_alias" "d3d10shader.h" $texts["d3d10shader.h"] '(?m)^\s*typedef\s+D3D_INCLUDE_TYPE\s+D3D10_INCLUDE_TYPE\s*;\s*$' "D3D10 include enum typedef alias")) {
+    $extracts.Add($record)
+}
+$flags=@($compiler -split "\r?\n" | Where-Object {$_ -match '^\s*#\s*define\s+(D3DCOMPILE_[A-Z0-9_]+|D3D_DISASM_[A-Z0-9_]+)\b'})
 $flagText=$flags -join $script:NL
 $extracts.Add([pscustomobject]@{
     id="D3DCompile_and_D3DDisassemble_flag_macros";header="d3dcompiler.h";description="D3DCOMPILE and D3D_DISASM macro lines"

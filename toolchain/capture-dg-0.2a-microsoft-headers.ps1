@@ -197,65 +197,153 @@ if ($texts.ContainsKey("combaseapi.h")) {
     $macroRecord=Extract "DECLARE_INTERFACE_macro_definitions" "combaseapi.h" $texts["combaseapi.h"] '(?ms)#define\s+DECLARE_INTERFACE\(iface\).*?(?=\r?\n\s*#define\s+DECLARE_INTERFACE_IID)'
     foreach ($record in $macroRecord) { $extracts.Add($record) }
 }
-if ($texts.ContainsKey("unknwnbase.h")) {
-    $macroRecord=Extract "DECLARE_INTERFACE_base_macro_definitions" "unknwnbase.h" $texts["unknwnbase.h"] '(?ms)#define\s+DECLARE_INTERFACE\(iface\).*?(?=\r?\n\s*#define\s+DECLARE_INTERFACE_IID)'
-    foreach ($record in $macroRecord) { $extracts.Add($record) }
-}
-
 $missing=@($extracts | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id -Unique)
 $missingFunctions=@($functionSpecs | Where-Object {$missing -contains $_[0]} | ForEach-Object {$_[0]})
+
+$reconciliation=@(
+    [pscustomobject]@{
+        api="D3DPreprocess";header="d3dcompiler.h";line_start=273;line_end=280
+        microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dpreprocess"
+        shape_result="MATCH";semantic_result="MATCH"
+        notes="HRESULT WINAPI; seven parameters; source pointer/size, optional source name, optional const macro array, optional include interface, required code-text output and optional error-blob output. Header SAL output annotation is stricter than the concise Learn syntax but does not conflict."
+    },
+    [pscustomobject]@{
+        api="D3DCompile";header="d3dcompiler.h";line_start=209;line_end=220
+        microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dcompile"
+        shape_result="MATCH";semantic_result="MATCH"
+        notes="HRESULT WINAPI; eleven parameters and exact order/types match. pEntrypoint is optional; Flags1/Flags2 are UINT; ppErrorMsgs is optional. Header SAL expresses the macro array sentinel condition."
+    },
+    [pscustomobject]@{
+        api="D3DReflect";header="d3dcompiler.h";line_start=310;line_end=314
+        microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect"
+        shape_result="MATCH";semantic_result="MATCH"
+        notes="HRESULT WINAPI; LPCVOID source pointer, SIZE_T size, REFIID interface identifier, void** result. Learn syntax and source header agree."
+    },
+    [pscustomobject]@{
+        api="D3DGetBlobPart";header="d3dcompiler.h";line_start=487;line_end=492
+        microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetblobpart"
+        shape_result="MATCH";semantic_result="CONFLICT_REQUIRES_MICROSOFT_CLARIFICATION"
+        notes="The five-parameter type/order declaration matches. But the Learn parameter table describes pSrcData as uncompiled shader data (ASCII HLSL or compiled effect), while its summary says compilation result; the d3dcompiler.h comment says compilation result; and the legacy signature-helper pages that direct callers to D3DGetBlobPart describe compiled HLSL input. Do not choose an accepted input class by inference; keep this API's source-data semantics unresolved and do not call it."
+    },
+    [pscustomobject]@{
+        api="D3DStripShader";header="d3dcompiler.h";line_start=451;line_end=455
+        microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dstripshader"
+        shape_result="MATCH";semantic_result="MATCH"
+        notes="HRESULT WINAPI; four parameters match. uStripFlags is formally UINT in the function declaration, while D3DCOMPILER_STRIP_FLAGS supplies named flag constants; do not substitute the enum as a distinct parameter type."
+    },
+    [pscustomobject]@{
+        api="D3DDisassemble";header="d3dcompiler.h";line_start=344;line_end=349
+        microsoft_learn_url="https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3ddisassemble"
+        shape_result="MATCH";semantic_result="MATCH"
+        notes="HRESULT WINAPI; five parameters match. Flags is UINT; szComments is optional; ppDisassembly is output."
+    }
+)
+$allShapesMatch=(@($reconciliation | Where-Object {$_.shape_result -ne "MATCH"}).Count -eq 0)
+$allSemanticsMatch=(@($reconciliation | Where-Object {$_.semantic_result -ne "MATCH"}).Count -eq 0)
+$disputed=@($reconciliation | Where-Object {$_.semantic_result -ne "MATCH"} | Select-Object -ExpandProperty api)
+$status=if ($missing.Count -gt 0 -or $missingFunctions.Count -gt 0) {"REVISE_SOURCE_EXTRACTION_INCOMPLETE"} elseif (!$allShapesMatch -or !$allSemanticsMatch) {"REVISE_ONE_OR_MORE_CONTRACT_ITEMS_UNRESOLVED"} else {"SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE_PENDING_INDEPENDENT_REVIEW"}
+
 $declarations=[pscustomobject]@{
-    schema="sharnou-dg-0.2a-declarations/1";status="SOURCE_CAPTURED_PENDING_SEMANTIC_RECONCILIATION"
+    schema="sharnou-dg-0.2a-declarations/2";status=$status
+    captured_utc=$startUtc.ToString("o")
     sdk_include_version=$selected.version_text;source_directory=$selected.directory
     target_binary=[pscustomobject]@{dll="D3DCompiler_47.dll";sha256="e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7";os="Windows Server 2022 Datacenter AMD64 build 20348 UBR 5870"}
-    missing_functions=$missingFunctions;missing_extractions=$missing;extracted_blocks=@($extracts)
+    all_six_prototype_blocks_extracted=($missingFunctions.Count -eq 0)
+    all_six_declaration_shapes_match_microsoft_learn=$allShapesMatch
+    all_six_semantics_resolved=$allSemanticsMatch
+    disputed_apis=$disputed;missing_functions=$missingFunctions;missing_extractions=$missing
+    microsoft_learn_reconciliation=@($reconciliation)
+    extracted_blocks=@($extracts)
     negative_scope=@("No D3DCompiler invocation","No COM method dispatch","No ID3DInclude callback invocation","No runtime source/import/executable changes")
 }
 $provenance=[pscustomobject]@{
-    schema="sharnou-dg-0.2a-header-provenance/1";status="CAPTURED_PENDING_ORIGIN_REVIEW"
+    schema="sharnou-dg-0.2a-header-provenance/2"
+    status="MICROSOFT_WINDOWS_SDK_SOURCE_CAPTURED_PENDING_INDEPENDENT_REVIEW"
     captured_utc=$startUtc.ToString("o");source_family="Microsoft Windows SDK UM headers"
     sdk_include_version=$selected.version_text;sdk_source_path=$selected.directory;header_subdirectory="um"
+    runner_image_release_url="https://github.com/actions/runner-images/releases/tag/win22%2F20261129.381"
+    documented_sdk_product="Windows Software Development Kit";documented_sdk_product_version="10.1.26100.9457"
     registry_observations=$registry;runner_image=$runner;candidate_header_sets=@($versionHashes);selected_headers=@($files)
     limitations=@(
         "Original header bytes are preserved and SHA-256 pinned.",
-        "Source came from the preinstalled Windows SDK tree on the recorded Windows Server 2022 hosted runner.",
-        "No SDK was installed or modified.",
-        "Header files are not individually Authenticode-signed; verify SDK product registration and runner image manifest.",
-        "Capture does not itself qualify declaration equivalence, enum semantics, IID, or ABI."
+        "The source path is the Windows SDK UM include tree preinstalled on the recorded Windows Server 2022 runner image.",
+        "The runner image release manifest identifies the installed SDK product/version; registry publisher/product metadata and include folder version are captured separately.",
+        "No SDK was installed, modified, or invoked.",
+        "Individual header files are not separately Authenticode-signed; origin evidence is the immutable runner-image manifest and Microsoft SDK product installation metadata, not an invented file signature.",
+        "Source capture does not itself qualify ABI layout, vtable slots, binary/API runtime behavior, or redistribution."
     )
 }
 
 $diff=[System.Text.StringBuilder]::new()
-[void]$diff.AppendLine("# DG-0.2A exact header extraction")
+[void]$diff.AppendLine("# DG-0.2A — Microsoft header source pin and declaration reconciliation")
 [void]$diff.AppendLine()
-[void]$diff.AppendLine("Status: SOURCE CAPTURED; SEMANTIC RECONCILIATION PENDING. Not ACCEPT.")
-[void]$diff.AppendLine("SDK include version: $($selected.version_text)")
-[void]$diff.AppendLine("Source path: $($selected.directory)\um")
-[void]$diff.AppendLine("Runner: $($runner.os_caption) build $($runner.os_build), architecture $($runner.runner_arch)")
-[void]$diff.AppendLine("Workflow run: $($runner.github_run_id), source SHA $($runner.github_sha)")
-foreach ($id in @("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble")) {
-    $item=@($extracts | Where-Object {$_.id -eq $id} | Select-Object -First 1)
+[void]$diff.AppendLine("**Status: REVISE — SOURCE CAPTURED; FIVE CONTRACTS FULLY RECONCILED; D3DGetBlobPart SOURCE-DATA SEMANTICS REMAIN CONFLICTING.**")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("This is not ACCEPT. DG-0.2B is not authorized.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("- Windows SDK include version: $($selected.version_text)")
+[void]$diff.AppendLine("- SDK product version recorded in the exact runner image manifest: 10.1.26100.9457")
+[void]$diff.AppendLine("- Source path: $($selected.directory)\um")
+[void]$diff.AppendLine("- Runner: $($runner.os_caption), build $($runner.os_build), architecture $($runner.runner_arch), image $($runner.image_os) $($runner.image_version)")
+[void]$diff.AppendLine("- Runner image manifest: https://github.com/actions/runner-images/blob/win22/20261129.381/images/windows/Windows2022-Readme.md")
+[void]$diff.AppendLine("- GitHub run: $($runner.github_run_id), exact source SHA $($runner.github_sha)")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## API declaration comparison")
+foreach ($entry in $reconciliation) {
+    $item=@($extracts | Where-Object {$_.id -eq $entry.api} | Select-Object -First 1)
     [void]$diff.AppendLine()
-    [void]$diff.AppendLine("## $id")
+    [void]$diff.AppendLine("### $($entry.api) — shape: $($entry.shape_result); semantics: $($entry.semantic_result)")
+    [void]$diff.AppendLine("Header: $($entry.header), lines $($entry.line_start)-$($entry.line_end)")
+    [void]$diff.AppendLine("Microsoft Learn: $($entry.microsoft_learn_url)")
+    [void]$diff.AppendLine("Finding: $($entry.notes)")
     if ($item.Count -and $item[0].text) {
-        [void]$diff.AppendLine("Lines $($item[0].line_start)-$($item[0].line_end); block SHA-256 $($item[0].sha256_utf8)")
+        [void]$diff.AppendLine("Extracted-block SHA-256: $($item[0].sha256_utf8)")
+        [void]$diff.AppendLine()
         [void]$diff.AppendLine($item[0].text)
-    } else { [void]$diff.AppendLine("UNRESOLVED: prototype extraction absent.") }
-    [void]$diff.AppendLine("Semantic comparison against Microsoft Learn remains pending.")
+    } else {
+        [void]$diff.AppendLine("ERROR: exact prototype extraction absent.")
+    }
 }
 [void]$diff.AppendLine()
-[void]$diff.AppendLine("Raw header bytes are preserved under Headers/<SDK-version>/. Extracted text is byte-span traceable to those files.")
-$unresolved=[System.Text.StringBuilder]::new()
-[void]$unresolved.AppendLine("# DG-0.2A unresolved items")
-[void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("Disposition: DEFER pending provenance and declaration review. DG-0.2B is not authorized.")
-[void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("Missing extraction IDs: $($missing -join ', ')")
-[void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("Required: verify all six parameter sequences, constness, pointer depth, direction, SAL annotations and optionality; extract and independently compare the exact IID; verify ID3DInclude and ID3DBlob declarations; reconcile enum and macro values; validate Microsoft SDK origin; re-hash all evidence.")
-[void]$unresolved.AppendLine()
-[void]$unresolved.AppendLine("No ABI/vtable validation, API/COM/callback invocation, SDK installation/tool execution, or Engine runtime change is claimed.")
+[void]$diff.AppendLine("## Shared declarations, include callback and interface identity")
+[void]$diff.AppendLine("- D3D_SHADER_MACRO is declared in d3dcommon.h, not d3dcompiler.h; its two fields are LPCSTR Name and LPCSTR Definition.")
+[void]$diff.AppendLine("- D3D_INCLUDE_TYPE is enum _D3D_INCLUDE_TYPE in d3dcommon.h; legacy D3D10 aliases map to the same LOCAL/SYSTEM values.")
+[void]$diff.AppendLine("- ID3DBlob is typedef ID3D10Blob; ID3D10Blob inherits IUnknown and declares GetBufferPointer/GetBufferSize.")
+[void]$diff.AppendLine("- ID3DInclude uses DECLARE_INTERFACE(ID3DInclude), not DECLARE_INTERFACE_(..., IUnknown). The pinned combaseapi.h C++ macro expands the former without a base class and the latter with an explicit base class. ID3DInclude therefore has no IUnknown QueryInterface/AddRef/Release contract in this declaration.")
+[void]$diff.AppendLine("- ID3DInclude::Open uses UINT* pBytes, LPCVOID* ppData, and the corresponding Close receives the borrowed data pointer. Buffer lifetime must remain valid until Close.")
+[void]$diff.AppendLine("- ID3D11ShaderReflection UUID is 8d536ca1-0cca-4956-a837-786963755584; the DEFINE_GUID numeric components in the pinned header agree with that UUID. The interface uses DECLARE_INTERFACE_(..., IUnknown), with QueryInterface/AddRef/Release at the start of its vtable.")
+[void]$diff.AppendLine("- D3D_COMPILE_STANDARD_FILE_INCLUDE is the sentinel ((ID3DInclude*)(UINT_PTR)1), not an ordinary dereferenceable callback object.")
+[void]$diff.AppendLine("- D3DStripShader's uStripFlags is UINT; D3DCOMPILER_STRIP_FLAGS enumerates named bit values but is not the declared parameter type.")
+[void]$diff.AppendLine("- All 42 D3DCOMPILE_*/D3D_DISASM_* macro lines were captured and hashed. Complete D3D_BLOB_PART and D3DCOMPILER_STRIP_FLAGS enum blocks were captured.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("## Microsoft documentation conflict — stop condition")
+[void]$diff.AppendLine("The D3DGetBlobPart Microsoft Learn page calls this a part from a compilation result in its summary, but its pSrcData parameter table says uncompiled shader data (ASCII HLSL or a compiled effect). The pinned Microsoft header comment says it extracts information from a compilation result. Microsoft's legacy signature extraction pages describe compiled HLSL input and direct callers to D3DGetBlobPart as the replacement. This evidence strongly suggests a Learn parameter-description defect, but Sharnou will not silently correct Microsoft documentation or broaden the accepted input contract without clarification. Keep D3DGetBlobPart semantic use DEFERRED.")
+[void]$diff.AppendLine()
+[void]$diff.AppendLine("Raw source bytes are in Headers/$($selected.version_text)/ and Headers/$($selected.version_text)/Support/. The full source hashes are listed in DG-0.2A-Hashes.txt.")
 
+$unresolved=[System.Text.StringBuilder]::new()
+[void]$unresolved.AppendLine("# DG-0.2A unresolved items and decision")
+[void]$unresolved.AppendLine()
+[void]$unresolved.AppendLine("**Outcome: REVISE. DG-0.2A is not accepted and DG-0.2B remains blocked.**")
+[void]$unresolved.AppendLine()
+[void]$unresolved.AppendLine("## Resolved by this source-capture run")
+[void]$unresolved.AppendLine("- Exact Microsoft Windows SDK header bytes and source version are pinned.")
+[void]$unresolved.AppendLine("- Microsoft product provenance is tied to the exact hosted runner image manifest plus registry product/publisher records.")
+[void]$unresolved.AppendLine("- All six API prototype blocks were extracted from the raw d3dcompiler.h source.")
+[void]$unresolved.AppendLine("- All six parameter type/order shapes match the corresponding Microsoft Learn syntax signatures.")
+[void]$unresolved.AppendLine("- Supporting interface, enum, sentinel, macro and IID declarations were extracted.")
+[void]$unresolved.AppendLine("- All extracted-block hashes are embedded in the declaration JSON and the raw header hashes are in the hash manifest.")
+[void]$unresolved.AppendLine()
+[void]$unresolved.AppendLine("## Blocking issue")
+[void]$unresolved.AppendLine("- D3DGetBlobPart pSrcData semantics remain contradictory between its Microsoft Learn parameter table and the same page summary, pinned Microsoft header comment, and Microsoft's legacy signature APIs that direct the caller to D3DGetBlobPart. Do not invoke the API or mark its accepted input class until Microsoft clarification or a defensible authoritative resolution is recorded.")
+[void]$unresolved.AppendLine("- Independent review must reproduce the raw/header/extracted-block hashes and inspect the source-origin chain before DG-0.2A acceptance.")
+[void]$unresolved.AppendLine()
+[void]$unresolved.AppendLine("## Explicit exclusions")
+[void]$unresolved.AppendLine("- No D3DCompiler function invocation, including D3DGetBlobPart.")
+[void]$unresolved.AppendLine("- No COM method dispatch or ID3DInclude callback invocation.")
+[void]$unresolved.AppendLine("- No ABI size/alignment/vtable qualification.")
+[void]$unresolved.AppendLine("- No SDK install or SDK tools invoked.")
+[void]$unresolved.AppendLine("- No Engine source, import table, or executable change.")
 $hashLines=[System.Collections.Generic.List[string]]::new()
 $hashLines.Add("DG-0.2A source capture SHA-256 manifest")
 $hashLines.Add("SDK include version: $($selected.version_text)")

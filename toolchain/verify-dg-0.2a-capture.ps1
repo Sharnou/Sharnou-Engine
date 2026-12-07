@@ -55,7 +55,7 @@ foreach ($record in $p.selected_headers) {
     $rawMap[[string]$record.header]=[System.Text.Encoding]::UTF8.GetString($bytes)
     $rawCount++
 }
-Add-Check "raw-header-count" ($rawCount -eq 10) "Independently rehashed $rawCount captured source headers."
+Add-Check "raw-header-count" ($rawCount -eq 13) "Independently rehashed $rawCount captured source headers, including the D3D10 alias-source triad."
 
 $blockCount=0
 foreach ($block in $d.extracted_blocks) {
@@ -95,12 +95,12 @@ foreach ($block in $d.extracted_blocks) {
         Add-Check "extract-lines:$($block.id):$($block.line_start)" $lineOk "Recorded line span $($block.line_start)-$($block.line_end)"
     }
 }
-Add-Check "extraction-count" ($blockCount -eq 20) "Independently checked $blockCount extracted blocks."
+Add-Check "extraction-count" ($blockCount -eq 21) "Independently checked $blockCount extracted blocks, including the D3D10 type alias."
 
 $requiredIds=@(
     "D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble",
     "D3D_BLOB_PART","D3DCOMPILER_STRIP_FLAGS","D3D_INCLUDE_TYPE","D3D_SHADER_MACRO",
-    "ID3D10Blob","ID3DBlob_alias","ID3DInclude","ID3D11ShaderReflection_UUID",
+    "ID3D10Blob","ID3DBlob_alias","ID3DInclude","D3D10_INCLUDE_TYPE_alias","ID3D11ShaderReflection_UUID",
     "IID_ID3D11ShaderReflection","ID3D11ShaderReflection","D3D_COMPILE_STANDARD_FILE_INCLUDE",
     "D3DCompile_and_D3DDisassemble_flag_macros"
 )
@@ -135,14 +135,34 @@ $discrepancyOk=($discrepancies.Count -eq 1 -and
     $discrepancies[0].supported_interpretation -match "compiled shader ID3DBlob produced by D3DCompile")
 Add-Check "getblobpart-documentation-discrepancy" $discrepancyOk "Conflicting Learn pSrcData row is retained and explicitly reconciled with a narrow compiled-HLSL scope."
 
+$includeDiscrepancies=@($d.documentation_discrepancies | Where-Object {$_.api -eq "D3D_INCLUDE_TYPE"})
+$includeDiscrepancyOk=($includeDiscrepancies.Count -eq 1 -and
+    $includeDiscrepancies[0].resolution -eq "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE" -and
+    $includeDiscrepancies[0].no_silent_normalization -eq $true -and
+    $includeDiscrepancies[0].supported_interpretation -match "D3D_INCLUDE_LOCAL=0" -and
+    $includeDiscrepancies[0].supported_interpretation -match "D3D_INCLUDE_SYSTEM=1")
+Add-Check "d3d-include-enum-documentation-discrepancy" $includeDiscrepancyOk "Learn shorthand discrepancy is retained; exact Microsoft source mappings are recorded."
+
+$includeContract=@($d.bounded_enum_contracts | Where-Object {$_.enum -eq "D3D_INCLUDE_TYPE"})
+$includeContractOk=($includeContract.Count -eq 1 -and
+    @($includeContract[0].accepted_values | Where-Object {$_ -eq "D3D_INCLUDE_LOCAL=0"}).Count -eq 1 -and
+    @($includeContract[0].accepted_values | Where-Object {$_ -eq "D3D_INCLUDE_SYSTEM=1"}).Count -eq 1 -and
+    @($includeContract[0].compatibility_aliases | Where-Object {$_ -eq "D3D10_INCLUDE_LOCAL=D3D_INCLUDE_LOCAL=0"}).Count -eq 1 -and
+    @($includeContract[0].compatibility_aliases | Where-Object {$_ -eq "D3D10_INCLUDE_SYSTEM=D3D_INCLUDE_SYSTEM=1"}).Count -eq 1)
+Add-Check "d3d-include-bounded-enum-contract" $includeContractOk "Only canonical LOCAL=0 and SYSTEM=1 values are used; D3D10 names are aliases, not values 2/3."
+
+$aliasBlock=@($d.extracted_blocks | Where-Object {$_.id -eq "D3D10_INCLUDE_TYPE_alias" -and $_.extraction -eq "EXACT_REGEX_MATCH"})
+$aliasBlockOk=($aliasBlock.Count -eq 1 -and $aliasBlock[0].text -match "typedef\s+D3D_INCLUDE_TYPE\s+D3D10_INCLUDE_TYPE")
+Add-Check "d3d10-include-type-typedef-source" $aliasBlockOk "Pinned d3d10shader.h aliases D3D10_INCLUDE_TYPE to D3D_INCLUDE_TYPE."
+
 $docCount=@($d.documentation_evidence).Count
-$expectedDocIds=@("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble","D3DGetInputSignatureBlob","D3DGetOutputSignatureBlob","D3DCompilerFunctionIndex")
+$expectedDocIds=@("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble","D3DGetInputSignatureBlob","D3DGetOutputSignatureBlob","D3DCompilerFunctionIndex","D3D_INCLUDE_TYPE")
 $docIdsOk=($docCount -eq $expectedDocIds.Count)
 foreach ($docId in $expectedDocIds) {
     $docs=@($d.documentation_evidence | Where-Object {$_.id -eq $docId})
     if ($docs.Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$docs[0].url)) { $docIdsOk=$false }
 }
-Add-Check "official-documentation-snapshot-set" $docIdsOk "Found the six API pages plus three official Microsoft references used to resolve the documented input boundary."
+Add-Check "official-documentation-snapshot-set" $docIdsOk "Found the six API pages, three D3DCompiler corroborating references and the D3D_INCLUDE_TYPE enum page."
 $docHashesOk=$true
 foreach ($doc in $d.documentation_evidence) {
     $actualDocHash=HashBytes ([System.Text.Encoding]::UTF8.GetBytes([string]$doc.captured_text))
@@ -162,9 +182,23 @@ $boundedSourceFacts=($blobPage.captured_text -match "compilation result" -and
     $compilePage.captured_text -match "ID3DBlob used to access compiled code")
 Add-Check "getblobpart-bounded-contract-source-basis" $boundedSourceFacts "Summary/table conflict and corroborating official compilation-result/compiled-HLSL text are all preserved."
 
+$includePage=@($d.documentation_evidence | Where-Object {$_.id -eq "D3D_INCLUDE_TYPE"})[0]
+$commonHeader=$rawMap["d3dcommon.h"]
+$d3d10Shader=$rawMap["d3d10shader.h"]
+$d3d10Header=$rawMap["d3d10.h"]
+$d3d10Misc=$rawMap["d3d10misc.h"]
+$includeSourceFacts=($includePage.captured_text -match "D3D10_INCLUDE_LOCAL" -and
+    $commonHeader -match "D3D10_INCLUDE_LOCAL\\s*=\\s*D3D_INCLUDE_LOCAL" -and
+    $commonHeader -match "D3D10_INCLUDE_SYSTEM\\s*=\\s*D3D_INCLUDE_SYSTEM" -and
+    $d3d10Shader -match "typedef\\s+D3D_INCLUDE_TYPE\\s+D3D10_INCLUDE_TYPE" -and
+    $d3d10Header -notmatch "D3D10_INCLUDE_(LOCAL|SYSTEM)" -and
+    $d3d10Misc -notmatch "D3D10_INCLUDE_(LOCAL|SYSTEM)")
+Add-Check "d3d10-alias-source-reconciliation" $includeSourceFacts "d3dcommon.h explicitly maps aliases to canonical enum values and d3d10shader.h typedefs the same enum; no alternate D3D10 values exist in d3d10.h or d3d10misc.h."
+
 $noOpenSemanticItems=(@($d.unresolved_semantic_apis).Count -eq 0 -and $d.all_six_semantics_resolved -eq $true -and @($d.bounded_contract_apis | Where-Object {$_ -eq "D3DGetBlobPart"}).Count -eq 1)
 Add-Check "no-unresolved-semantic-contracts" $noOpenSemanticItems "No unresolved semantic item remains inside the deliberately bounded supported contract."
 Add-Check "candidate-status-only-before-verifier" ($d.status -like "SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE*") "Capture is a candidate; the independent verifier is the separate acceptance gate."
+Add-Check "documentation-discrepancy-count" (@($d.documentation_discrepancies).Count -eq 2) "Two documented text/source discrepancies are retained and explained within bounded support."
 
 $outcome=if ($errors.Count -eq 0) {"PASS_DG_0_2A_ACCEPTANCE_CRITERIA_BOUNDED_SCOPE"} else {"FAIL"}
 $verification=[pscustomobject]@{

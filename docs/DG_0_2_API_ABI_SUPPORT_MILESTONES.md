@@ -103,14 +103,15 @@ DG-0.2A was the accepted predecessor. DG-0.2B.1 through B.7 executed strictly in
 
 ### B.7 actual acceptance record (2026-12-07)
 
-- Exact head: `6fd4e5b73263dd62347d993faeeb95fffb67b23f`.
-- Windows AMD64 run #10 / ID `47898166797` and Native Engine run #431 / ID `47898166804`: both SUCCESS at that same head.
-- Artifact #16093234219; 895,841 bytes; SHA-256 `643612f662e2efda1c7b92e42391e151b932d3a958a93e968d7d6994d7cbe7d2`.
+- Final exact head: `004ecc327235905137ac83e4eea0f5381b5943b3`.
+- Windows AMD64 run #13 / ID `47904639915` and Native Engine run #437 / ID `47904639767`: both SUCCESS at that same head.
+- Artifact #16096718124; 895,710 bytes; SHA-256 `bcd912476bebc618926cc0e35e323fbf67c5d82b797ea8dcb484d0331e9fa587`.
 - 53 ZIP entries; CRC PASS; 52/52 non-manifest records independently rehashed; packaged verifier 13/13 PASS; external post-download audit completed.
 - Six function prototypes/call frames, B.1–B.6 types and interface/vtable contracts, and the static D3DCompile/D3DPreprocess ID3DInclude pointer boundary reconcile to exact accepted predecessors.
 - B.1's historical 32-entry/24-row manifest limitation (seven additional outputs not declared) is explicitly retained; no manifest coverage is overstated.
+- All 14 stack-location labels explicitly include the `0x` hexadecimal prefix; the external verifier and downloaded-artifact inspection report zero label or offset mismatches.
 - No API/callback/COM/compiler/DLL/runtime-vtable invocation or Engine source/runtime/import/EXE mutation occurred. The accepted scope is static source-to-contract evidence only.
-- Final verifier-fix commit: `6fd4e5b73263dd62347d993faeeb95fffb67b23f`; independent verifier helper alias-collision repair qualified and externally inspected.
+- Final external post-inspection report: `DG-0.2B.7-PostInspection-Review.md`; SHA-256 `1318b360b6e4e9c0473f511d584038e3110a8ca25782a71ecc4b7647fa8d9d4b`.
 
 **B authorization boundary:** no D3DCompiler export call, COM method dispatch, ID3DInclude callback invocation, API wrapper, function pointer binding, runtime integration or executable/import change is authorized in DG-0.2B. The work is source/layout/call-frame qualification only. Actual runtime probes, if later approved, belong after the full DG-0.2F aggregate gate.
 

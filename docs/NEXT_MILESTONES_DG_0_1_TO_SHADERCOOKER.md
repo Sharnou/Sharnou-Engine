@@ -17,7 +17,7 @@ The approval does **not** claim a fully resolved dependency graph for every Wind
 
 These edges remain recorded and are explicitly **excluded from the approved D3DCompiler target dependency claim**. No host module was guessed. `delayImportTargetResolutionComplete=false` and `allDependencyTargetsResolved=false` remain true in the evidence. This exclusion is not a claim that every optional feature in the transitive Windows subsystem is supported.
 
-DG-0.2A is **ACCEPTED — BOUNDED SCOPE** and DG-0.2B.1 through B.7 are now **ACCEPTED — QUALIFIED**. The aggregate DG-0.2B static ABI baseline is complete. The sole next authorized target is DG-0.2C — Windows OS/version support matrix and per-image D3DCompiler qualification (specification only). The full DG-0.2 programme must complete through DG-0.2F before any D3DCompiler export, COM method or callback is invoked.
+DG-0.2A is **ACCEPTED — BOUNDED SCOPE** and DG-0.2B.1 through B.7 are now **ACCEPTED — QUALIFIED**. The aggregate DG-0.2B static ABI baseline is complete. The sole next active child is DG-0.2C.1 — Windows Edition, Servicing and Deployment-Lane Eligibility (issue #14), under parent DG-0.2C (issue #13), specification only. The full DG-0.2 programme must complete through DG-0.2F before any D3DCompiler export, COM method or callback is invoked.
 
 ## 2. Exact DG-0.1 evidence inspected
 
@@ -115,8 +115,8 @@ The complete record is in [DG-0.1 inventory and final disposition](DG_0_1_D3DCOM
 
 ## 5. DG-0.2 — API, ABI, support and redistribution qualification
 
-**Programme status (2026-12-07):** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 ACCEPTED — QUALIFIED; DG-0.2C–F remain sequentially gated and unaccepted.  
-**Next active target:** **DG-0.2C — Windows OS/Version Support Matrix and Per-image D3DCompiler Qualification** ([issue #13](https://github.com/Sharnou/Sharnou-Engine/issues/13)); READY FOR EXECUTION — SPECIFICATION ONLY.
+**Programme status (2026-12-07):** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 ACCEPTED — QUALIFIED; DG-0.2C.1 is READY FOR EXECUTION — SPECIFICATION ONLY; C.2/C.3 and DG-0.2D–F remain sequentially gated and unaccepted.  
+**Next active target:** **DG-0.2C.1 — Windows Edition, Servicing and Deployment-Lane Eligibility** ([issue #14](https://github.com/Sharnou/Sharnou-Engine/issues/14)), under parent [DG-0.2C](https://github.com/Sharnou/Sharnou-Engine/issues/13); READY FOR EXECUTION — SPECIFICATION ONLY. C.2/C.3 remain sequentially blocked.
 
 **Completed tracker:** [GitHub issue #4 — DG-0.2A](https://github.com/Sharnou/Sharnou-Engine/issues/4) (closed after bounded acceptance).  
 **Active execution tracker:** [GitHub issue #5 — DG-0.2B AMD64 ABI and Interface Layout Qualification](https://github.com/Sharnou/Sharnou-Engine/issues/5).
@@ -204,4 +204,4 @@ The older E0.4 math/transform, E0.5 resource ownership, E0.6 mesh/camera/depth, 
 | App-local DLL redistribution | NOT QUALIFIED |
 | PR creation/merge | NONE |
 
-**Final decision (updated 2026-12-07):** DG-0.1 remains ACCEPT — BOUNDED SCOPE; DG-0.2A remains ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 are ACCEPTED — QUALIFIED. The aggregate DG-0.2B static ABI baseline is complete, but the broader DG-0.2 programme remains unaccepted. Advance only to DG-0.2C issue #13, specification-only, for edition-specific Windows OS/version support and exact per-image D3DCompiler binary inventory. DG-0.2D/E/F remain separately gated behind their immediate predecessors. The Engine runtime/import table remains unchanged; the current executable retains the previously observed 5 DLL / 28 API imports, including D3DCompile. No runtime call, COM dispatch or callback was executed.
+**Final decision (updated 2026-12-07):** DG-0.1 remains ACCEPT — BOUNDED SCOPE; DG-0.2A remains ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 are ACCEPTED — QUALIFIED. The aggregate DG-0.2B static ABI baseline is complete, but the broader DG-0.2 programme remains unaccepted. Advance only to DG-0.2C.1 issue #14, specification-only, for official-source edition/servicing/deployment eligibility. C.2 exact per-image D3DCompiler inventory is blocked until C.1 is accepted. DG-0.2D/E/F remain separately gated behind their immediate predecessors. The Engine runtime/import table remains unchanged; the current executable retains the previously observed 5 DLL / 28 API imports, including D3DCompile. No runtime call, COM dispatch or callback was executed.

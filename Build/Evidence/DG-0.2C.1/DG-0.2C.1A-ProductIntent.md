@@ -27,7 +27,7 @@ The IDE engine contract separately declares Windows 10/11 64-bit and Direct3D 11
 
 ## 2. Critical correction: the current Engine source contains a D3DCompiler API consumer
 
-The bounded source inspection found a concrete source-level D3DCompiler consumer in the Engine repository itself. In `src/SharnouEngine.cpp` at Engine HEAD `0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e` (Git blob `41eed35c2f676d9e65d2b7189150874fb32fee49`):
+The bounded source inspection found a concrete source-level D3DCompiler consumer in the Engine repository itself. In `src/SharnouEngine.cpp` at Engine HEAD `0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e` (Git blob `41eed35c2f676d9e65d2b7184718728264ea1243`):
 
 - The source includes `<d3dcompiler.h>`.
 - It declares `#pragma comment(lib, "d3dcompiler.lib")`.

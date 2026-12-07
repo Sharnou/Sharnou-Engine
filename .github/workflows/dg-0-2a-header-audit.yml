@@ -39,6 +39,10 @@ jobs:
           Write-Host "This job reads only existing Windows SDK header files; it does not install or invoke SDK tools."
           .\toolchain\capture-dg-0.2a-microsoft-headers.ps1
 
+      - name: Independently verify header and declaration evidence
+        shell: pwsh
+        run: .\toolchain\verify-dg-0.2a-capture.ps1
+
       - name: Upload exact headers and reproducible evidence
         if: always()
         uses: actions/upload-artifact@v4

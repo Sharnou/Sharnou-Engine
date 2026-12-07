@@ -313,7 +313,7 @@ finally{$b2.Dispose()}
 $winntText=[string]$headerTexts["winnt.h"]
 $stdcallWinBranch=[regex]::Match($winntText,'(?ms)#if\s+defined\(_WIN32\)\s+\|\|\s+defined\(_MPPC_\).*?#ifdef\s+_68K_\s*#define\s+STDMETHODCALLTYPE\s+__cdecl\s*#else\s*#define\s+STDMETHODCALLTYPE\s+__stdcall\s*#endif')
 $stdcallLearnPass=$stdcallPlain.Contains("__stdcall is accepted and ignored by the compiler")
-$x64LearnPass=$x64Plain.Contains("Integer arguments are passed in registers RCX, RDX, R8, and R9.")
+$x64LearnPass=[regex]::IsMatch($x64Plain,'Integer arguments are passed in registers RCX\s*,\s*RDX\s*,\s*R8\s*,\s*and R9')
 
 $cppThisPass=($cppNormalized.Contains("#define THIS_") -and $cppNormalized.Contains("#define THIS void"))
 $cThisPass=($cNormalized.Contains("#define THIS_ INTERFACE FAR* This,") -and $cNormalized.Contains("#define THIS INTERFACE FAR* This"))
@@ -344,7 +344,7 @@ for($methodIndex=0;$methodIndex -lt $parsed.Count;$methodIndex++){
 
 $registerSourcePass=($vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0)
 $callFramePass=($b2PositionPass -and $b2MappingRule -and $b2ReFiidPass -and $stdcallWinBranch.Success -and $stdcallLearnPass -and $x64LearnPass -and $cppThisPass -and $cThisPass -and $methodArgumentPass -and $methodRegisterPass -and $registerSourcePass)
-Check "this-pointer-and-x64-call-frame-reconciliation" $callFramePass "The C THIS_ macro contributes the explicit interface pointer in position 1 (RCX); C++ carries implicit this in RCX. B.2's accepted position map assigns explicit method parameters 1-3 to RDX/R8/R9. Microsoft winnt.h resolves the Windows STDMETHODCALLTYPE branch to __stdcall, and B.2 Microsoft Learn says __stdcall is accepted/ignored on x64; the native x64 register convention governs."
+Check "this-pointer-and-x64-call-frame-reconciliation" $callFramePass ("C_THIS={0}; CPP_THIS={1}; B2_POSITION_MAP={2}; B2_REFIID_ROW={3}; WINNT_STDMETHODCALLTYPE={4}; STDCALL_LEARN={5}; X64_REGISTER_LEARN={6}; METHOD_ARGS={7}; METHOD_REGISTERS={8}; VTABLE_REGISTER_METADATA={9}. C THIS_ contributes the explicit interface pointer in position 1 (RCX); C++ carries implicit this in RCX. B.2's accepted position map assigns explicit method parameters 1-3 to RDX/R8/R9. Microsoft winnt.h resolves the Windows STDMETHODCALLTYPE branch to __stdcall, and Microsoft Learn states __stdcall is accepted/ignored on x64.") -f $cThisPass,$cppThisPass,$b2PositionPass,$b2ReFiidPass,$stdcallWinBranch.Success,$stdcallLearnPass,$x64LearnPass,$methodArgumentPass,$methodRegisterPass,$registerSourcePass
 
 $registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
 for($i=0;$i -lt 22;$i++){

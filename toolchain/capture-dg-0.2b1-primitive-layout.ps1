@@ -215,22 +215,22 @@ $docs=@(
         id="Windows-LLP64-Abstract-Data-Model"
         url="https://learn.microsoft.com/en-us/windows/win32/winprog64/abstract-data-models"
         last_updated="2022-03-25"
-        excerpt="In 64-bit Windows the selected abstract data model is LLP64; only pointers expand to 64 bits while all other basic data types (integer and long) remain 32 bits."
+        rule_summary="The Microsoft 64-bit Windows data model is LLP64: pointers and pointer-precision types are 64-bit, while ordinary int and long remain 32-bit. This is a paraphrased rule summary, not a verbatim quotation."
     },
     [pscustomobject]@{
         id="Microsoft-x64-Type-and-Storage-Layout"
         url="https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions?view=msvc-170"
         last_updated="2025-06-25"
-        excerpt="Microsoft x64 scalar type table gives 1-byte char/unsigned char, 2-byte short/unsigned short, 4-byte int/long and unsigned variants, 8-byte __int64 and pointers. Enums are treated as 32-bit integers. Structure alignment is the maximum alignment of any member; members are placed at proper alignment, internal padding may be required, and total structure size is an integral multiple of the structure alignment."
+        rule_summary="The Microsoft x64 scalar table assigns 1 byte to char/unsigned char, 2 bytes to short/unsigned short, 4 bytes to int/long and unsigned variants, and 8 bytes to __int64 and pointers. Enums are 32-bit integers. Aggregate alignment is the maximum member alignment; members are aligned individually and total size is a multiple of aggregate alignment. Paraphrased summary, not verbatim quotation."
     },
     [pscustomobject]@{
         id="Microsoft-x64-Struct-Pack-Default"
         url="https://learn.microsoft.com/en-us/cpp/build/reference/zp-struct-member-alignment?view=msvc-170"
         last_updated="2025-10-03"
-        excerpt="The x64 default /Zp is 16. Windows SDK headers assume the platform default alignment and warn against changing it with /Zp or #pragma pack. The compiler uses the smaller of the member type size and the specified pack boundary for member placement."
+        rule_summary="Microsoft documents /Zp16 as the x64 default, says Windows SDK headers assume platform-default alignment and warns against changing it with /Zp or #pragma pack. Member alignment is limited by the pack boundary. Paraphrased summary, not verbatim quotation."
     }
 )
-foreach($doc in $docs){$doc | Add-Member -NotePropertyName excerpt_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.excerpt)))}
+foreach($doc in $docs){$doc | Add-Member -NotePropertyName summary_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.rule_summary)))}
 Log "Pinned three first-party Microsoft LLP64/x64 layout and packing-rule excerpts."
 
 $scalarSpecs=@(
@@ -334,7 +334,7 @@ $provenance=[pscustomobject]@{
     sdk_product_registry=$registry;matched_microsoft_sdk_product=$sdkProduct
     runner_image=$runner;runner_image_release_url="https://github.com/actions/runner-images/releases/tag/win22%2F20261129.381"
     selected_headers=$headerRecords;packing_directives=$packRecords
-    microsoft_rule_excerpts=@($docs | ForEach-Object {
+    microsoft_rule_summaries=@($docs | ForEach-Object {
         [pscustomobject]@{id=$_.id;url=$_.url;last_updated=$_.last_updated;excerpt=$_.excerpt;excerpt_sha256=$_.excerpt_sha256}
     })
     source_capture_limits=@(
@@ -379,8 +379,8 @@ foreach($layout in $layouts){
 [void]$diff.AppendLine("## Packing and alignment")
 [void]$diff.AppendLine("Microsoft x64 platform documentation states the default /Zp boundary is 16 and that Windows SDK headers assume platform-default alignment. All relevant pragma/align source contexts are in SourceProvenance.json. The two derived aggregates have natural maximum field alignments of 4 and 8, so their computed member offsets/total sizes are not enlarged by a 16-byte cap.")
 [void]$diff.AppendLine()
-[void]$diff.AppendLine("## Microsoft source rule excerpts")
-foreach($doc in $docs){[void]$diff.AppendLine("- $($doc.id) — $($doc.url), last updated $($doc.last_updated), excerpt SHA-256 $($doc.excerpt_sha256)")}
+[void]$diff.AppendLine("## Microsoft source rule summaries")
+foreach($doc in $docs){[void]$diff.AppendLine("- $($doc.id) — $($doc.url), last updated $($doc.last_updated), summary SHA-256 $($doc.excerpt_sha256)")}
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("No function call frames, vtable offsets, API invocation or runtime behavior is qualified by B.1.")
 
@@ -403,7 +403,7 @@ $hashLines.Add("SDK include: $sdkVersion")
 foreach($header in $headerRecords){$hashLines.Add(("{0}  {1}  ({2} bytes)" -f $header.sha256,$header.evidence_copy,$header.byte_length))}
 foreach($record in $typedefRecords){if($record.sha256_utf8){$hashLines.Add(("{0}  typedef:{1}:{2}-{3}" -f $record.sha256_utf8,$record.id,$record.line_start,$record.line_end))}}
 foreach($record in $specialRecords){if($record.sha256_utf8){$hashLines.Add(("{0}  special:{1}:{2}-{3}" -f $record.sha256_utf8,$record.id,$record.line_start,$record.line_end))}}
-foreach($doc in $docs){$hashLines.Add(("{0}  microsoft-rule-excerpt:{1}  {2}" -f $doc.excerpt_sha256,$doc.id,$doc.url))}
+foreach($doc in $docs){$hashLines.Add(("{0}  microsoft-rule-summary:{1}  {2}" -f $doc.excerpt_sha256,$doc.id,$doc.url))}
 WriteText (Join-Path $out "DG-0.2B.1-TypeDefinitions.json") ($typeDefinitions | ConvertTo-Json -Depth 30)
 WriteText (Join-Path $out "DG-0.2B.1-LayoutCalculations.json") ($layoutCalculations | ConvertTo-Json -Depth 30)
 WriteText (Join-Path $out "DG-0.2B.1-SourceProvenance.json") ($provenance | ConvertTo-Json -Depth 30)

@@ -103,13 +103,14 @@ DG-0.2A was the accepted predecessor. DG-0.2B.1 through B.7 executed strictly in
 
 ### B.7 actual acceptance record (2026-12-07)
 
-- Exact head: `6aea07ebda8595d745b64f28758fbee3e02bc91d`.
-- Windows AMD64 run #9 / ID `47898145248` and Native Engine run #430 / ID `47898145062`: both SUCCESS at that same head.
-- Artifact #16095382592; 895,710 bytes; SHA-256 `30f215a89e8f3645fcb3eaac050b0e8f45d1d05d539f2d1e8b4986adc6da6227`.
+- Exact head: `6fd4e5b73263dd62347d993faeeb95fffb67b23f`.
+- Windows AMD64 run #10 / ID `47898166797` and Native Engine run #431 / ID `47898166804`: both SUCCESS at that same head.
+- Artifact #16093234219; 895,841 bytes; SHA-256 `643612f662e2efda1c7b92e42391e151b932d3a958a93e968d7d6994d7cbe7d2`.
 - 53 ZIP entries; CRC PASS; 52/52 non-manifest records independently rehashed; packaged verifier 13/13 PASS; external post-download audit completed.
 - Six function prototypes/call frames, B.1–B.6 types and interface/vtable contracts, and the static D3DCompile/D3DPreprocess ID3DInclude pointer boundary reconcile to exact accepted predecessors.
 - B.1's historical 32-entry/24-row manifest limitation (seven additional outputs not declared) is explicitly retained; no manifest coverage is overstated.
 - No API/callback/COM/compiler/DLL/runtime-vtable invocation or Engine source/runtime/import/EXE mutation occurred. The accepted scope is static source-to-contract evidence only.
+- Final verifier-fix commit: `6fd4e5b73263dd62347d993faeeb95fffb67b23f`; independent verifier helper alias-collision repair qualified and externally inspected.
 
 **B authorization boundary:** no D3DCompiler export call, COM method dispatch, ID3DInclude callback invocation, API wrapper, function pointer binding, runtime integration or executable/import change is authorized in DG-0.2B. The work is source/layout/call-frame qualification only. Actual runtime probes, if later approved, belong after the full DG-0.2F aggregate gate.
 

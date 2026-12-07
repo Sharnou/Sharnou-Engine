@@ -90,8 +90,9 @@ foreach($ec in $t.enum_contracts){
     if($parsed.Count -ne $ec.values.Count){$enumBad++;continue}
     for($i=0;$i -lt $parsed.Count;$i++){
         if($parsed[$i].name -ne $ec.values[$i].name -or [long]$parsed[$i].value -ne [long]$ec.values[$i].value){$enumBad++}
-        if($ec.values[$i].alias_of){
-            if($parsed[$i].expression -ne [string]$ec.values[$i].alias_of){$enumBad++}
+        $aliasProperty=$ec.values[$i].PSObject.Properties["alias_of"]
+        if($null -ne $aliasProperty -and $null -ne $aliasProperty.Value){
+            if($parsed[$i].expression -ne [string]$aliasProperty.Value){$enumBad++}
         }
     }
 }

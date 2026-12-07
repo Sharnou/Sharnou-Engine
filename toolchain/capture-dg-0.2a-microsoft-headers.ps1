@@ -117,6 +117,33 @@ foreach ($name in $required) {
     Log "PINNED $name bytes=$($bytes.Length) sha256=$($files[-1].sha256)"
 }
 
+# Capture the SDK's COM declaration/macro headers needed to interpret the
+# ID3DInclude and ID3D11ShaderReflection source forms without a foreign mirror.
+$supportHeaderNames=@("combaseapi.h","unknwnbase.h","unknwn.h","rpcndr.h","guiddef.h","wtypesbase.h","objbase.h")
+$supportDirectory=Join-Path $headerOut (Join-Path $selected.version_text "Support")
+New-Item -ItemType Directory -Path $supportDirectory -Force | Out-Null
+$supportHeaderRecords=@()
+foreach ($name in $supportHeaderNames) {
+    $foundFile=Get-ChildItem -LiteralPath $selected.directory -Filter $name -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $foundFile) {
+        Log "SUPPORT HEADER NOT FOUND on runner: $name"
+        continue
+    }
+    $source=$foundFile.FullName
+    $copy=Join-Path $supportDirectory $name
+    $bytes=[System.IO.File]::ReadAllBytes($source)
+    [System.IO.File]::WriteAllBytes($copy,$bytes)
+    $texts[$name]=[System.IO.File]::ReadAllText($source)
+    $record=[pscustomobject]@{
+        header=$name;sdk_include_version=$selected.version_text;source_path=$source
+        evidence_copy="Headers/$($selected.version_text)/Support/$name";byte_length=$bytes.Length;sha256=(Sha256 $bytes)
+        reparse_point=[bool]([System.IO.File]::GetAttributes($source) -band [System.IO.FileAttributes]::ReparsePoint)
+    }
+    $supportHeaderRecords += $record
+    $files += $record
+    Log "PINNED SUPPORT $name bytes=$($bytes.Length) sha256=$($record.sha256)"
+}
+
 $versionHashes=@()
 foreach ($candidate in $candidates) {
     $v=[ordered]@{sdk_include_version=$candidate.version_text;headers=@()}
@@ -143,13 +170,14 @@ foreach ($pair in $functionSpecs) {
 $other=@(
     @("D3D_BLOB_PART","d3dcompiler.h",$compiler,'(?ms)\btypedef\s+enum\s+D3D_BLOB_PART\s*\{.*?\}\s*D3D_BLOB_PART\s*;'),
     @("D3DCOMPILER_STRIP_FLAGS","d3dcompiler.h",$compiler,'(?ms)\btypedef\s+enum\s+D3DCOMPILER_STRIP_FLAGS\s*\{.*?\}\s*D3DCOMPILER_STRIP_FLAGS\s*;'),
-    @("D3D_INCLUDE_TYPE","d3dcommon.h",$common,'(?ms)(?:typedef\s+)?enum\s+D3D_INCLUDE_TYPE\s*\{.*?\}\s*(?:D3D_INCLUDE_TYPE)?\s*;'),
-    @("D3D_SHADER_MACRO","d3dcompiler.h",$compiler,'(?ms)\btypedef\s+struct\s+_?D3D_SHADER_MACRO\s*\{.*?\}\s*D3D_SHADER_MACRO\s*;'),
+    @("D3D_INCLUDE_TYPE","d3dcommon.h",$common,'(?ms)typedef\s+enum\s+_D3D_INCLUDE_TYPE\s*\{.*?\}\s*D3D_INCLUDE_TYPE\s*;'),
+    @("D3D_SHADER_MACRO","d3dcommon.h",$common,'(?ms)typedef\s+struct\s+_D3D_SHADER_MACRO\s*\{.*?\}\s*D3D_SHADER_MACRO\s*;'),
     @("ID3D10Blob","d3dcommon.h",$common,'(?ms)MIDL_INTERFACE\s*\("[^"]+"\)\s*ID3D10Blob\s*:\s*public\s+IUnknown\s*\{.*?\};'),
     @("ID3DBlob_alias","d3dcommon.h",$common,'(?m)^\s*typedef\s+(?:interface\s+)?ID3D10Blob\s+ID3DBlob\s*;\s*$'),
-    @("ID3DInclude","d3dcommon.h",$common,'(?ms)(?:typedef\s+)?interface\s+ID3DInclude\s*\{.*?\}\s*ID3DInclude\s*;'),
-    @("ID3D11ShaderReflection","d3d11shader.h",$shader,'(?ms)MIDL_INTERFACE\s*\("(?<iid>[^"]+)"\)\s*ID3D11ShaderReflection\s*:\s*public\s+IUnknown\s*\{.*?\};'),
-    @("IID_ID3D11ShaderReflection","d3d11shader.h",$shader,'(?ms)(?:DEFINE_GUID|EXTERN_C|MIDL_INTERFACE)[^\r\n]*(?:\r?\n[^\r\n]*){0,2}IID_ID3D11ShaderReflection[^\r\n]*'),
+    @("ID3DInclude","d3dcommon.h",$common,'(?ms)typedef\s+interface\s+ID3DInclude\s+ID3DInclude\s*;.*?DECLARE_INTERFACE\(ID3DInclude\)\s*\{.*?\};\s*typedef\s+ID3DInclude\*\s+LPD3DINCLUDE\s*;'),
+    @("ID3D11ShaderReflection_UUID","d3d11shader.h",$shader,'(?m)^interface\s+DECLSPEC_UUID\("(?<iid>[^"]+)"\)\s+ID3D11ShaderReflection\s*;\s*$'),
+    @("IID_ID3D11ShaderReflection","d3d11shader.h",$shader,'(?ms)DEFINE_GUID\s*\(\s*IID_ID3D11ShaderReflection\s*,.*?\);'),
+    @("ID3D11ShaderReflection","d3d11shader.h",$shader,'(?ms)DECLARE_INTERFACE_\s*\(\s*ID3D11ShaderReflection\s*,\s*IUnknown\s*\)\s*\{.*?\};'),
     @("D3D_COMPILE_STANDARD_FILE_INCLUDE","d3dcompiler.h",$compiler,'(?m)^\s*#\s*define\s+D3D_COMPILE_STANDARD_FILE_INCLUDE[^\r\n]*')
 )
 foreach ($pair in $other) {
@@ -164,6 +192,15 @@ $extracts.Add([pscustomobject]@{
     text=$(if($flags.Count){$flagText}else{$null})
 })
 Log "Captured $($flags.Count) compile/disassembly flag macro lines."
+
+if ($texts.ContainsKey("combaseapi.h")) {
+    $macroRecord=Extract "DECLARE_INTERFACE_macro_definitions" "combaseapi.h" $texts["combaseapi.h"] '(?ms)#define\s+DECLARE_INTERFACE\(iface\).*?(?=\r?\n\s*#define\s+DECLARE_INTERFACE_IID)'
+    foreach ($record in $macroRecord) { $extracts.Add($record) }
+}
+if ($texts.ContainsKey("unknwnbase.h")) {
+    $macroRecord=Extract "DECLARE_INTERFACE_base_macro_definitions" "unknwnbase.h" $texts["unknwnbase.h"] '(?ms)#define\s+DECLARE_INTERFACE\(iface\).*?(?=\r?\n\s*#define\s+DECLARE_INTERFACE_IID)'
+    foreach ($record in $macroRecord) { $extracts.Add($record) }
+}
 
 $missing=@($extracts | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id -Unique)
 $missingFunctions=@($functionSpecs | Where-Object {$missing -contains $_[0]} | ForEach-Object {$_[0]})

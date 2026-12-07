@@ -258,4 +258,4 @@ Log "Captured $($HeaderRecords.Count) byte-pinned Microsoft headers and $($spans
 Log "Derived IID $canonical; native bytes $memoryHex; HRESULT examples S_OK, S_FALSE and E_FAIL."
 Log "Capture candidate only. The separate verifier and downloaded artifact inspection decide qualification."
 WriteText (Join-Path $Out "DG-0.2B.3-Run.log") (($Log -join $NL) + $NL)
-if ($HeaderRecords.Count -ne 9 -or $spans.Count -ne 13) { throw "Unexpected evidence source set or span count." }
+if ($HeaderRecords.Count -ne 9 -or $spans.Count -ne 14) { throw "Unexpected evidence source set or span count." }

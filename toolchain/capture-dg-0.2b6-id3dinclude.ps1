@@ -46,7 +46,7 @@ function VerifyArchive([string]$path,[string]$sha,[long]$bytes,[int]$entries,[in
 function PlainHtml([string]$h){$p=[regex]::Replace($h,'(?is)<script\b.*?</script>|<style\b.*?</style>',' ');$p=[regex]::Replace($p,'(?s)<[^>]+>',' ');return [regex]::Replace([Net.WebUtility]::HtmlDecode($p),'\s+',' ').Trim()}
 function Excerpt([string]$plain,[string]$anchor,[int]$before=160,[int]$after=850){$i=$plain.IndexOf($anchor,[StringComparison]::OrdinalIgnoreCase);if($i -lt 0){throw "Documentation anchor missing: $anchor"};$s=[Math]::Max(0,$i-$before);$n=[Math]::Min($plain.Length-$s,$before+$after);return $plain.Substring($s,$n)}
 function Normalize([string]$s){return [regex]::Replace($s,'\s+',' ').Trim()}
-function SplitArgs([string]$s){$s=[regex]::Replace($s,'(?m)^\s*THIS_\s*','');$s=[regex]::Replace($s,'(?m)^\s*THIS\s*$','');$s=$s.Trim();if(!$s){return @()};$a=[Collections.Generic.List[string]]::new();$d=0;$start=0;for($i=0;$i -lt $s.Length;$i++){if($s[$i] -eq '('){$d++}elseif($s[$i] -eq ')'){$d--}elseif($s[$i] -eq ',' -and $d -eq 0){$a.Add($s.Substring($start,$i-$start).Trim());$start=$i+1}};$a.Add($s.Substring($start).Trim());return @($a)}
+function SplitArgs([string]$s){$s=[regex]::Replace($s,'(?m)^\s*THIS_\s*','');$s=[regex]::Replace($s,'(?m)^\s*THIS\s*$','');$s=$s.Trim();if(!$s){return @()};$a=[Collections.Generic.List[string]]::new();$d=0;$start=0;for($i=0;$i -lt $s.Length;$i++){if($s[$i] -eq '('){$d++}elseif($s[$i] -eq ')'){$d--}elseif($s[$i] -eq ',' -and $d -eq 0){$a.Add($s.Substring($start,$i-$start).Trim());$start=$i+1}};$a.Add($s.Substring($start).Trim());return ,@($a)}
 $Started=[DateTime]::UtcNow
 New-Item -ItemType Directory -Path $Out -Force|Out-Null
 Log "DG-0.2B.6 source-only ID3DInclude ABI and lifetime capture."

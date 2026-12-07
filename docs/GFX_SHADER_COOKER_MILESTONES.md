@@ -36,7 +36,7 @@ Do not indiscriminately call all six on every shader. The cooker uses the select
 
 ## 2. DG-0.1 — Exact D3DCompiler binary identity
 
-**Next active milestone.**
+**Next active milestone.** Detailed execution contract: [DG-0.1 D3DCompiler Binary Identity and PE Inventory](DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md).
 
 ### Objective
 

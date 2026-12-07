@@ -309,7 +309,7 @@ $lines.Add('## Requested exports')
 foreach($a in $apis){$lines.Add(('- {0}: {1} ({2})' -f $a.name,$a.present,($a.matches|ConvertTo-Json -Compress)))}
 $lines.Add('')
 $lines.Add('## API-set mappings')
-foreach($a in $apiSetRecords){$lines.Add(('- {0}: {1} {2}' -f $a.contract,$a.outcome,$a.hostModule))}
+foreach($a in $apiSetRecords){$hostText=if($a.ContainsKey('hostModule')){[string]$a['hostModule']}elseif($a.ContainsKey('reason')){[string]$a['reason']}else{'No host value recorded'};$lines.Add(('- {0}: {1} {2}' -f $a.contract,$a.outcome,$hostText))}
 $lines.Add('')
 $lines.Add('## Blockers')
 if($block.Count -eq 0){$lines.Add('- None reported by automated inventory; independent evidence review is still required.')}

@@ -148,7 +148,7 @@ if (($unknownCppNames -join ",") -ne "QueryInterface,AddRef,Release") { throw "I
 $unknownUuid = $unknownCpp.Groups["uuid"].Value
 $unknownCppSpan = GetSpan "IUNKNOWN_CPP_DECLARATION" $unknownCppHeader $unknownCppPattern $HeaderTexts $HeaderPaths
 $unknownCSpan = GetSpan "IUNKNOWN_C_VTABLE" $unknownCHeader '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $HeaderTexts $HeaderPaths
-$unknownCInterfaceSpan = GetSpan "IUNKNOWN_C_INTERFACE_POINTER" $unknownCHeader '(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths
+$unknownCInterfaceSpan = GetSpan "IUNKNOWN_C_INTERFACE_POINTER" $unknownInterfaceCHeader '(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths
 
 $blobCppPattern = '(?ms)MIDL_INTERFACE\("(?<uuid>8BA5FB08-5195-40e2-AC58-0D989C3A0102)"\)\s*ID3D10Blob\s*:\s*public\s+IUnknown\s*\{.*?\};'
 $blobCpp = [regex]::Match($HeaderTexts["d3dcommon.h"],$blobCppPattern)

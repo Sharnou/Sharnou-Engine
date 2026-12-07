@@ -119,28 +119,72 @@ foreach ($api in $apiIds) {
     if ($rows.Count -ne 1 -or $rows[0].shape_result -ne "MATCH") { $reconOk=$false }
 }
 Add-Check "six-api-shape-reconciliation" $reconOk "All six official syntax shapes must be recorded as matches."
-$disputed=@($d.microsoft_learn_reconciliation | Where-Object {$_.semantic_result -ne "MATCH"} | Select-Object -ExpandProperty api)
-$disputeOk=($disputed.Count -eq 1 -and $disputed[0] -eq "D3DGetBlobPart")
-Add-Check "documented-semantic-stop-condition" $disputeOk "Expected one explicit unresolved semantic item: D3DGetBlobPart."
-Add-Check "no-acceptance-overclaim" ($d.status -like "REVISE*") "Evidence status is $($d.status), not ACCEPT."
 
-$outcome=if ($errors.Count -eq 0) {"PASS_EVIDENCE_INTEGRITY_NOT_MILESTONE_ACCEPTANCE"} else {"FAIL"}
+$bounded=@($d.bounded_input_contracts | Where-Object {$_.api -eq "D3DGetBlobPart"})
+$boundedOk=($bounded.Count -eq 1 -and
+    $bounded[0].accepted_input -match "ID3DBlob returned in ppCode by a successful D3DCompile" -and
+    @($bounded[0].explicitly_excluded | Where-Object {$_ -eq "raw ASCII HLSL source bytes"}).Count -eq 1 -and
+    @($bounded[0].explicitly_excluded | Where-Object {$_ -eq "compiled effect blobs"}).Count -eq 1 -and
+    $bounded[0].call_authorization -eq "NOT_AUTHORIZED_IN_DG_0_2A")
+Add-Check "bounded-getblobpart-input-domain" $boundedOk "Only the D3DCompile ppCode ID3DBlob is accepted; raw HLSL/effects/arbitrary inputs are excluded."
+
+$discrepancies=@($d.documentation_discrepancies | Where-Object {$_.api -eq "D3DGetBlobPart"})
+$discrepancyOk=($discrepancies.Count -eq 1 -and
+    $discrepancies[0].resolution -eq "RETAINED_AND_EXPLAINED_WITH_BOUNDED_SCOPE" -and
+    $discrepancies[0].no_silent_normalization -eq $true -and
+    $discrepancies[0].supported_interpretation -match "compiled shader ID3DBlob produced by D3DCompile")
+Add-Check "getblobpart-documentation-discrepancy" $discrepancyOk "Conflicting Learn pSrcData row is retained and explicitly reconciled with a narrow compiled-HLSL scope."
+
+$docCount=@($d.documentation_evidence).Count
+$expectedDocIds=@("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble","D3DGetInputSignatureBlob","D3DGetOutputSignatureBlob","D3DCompilerFunctionIndex")
+$docIdsOk=($docCount -eq $expectedDocIds.Count)
+foreach ($docId in $expectedDocIds) {
+    $docs=@($d.documentation_evidence | Where-Object {$_.id -eq $docId})
+    if ($docs.Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$docs[0].url)) { $docIdsOk=$false }
+}
+Add-Check "official-documentation-snapshot-set" $docIdsOk "Found the six API pages plus three official Microsoft references used to resolve the documented input boundary."
+$docHashesOk=$true
+foreach ($doc in $d.documentation_evidence) {
+    $actualDocHash=HashBytes ([System.Text.Encoding]::UTF8.GetBytes([string]$doc.captured_text))
+    if ($actualDocHash -ne $doc.captured_text_sha256 -or $doc.captured_review_date -ne "2026-12-07") { $docHashesOk=$false }
+    Add-Check "documentation-hash:$($doc.id)" ($actualDocHash -eq $doc.captured_text_sha256) "Captured excerpt SHA-256=$actualDocHash"
+}
+Add-Check "documentation-excerpt-integrity" $docHashesOk "All captured Microsoft Learn excerpt hashes and review dates are consistent."
+$blobPage=@($d.documentation_evidence | Where-Object {$_.id -eq "D3DGetBlobPart"})[0]
+$legacyPage=@($d.documentation_evidence | Where-Object {$_.id -eq "D3DGetInputSignatureBlob"})[0]
+$indexPage=@($d.documentation_evidence | Where-Object {$_.id -eq "D3DCompilerFunctionIndex"})[0]
+$compilePage=@($d.documentation_evidence | Where-Object {$_.id -eq "D3DCompile"})[0]
+$boundedSourceFacts=($blobPage.captured_text -match "compilation result" -and
+    $blobPage.captured_text -match "uncompiled shader data" -and
+    $legacyPage.captured_text -match "use D3DGetBlobPart" -and
+    $legacyPage.captured_text -match "compiled HLSL code" -and
+    $indexPage.captured_text -match "compilation result" -and
+    $compilePage.captured_text -match "ID3DBlob used to access compiled code")
+Add-Check "getblobpart-bounded-contract-source-basis" $boundedSourceFacts "Summary/table conflict and corroborating official compilation-result/compiled-HLSL text are all preserved."
+
+$noOpenSemanticItems=(@($d.unresolved_semantic_apis).Count -eq 0 -and $d.all_six_semantics_resolved -eq $true -and @($d.bounded_contract_apis | Where-Object {$_ -eq "D3DGetBlobPart"}).Count -eq 1)
+Add-Check "no-unresolved-semantic-contracts" $noOpenSemanticItems "No unresolved semantic item remains inside the deliberately bounded supported contract."
+Add-Check "candidate-status-only-before-verifier" ($d.status -like "SOURCE_AND_DECLARATION_RECONCILIATION_CANDIDATE*") "Capture is a candidate; the independent verifier is the separate acceptance gate."
+
+$outcome=if ($errors.Count -eq 0) {"PASS_DG_0_2A_ACCEPTANCE_CRITERIA_BOUNDED_SCOPE"} else {"FAIL"}
 $verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2a-independent-verification/1"
+    schema="sharnou-dg-0.2a-independent-verification/2"
     outcome=$outcome
-    milestone_acceptance="NOT_GRANTED"
+    milestone_acceptance=$(if ($errors.Count -eq 0) {"ACCEPTED_BOUNDED_SCOPE"} else {"NOT_GRANTED"})
     source_sha=$env:GITHUB_SHA
     runner_os=$p.runner_image.os_caption
     sdk_include_version=$p.sdk_include_version
     raw_header_count=$rawCount
     extracted_block_count=$blockCount
+    documentation_snapshot_count=$docCount
     check_count=$checks.Count
     passed_count=@($checks | Where-Object {$_.passed}).Count
     failed_count=$errors.Count
     checks=@($checks)
     errors=@($errors)
-    semantic_blockers=@($disputed)
-    statement="This verifier checks captured-source integrity, source-span traceability, extraction completeness, and evidence status. It does not resolve Microsoft documentation semantics, prove ABI, invoke D3DCompiler, or accept DG-0.2A."
+    semantic_blockers=@()
+    bounded_contract_apis=@($d.bounded_contract_apis)
+    statement="Independent verification passed the pinned Microsoft SDK source-provenance, raw header hashes, declaration source-span/hashes, six API syntax shapes, shared declaration presence, and the explicitly bounded D3DGetBlobPart compiled-shader input contract. This is DG-0.2A ACCEPT for declaration/source scope only; no ABI, vtable, API invocation, COM dispatch, callbacks, OS support matrix, redistribution, loader policy, or runtime integration is qualified."
 }
 $verificationPath=Join-Path $root "DG-0.2A-IndependentVerification.json"
 [System.IO.File]::WriteAllText($verificationPath,($verification | ConvertTo-Json -Depth 20),[System.Text.UTF8Encoding]::new($false))

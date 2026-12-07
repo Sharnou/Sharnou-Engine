@@ -30,7 +30,7 @@ jobs:
           $raw = & .\toolchain\audit-dg-0.1.ps1 -SelfTest | Out-String
           $result = $raw | ConvertFrom-Json
           if ($result.schema -ne 'sharnou-dg-0.1-parser-tests/1') { throw 'Unexpected DG-0.1 parser test schema.' }
-          if ($result.outcome -ne 'PASS' -or $result.passed -ne 19 -or $result.failed -ne 0) { throw ('DG-0.1 parser fixtures failed: ' + $raw) }
+          if ($result.outcome -ne 'PASS' -or $result.passed -ne 26 -or $result.failed -ne 0) { throw ('DG-0.1 parser fixtures failed: ' + $raw) }
           Write-Host ('PASS: DG-0.1 parser fixtures ' + $result.passed + '/' + ($result.passed + $result.failed))
 
       - name: Run independent DG-0.1 PE verifier self-tests

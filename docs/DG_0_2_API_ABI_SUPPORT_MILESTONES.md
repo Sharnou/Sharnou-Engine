@@ -103,6 +103,8 @@ DG-0.2A is the accepted predecessor. Execution starts with **DG-0.2B.1 only**. E
 
 **Execution tracker:** [DG-0.2B — AMD64 ABI and Interface Layout Qualification, issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). B.1 is the only next target; B.2–B.7 must not run ahead.
 
+**Active child specification:** [DG-0.2B.1 — Windows AMD64 Primitive Types and Data Layout](DG_0_2B_1_PRIMITIVE_TYPES_LAYOUT.md), [GitHub issue #6](https://github.com/Sharnou/Sharnou-Engine/issues/6).
+
 ### 4.1 Primitive Windows AMD64 ABI facts
 
 Create a versioned Sharnou ABI table for the Windows x64/LLP64 target. At minimum verify, from official declarations:

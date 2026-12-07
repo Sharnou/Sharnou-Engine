@@ -250,6 +250,55 @@ DG-0.2A must reject:
 - Claiming shader model 6/DXIL support from D3DCompile.
 - Enabling root-signature stripping for the current D3D11 target without a separately approved D3D12 track.
 
+## 7A. Microsoft Learn declaration baseline — captured 2026-12-07
+
+This section records the current first-party Microsoft Learn syntax/semantic baseline. It is useful evidence for what Microsoft documents, but **it is not a substitute for the exact header bytes/version pin** required by this milestone. Each entry must remain tagged `DOC_BASELINE_ONLY` until reconciled with a verifiable Microsoft-origin header source. Do not represent these pages as a captured header file.
+
+### Function declaration observations
+
+| Function | Microsoft Learn declaration facts | Current conclusion |
+|---|---|---|
+| `D3DPreprocess` | `HRESULT`; source `LPCVOID + SIZE_T`; optional `LPCSTR pSourceName`, optional `const D3D_SHADER_MACRO*`, optional `ID3DInclude*`; output `ID3DBlob** ppCodeText`; optional `ID3DBlob** ppErrorMsgs`. | Syntax and directions documented; authoritative header bytes still required. |
+| `D3DCompile` | Same source/name/defines/include inputs; optional `LPCSTR pEntrypoint`; required `LPCSTR pTarget`; `UINT Flags1`, `UINT Flags2`; required `ID3DBlob** ppCode`; optional `ID3DBlob** ppErrorMsgs`. | Correct the entrypoint policy below; authoritative header bytes still required. |
+| `D3DReflect` | `HRESULT`; `LPCVOID`, `SIZE_T`, `REFIID`, `void**`. Microsoft Learn describes `pInterface` as the reference GUID and names `IID_ID3D11ShaderReflection` as an example. | IID symbol is documented; the literal IID and header guard/conditional must come from the pinned header. |
+| `D3DGetBlobPart` | `HRESULT`; `LPCVOID`, `SIZE_T`, `D3D_BLOB_PART`, `UINT Flags`, `ID3DBlob**`. The page says currently no Flags are defined. | Prototype is documented. Its parameter description calls the input “uncompiled shader data”, which appears inconsistent with its stated purpose of retrieving a part from a compilation result; resolve against header and official examples, do not normalize silently. |
+| `D3DStripShader` | `HRESULT`; `LPCVOID pShaderBytecode`, `SIZE_T BytecodeLength`, `UINT uStripFlags`, `ID3DBlob** ppStrippedBlob`. | Syntax documented; header bytes still required. |
+| `D3DDisassemble` | `HRESULT`; `LPCVOID`, `SIZE_T`, `UINT Flags`, optional `LPCSTR szComments`, `ID3DBlob**`. | Syntax and flag names documented; exact flag values still need header reconciliation. |
+
+### Corrections and details that DG-0.2A must retain
+
+1. **D3DCompile entry point is profile-dependent.** Microsoft marks `pEntrypoint` optional. For effect profiles such as `fx_4_0` / `fx_5_0`, it is ignored and Microsoft recommends NULL. For other shader profiles, a valid entry point is required. The initial Sharnou D3D11 graphics pipeline will likely use shader entry points, but the declaration record must not incorrectly make the parameter universally mandatory.
+2. **D3DCompile target boundary.** The Microsoft page describes shader model 2, 3, 4 and 5 targets and effect profiles. This D3DCompiler API is not evidence of Shader Model 6, DXIL or DXC support.
+3. **D3DCompile Flags2.** Microsoft says Flags2 is ignored for shader compilation (as opposed to effect compilation) and recommends zero for shader compilation.
+4. **Macro array termination.** Microsoft’s D3DCompile page states that the last D3D_SHADER_MACRO entry is a terminator and both members must be NULL. The structure contains `LPCSTR Name` and `LPCSTR Definition`; each non-terminator definition is a null-terminated string.
+5. **Standard include sentinel.** Microsoft documents `D3D_COMPILE_STANDARD_FILE_INCLUDE` as `((ID3DInclude*)(UINT_PTR)1)`. It is a special sentinel, not a dereferenceable interface pointer. Its current-directory/source-directory search behavior is not approved for Sharnou. A future Sharnou include handler must be an explicitly owned object with controlled root resolution.
+6. **Include callback lifetime.** `ID3DInclude::Open` takes `D3D_INCLUDE_TYPE`, `LPCSTR`, `LPCVOID`, `LPCVOID*`, and `UINT*`; the returned data pointer is valid until the matching Close. Microsoft documents that if Open succeeds, Close is guaranteed before the calling compiler API returns. Open and Close implementations should return `S_OK` on success. These are documented behavioral contracts; vtable/ABI layout remains DG-0.2B.
+7. **ID3DBlob inheritance and alias.** Microsoft documents that `ID3D10Blob` inherits `IUnknown` and that `ID3DBlob` is typedef-defined as `ID3D10Blob`. Its additional methods are `GetBufferPointer` and `GetBufferSize`. Exact declaration, vtable slot indices, return types and ABI remain to be sourced from the pinned header.
+8. **ID3D11ShaderReflection inheritance.** Microsoft documents that `ID3D11ShaderReflection` inherits `IUnknown`. This does not supply the IID literal or a header version pin.
+9. **D3D_BLOB_PART scope.** Microsoft Learn lists input, output, input-and-output, patch-constant and all-signature parts; debug info; legacy shader; XNA prepass/shader; PDB; private data; root signature; debug name; and test-only alternate/details/performance/report parts. The first thirteen are sequentially listed, and the test alternate value is explicitly `0x8000`; do not freeze numeric values inferred from list order as a header pin. The D3DCompiler_47 root-signature and debug-name parts are documented as version-specific. The initial Sharnou D3D11 path should only request the exact signature part(s) it needs.
+10. **D3DCOMPILER_STRIP_FLAGS.** Microsoft documents reflection `0x1`, debug `0x2`, test blobs `0x4`, private data `0x8`, root signature `0x10`, and `FORCE_DWORD = 0x7fffffff`. The root-signature strip flag is specifically Direct3D 12-related and remains out of the D3D11 cooker profile.
+11. **Disassembly flags.** Microsoft Learn lists color code, default-value prints, instruction numbering, instruction cycle (documented as no effect), disabling debug info, instruction offsets, instruction-only, and hex literals. Microsoft’s D3DDisassembleRegion page publishes numeric values for the first seven common flags (`0x01` through `0x40`); do not assume this establishes every flag’s exact declaration or the omitted hex-literal value for this header. Pin all values against the header.
+12. **No guessed IID.** Microsoft Learn examples use `IID_ID3D11ShaderReflection` but do not provide the literal IID. Multiple third-party headers/search results show different IID definitions/conditional forms; those results are not acceptable source evidence. Record the IID literal as UNRESOLVED until sourced from the exact Microsoft-origin header and its preprocessor conditions are understood.
+
+### Provisional Microsoft Learn sources
+
+| Contract | First-party Microsoft Learn source |
+|---|---|
+| D3DPreprocess | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dpreprocess |
+| D3DCompile | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dcompile |
+| D3DReflect | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dreflect |
+| D3DGetBlobPart | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dgetblobpart |
+| D3D_BLOB_PART | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/ne-d3dcompiler-d3d_blob_part |
+| D3DStripShader | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3dstripshader |
+| D3DCOMPILER_STRIP_FLAGS | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/ne-d3dcompiler-d3dcompiler_strip_flags |
+| D3DDisassemble | https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/nf-d3dcompiler-d3ddisassemble |
+| D3D_SHADER_MACRO | https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/ns-d3dcommon-d3d_shader_macro |
+| ID3D10Blob / ID3DBlob | https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nn-d3dcommon-id3d10blob |
+| ID3DInclude::Open / Close | https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nf-d3dcommon-id3dinclude-open ; https://learn.microsoft.com/en-us/windows/win32/api/d3dcommon/nf-d3dcommon-id3dinclude-close |
+| ID3D11ShaderReflection | https://learn.microsoft.com/en-us/windows/win32/api/d3d11shader/nn-d3d11shader-id3d11shaderreflection |
+
+**Provenance boundary:** These sources are first-party API documentation, not header files. Their content can pin the documented syntax/behavior but cannot prove exact SDK header revision, conditional declarations, IID literal, macro expansions, typedef definitions omitted by the page, or compiler-specific layout. The header-source requirement remains an explicit DG-0.2A blocker until satisfied.
+
 ## 8. Required evidence and acceptance
 
 Create under Build/Evidence/DG-0.2A/:

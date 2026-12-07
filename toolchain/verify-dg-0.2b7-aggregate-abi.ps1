@@ -8,6 +8,7 @@ $Out=[IO.Path]::GetFullPath($EvidenceDirectory);$PredDir=[IO.Path]::GetFullPath(
 function DGHashBytes([byte[]]$b){$x=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($x.ComputeHash($b))).Replace("-","").ToLowerInvariant()}finally{$x.Dispose()}}
 function Add-DGCheck([string]$n,[bool]$p,[string]$d){$Checks.Add([pscustomobject]@{name=$n;passed=$p;detail=$d});Write-Host ("CHECK {0}: {1}" -f $n,$p)}
 function B7ReadJson([string]$n){return (Get-Content -LiteralPath (Join-Path $Out $n) -Raw -Encoding UTF8|ConvertFrom-Json)}
+function B7WriteText([string]$path,[string]$content){[IO.File]::WriteAllText($path,$content,[Text.UTF8Encoding]::new($false))}
 function B7ReadZipEntry([IO.Compression.ZipArchive]$z,[string]$n){$a=@($z.Entries|Where-Object {$_.FullName -ceq $n});if($a.Count-ne 1){throw "Archive path missing or duplicate: $n"};$s=$a[0].Open();$m=[IO.MemoryStream]::new();try{$s.CopyTo($m);return ,$m.ToArray()}finally{$s.Dispose();$m.Dispose()}}
 function B7ReadZipJson([IO.Compression.ZipArchive]$z,[string]$n){return ([Text.Encoding]::UTF8.GetString((B7ReadZipEntry $z $n))|ConvertFrom-Json)}
 function B7Crc32([byte[]]$b){[uint32]$c=4294967295;foreach($v in $b){$c=[uint32]($c -bxor [uint32]$v);for($i=0;$i-lt 8;$i++){if(($c-band 1)-ne 0){$c=[uint32](($c-shr 1)-bxor [uint32]3988292384)}else{$c=[uint32]($c-shr 1)}}};return [uint32]($c-bxor [uint32]4294967295)}
@@ -71,11 +72,11 @@ try{
 }finally{$b1.Dispose();$b2.Dispose();$b3.Dispose();$b4.Dispose();$b5.Dispose();$b6.Dispose()}
 $failed=@($Checks|Where-Object {!$_.passed})
 $ver=[pscustomobject]@{schema="sharnou-dg-0.2b7-independent-verification/1";source_sha=$env:GITHUB_SHA;verifier="Separate verifier; no capture code imported";method="Rehash all six predecessor archives and internal manifests; independently parse six full d3dcompiler prototypes; reconcile types, GUID/HRESULT, call frames, interface slots and documented include lifecycle; rehash header/docs snapshots and replay source spans.";passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count;checks=@($Checks);predecessor_archives=@($archives);disposition=$(if($failed.Count-eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_ARTIFACT_REVIEW"}else{"REVISE"});result=$(if($failed.Count-eq 0){"PASS_DG_0_2B_7_AGGREGATE_ABI"}else{"FAIL_DG_0_2B_7"});unresolved_within_static_scope=@();excluded_runtime_edges=@("No API or callback invocation","No COM dispatch","No DLL loading","No runtime shader correctness or loader safety")}
-WT (Join-Path $Out "DG-0.2B.7-IndependentVerification.json") ($ver|ConvertTo-Json -Depth 90)
-$run=Join-Path $Out "DG-0.2B.7-Run.log";$r=[IO.File]::ReadAllText($run);$r+=("Independent verifier {0}/{1}, failed={2}, disposition={3}" -f $ver.passed_checks,$Checks.Count,$failed.Count,$ver.disposition)+[Environment]::NewLine;WT $run $r
+B7WriteText (Join-Path $Out "DG-0.2B.7-IndependentVerification.json") ($ver|ConvertTo-Json -Depth 90)
+$run=Join-Path $Out "DG-0.2B.7-Run.log";$r=[IO.File]::ReadAllText($run);$r+=("Independent verifier {0}/{1}, failed={2}, disposition={3}" -f $ver.passed_checks,$Checks.Count,$failed.Count,$ver.disposition)+[Environment]::NewLine;B7WriteText $run $r
 $manifest=[Collections.Generic.List[string]]::new();$manifest.Add("DG-0.2B.7 SHA-256 manifest; excludes itself.");$manifest.Add("Source SHA: $env:GITHUB_SHA");$manifest.Add("SDK include: 10.0.26100.0; runner: win22 20261129.381.1")
 foreach($f in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){if($f.Name-eq "DG-0.2B.7-Hashes.txt"){continue};$rel=[IO.Path]::GetRelativePath($Out,$f.FullName).Replace("\","/");$b=[IO.File]::ReadAllBytes($f.FullName);$manifest.Add(("{0}  {1}  ({2} bytes)" -f (DGHashBytes $b),$rel,$b.Length))}
-WT (Join-Path $Out "DG-0.2B.7-Hashes.txt") (($manifest-join [Environment]::NewLine)+[Environment]::NewLine)
+B7WriteText (Join-Path $Out "DG-0.2B.7-Hashes.txt") (($manifest-join [Environment]::NewLine)+[Environment]::NewLine)
 $mp=$true;foreach($f in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name-ne "DG-0.2B.7-Hashes.txt"})){$rel=[IO.Path]::GetRelativePath($Out,$f.FullName).Replace("\","/");$row=@($manifest|Where-Object {$_.Contains("  $rel  ($($f.Length) bytes)")});if($row.Count-ne 1-or !$row[0].StartsWith((DGHashBytes ([IO.File]::ReadAllBytes($f.FullName))))){$mp=$false}}
 if(!$mp){throw "B.7 manifest self-check failed"};if($failed.Count-gt 0){throw "B.7 independent verifier failures: $(($failed|ForEach-Object {$_.name}) -join ', ')"}
 Write-Host "PASS_DG_0_2B_7_AGGREGATE_ABI: $($Checks.Count)/$($Checks.Count)"

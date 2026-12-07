@@ -34,8 +34,12 @@ $capturePath = Join-Path $repo 'SharnouEngineFrameCapture.rgba'
 $pixelReportPath = Join-Path $evidenceRoot 'IndexedTrianglePixelVerification.json'
 $pixelVerifierPath = Join-Path $PSScriptRoot 'verify-indexed-triangle-capture.ps1'
 $dgAuditScript = Join-Path $PSScriptRoot 'audit-dg-0.1.ps1'
+$dgVerifierScript = Join-Path $PSScriptRoot 'verify-dg-0.1-independent.ps1'
 $dgEvidenceRoot = Join-Path $evidenceRoot 'DG-0.1'
 $dgAuditConsoleLog = Join-Path $dgEvidenceRoot 'DG-0.1-Console.log'
+$dgVerifierConsoleLog = Join-Path $dgEvidenceRoot 'DG-0.1-IndependentVerifier-Console.log'
+$dgVerifierEvidencePath = Join-Path $dgEvidenceRoot 'DG-0.1-IndependentVerification.json'
+$dgVerifierLogPath = Join-Path $dgEvidenceRoot 'DG-0.1-IndependentVerification.log'
 
 function Get-GitBlobSha1 {
     param([Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $RelativePath)
@@ -85,6 +89,7 @@ if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) { throw 'Vendore
 if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw 'Vendored compiler regression suite is missing.' }
 if (-not (Test-Path -LiteralPath $pixelVerifierPath -PathType Leaf)) { throw 'Independent indexed-triangle pixel verifier is missing.' }
 if (-not (Test-Path -LiteralPath $dgAuditScript -PathType Leaf)) { throw 'DG-0.1 PE inventory implementation is missing.' }
+if (-not (Test-Path -LiteralPath $dgVerifierScript -PathType Leaf)) { throw 'DG-0.1 standalone independent verifier is missing.' }
 if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw 'Native Engine verification .sharnou entry source is missing.' }
 if (-not (Test-Path -LiteralPath $interactiveSourcePath -PathType Leaf)) { throw 'Native Engine interactive .sharnou entry source is missing.' }
 
@@ -277,10 +282,78 @@ try {
             }
         }
     }
-    # The child process is finished; bind its captured console and any runner-failure record into the evidence hash manifest.
+    # Bind the completed primary-audit console/failure record, then independently re-read the DLL and evidence.
     $dgHashManifest = Join-Path $dgEvidenceRoot 'DG-0.1-Hashes.txt'
     if (Test-Path -LiteralPath $dgHashManifest -PathType Leaf) {
         foreach ($dgHashPath in @($dgAuditConsoleLog, (Join-Path $dgEvidenceRoot 'DG-0.1-RunnerFailure.log'))) {
+            if (Test-Path -LiteralPath $dgHashPath -PathType Leaf) {
+                $dgHashLine = (Get-FileHash -LiteralPath $dgHashPath -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($dgHashPath) + [Environment]::NewLine
+                [IO.File]::AppendAllText($dgHashManifest, $dgHashLine, [Text.UTF8Encoding]::new($false))
+            }
+        }
+    }
+
+    $dgVerifierExitCode = -1
+    $dgVerifierReason = ''
+    if ($null -eq $dgPwsh) {
+        $dgVerifierReason = 'PowerShell 7 executable unavailable.'
+    } elseif (-not (Test-Path -LiteralPath (Join-Path $dgEvidenceRoot 'DG-0.1-Evidence.json') -PathType Leaf)) {
+        $dgVerifierReason = 'Primary DG-0.1 inventory evidence is absent; independent verification cannot run.'
+    } else {
+        $verifyStart = [System.Diagnostics.ProcessStartInfo]::new()
+        $verifyStart.FileName = $dgPwsh.Source
+        $verifyStart.Arguments = ('-NoLogo -NoProfile -File "{0}" -ProcessId {1} -EnginePath "{2}" -EvidenceRoot "{3}"' -f $dgVerifierScript, $interactiveProcess.Id, $outputPath, $dgEvidenceRoot)
+        $verifyStart.WorkingDirectory = $repo
+        $verifyStart.UseShellExecute = $false
+        $verifyStart.CreateNoWindow = $true
+        $verifyStart.RedirectStandardOutput = $true
+        $verifyStart.RedirectStandardError = $true
+        $verifyProcess = [System.Diagnostics.Process]::new()
+        $verifyProcess.StartInfo = $verifyStart
+        try {
+            if (-not $verifyProcess.Start()) { throw 'Windows refused to start the independent DG-0.1 verifier.' }
+            $verifyOutTask = $verifyProcess.StandardOutput.ReadToEndAsync()
+            $verifyErrTask = $verifyProcess.StandardError.ReadToEndAsync()
+            if (-not $verifyProcess.WaitForExit(300000)) {
+                try { $verifyProcess.Kill() } catch {}
+                $verifyProcess.WaitForExit()
+                $dgVerifierExitCode = 124
+            } else {
+                $verifyProcess.WaitForExit()
+                $dgVerifierExitCode = $verifyProcess.ExitCode
+            }
+            $verifyOut = if ($null -ne $verifyOutTask) { $verifyOutTask.Result } else { '' }
+            $verifyErr = if ($null -ne $verifyErrTask) { $verifyErrTask.Result } else { '' }
+            Write-Utf8NoBom -Path $dgVerifierConsoleLog -Text ("EXIT_CODE=$dgVerifierExitCode" + [Environment]::NewLine + "--- stdout ---" + [Environment]::NewLine + $verifyOut + [Environment]::NewLine + "--- stderr ---" + [Environment]::NewLine + $verifyErr)
+            if ($dgVerifierExitCode -ne 0) { $dgVerifierReason = "Standalone verifier exited with code $dgVerifierExitCode." }
+        } catch {
+            $dgVerifierExitCode = 125
+            $dgVerifierReason = $_.Exception.Message
+            Write-Utf8NoBom -Path $dgVerifierConsoleLog -Text ("OUTCOME=DEFER" + [Environment]::NewLine + "ERROR=$dgVerifierReason")
+        } finally {
+            $verifyProcess.Dispose()
+        }
+    }
+    if ($dgVerifierExitCode -ne 0) {
+        $defer = [ordered]@{
+            schema = 'sharnou-dg-0.1-independent-verification/1'
+            outcome = 'DEFER'
+            reason = $dgVerifierReason
+            verifierSourceSha256 = (Get-FileHash -LiteralPath $dgVerifierScript -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Write-Utf8NoBom -Path $dgVerifierEvidencePath -Text ($defer | ConvertTo-Json -Depth 12)
+        Write-Utf8NoBom -Path $dgVerifierLogPath -Text ("OUTCOME=DEFER" + [Environment]::NewLine + "REASON=$dgVerifierReason")
+        Write-Host "DG01_INDEPENDENT_VERIFY=DEFER ($dgVerifierReason)" -ForegroundColor Yellow
+    } else {
+        $verifyResult = Get-Content -LiteralPath $dgVerifierEvidencePath -Raw | ConvertFrom-Json
+        if ($verifyResult.outcome -cne 'PASS') {
+            Write-Host 'DG01_INDEPENDENT_VERIFY=DEFER (verifier output did not report PASS)' -ForegroundColor Yellow
+        } else {
+            Write-Host 'DG01_INDEPENDENT_VERIFY=PASS' -ForegroundColor Green
+        }
+    }
+    if (Test-Path -LiteralPath $dgHashManifest -PathType Leaf) {
+        foreach ($dgHashPath in @($dgVerifierScript, $dgVerifierEvidencePath, $dgVerifierLogPath, $dgVerifierConsoleLog)) {
             if (Test-Path -LiteralPath $dgHashPath -PathType Leaf) {
                 $dgHashLine = (Get-FileHash -LiteralPath $dgHashPath -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($dgHashPath) + [Environment]::NewLine
                 [IO.File]::AppendAllText($dgHashManifest, $dgHashLine, [Text.UTF8Encoding]::new($false))

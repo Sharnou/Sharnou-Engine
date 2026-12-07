@@ -229,8 +229,39 @@ try {
         Write-Utf8NoBom -Path (Join-Path $dgEvidenceRoot 'DG-0.1-Run.log') -Text ('OUTCOME=DEFER' + [Environment]::NewLine + 'REASON=PowerShell 7 executable was not available on the hosted Windows runner.')
         Write-Host 'DG01_RESULT=DEFER (pwsh unavailable)' -ForegroundColor Yellow
     } else {
-        & $dgPwsh.Source -NoLogo -NoProfile -File $dgAuditScript -ProcessId $interactiveProcess.Id -EnginePath $outputPath -EvidenceRoot $dgEvidenceRoot *> $dgAuditConsoleLog
-        $dgAuditExitCode = $LASTEXITCODE
+        $dgStart = [System.Diagnostics.ProcessStartInfo]::new()
+        $dgStart.FileName = $dgPwsh.Source
+        $dgStart.Arguments = ('-NoLogo -NoProfile -File "{0}" -ProcessId {1} -EnginePath "{2}" -EvidenceRoot "{3}"' -f $dgAuditScript, $interactiveProcess.Id, $outputPath, $dgEvidenceRoot)
+        $dgStart.WorkingDirectory = $repo
+        $dgStart.UseShellExecute = $false
+        $dgStart.CreateNoWindow = $true
+        $dgStart.RedirectStandardOutput = $true
+        $dgStart.RedirectStandardError = $true
+        $dgProcess = [System.Diagnostics.Process]::new()
+        $dgProcess.StartInfo = $dgStart
+        $dgAuditExitCode = -1
+        try {
+            if (-not $dgProcess.Start()) { throw 'Windows refused to start the DG-0.1 PowerShell audit process.' }
+            $dgStdoutTask = $dgProcess.StandardOutput.ReadToEndAsync()
+            $dgStderrTask = $dgProcess.StandardError.ReadToEndAsync()
+            if (-not $dgProcess.WaitForExit(300000)) {
+                try { $dgProcess.Kill() } catch {}
+                $dgProcess.WaitForExit()
+                $dgAuditExitCode = 124
+            } else {
+                $dgProcess.WaitForExit()
+                $dgAuditExitCode = $dgProcess.ExitCode
+            }
+            $dgStdout = if ($null -ne $dgStdoutTask) { $dgStdoutTask.Result } else { '' }
+            $dgStderr = if ($null -ne $dgStderrTask) { $dgStderrTask.Result } else { '' }
+            $dgConsoleText = "EXIT_CODE=$dgAuditExitCode" + [Environment]::NewLine + '--- stdout ---' + [Environment]::NewLine + $dgStdout + [Environment]::NewLine + '--- stderr ---' + [Environment]::NewLine + $dgStderr
+            Write-Utf8NoBom -Path $dgAuditConsoleLog -Text $dgConsoleText
+        } catch {
+            $dgAuditExitCode = 125
+            Write-Utf8NoBom -Path $dgAuditConsoleLog -Text ("OUTCOME=DEFER" + [Environment]::NewLine + "PROCESS_LAUNCH_ERROR=$($_.Exception.Message)")
+        } finally {
+            $dgProcess.Dispose()
+        }
         if ($dgAuditExitCode -ne 0) {
             $failureText = 'OUTCOME=DEFER' + [Environment]::NewLine + "AUDIT_EXIT_CODE=$dgAuditExitCode" + [Environment]::NewLine + 'See DG-0.1-Console.log for parser failure details.'
             Write-Utf8NoBom -Path (Join-Path $dgEvidenceRoot 'DG-0.1-RunnerFailure.log') -Text $failureText

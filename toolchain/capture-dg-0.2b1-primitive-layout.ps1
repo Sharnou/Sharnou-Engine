@@ -199,7 +199,22 @@ foreach($spec in $specialSpecs){
     if($record.extraction -eq "NOT_FOUND"){Log "UNRESOLVED SPECIAL DECLARATION $($spec.id)"}else{Log "EXTRACTED SPECIAL $($spec.id) from $($record.header) lines $($record.line_start)-$($record.line_end)"}
 }
 
-$refiidRecord=Get-Context -Name "REFIID_C_AND_CPP_FORMS" -Token '\bREFIID\b' -HeaderName "guiddef.h" -Text $textMap["guiddef.h"] -Before 7 -After 12
+$functionSpecs=@(
+    [pscustomobject]@{id="D3DPreprocess";pattern='(?ms)HRESULT\s+WINAPI\s+D3DPreprocess\s*\(.*?\)\s*;'},
+    [pscustomobject]@{id="D3DCompile";pattern='(?ms)HRESULT\s+WINAPI\s+D3DCompile\s*\(.*?\)\s*;'},
+    [pscustomobject]@{id="D3DReflect";pattern='(?ms)HRESULT\s+WINAPI\s+D3DReflect\s*\(.*?\)\s*;'},
+    [pscustomobject]@{id="D3DGetBlobPart";pattern='(?ms)HRESULT\s+WINAPI\s+D3DGetBlobPart\s*\(.*?\)\s*;'},
+    [pscustomobject]@{id="D3DStripShader";pattern='(?ms)HRESULT\s+WINAPI\s+D3DStripShader\s*\(.*?\)\s*;'},
+    [pscustomobject]@{id="D3DDisassemble";pattern='(?ms)HRESULT\s+WINAPI\s+D3DDisassemble\s*\(.*?\)\s*;'}
+)
+$functionRecords=@()
+foreach($spec in $functionSpecs){
+    $record=Get-SourceBlock -Name $spec.id -Pattern $spec.pattern -HeaderRecords $headerRecords -RawTextMap $textMap
+    $functionRecords += $record
+    if($record.extraction -eq "NOT_FOUND"){Log "UNRESOLVED API PROTOTYPE $($spec.id)"}else{Log "EXTRACTED API PROTOTYPE $($spec.id) from $($record.header) lines $($record.line_start)-$($record.line_end)"}
+}
+
+$refiidRecord=Get-SourceBlock -Name "REFIID_C_AND_CPP_FORMS" -Pattern '(?ms)#ifndef _REFIID_DEFINED\s*#define _REFIID_DEFINED\s*#ifdef __cplusplus\s*#define REFIID const IID &\s*#else\s*#define REFIID const IID \* __MIDL_CONST\s*#endif\s*#endif' -HeaderRecords $headerRecords -RawTextMap $textMap
 $packRecords=@()
 foreach($header in $headerRecords){
     $source=$textMap[[string]$header.header]
@@ -224,21 +239,27 @@ $docs=@(
         url="https://learn.microsoft.com/en-us/windows/win32/winprog64/abstract-data-models"
         last_updated="2022-03-25"
         rule_summary="The Microsoft 64-bit Windows data model is LLP64: pointers and pointer-precision types are 64-bit, while ordinary int and long remain 32-bit. This is a paraphrased rule summary, not a verbatim quotation."
+        verified_excerpt="only pointers expand to 64 bits; all other basic data types (integer and long) remain 32 bits in length."
     },
     [pscustomobject]@{
         id="Microsoft-x64-Type-and-Storage-Layout"
         url="https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions?view=msvc-170"
         last_updated="2025-06-25"
         rule_summary="The Microsoft x64 scalar table assigns 1 byte to char/unsigned char, 2 bytes to short/unsigned short, 4 bytes to int/long and unsigned variants, and 8 bytes to __int64 and pointers. Enums are 32-bit integers. Aggregate alignment is the maximum member alignment; members are aligned individually and total size is a multiple of aggregate alignment. Paraphrased summary, not verbatim quotation."
+        verified_excerpt="Enums are constant integers and are treated as 32-bit integers."
     },
     [pscustomobject]@{
         id="Microsoft-x64-Struct-Pack-Default"
         url="https://learn.microsoft.com/en-us/cpp/build/reference/zp-struct-member-alignment?view=msvc-170"
         last_updated="2025-10-03"
         rule_summary="Microsoft documents /Zp16 as the x64 default, says Windows SDK headers assume platform-default alignment and warns against changing it with /Zp or #pragma pack. Member alignment is limited by the pack boundary. Paraphrased summary, not verbatim quotation."
+        verified_excerpt="16 | Packs structures on 16-byte boundaries (default for x64 and ARM64EC)."
     }
 )
-foreach($doc in $docs){$doc | Add-Member -NotePropertyName summary_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.rule_summary)))}
+foreach($doc in $docs){
+    $doc | Add-Member -NotePropertyName summary_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.rule_summary)))
+    $doc | Add-Member -NotePropertyName verified_excerpt_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.verified_excerpt)))
+}
 Log "Pinned three first-party Microsoft LLP64/x64 layout and packing-rule excerpts."
 
 $scalarSpecs=@(
@@ -291,10 +312,10 @@ $layouts=@(
         type="GUID";source_declaration="GUID_struct";size_bytes=16;alignment_bytes=4
         pack_boundary_assumption=16;internal_padding_bytes=0;tail_padding_bytes=0
         members=@(
-            [pscustomobject]@{name="Data1";declared_type="DWORD";size_bytes=4;alignment_bytes=4;offset_bytes=0;padding_before=0},
-            [pscustomobject]@{name="Data2";declared_type="WORD";size_bytes=2;alignment_bytes=2;offset_bytes=4;padding_before=0},
-            [pscustomobject]@{name="Data3";declared_type="WORD";size_bytes=2;alignment_bytes=2;offset_bytes=6;padding_before=0},
-            [pscustomobject]@{name="Data4";declared_type="BYTE[8]";size_bytes=8;alignment_bytes=1;offset_bytes=8;padding_before=0}
+            [pscustomobject]@{name="Data1";declared_type="unsigned long";size_bytes=4;alignment_bytes=4;offset_bytes=0;padding_before=0},
+            [pscustomobject]@{name="Data2";declared_type="unsigned short";size_bytes=2;alignment_bytes=2;offset_bytes=4;padding_before=0},
+            [pscustomobject]@{name="Data3";declared_type="unsigned short";size_bytes=2;alignment_bytes=2;offset_bytes=6;padding_before=0},
+            [pscustomobject]@{name="Data4";declared_type="unsigned char[8]";size_bytes=8;alignment_bytes=1;offset_bytes=8;padding_before=0}
         )
         derivation="Offsets are sequentially aligned to each member alignment. Aggregate alignment is max(4,2,2,1)=4. Raw member end is byte 16, already divisible by 4; no tail padding."
     },
@@ -317,13 +338,23 @@ $enumContracts=@(
 
 $typedefMissing=@($typedefRecords | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id)
 $specialMissing=@($specialRecords | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id)
-$layoutSourcesComplete=($typedefMissing.Count -eq 0 -and $specialMissing.Count -eq 0 -and $refiidRecord.extraction -ne "NOT_FOUND" -and @($scalarRecords | Where-Object {!$_.source_evidence_found}).Count -eq 0)
+$functionMissing=@($functionRecords | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id)
+$layoutSourcesComplete=($typedefMissing.Count -eq 0 -and $specialMissing.Count -eq 0 -and $functionMissing.Count -eq 0 -and $refiidRecord.extraction -ne "NOT_FOUND" -and @($scalarRecords | Where-Object {!$_.source_evidence_found}).Count -eq 0)
 $typeDefinitions=[pscustomobject]@{
     schema="sharnou-dg-0.2b1-type-definitions/1";status=$(if($layoutSourcesComplete){"SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"}else{"SOURCE_CAPTURE_INCOMPLETE"})
     source_sha=$env:GITHUB_SHA;sdk_include_version=$sdkVersion
     target_platform="Windows Server 2022 AMD64; LLP64; 64-bit pointers"
     scalar_types=$scalarRecords;typedef_source_blocks=@($typedefRecords)
-    special_declarations=@($specialRecords);refiid_source_context=$refiidRecord
+    special_declarations=@($specialRecords);function_declarations=@($functionRecords);refiid_source_context=$refiidRecord
+    pointer_forms=@(
+        [pscustomobject]@{spelling="LPCVOID";resolved_form="const void *";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3DStripShader","D3DDisassemble")},
+        [pscustomobject]@{spelling="LPCSTR";resolved_form="const CHAR *";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DPreprocess","D3DCompile","D3DDisassemble")},
+        [pscustomobject]@{spelling="CONST D3D_SHADER_MACRO*";resolved_form="pointer to const D3D_SHADER_MACRO";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DPreprocess","D3DCompile")},
+        [pscustomobject]@{spelling="ID3DInclude*";resolved_form="interface pointer";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DPreprocess","D3DCompile")},
+        [pscustomobject]@{spelling="ID3DBlob**";resolved_form="pointer to interface pointer";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DPreprocess","D3DCompile","D3DDisassemble","D3DStripShader","D3DGetBlobPart")},
+        [pscustomobject]@{spelling="void**";resolved_form="pointer to void pointer";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DReflect")},
+        [pscustomobject]@{spelling="REFIID";resolved_form="C++ const IID reference / C const IID pointer";width_bytes=8;alignment_bytes=8;source_api_ids=@("D3DReflect")}
+    )
     enum_contracts=$enumContracts
     missing_typedefs=$typedefMissing;missing_special_declarations=$specialMissing
     no_compiler_probe=$true;no_runtime_calls=$true
@@ -344,7 +375,7 @@ $provenance=[pscustomobject]@{
     runner_image=$runner;runner_image_release_url="https://github.com/actions/runner-images/releases/tag/win22%2F20261129.381"
     selected_headers=$headerRecords;packing_directives=$packRecords
     microsoft_rule_summaries=@($docs | ForEach-Object {
-        [pscustomobject]@{id=$_.id;url=$_.url;last_updated=$_.last_updated;excerpt=$_.excerpt;excerpt_sha256=$_.excerpt_sha256}
+        [pscustomobject]@{id=$_.id;url=$_.url;last_updated=$_.last_updated;rule_summary=$_.rule_summary;rule_summary_sha256=$_.summary_sha256;verified_excerpt=$_.verified_excerpt;verified_excerpt_sha256=$_.verified_excerpt_sha256}
     })
     source_capture_limits=@(
         "Header files are captured from the preinstalled Microsoft Windows SDK include tree; no SDK was installed or modified.",
@@ -389,7 +420,7 @@ foreach($layout in $layouts){
 [void]$diff.AppendLine("Microsoft x64 platform documentation states the default /Zp boundary is 16 and that Windows SDK headers assume platform-default alignment. All relevant pragma/align source contexts are in SourceProvenance.json. The two derived aggregates have natural maximum field alignments of 4 and 8, so their computed member offsets/total sizes are not enlarged by a 16-byte cap.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Microsoft source rule summaries")
-foreach($doc in $docs){[void]$diff.AppendLine("- $($doc.id) — $($doc.url), last updated $($doc.last_updated), summary SHA-256 $($doc.excerpt_sha256)")}
+foreach($doc in $docs){[void]$diff.AppendLine("- $($doc.id) — $($doc.url), last updated $($doc.last_updated), summary SHA-256 $($doc.verified_excerpt_sha256)")}
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("No function call frames, vtable offsets, API invocation or runtime behavior is qualified by B.1.")
 
@@ -412,7 +443,10 @@ $hashLines.Add("SDK include: $sdkVersion")
 foreach($header in $headerRecords){$hashLines.Add(("{0}  {1}  ({2} bytes)" -f $header.sha256,$header.evidence_copy,$header.byte_length))}
 foreach($record in $typedefRecords){if($record.sha256_utf8){$hashLines.Add(("{0}  typedef:{1}:{2}-{3}" -f $record.sha256_utf8,$record.id,$record.line_start,$record.line_end))}}
 foreach($record in $specialRecords){if($record.sha256_utf8){$hashLines.Add(("{0}  special:{1}:{2}-{3}" -f $record.sha256_utf8,$record.id,$record.line_start,$record.line_end))}}
-foreach($doc in $docs){$hashLines.Add(("{0}  microsoft-rule-summary:{1}  {2}" -f $doc.excerpt_sha256,$doc.id,$doc.url))}
+foreach($doc in $docs){
+    $hashLines.Add(("{0}  microsoft-rule-summary:{1}  {2}" -f $doc.summary_sha256,$doc.id,$doc.url))
+    $hashLines.Add(("{0}  microsoft-rule-excerpt:{1}  {2}" -f $doc.verified_excerpt_sha256,$doc.id,$doc.url))
+}
 WriteText (Join-Path $out "DG-0.2B.1-TypeDefinitions.json") ($typeDefinitions | ConvertTo-Json -Depth 30)
 WriteText (Join-Path $out "DG-0.2B.1-LayoutCalculations.json") ($layoutCalculations | ConvertTo-Json -Depth 30)
 WriteText (Join-Path $out "DG-0.2B.1-SourceProvenance.json") ($provenance | ConvertTo-Json -Depth 30)

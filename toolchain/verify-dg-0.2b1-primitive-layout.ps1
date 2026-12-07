@@ -10,6 +10,7 @@ function HashText([string]$s){$a=[Security.Cryptography.SHA256]::Create();try{re
 function J([string]$n){$p=Join-Path $root $n;if(!(Test-Path $p)){throw "Missing $n"};return (Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json)}
 function A([int]$v,[int]$a){return [int]([Math]::Ceiling($v/[double]$a)*$a)}
 $t=J "DG-0.2B.1-TypeDefinitions.json";$l=J "DG-0.2B.1-LayoutCalculations.json";$p=J "DG-0.2B.1-SourceProvenance.json"
+$hashFile=Join-Path $root "DG-0.2B.1-Hashes.txt";$unresolvedFile=Join-Path $root "DG-0.2B.1-Unresolved.md";$diffFile=Join-Path $root "DG-0.2B.1-DeclarationDiff.md"
 C "runner" ($p.runner_image.os_build -eq 20348 -and $p.runner_image.runner_arch -eq "X64" -and $p.runner_image.image_version -eq "20261129.381.1") "Windows Server 2022 AMD64 pinned image"
 C "sdk" ($p.sdk_include_version -eq "10.0.26100.0" -and @($p.matched_microsoft_sdk_product | Where-Object {$_.publisher -eq "Microsoft Corporation" -and $_.display_name -eq "Windows Software Development Kit - Windows 10.0.26100.9457"}).Count -eq 1) "Pinned Microsoft SDK include/product provenance"
 C "no runtime" ($t.no_compiler_probe -eq $true -and $t.no_runtime_calls -eq $true) "No compiler probes, D3D APIs, COM methods or callbacks"
@@ -17,7 +18,15 @@ $hm=@{};$bad=0
 foreach($h in $p.selected_headers){$f=Join-Path $root ($h.evidence_copy -replace "/",[IO.Path]::DirectorySeparatorChar);if(!(Test-Path $f)){$bad++;continue};$it=Get-Item $f;$sha=(Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant();if($it.Length -ne [int64]$h.byte_length -or $sha -ne $h.sha256){$bad++};$hm[[string]$h.header]=[IO.File]::ReadAllText($f)}
 C "raw headers" ($bad -eq 0 -and $hm.Count -eq $p.selected_headers.Count) "Rehashed $($p.selected_headers.Count) raw Microsoft headers"
 $all=@();$all+=@($t.typedef_source_blocks);$all+=@($t.special_declarations);$all+=@($t.function_declarations);$all+=@($t.refiid_source_context);$bad=0
-foreach($b in $all){if($null -eq $b -or $b.extraction -eq "NOT_FOUND" -or !$hm.ContainsKey([string]$b.header)){$bad++;continue};$src=[string]$hm[[string]$b.header];if(!$src.Contains([string]$b.text)){$bad++;continue};$lines=$src -split '\r?\n';$s=[int]$b.line_start;$e=[int]$b.line_end;if($s -lt 1 -or $e -lt $s -or $e -gt $lines.Length){$bad++;continue};$span=$lines[($s-1)..($e-1)] -join [Environment]::NewLine;if($span -ne [string]$b.text -or (HashText ([string]$b.text)) -ne [string]$b.sha256_utf8){$bad++}}
+foreach($b in $all){
+    if($null -eq $b -or $b.extraction -eq "NOT_FOUND" -or !$hm.ContainsKey([string]$b.header)){$bad++;continue}
+    $src=[string]$hm[[string]$b.header]
+    $at=$src.IndexOf([string]$b.text,[StringComparison]::Ordinal)
+    if($at -lt 0){$bad++;continue}
+    $actualStart=1+([regex]::Matches($src.Substring(0,$at),'\r?\n')).Count
+    $actualEnd=$actualStart+([regex]::Matches([string]$b.text,'\r?\n')).Count
+    if($actualStart -ne [int]$b.line_start -or $actualEnd -ne [int]$b.line_end -or (HashText ([string]$b.text)) -ne [string]$b.sha256_utf8){$bad++}
+}
 C "source spans" ($bad -eq 0 -and $all.Count -gt 0) "Source blocks, line spans and extraction hashes ($($all.Count) records)"
 $expected=@{CHAR=@("char",1,1);BYTE=@("unsigned char",1,1);WORD=@("unsigned short",2,2);SHORT=@("short",2,2);USHORT=@("unsigned short",2,2);INT=@("int",4,4);UINT=@("unsigned int",4,4);LONG=@("long",4,4);ULONG=@("unsigned long",4,4);DWORD=@("unsigned long",4,4);BOOL=@("int",4,4);HRESULT=@("long",4,4);INT8=@("signed char",1,1);INT16=@("short",2,2);INT32=@("int",4,4);INT64=@("__int64",8,8);UINT8=@("unsigned char",1,1);UINT16=@("unsigned short",2,2);UINT32=@("unsigned int",4,4);UINT64=@("unsigned __int64",8,8);SIZE_T=@("ULONG_PTR",8,8);SSIZE_T=@("LONG_PTR",8,8);INT_PTR=@("__int64",8,8);UINT_PTR=@("unsigned __int64",8,8);LONG_PTR=@("__int64",8,8);ULONG_PTR=@("unsigned __int64",8,8);DWORD_PTR=@("ULONG_PTR",8,8);LPCSTR=@("pointer to const CHAR",8,8);LPCVOID=@("pointer to const void",8,8);LPVOID=@("pointer to void",8,8);GUID=@("struct _GUID",16,4)}
 $bad=0;foreach($s in $t.scalar_types){if(!$expected.ContainsKey([string]$s.name)){$bad++;continue};$e=$expected[[string]$s.name];if($s.canonical_type -ne $e[0] -or [int]$s.width_bytes -ne $e[1] -or [int]$s.alignment_bytes -ne $e[2] -or !$s.source_evidence_found){$bad++}};if($t.scalar_types.Count -ne $expected.Count){$bad++}
@@ -43,7 +52,14 @@ $ref=[string]$t.refiid_source_context.text;$ok=$ref -match '(?s)#ifdef\s+__cplus
 C "REFIID forms" $ok "C++ const IID& and C const IID*"
 $docs=@($p.microsoft_rule_summaries);$ok=$docs.Count -ge 3;foreach($d in $docs){if((HashText ([string]$d.rule_summary)) -ne [string]$d.rule_summary_sha256 -or (HashText ([string]$d.verified_excerpt)) -ne [string]$d.verified_excerpt_sha256){$ok=$false}}
 C "Microsoft rule refs" $ok "Three first-party data-model, x64 layout and pack-rule snapshots hashed"
-$pack=0;foreach($h in $p.selected_headers){if($hm.ContainsKey([string]$h.header)){$pack += [regex]::Matches([string]$hm[[string]$h.header],'(?m)^\s*#\s*pragma\s+pack|^\s*#\s*include\s*[<"].*(?:pshpack|poppack)|\bDECLSPEC_ALIGN\s*\(|__declspec\s*\(\s*align').Count}}
+$pack=0
+foreach($h in $p.selected_headers){
+    if(!$hm.ContainsKey([string]$h.header)){continue}
+    $srcLines=[string]$hm[[string]$h.header] -split '\r?\n'
+    foreach($ln in $srcLines){
+        if($ln -match '^\s*#\s*pragma\s+pack|^\s*#\s*include\s*[<"].*(?:pshpack|poppack)|\bDECLSPEC_ALIGN\s*\(|__declspec\s*\(\s*align'){$pack++}
+    }
+}
 C "pack inventory" ($pack -eq $p.packing_directives.Count) "Independent directive count $pack equals source provenance manifest"
 $ok=$true;foreach($target in @(@{f="guiddef.h";n=22},@{f="d3dcommon.h";n=397})){if(!$hm.ContainsKey($target.f)){$ok=$false;continue};$ls=[string]$hm[$target.f] -split '\r?\n';$lo=[Math]::Max(0,$target.n-41);$hi=[Math]::Min($ls.Length-1,$target.n+15);$near=$ls[$lo..$hi] -join [Environment]::NewLine;if($near -match '(?im)^\s*#\s*pragma\s+pack|^\s*#\s*include\s*[<"].*(?:pshpack|poppack)|\bDECLSPEC_ALIGN\s*\(|__declspec\s*\(\s*align'){$ok=$false}}
 C "target pack context" $ok "No target-local pack/alignment override near GUID and D3D_SHADER_MACRO"

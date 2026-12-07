@@ -195,7 +195,7 @@ GetThreadGroupSize="UINT";GetRequiresFlags="UINT64"
 $methodPass=($parsed.Count -eq 22 -and $methods.complete_method_count -eq 22 -and $methods.methods.Count -eq 22)
 for($i=0;$i -lt [Math]::Min($parsed.Count,22);$i++){
     $name=$parsed[$i].name
-    if($name -cne $expectedNames[$i] -or $parsed[$i].return_type -cne $expectedReturn[$name] -or $methods.methods[$i].index -ne $i -or $methods.methods[$i].name -cne $name -or $methods.methods[$i].return_type -cne $parsed[$i].return_type -or $methods.methods[$i].source_macro -cne $parsed[$i].source){
+    if($name -cne $expectedNames[$i] -or $([regex]::Replace($parsed[$i].return_type,"\s*\*\s*","*")) -cne $([regex]::Replace($expectedReturn[$name],"\s*\*\s*","*")) -or $methods.methods[$i].index -ne $i -or $methods.methods[$i].name -cne $name -or $([regex]::Replace($methods.methods[$i].return_type,"\s*\*\s*","*")) -cne $([regex]::Replace($parsed[$i].return_type,"\s*\*\s*","*")) -or $methods.methods[$i].source_macro -cne $parsed[$i].source){
         $methodPass=$false
     }
 }

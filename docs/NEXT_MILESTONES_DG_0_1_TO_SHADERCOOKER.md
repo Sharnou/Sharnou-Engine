@@ -1,5 +1,10 @@
 # DG-0.1 Execution Submilestones and Gated ShaderCooker Roadmap
 
+**Current evidence snapshot (2026-12-07):** workflow run #235 (ID `47812910971`, source `9205c213d143a426336c38f1fa8b5d02f264472e`) captured the exact loaded `D3DCompiler_47.dll`, all six requested named exports, a 28-module dependency graph and a valid Microsoft catalog signature. Its 15-case parser suite and nine independent PE table comparisons passed. The audit returned `CANDIDATE_FOR_INDEPENDENT_REVIEW`, not ACCEPT. It left 20 unresolved delayed API-set edges across 15 distinct contracts; these appeared only in delay-import metadata and were not loaded by the audited process. All static-import/forwarder edges in that captured graph resolved to loaded module paths and hashes. See the detailed exact observations in [DG-0.1 inventory specification](DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md).
+
+The first resource-aware 18-test run (#240, source `92983de9132bdbcf66c6fb5ed501235ddc1bf817`) failed immediately because two resource-directory flag casts still used a signed 32-bit PowerShell literal. This was repaired in exact source commit `80902701eded33d9954eb65be3eed16760c91669`; workflow run #242 is the current qualification attempt. This failure is explicitly recorded as REVISE, not ignored. The resource inventory, section-range hardening and delay-import-resolution metrics were added after run #235, so run #235 does not qualify those changes.
+
+
 **Programme:** Sharnou graphics dependency and ShaderCooker qualification  
 **Baseline branch:** `build/e0-4-runtime-boundary-audit`  
 **Current exact-binary audit:** DG-0.1  
@@ -176,6 +181,21 @@ The current workflow deliberately treats the separate DG-0.1 inventory as non-ga
 
 These programmes cannot bypass the exact-binary, API/ABI, licence or evidence gates relevant to their own target DLLs and runtime boundaries. The older E0.x sequence remains unchanged: E0.4 math/transform, E0.5 resource ownership, E0.6 mesh/camera/depth, E0.7 asset parity, E0.8 scene/runtime.
 
-## Immediate execution rule
+## Updated DG-0.1 submilestones and execution order
 
-Only DG-0.1A is the next active qualification target until its Windows parser fixture run passes. After DG-0.1A, DG-0.1B, DG-0.1C and DG-0.1D proceed sequentially. DG-0.2 is blocked until DG-0.1D ACCEPT. No API-call implementation, runtime import change or later GFX milestone may be promoted by a green E0.3 build alone.
+| Order | Milestone | Scope and deliverable | Gate |
+|---|---|---|---|
+| 1 | **DG-0.1A1 — Initial parser tranche** | The first 15 fixture cases passed on run #235. Retained as verified historical evidence, but not full parser coverage. | Reached; does not by itself qualify the parser. |
+| 2 | **DG-0.1A2 — Resource-aware parser and section hardening** | Validate the 18-case suite; PE resource tree traversal; resource name/data-entry bounds; section virtual/raw range and overlap rejection; full static/delay descriptor fields. | Current active target; run #242 must pass and the resource records must be inspected. |
+| 3 | **DG-0.1B — Exact target identity at the expanded parser head** | Re-capture the live AMD64 module path, file hash before/after, VERSIONINFO, OS build, PE32+ profile, Authenticode/catalog result, and exact Engine import link on the same exact source SHA as DG-0.1A2. | Pending the current exact-head Windows run. |
+| 4 | **DG-0.1C — Complete binary/API/dependency inventory** | Inspect all exports/imports/delay imports, six named exports, direct module hashes, imported-symbol forwarder chains, resources, API-set host outcomes and the distinction between active static dependencies and optional delayed imports. | The run #235 inventory is a prior candidate; re-run and reconcile after A2. |
+| 5 | **DG-0.1D1 — Standalone evidence verification** | Add a separately invoked verifier that re-reads the exact DLL and Engine PE as data, recomputes critical PE/export/import/resource facts, verifies the manifest schema and checks each artifact hash. It must not trust the primary parser's decoded tables as inputs. | Blocked until the expanded inventory output exists. |
+| 6 | **DG-0.1D2 — Dependency and trust disposition** | Explain the 20 unresolved delay-only API-set edges across 15 contracts on Windows Server 2022; prove none are static startup imports or loaded modules; retain OS-specific unresolved/unsupported status instead of guessing a host. Reconcile catalog signature, signer chain and exact target hashes. | Blocked until the standalone verifier and exact OS evidence are inspected. |
+| 7 | **DG-0.1D3 — Final artifact/source reconciliation** | Inspect exact source SHA, audit parser SHA, live Engine executable SHA, exact DLL SHA, workflow run, artifact digest, internal evidence hashes, parser fixture output and verifier report. | Blocked until D1 and D2 pass. |
+| 8 | **DG-0.1D — DG-0.1 disposition** | One aggregate decision for the exact Windows Server 2022 AMD64 lane. | ACCEPT only if A2/B/C/D1/D2/D3 all satisfy explicit criteria; otherwise REVISE, DEFER or EXCLUDE. |
+
+### Immediate next executable target
+
+**DG-0.1A2 — Resource-aware parser and section hardening** is the sole active target. The exact-head Windows workflow must pass all 18 parser fixtures and the native E0.3 regressions. Once uploaded, inspect the actual DG evidence, resource-tree inventory, independent comparison, dependency closure status, and all artifact hashes.
+
+Do not start DG-0.2 until DG-0.1D is ACCEPT. Do not call D3DCompiler exports, implement COM wrappers, alter the Engine import table, or authorize GFX-0.1 until DG-0.2 is separately qualified. A successful E0.3 Engine build remains independent of DG-0.1 acceptance.

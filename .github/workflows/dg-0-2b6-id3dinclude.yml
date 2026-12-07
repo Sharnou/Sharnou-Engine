@@ -1,0 +1,71 @@
+name: DG-0.2B.6 Windows AMD64 ID3DInclude Callback Qualification
+
+on:
+  push:
+    branches:
+      - "build/e0-4-runtime-boundary-audit"
+    paths:
+      - "toolchain/capture-dg-0.2b6-id3dinclude.ps1"
+      - "toolchain/verify-dg-0.2b6-id3dinclude.ps1"
+      - ".github/workflows/dg-0-2b6-id3dinclude.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  qualify-id3dinclude:
+    name: Capture pinned Microsoft ID3DInclude source and independently verify callback ABI/lifetime
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+      - name: Verify pinned Windows AMD64 runner
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          if ($os.BuildNumber -ne "20348" -or $env:RUNNER_ARCH -ne "X64") { throw "Expected Windows Server 2022 AMD64." }
+          if ($env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1") { throw "Pinned runner image mismatch." }
+          Write-Host "OS: $($os.Caption) build $($os.BuildNumber)"
+          Write-Host "Image: $env:ImageOS $env:ImageVersion"
+          Write-Host "Source SHA: $env:GITHUB_SHA"
+      - name: Download immutable accepted B.1 through B.5 archives
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          New-Item -ItemType Directory -Path "Build/Predecessors" -Force | Out-Null
+          $archives = @(
+            @{ id = 16073760561; name = "DG-0.2B.1-Baseline.zip" },
+            @{ id = 16076343609; name = "DG-0.2B.2-Call-Frame-ABI.zip" },
+            @{ id = 16079838043; name = "DG-0.2B.3-GUID-REFIID-HRESULT.zip" },
+            @{ id = 16083880212; name = "DG-0.2B.4-IUnknown-Blob-Interface.zip" },
+            @{ id = 16086754368; name = "DG-0.2B.5-ID3D11ShaderReflection-Interface.zip" }
+          )
+          foreach ($archive in $archives) {
+            $uri = "https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/$($archive.id)/zip"
+            Invoke-WebRequest -Uri $uri -Headers $headers -OutFile (Join-Path "Build/Predecessors" $archive.name)
+          }
+          Get-Item "Build/Predecessors/*.zip" | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+      - name: Capture exact Microsoft declarations and official documentation
+        shell: pwsh
+        run: .\toolchain\capture-dg-0.2b6-id3dinclude.ps1
+      - name: Independently verify interface, signatures, call frames, lifetime and predecessors
+        shell: pwsh
+        run: .\toolchain\verify-dg-0.2b6-id3dinclude.ps1
+      - name: Upload candidate evidence even when a prior step fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DG-0.2B.6-ID3DInclude-Callback-ABI-Lifetime
+          path: Build/Evidence/DG-0.2B.6/**
+          if-no-files-found: warn
+          retention-days: 90

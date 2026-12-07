@@ -295,9 +295,9 @@ These are future specification targets only. They are not implemented, tested or
 | IN-0.2 | XInput controller backend | State, capabilities, connection changes, vibration, dead zones and controller tests | IN-0.1, DG-0.2 |
 | IN-0.3 | Optional DirectInput 8 compatibility backend | Isolated joystick/wheel/flight-stick/force-feedback support only where device tests demonstrate need | DG-0.1, DG-0.2, IN-0.2 |
 | IN-0.4 | Unified action mapping and accessibility | Device-neutral actions, remapping, sensitivity, invert, response curves, input buffering and UI/game contexts | IN-0.1, IN-0.2 |
-| CAM-0.1 | Third-person camera control | Orbit/look, zoom, smoothing, collision-aware camera, target tracking, sensitivity, inversion and controller mapping; does not replace click-to-move | IN-0.4, GFX-0.4 |
+| CAM-0.1 | Third-person camera control | Orbit/look, zoom, smoothing, collision-aware camera, target tracking, sensitivity, inversion and controller mapping; does not replace click-to-move | IN-0.4, GFX-0.9 |
 | MAYA-0.1 | Maya OpenMaya asset export adapter | Version-specific Maya plug-in, meshes, transforms, UV/material data, animation, skeleton/skin weights, deterministic glTF/GLB/SPP manifests | Maya SDK version and licence review |
-| MAYA-0.2 | Maya Viewport 2.0 Sharnou preview | Optional OpenMayaRender plug-in to preview Sharnou export/material contracts inside Maya; no sharing of Maya GPU internals with game | MAYA-0.1, GFX-0.1 |
+| MAYA-0.2 | Maya Viewport 2.0 Sharnou preview | Optional OpenMayaRender plug-in to preview Sharnou export/material contracts inside Maya; no sharing of Maya GPU internals with game | MAYA-0.1, GFX-0.7 |
 | GEO-0.1 | Subdivision and LOD content cooker | Sharnou-owned or separately approved/licensed subdivision processing; bake Catmull-Clark output to deterministic triangles/LODs | DG-0.2, asset pipeline |
 | IDE-0.1 | Optional 3MF export/print extension | Convert selected authoring models to 3MF; verify/repair/reduce faces and print-task handoff; entirely optional | DG-0.1, IDE integration, Windows capability checks |
 

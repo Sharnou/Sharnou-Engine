@@ -57,10 +57,10 @@ function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S
   if($R -eq 0 -and $Size -eq 0){return @{directoryCount=0;dataEntryCount=0;entries=@()}}
   if($R -eq 0 -or $Size -lt 16){Fail-Dg 'RESOURCE_DIRECTORY' 'resource directory is missing or shorter than IMAGE_RESOURCE_DIRECTORY'}
   $resourceMap={
-    param([UInt64]$Relative,[UInt64]$Length,[string]$Label)
-    if($Relative -gt $Size -or $Length -gt ($Size-$Relative)){Fail-Dg 'RESOURCE_RELATIVE_RANGE' "$Label relative=$Relative length=$Length size=$Size"}
-    if($R -gt ([UInt64]::MaxValue-$Relative)){Fail-Dg 'RESOURCE_RVA_OVERFLOW' $Label}
-    return (Map-Rva $B ($R+$Relative) $Length $S $H $Label)
+    param([byte[]]$Bytes,[UInt64]$RootRva,[UInt64]$DirectorySize,[object[]]$Sections,[UInt64]$Headers,[UInt64]$Relative,[UInt64]$Length,[string]$Label)
+    if($Relative -gt $DirectorySize -or $Length -gt ($DirectorySize-$Relative)){Fail-Dg 'RESOURCE_RELATIVE_RANGE' "$Label relative=$Relative length=$Length size=$DirectorySize"}
+    if($RootRva -gt ([UInt64]::MaxValue-$Relative)){Fail-Dg 'RESOURCE_RVA_OVERFLOW' $Label}
+    return (Map-Rva $Bytes ($RootRva+$Relative) $Length $Sections $Headers $Label)
   }
   $queue=[Collections.Queue]::new()
   $queue.Enqueue([pscustomobject]@{relative=[UInt64]0;depth=0;path=[string[]]@()})
@@ -74,14 +74,14 @@ function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S
     if(-not $seen.Add($dirKey)){Fail-Dg 'RESOURCE_DIRECTORY_CYCLE' $dirKey}
     if($directoryCount -ge 4096){Fail-Dg 'RESOURCE_DIRECTORY_LIMIT' 'more than 4096 resource directories'}
     $directoryCount++
-    $dirOffset=&$resourceMap $item.relative 16 'resource directory header'
+    $dirOffset=&$resourceMap $B $R $Size $S $H $item.relative 16 'resource directory header'
     $named=[UInt64](Read16 $B ($dirOffset+12))
     $ids=[UInt64](Read16 $B ($dirOffset+14))
     $count=$named+$ids
     if($count -gt 4096){Fail-Dg 'RESOURCE_ENTRY_LIMIT' "entries=$count"}
     $entriesRelative=$item.relative+16
     $entriesBytes=$count*8
-    $entriesOffset=&$resourceMap $entriesRelative $entriesBytes 'resource directory entries'
+    $entriesOffset=&$resourceMap $B $R $Size $S $H $entriesRelative $entriesBytes 'resource directory entries'
     for($i=0;$i -lt $count;$i++){
       $e=$entriesOffset+([UInt64]$i*8)
       $nameField=[UInt64](Read32 $B $e)
@@ -91,11 +91,11 @@ function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S
       if($i -ge $named -and $isNamed){Fail-Dg 'RESOURCE_ID_ORDER' "ID entry $i has name string flag"}
       if($isNamed){
         $nameRelative=$nameField -band [UInt64]2147483647
-        $nameOffset=&$resourceMap $nameRelative 2 'resource name length'
+        $nameOffset=&$resourceMap $B $R $Size $S $H $nameRelative 2 'resource name length'
         $chars=[UInt64](Read16 $B $nameOffset)
         if($chars -gt 512){Fail-Dg 'RESOURCE_NAME_LENGTH' "UTF-16 chars=$chars"}
         $nameBytes=$chars*2
-        $stringOffset=&$resourceMap ($nameRelative+2) $nameBytes 'resource name string'
+        $stringOffset=&$resourceMap $B $R $Size $S $H ($nameRelative+2) $nameBytes 'resource name string'
         $name=[Text.Encoding]::Unicode.GetString($B,[int]$stringOffset,[int]$nameBytes)
         $component='NAME:'+ $name
       }else{
@@ -109,7 +109,7 @@ function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S
         if($item.depth -ge 8){Fail-Dg 'RESOURCE_DEPTH' ($nextPath -join '/')}
         $queue.Enqueue([pscustomobject]@{relative=$targetRelative;depth=($item.depth+1);path=[string[]]$nextPath})
       }else{
-        $dataOffset=&$resourceMap $targetRelative 16 'resource data entry'
+        $dataOffset=&$resourceMap $B $R $Size $S $H $targetRelative 16 'resource data entry'
         $dataRva=[UInt64](Read32 $B $dataOffset)
         $dataSize=[UInt64](Read32 $B ($dataOffset+4))
         $codePage=[UInt64](Read32 $B ($dataOffset+8))

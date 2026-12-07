@@ -378,8 +378,141 @@ try {
         }
         # Independently check the final, post-verifier hash manifest after every output has been appended.
         $finalHashLines = Get-Content -LiteralPath $dgHashManifest
+        $sourceMap = @{
+            'audit-dg-0.1.ps1' = $dgAuditScript
+            'verify-dg-0.1-independent.ps1' = $dgVerifierScript
+            'build-sharnou-engine.ps1' = $PSCommandPath
+            'verify-sharnou-engine-build.ps1' = (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1')
+            'windows-build.yml' = (Join-Path $repo '.github\workflows\windows-build.yml')
+            'compiler.lock.json' = (Join-Path $PSScriptRoot 'compiler.lock.json')
+            'sharnou-toolchain.contract.json' = (Join-Path $PSScriptRoot 'sharnou-toolchain.contract.json')
+            'SharnouEngine.sharnou' = (Join-Path $repo 'src\native\SharnouEngine.sharnou')
+            'SharnouEngineInteractive.sharnou' = (Join-Path $repo 'src\native\SharnouEngineInteractive.sharnou')
+        }
         foreach ($hashLine in $finalHashLines) {
-            if ($hashLine -notmatch '^([0-9a-fA-F]{64})\s+(.+)# Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
+            if ($hashLine -notmatch '^([0-9a-fA-F]{64})\s+(.+)
+    # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.
+    $messageResult = [IntPtr]::Zero
+    $sendStatus = [SharnouWindowCloseProbe]::SendMessageTimeout($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero, [UInt32]0x0002, [UInt32]5000, [ref]$messageResult)
+    if ($sendStatus -eq [IntPtr]::Zero) {
+        $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        throw "Windows did not synchronously dispatch WM_SYSCOMMAND/SC_CLOSE through the Engine WndProc (Win32 error $win32Error)."
+    }
+    if (-not $interactiveProcess.WaitForExit(10000)) {
+        try { $interactiveProcess.Kill() } catch {}
+        $interactiveProcess.WaitForExit()
+        throw 'Interactive Engine did not exit within 10 seconds after its window-close request.'
+    }
+    $interactiveStdout = $interactiveStdoutTask.Result
+    $interactiveStderr = $interactiveStderrTask.Result
+    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`nCLOSE_MESSAGE=SEND_WM_SYSCOMMAND_SC_CLOSE`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
+    Write-Utf8NoBom -Path $interactiveRuntimeLog -Text $interactiveText
+    if ($interactiveProcess.ExitCode -ne 0) { throw "Interactive Engine exited with code $($interactiveProcess.ExitCode) after graceful close." }
+    foreach ($marker in @('BUILD_PROFILE=E0.3_INTERACTIVE_NATIVE_WNDPROC','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','RUNTIME_D3D11_INDEXED_TRIANGLE=PASS','RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba','ENGINE_BUILD_RESULT=PASS')) {
+        if ($interactiveText.IndexOf($marker,[System.StringComparison]::Ordinal) -lt 0) { throw "Interactive Engine did not emit required close-test marker: $marker" }
+    }
+} finally {
+    $interactiveProcess.Dispose()
+}
+Write-Host 'PASS: interactive Engine stayed open, exposed a window, accepted the Windows title-bar SC_CLOSE command, and exited cleanly.' -ForegroundColor Green
+
+Write-Host '=== Independently verify GPU-captured indexed-triangle pixels ===' -ForegroundColor Cyan
+& $pixelVerifierPath -CapturePath $capturePath -ReportPath $pixelReportPath -WriteReport
+if (-not (Test-Path -LiteralPath $capturePath -PathType Leaf)) { throw 'GPU frame capture was not created.' }
+if (-not (Test-Path -LiteralPath $pixelReportPath -PathType Leaf)) { throw 'Independent indexed-triangle pixel-verification report was not created.' }
+
+& (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1') -WriteEvidence
+
+
+$exeHash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash
+$exeSize = (Get-Item -LiteralPath $outputPath).Length
+Write-Host 'NATIVE_BUILD_RESULT=PASS'
+Write-Host ('EXECUTABLE={0}' -f $outputPath)
+Write-Host ('VERIFICATION_EXECUTABLE={0}' -f $verificationPath)
+Write-Host ('EXECUTABLE_SIZE={0}' -f $exeSize)
+Write-Host ('EXECUTABLE_SHA256={0}' -f $exeHash)
+Write-Host ('EVIDENCE={0}' -f (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))
+Write-Host ('FRAME_CAPTURE={0}' -f $capturePath)
+Write-Host ('PIXEL_VERIFICATION={0}' -f $pixelReportPath)
+) { throw "Malformed final DG-0.1 hash line: $hashLine" }
+            $expectedHash = $Matches[1].ToLowerInvariant()
+            $hashName = $Matches[2].Trim()
+            $sourceMap = @{
+                'audit-dg-0.1.ps1' = $dgAuditScript
+                'verify-dg-0.1-independent.ps1' = $dgVerifierScript
+                'build-sharnou-engine.ps1' = $PSCommandPath
+                'verify-sharnou-engine-build.ps1' = (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1')
+                'windows-build.yml' = (Join-Path $repo '.github\workflows\windows-build.yml')
+                'compiler.lock.json' = (Join-Path $PSScriptRoot 'compiler.lock.json')
+                'sharnou-toolchain.contract.json' = (Join-Path $PSScriptRoot 'sharnou-toolchain.contract.json')
+                'SharnouEngine.sharnou' = (Join-Path $repo 'src\native\SharnouEngine.sharnou')
+                'SharnouEngineInteractive.sharnou' = (Join-Path $repo 'src\native\SharnouEngineInteractive.sharnou')
+            }
+            $hashPath = if ($sourceMap.ContainsKey($hashName)) { $sourceMap[$hashName] } else { Join-Path $dgEvidenceRoot $hashName }
+            if (-not (Test-Path -LiteralPath $hashPath -PathType Leaf)) { throw "Final DG-0.1 hash target is missing: $hashName" }
+            $actualHash = (Get-FileHash -LiteralPath $hashPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -cne $expectedHash) { throw "Final DG-0.1 hash mismatch: $hashName" }
+        }
+        Write-Host ("DG01_FINAL_HASH_MANIFEST=PASS entries=$($finalHashLines.Count)") -ForegroundColor Green
+    }
+
+    # Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
+    # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.
+    $messageResult = [IntPtr]::Zero
+    $sendStatus = [SharnouWindowCloseProbe]::SendMessageTimeout($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero, [UInt32]0x0002, [UInt32]5000, [ref]$messageResult)
+    if ($sendStatus -eq [IntPtr]::Zero) {
+        $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        throw "Windows did not synchronously dispatch WM_SYSCOMMAND/SC_CLOSE through the Engine WndProc (Win32 error $win32Error)."
+    }
+    if (-not $interactiveProcess.WaitForExit(10000)) {
+        try { $interactiveProcess.Kill() } catch {}
+        $interactiveProcess.WaitForExit()
+        throw 'Interactive Engine did not exit within 10 seconds after its window-close request.'
+    }
+    $interactiveStdout = $interactiveStdoutTask.Result
+    $interactiveStderr = $interactiveStderrTask.Result
+    $interactiveText = "EXIT_CODE=$($interactiveProcess.ExitCode)`r`nMAIN_WINDOW_HANDLE=$($mainWindow.ToInt64())`r`nCLOSE_MESSAGE=SEND_WM_SYSCOMMAND_SC_CLOSE`r`n--- stdout ---`r`n$interactiveStdout`r`n--- stderr ---`r`n$interactiveStderr"
+    Write-Utf8NoBom -Path $interactiveRuntimeLog -Text $interactiveText
+    if ($interactiveProcess.ExitCode -ne 0) { throw "Interactive Engine exited with code $($interactiveProcess.ExitCode) after graceful close." }
+    foreach ($marker in @('BUILD_PROFILE=E0.3_INTERACTIVE_NATIVE_WNDPROC','RUNTIME_D3D11_INTERACTIVE_WINDOW=PASS','RUNTIME_D3D11_INDEXED_TRIANGLE=PASS','RUNTIME_D3D11_GPU_CAPTURE=SharnouEngineFrameCapture.rgba','ENGINE_BUILD_RESULT=PASS')) {
+        if ($interactiveText.IndexOf($marker,[System.StringComparison]::Ordinal) -lt 0) { throw "Interactive Engine did not emit required close-test marker: $marker" }
+    }
+} finally {
+    $interactiveProcess.Dispose()
+}
+Write-Host 'PASS: interactive Engine stayed open, exposed a window, accepted the Windows title-bar SC_CLOSE command, and exited cleanly.' -ForegroundColor Green
+
+Write-Host '=== Independently verify GPU-captured indexed-triangle pixels ===' -ForegroundColor Cyan
+& $pixelVerifierPath -CapturePath $capturePath -ReportPath $pixelReportPath -WriteReport
+if (-not (Test-Path -LiteralPath $capturePath -PathType Leaf)) { throw 'GPU frame capture was not created.' }
+if (-not (Test-Path -LiteralPath $pixelReportPath -PathType Leaf)) { throw 'Independent indexed-triangle pixel-verification report was not created.' }
+
+& (Join-Path $PSScriptRoot 'verify-sharnou-engine-build.ps1') -WriteEvidence
+
+
+$exeHash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash
+$exeSize = (Get-Item -LiteralPath $outputPath).Length
+Write-Host 'NATIVE_BUILD_RESULT=PASS'
+Write-Host ('EXECUTABLE={0}' -f $outputPath)
+Write-Host ('VERIFICATION_EXECUTABLE={0}' -f $verificationPath)
+Write-Host ('EXECUTABLE_SIZE={0}' -f $exeSize)
+Write-Host ('EXECUTABLE_SHA256={0}' -f $exeHash)
+Write-Host ('EVIDENCE={0}' -f (Join-Path $evidenceRoot 'EngineBuildEvidence.json'))
+Write-Host ('FRAME_CAPTURE={0}' -f $capturePath)
+Write-Host ('PIXEL_VERIFICATION={0}' -f $pixelReportPath)
+) { throw "Malformed final DG-0.1 hash line: $hashLine" }
+            $expectedHash = $Matches[1].ToLowerInvariant()
+            $hashName = $Matches[2].Trim()
+            if ($sourceMap.ContainsKey($hashName)) { $hashPath = $sourceMap[$hashName] }
+            else { $hashPath = Join-Path $dgEvidenceRoot $hashName }
+            if (-not (Test-Path -LiteralPath $hashPath -PathType Leaf)) { throw "Final DG-0.1 hash target is missing: $hashName" }
+            $actualHash = (Get-FileHash -LiteralPath $hashPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -cne $expectedHash) { throw "Final DG-0.1 hash mismatch: $hashName" }
+        }
+        Write-Host ("DG01_FINAL_HASH_MANIFEST=PASS entries=$($finalHashLines.Count)") -ForegroundColor Green
+    }
+
+    # Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
     # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.
     $messageResult = [IntPtr]::Zero
     $sendStatus = [SharnouWindowCloseProbe]::SendMessageTimeout($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero, [UInt32]0x0002, [UInt32]5000, [ref]$messageResult)

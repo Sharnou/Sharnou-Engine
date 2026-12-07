@@ -17,7 +17,7 @@ The approval does **not** claim a fully resolved dependency graph for every Wind
 
 These edges remain recorded and are explicitly **excluded from the approved D3DCompiler target dependency claim**. No host module was guessed. `delayImportTargetResolutionComplete=false` and `allDependencyTargetsResolved=false` remain true in the evidence. This exclusion is not a claim that every optional feature in the transitive Windows subsystem is supported.
 
-The next active milestone is **DG-0.2A — Microsoft API declarations and source provenance**. DG-0.2 must complete before any export is invoked or any COM wrapper is implemented.
+DG-0.2A is now **ACCEPTED — BOUNDED SCOPE** after independent Windows evidence verification. The next active target is **DG-0.2B.1 — Windows AMD64 primitive types and data layout**. The full DG-0.2 programme must complete through DG-0.2F before any D3DCompiler export, COM method or callback is invoked.
 
 ## 2. Exact DG-0.1 evidence inspected
 
@@ -115,23 +115,40 @@ The complete record is in [DG-0.1 inventory and final disposition](DG_0_1_D3DCOM
 
 ## 5. DG-0.2 — API, ABI, support and redistribution qualification
 
-**Status:** SPECIFICATION GENERATED; implementation and acceptance pending.  
-**Next active target:** **DG-0.2A — Microsoft API declarations and source provenance**.
+**Programme status:** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B–F remain specified and not yet accepted.  
+**Next active target:** **DG-0.2B.1 — Windows AMD64 primitive types and data layout**.
 
-**Execution tracker:** [GitHub issue #4 — DG-0.2A](https://github.com/Sharnou/Sharnou-Engine/issues/4). The detailed contract is [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
+**Completed tracker:** [GitHub issue #4 — DG-0.2A](https://github.com/Sharnou/Sharnou-Engine/issues/4) (closed after bounded acceptance).  
+**Active execution tracker:** [GitHub issue #5 — DG-0.2B AMD64 ABI and Interface Layout Qualification](https://github.com/Sharnou/Sharnou-Engine/issues/5).
 
-Detailed active milestone specification: [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
+The completed source-pin report is [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md). The complete sequential programme is [DG-0.2 API/ABI/support milestone specification](DG_0_2_API_ABI_SUPPORT_MILESTONES.md).
 
 | Order | Milestone | Required proof | Exit gate |
 |---|---|---|---|
-| 1 | **DG-0.2A — API declaration/source pin** | Exact declarations for six exports; official header/document source; parameter types, optionality, sentinel and output ownership | All declarations reconciled; no guessed prototype |
-| 2 | **DG-0.2B — AMD64 ABI and interface contract** | LLP64 widths, structures, enums, IID/GUID, vtable layouts, `ID3DBlob`, `ID3D11ShaderReflection`, `ID3DInclude` and callback lifetime | Every ABI fact source-pinned and layout independently checked; no calls yet |
+| 1 | **DG-0.2A — API declaration/source pin** | 13 pinned Microsoft SDK headers, 21 declaration blocks, ten Microsoft Learn excerpts; six prototypes and bounded discrepancy reconciliation | **ACCEPT — BOUNDED SCOPE**; issue #4 closed; independent verifier 128/128 PASS |
+| 2 | **DG-0.2B — AMD64 ABI and interface contract** | LLP64 widths, structure offsets/alignment, six call frames, GUID/REFIID/HRESULT, `IUnknown`/blob/reflection vtables and include callback ABI/lifetime | **NEXT ACTIVE: DG-0.2B.1 only**; sequential B.1–B.7 evidence gates; no calls |
 | 3 | **DG-0.2C — Windows support matrix** | Exact DLL/OS/build/edition/signature/export inventory on each intended Windows lane | Support is edition-specific and each accepted OS image is independently qualified |
 | 4 | **DG-0.2D — redistribution/licensing** | Exact allowed source/package/license for any app-local deployment; separate system-component and redistributable identities | No permission inferred from signature; unresolved license means DEFER/EXCLUDE |
 | 5 | **DG-0.2E — loader/security policy** | System-only or approved app-local location, safe search policy, resolved path/hash enforcement and tamper rejection | No CWD/project-directory search or same-name substitution |
 | 6 | **DG-0.2F — aggregate decision** | Complete API/ABI/platform/redistribution/loader report and hash package | ACCEPT only when A–E pass; otherwise REVISE/DEFER/EXCLUDE |
 
 Full acceptance details: [DG-0.2 API/ABI/support milestone specification](DG_0_2_API_ABI_SUPPORT_MILESTONES.md).
+
+### DG-0.2A — completed acceptance record
+
+| Evidence | Result |
+|---|---|
+| Source commit | `83deaafdc75b5c65cd34626cf17db55e865050d1` |
+| Windows run | #23 / ID `47837342802`, SUCCESS |
+| Artifact | ID `16065459632`, 118,316 bytes |
+| Artifact SHA-256 | `189c528cd8e867823d533db9bf4caaa771f65702c880485302be3272de19a68e` |
+| Independent verifier | `PASS_DG_0_2A_ACCEPTANCE_CRITERIA_BOUNDED_SCOPE`, 128/128 PASS |
+| Source set | 13 raw Microsoft SDK headers; 21 source-traceable extraction blocks; ten first-party Learn excerpt snapshots |
+| SDK identity | Include 10.0.26100.0; registered Windows SDK product 10.1.26100.9457; hosted Windows Server 2022 build 20348 / X64 |
+
+**Qualified boundary:** six function declarations and related types/interfaces/enums/flags/IID; bounded D3DGetBlobPart input to the D3DCompile ppCode ID3DBlob; D3D_INCLUDE_TYPE LOCAL=0 / SYSTEM=1 with D3D10 names proven aliases to those same values.
+
+**Not qualified by A:** Windows AMD64 ABI/layout, vtable indexes, Windows 10/11 binary support, redistribution/licensing, loader/security policy, or any runtime function/COM/callback invocation. These remain B through F gates.
 
 ### OS support constraint
 
@@ -177,7 +194,8 @@ The older E0.4 math/transform, E0.5 resource ownership, E0.6 mesh/camera/depth, 
 | DG-0.1 exact Server 2022 binary inventory | **ACCEPT — BOUNDED SCOPE** |
 | DG-0.1 109 transitive delay-only edges | **EXCLUDED from target dependency approval; recorded unresolved/not-loaded** |
 | DG-0.2 specification | **GENERATED** |
-| DG-0.2A implementation | **NEXT ACTIVE TARGET** |
+| DG-0.2A implementation | **ACCEPTED — BOUNDED SCOPE** |
+| DG-0.2B.1 implementation | **NEXT ACTIVE TARGET** | Windows AMD64 primitive-type and data-layout evidence only; issue #5; B.2–B.7 sequentially blocked |
 | Any D3DCompiler function invocation | NOT AUTHORIZED |
 | COM/vtable/callback implementation | NOT AUTHORIZED |
 | HLSL compile/preprocess/reflection | NOT AUTHORIZED |
@@ -186,4 +204,4 @@ The older E0.4 math/transform, E0.5 resource ownership, E0.6 mesh/camera/depth, 
 | App-local DLL redistribution | NOT QUALIFIED |
 | PR creation/merge | NONE |
 
-**Final decision:** retain the exact DG-0.1 acceptance boundary and advance only the documentation/specification gate to DG-0.2A. DG-0.2 remains unapproved until its own evidence passes. No runtime source code, import table or Engine behavior changed in this milestone-generation pass.
+**Final decision:** retain the exact DG-0.1 acceptance boundary and record DG-0.2A as ACCEPTED — BOUNDED SCOPE on its exact Windows evidence. Advance only to DG-0.2B.1, with DG-0.2B.2–B.7 sequentially gated and DG-0.2C/D/E/F blocked behind their predecessors. DG-0.2 aggregate remains unapproved. The Engine runtime/import table was not modified; its current executable remains the E0.3 baseline and still has the previously observed 5 DLL / 28 API imports, including D3DCompile. No runtime call, COM dispatch or callback was executed.

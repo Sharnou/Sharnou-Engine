@@ -199,7 +199,7 @@ Maintain separate debug and release artifacts. Before stripping:
 3. Serialize and validate the Sharnou reflection/binding manifest.
 4. Record source, include, compiler and original bytecode hashes.
 
-Test strip flags individually. In particular, reflection data must not be stripped until the Sharnou metadata sidecar is durable and verified. Preserve debug information for debug packages. Do not strip unrecognized or contractually required private/test data by default.
+Test the D3D11-applicable strip flags individually. The `D3DCOMPILER_STRIP_ROOT_SIGNATURE` flag is not part of the initial D3D11 shader profile and must remain disabled unless a separately qualified D3D12/root-signature programme adopts it. In particular, reflection data must not be stripped until the Sharnou metadata sidecar is durable and verified. Preserve debug information for debug packages. Do not strip unrecognized or contractually required private/test data by default.
 
 ### Acceptance
 

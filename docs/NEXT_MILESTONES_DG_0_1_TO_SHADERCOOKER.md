@@ -116,7 +116,7 @@ The complete record is in [DG-0.1 inventory and final disposition](DG_0_1_D3DCOM
 ## 5. DG-0.2 — API, ABI, support and redistribution qualification
 
 **Programme status:** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B–F remain specified and not yet accepted.  
-**Next active target:** **DG-0.2B.1 — Windows AMD64 primitive types and data layout**.
+**Next active target:** **DG-0.2B.1 — Windows AMD64 primitive types and data layout** ([specification](DG_0_2B_1_PRIMITIVE_TYPES_LAYOUT.md), [issue #6](https://github.com/Sharnou/Sharnou-Engine/issues/6)).
 
 **Completed tracker:** [GitHub issue #4 — DG-0.2A](https://github.com/Sharnou/Sharnou-Engine/issues/4) (closed after bounded acceptance).  
 **Active execution tracker:** [GitHub issue #5 — DG-0.2B AMD64 ABI and Interface Layout Qualification](https://github.com/Sharnou/Sharnou-Engine/issues/5).
@@ -195,7 +195,7 @@ The older E0.4 math/transform, E0.5 resource ownership, E0.6 mesh/camera/depth, 
 | DG-0.1 109 transitive delay-only edges | **EXCLUDED from target dependency approval; recorded unresolved/not-loaded** |
 | DG-0.2 specification | **GENERATED** |
 | DG-0.2A implementation | **ACCEPTED — BOUNDED SCOPE** |
-| DG-0.2B.1 implementation | **NEXT ACTIVE TARGET** | Windows AMD64 primitive-type and data-layout evidence only; issue #5; B.2–B.7 sequentially blocked |
+| DG-0.2B.1 implementation | **NEXT ACTIVE TARGET** | Windows AMD64 primitive-type and data-layout evidence only; [issue #6](https://github.com/Sharnou/Sharnou-Engine/issues/6); B.2–B.7 sequentially blocked |
 | Any D3DCompiler function invocation | NOT AUTHORIZED |
 | COM/vtable/callback implementation | NOT AUTHORIZED |
 | HLSL compile/preprocess/reflection | NOT AUTHORIZED |

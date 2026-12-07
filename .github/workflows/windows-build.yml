@@ -149,6 +149,14 @@ jobs:
             Build/Evidence/IndexedTrianglePixelVerification.json
             Build/Evidence/DG-0.1/**
             toolchain/audit-dg-0.1.ps1
+            toolchain/verify-dg-0.1-independent.ps1
+            toolchain/build-sharnou-engine.ps1
+            toolchain/verify-sharnou-engine-build.ps1
+            toolchain/compiler.lock.json
+            toolchain/sharnou-toolchain.contract.json
+            src/native/SharnouEngine.sharnou
+            src/native/SharnouEngineInteractive.sharnou
+            .github/workflows/windows-build.yml
             toolchain/verify-indexed-triangle-capture.ps1
           if-no-files-found: error
           retention-days: 14

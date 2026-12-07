@@ -43,7 +43,30 @@ function VerifyPredecessorArchive([string]$Path,[string]$ExpectedSha,[long]$Expe
         $manifestText=[Text.Encoding]::UTF8.GetString($manifestBytes)
         $records=[Collections.Generic.List[object]]::new()
         foreach($line in ($manifestText -split "\r?\n")){
-            $match=[regex]::Match($line,'^(?<hash>[0-9a-f]{64})  (?<path>.+)  \((?<bytes>\d+) bytes\)
+            $match=[regex]::Match($line,'^(?<hash>[0-9a-f]{64})  (?<path>.+)  \((?<bytes>\d+) bytes\)$')
+            if($match.Success){
+                $records.Add([pscustomobject]@{
+                    hash=$match.Groups["hash"].Value
+                    path=$match.Groups["path"].Value
+                    bytes=[long]$match.Groups["bytes"].Value
+                })
+            }
+        }
+        if($records.Count -ne $ExpectedRecords -or $archive.Entries.Count -ne ($ExpectedRecords+1)){
+            throw "Predecessor manifest/ZIP entry count mismatch: $Path records=$($records.Count), entries=$($archive.Entries.Count)."
+        }
+        foreach($record in $records){
+            $entryBytes=ReadArchiveEntryBytes $archive $record.path
+            if($entryBytes.LongLength -ne $record.bytes -or (HashBytes $entryBytes) -ne $record.hash){
+                throw "Predecessor manifest record mismatch: $($record.path)"
+            }
+        }
+        return [pscustomobject]@{
+            path=$Path;byte_length=$zipBytes.Length;zip_sha256=$zipSha
+            manifest_entries=$records.Count;zip_entries=$archive.Entries.Count;manifest_verified=$true
+        }
+    } finally {$archive.Dispose()}
+}
 $expectedHeaders = @{
     "basetsd.h"="d35b73f885d7ef7dfd27fce3762c190c1c952a21e10a3945bcb3d1860c673b12"
     "guiddef.h"="0c08463fbc5a23a8862e57699e2f30dd14cd3db4a40903e4fca9392a57942dae"

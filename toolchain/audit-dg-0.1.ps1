@@ -1,0 +1,145 @@
+[CmdletBinding()]
+param([int]$ProcessId=0,[string]$EnginePath='',[string]$EvidenceRoot='',[switch]$SelfTest)
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+
+function Fail-Dg([string]$Code,[string]$Message){throw "DG01:$Code:$Message"}
+function Check-Range([byte[]]$B,[UInt64]$O,[UInt64]$N,[string]$C){
+  $t=[UInt64]$B.LongLength
+  if($O -gt $t -or $N -gt ($t-$O)){Fail-Dg 'BOUNDS' "$C offset=$O length=$N file=$t"}
+}
+function Read16([byte[]]$B,[UInt64]$O){Check-Range $B $O 2 'u16';[BitConverter]::ToUInt16($B,[int]$O)}
+function Read32([byte[]]$B,[UInt64]$O){Check-Range $B $O 4 'u32';[BitConverter]::ToUInt32($B,[int]$O)}
+function Read64([byte[]]$B,[UInt64]$O){Check-Range $B $O 8 'u64';[BitConverter]::ToUInt64($B,[int]$O)}
+function Map-Rva([byte[]]$B,[UInt64]$R,[UInt64]$N,[object[]]$S,[UInt64]$H,[string]$C){
+  if($R -lt $H){Check-Range $B $R $N $C;return $R}
+  $hits=@();foreach($s in $S){$v=[UInt64]$s.va;$z=[UInt64]$s.raw;if($R -ge $v -and ($R-$v) -le $z -and $N -le ($z-($R-$v))){$hits+=,$s}}
+  if($hits.Count -ne 1){Fail-Dg 'RVA_MAP' "$C matches=$($hits.Count) RVA=$R"}
+  $o=[UInt64]$hits[0].ptr+($R-[UInt64]$hits[0].va);Check-Range $B $o $N $C;return $o
+}
+function Read-RvaString([byte[]]$B,[UInt64]$R,[object[]]$S,[UInt64]$H,[string]$C,[UInt64]$Max=4096){
+  $o=Map-Rva $B $R 1 $S $H $C;$limit=[UInt64]$B.LongLength
+  foreach($s in $S){$v=[UInt64]$s.va;$z=[UInt64]$s.raw;if($R -ge $v -and $R -lt ($v+$z)){$limit=[UInt64]$s.ptr+$z;break}}
+  $limit=[Math]::Min($limit,($o+$Max));$sb=[Text.StringBuilder]::new()
+  for($i=$o;$i -lt $limit;$i++){$b=$B[[int]$i];if($b -eq 0){return $sb.ToString()};if($b -gt 127){Fail-Dg 'NON_ASCII' $C};[void]$sb.Append([char]$b)}
+  Fail-Dg 'STRING_UNTERMINATED' $C
+}
+function Read-Thunks([byte[]]$B,[UInt64]$R,[object[]]$S,[UInt64]$H,[string]$C){
+  $out=[Collections.ArrayList]::new();$flag=[UInt64]::Parse('8000000000000000',[Globalization.NumberStyles]::HexNumber);$done=$false
+  for($i=0;$i -lt 65536;$i++){$o=Map-Rva $B ($R+([UInt64]$i*8)) 8 $S $H "$C thunk";$v=Read64 $B $o;if($v -eq 0){$done=$true;break}
+    if(($v -band $flag)-ne 0){[void]$out.Add(@{kind='ordinal';ordinal=[int]($v-band 0xffff)})}
+    else{if($v -gt [UInt32]::MaxValue){Fail-Dg 'THUNK_RVA' $C};$io=Map-Rva $B $v 3 $S $H 'import-by-name';$hint=Read16 $B $io;$name=Read-RvaString $B ($v+2) $S $H 'import symbol';[void]$out.Add(@{kind='name';name=$name;hint=[int]$hint})}
+  }
+  if(-not $done){Fail-Dg 'THUNK_TERMINATOR' $C};return ,$out.ToArray()
+}
+function Parse-Pe([byte[]]$B){
+  if($B.Length -lt 64 -or $B[0] -ne 0x4d -or $B[1] -ne 0x5a){Fail-Dg 'DOS_SIGNATURE' 'invalid/truncated DOS header'}
+  $p=[UInt64](Read32 $B 0x3c);Check-Range $B $p 24 'PE header'
+  if($B[[int]$p] -ne 0x50 -or $B[[int]($p+1)] -ne 0x45 -or $B[[int]($p+2)] -ne 0 -or $B[[int]($p+3)] -ne 0){Fail-Dg 'PE_SIGNATURE' 'invalid PE signature'}
+  $c=$p+4;$machine=Read16 $B $c;$nsec=Read16 $B ($c+2);$stamp=Read32 $B ($c+4);$os=Read16 $B ($c+16);$chars=Read16 $B ($c+18)
+  if($nsec -lt 1 -or $nsec -gt 96){Fail-Dg 'SECTION_COUNT' "$nsec"}
+  $o=$c+20;Check-Range $B $o $os 'optional header';if($os -lt 112 -or (Read16 $B $o) -ne 0x20b){Fail-Dg 'PE32_PLUS' 'expected PE32+'}
+  $base=Read64 $B ($o+24);$headers=[UInt64](Read32 $B ($o+60));$nd=Read32 $B ($o+108)
+  if($nd -gt 16 -or $os -lt (112+$nd*8)){Fail-Dg 'DIRECTORY_COUNT' "$nd"}
+  $ss=[Collections.ArrayList]::new();$st=$o+$os;Check-Range $B $st ([UInt64]$nsec*40) 'section table'
+  for($i=0;$i -lt $nsec;$i++){$h=$st+($i*40);$nm=[Text.Encoding]::ASCII.GetString($B,[int]$h,8).Trim([char[]]@(0));$raw=Read32 $B ($h+16);$ptr=Read32 $B ($h+20);if($raw){Check-Range $B $ptr $raw "$nm raw"};[void]$ss.Add(@{name=$nm;va=[UInt64](Read32 $B ($h+12));raw=[UInt64]$raw;ptr=[UInt64]$ptr;virtualSize=[UInt64](Read32 $B ($h+8));flags=('0x{0:X8}' -f (Read32 $B ($h+36)))})}
+  $dn=@('EXPORT','IMPORT','RESOURCE','EXCEPTION','SECURITY','BASERELOC','DEBUG','ARCHITECTURE','GLOBALPTR','TLS','LOAD_CONFIG','BOUND_IMPORT','IAT','DELAY_IMPORT','CLR','RESERVED');$dirs=[Collections.ArrayList]::new();$dm=@{}
+  for($i=0;$i -lt $nd;$i++){$r=[UInt64](Read32 $B ($o+112+8*$i));$z=[UInt64](Read32 $B ($o+116+8*$i));if(($r -eq 0)-xor($z -eq 0)){Fail-Dg 'DIRECTORY_HALF_SET' $dn[$i]};if($r){if($i -eq 4){Check-Range $B $r $z 'certificate table'}else{[void](Map-Rva $B $r $z $ss.ToArray() $headers ($dn[$i]+' directory'))}};$d=@{name=$dn[$i];address=$r;size=$z};$dm[$dn[$i]]=$d;[void]$dirs.Add($d)}
+  $func=[Collections.ArrayList]::new();$named=[Collections.ArrayList]::new();$dll=$null;$ordinalBase=[UInt64]0;$ed=$dm['EXPORT']
+  if($ed.address){if($ed.size -lt 40){Fail-Dg 'EXPORT_SIZE' 'short export directory'};$x=Map-Rva $B $ed.address 40 $ss.ToArray() $headers 'export header';$dnr=Read32 $B ($x+12);$ordinalBase=[UInt64](Read32 $B ($x+16));$nf=[UInt64](Read32 $B ($x+20));$nn=[UInt64](Read32 $B ($x+24));$eat=[UInt64](Read32 $B ($x+28));$npt=[UInt64](Read32 $B ($x+32));$not=[UInt64](Read32 $B ($x+36));if($nf -gt 65536 -or $nn -gt 65536){Fail-Dg 'EXPORT_COUNT' 'export count bound'};if($dnr){$dll=Read-RvaString $B $dnr $ss.ToArray() $headers 'export DLL name'}
+    $eo=if($nf){Map-Rva $B $eat ($nf*4) $ss.ToArray() $headers 'EAT'}else{0};$no=if($nn){Map-Rva $B $npt ($nn*4) $ss.ToArray() $headers 'export name table'}else{0};$oo=if($nn){Map-Rva $B $not ($nn*2) $ss.ToArray() $headers 'export ordinal table'}else{0};$byIndex=@{};$unique=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    for($i=0;$i -lt $nn;$i++){$nr=Read32 $B ($no+4*$i);$name=Read-RvaString $B $nr $ss.ToArray() $headers "export name $i";if(-not $unique.Add($name)){Fail-Dg 'DUPLICATE_EXPORT_NAME' $name};$idx=Read16 $B ($oo+2*$i);if($idx -ge $nf){Fail-Dg 'NAME_ORDINAL_RANGE' $name};if(-not $byIndex.ContainsKey([int]$idx)){$byIndex[[int]$idx]=[Collections.ArrayList]::new()};[void]$byIndex[[int]$idx].Add($name);[void]$named.Add(@{name=$name;ordinal=($ordinalBase+$idx)})}
+    $end=[UInt64]$ed.address+[UInt64]$ed.size;for($i=0;$i -lt $nf;$i++){$r=[UInt64](Read32 $B ($eo+4*$i));$kind='unassigned';$fwd=$null;if($r){if($r -ge $ed.address -and $r -lt $end){$kind='forwarder';$fwd=Read-RvaString $B $r $ss.ToArray() $headers 'export forwarder' ($end-$r)}else{$kind='address';[void](Map-Rva $B $r 1 $ss.ToArray() $headers 'export RVA')}};$names=@();if($byIndex.ContainsKey($i)){$names=@($byIndex[$i].ToArray())};[void]$func.Add(@{ordinal=($ordinalBase+$i);rva=$r;kind=$kind;forwarder=$fwd;names=$names})}
+  }
+  $imports=[Collections.ArrayList]::new();$id=$dm['IMPORT'];if($id.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($id.size/20));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$id.address+20*$i) 20 $ss.ToArray() $headers 'import desc';$oft=[UInt64](Read32 $B $d);$ts=[UInt64](Read32 $B ($d+4));$ch=[UInt64](Read32 $B ($d+8));$nr=[UInt64](Read32 $B ($d+12));$ft=[UInt64](Read32 $B ($d+16));if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};if(-not $nr -or -not $ft){Fail-Dg 'IMPORT_FIELDS' 'missing DLL name or IAT'};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'import DLL';$lk=if($oft){$oft}else{$ft};$th=Read-Thunks $B $lk $ss.ToArray() $headers $name;[void]$imports.Add(@{dll=$name;thunks=@($th);originalFirstThunk=$oft;firstThunk=$ft})};if(-not $done){Fail-Dg 'IMPORT_TERMINATOR' 'no null descriptor'}}
+  $delays=[Collections.ArrayList]::new();$dd=$dm['DELAY_IMPORT'];if($dd.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($dd.size/32));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$dd.address+32*$i) 32 $ss.ToArray() $headers 'delay descriptor';$attr=[UInt32](Read32 $B $d);$f=@();for($k=1;$k -lt 8;$k++){$f += [UInt64](Read32 $B ($d+4*$k))};if($attr -eq 0 -and (($f|Measure-Object -Sum).Sum -eq 0)){$done=$true;break};if(($attr -band 0xfffffffe)-ne 0){Fail-Dg 'DELAY_ATTRIBUTES' "$attr"};$conv={param([UInt64]$v) if($v -eq 0){return [UInt64]0};if(($attr -band 1)-ne 0){return $v};if($v -lt $base){Fail-Dg 'DELAY_VA' 'delay VA underflow'};return ($v-$base)};$nr=&$conv $f[0];$iat=&$conv $f[2];$int=&$conv $f[3];if(-not $nr -or -not $iat -or -not $int){Fail-Dg 'DELAY_FIELDS' "$i"};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'delay DLL';$th=Read-Thunks $B $int $ss.ToArray() $headers $name;[void]$delays.Add(@{dll=$name;attributes=$attr;thunks=@($th)})};if(-not $done){Fail-Dg 'DELAY_TERMINATOR' 'no null delay descriptor'}}
+  $security=$dm['SECURITY'];$cert=@{fileOffset=0;size=0;embeddedCertificateDirectoryPresent=$false};if($security){$cert.fileOffset=$security.address;$cert.size=$security.size;$cert.embeddedCertificateDirectoryPresent=[bool]($security.address -and $security.size)}
+  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=[UInt64](Read32 $B ($o+56));sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
+}
+function Independent-Core([byte[]]$B){
+  if($B[0]-ne 0x4d -or $B[1]-ne 0x5a){throw 'Independent MZ failure'};$p=[BitConverter]::ToUInt32($B,0x3c);$c=[int]$p+4;$o=$c+20;$ns=[BitConverter]::ToUInt16($B,$c+2);$os=[BitConverter]::ToUInt16($B,$c+16);$hs=[BitConverter]::ToUInt32($B,$o+60);$er=[BitConverter]::ToUInt32($B,$o+112);$ez=[BitConverter]::ToUInt32($B,$o+116);$ir=[BitConverter]::ToUInt32($B,$o+120);$iz=[BitConverter]::ToUInt32($B,$o+124);$ss=@();$st=$o+$os
+  for($i=0;$i -lt $ns;$i++){$h=$st+40*$i;$ss+=,[pscustomobject]@{va=[BitConverter]::ToUInt32($B,$h+12);raw=[BitConverter]::ToUInt32($B,$h+16);ptr=[BitConverter]::ToUInt32($B,$h+20)}}
+  $map={param([UInt64]$r,[UInt64]$n)if($r -lt $hs){return [int]$r};foreach($x in $ss){if($r -ge $x.va -and ($r-$x.va) -le $x.raw -and $n -le ($x.raw-($r-$x.va))){return [int]($x.ptr+($r-$x.va))}};throw 'Independent RVA map failure'}
+  $names=@();$pairs=@();$ords=@();$fwd=@();$fc=0
+  if($er){$x=&$map $er 40;$base=[BitConverter]::ToUInt32($B,$x+16);$fc=[BitConverter]::ToUInt32($B,$x+20);$nc=[BitConverter]::ToUInt32($B,$x+24);$eat=[BitConverter]::ToUInt32($B,$x+28);$npt=[BitConverter]::ToUInt32($B,$x+32);$not=[BitConverter]::ToUInt32($B,$x+36);$eo=&$map $eat ([UInt64]$fc*4);$end=[UInt64]$er+$ez
+    for($i=0;$i -lt $fc;$i++){$r=[UInt64][BitConverter]::ToUInt32($B,$eo+4*$i);if($r){$ords+=,[UInt64]($base+$i);if($r -ge $er -and $r -lt $end){$q=&$map $r 1;$z=$q;while($z -lt [Math]::Min($B.Length,($q+($end-$r))) -and $B[$z] -ne 0){$z++};if($B[$z]-ne 0){throw 'Independent forwarder error'};$fwd+=,(([UInt64]($base+$i)).ToString()+'=>'+[Text.Encoding]::ASCII.GetString($B,$q,$z-$q))}}}
+    $np=&$map $npt ([UInt64]$nc*4);$op=&$map $not ([UInt64]$nc*2);for($i=0;$i -lt $nc;$i++){$r=[BitConverter]::ToUInt32($B,$np+4*$i);$q=&$map $r 1;$z=$q;while($z -lt $B.Length -and $B[$z]-ne 0 -and ($z-$q)-lt 4096){$z++};if($B[$z]-ne 0){throw 'Independent export name error'};$n=[Text.Encoding]::ASCII.GetString($B,$q,$z-$q);$idx=[BitConverter]::ToUInt16($B,$op+2*$i);if($idx -ge $fc){throw 'Independent export ordinal error'};$names+=,$n;$pairs+=,($n+'#'+([UInt64]($base+$idx)).ToString())}
+  }
+  $im=@();$sy=@();if($ir){$done=$false;for($i=0;$i -lt [Math]::Min(4096,[int][Math]::Floor($iz/20));$i++){$d=&$map ([UInt64]$ir+20*$i) 20;$oft=[BitConverter]::ToUInt32($B,$d);$ts=[BitConverter]::ToUInt32($B,$d+4);$ch=[BitConverter]::ToUInt32($B,$d+8);$nr=[BitConverter]::ToUInt32($B,$d+12);$ft=[BitConverter]::ToUInt32($B,$d+16);if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};$q=&$map $nr 1;$z=$q;while($z -lt $B.Length -and $B[$z]-ne 0 -and ($z-$q)-lt 4096){$z++};$im+=,[Text.Encoding]::ASCII.GetString($B,$q,$z-$q);$lk=if($oft){$oft}else{$ft};for($k=0;$k -lt 65536;$k++){$t=&$map ([UInt64]$lk+8*$k) 8;$v=[BitConverter]::ToUInt64($B,$t);if(-not $v){break};if(($v -band [UInt64]::Parse('8000000000000000',[Globalization.NumberStyles]::HexNumber))-eq 0){$q2=&$map $v 3;$q2+=2;$z2=$q2;while($z2 -lt $B.Length -and $B[$z2]-ne 0 -and ($z2-$q2)-lt 4096){$z2++};$sy+=,[Text.Encoding]::ASCII.GetString($B,$q2,$z2-$q2)}}};if(-not $done){throw 'Independent import descriptors not terminated'}}
+  return @{machine=('0x{0:X4}' -f [BitConverter]::ToUInt16($B,$c));functionCount=$fc;names=@($names|Sort-Object -CaseSensitive);pairs=@($pairs|Sort-Object -CaseSensitive);ordinals=@($ords|Sort-Object -Unique);forwarders=@($fwd|Sort-Object -CaseSensitive);imports=@($im|Sort-Object -Unique);symbols=@($sy|Sort-Object -Unique)}
+}
+function New-Fixture{
+  $b=New-Object byte[] 0x800;$b[0]=0x4d;$b[1]=0x5a;[BitConverter]::GetBytes([UInt32]0x80).CopyTo($b,0x3c);$b[0x80]=0x50;$b[0x81]=0x45;$c=0x84
+  [BitConverter]::GetBytes([UInt16]0x8664).CopyTo($b,$c);[BitConverter]::GetBytes([UInt16]1).CopyTo($b,$c+2);[BitConverter]::GetBytes([UInt16]240).CopyTo($b,$c+16);$o=$c+20
+  [BitConverter]::GetBytes([UInt16]0x20b).CopyTo($b,$o);[BitConverter]::GetBytes([UInt64]0x140000000).CopyTo($b,$o+24);[BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$o+32);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($b,$o+36);[BitConverter]::GetBytes([UInt32]0x2000).CopyTo($b,$o+56);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($b,$o+60);[BitConverter]::GetBytes([UInt16]3).CopyTo($b,$o+68);[BitConverter]::GetBytes([UInt32]16).CopyTo($b,$o+108)
+  [BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$o+112);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($b,$o+116);[BitConverter]::GetBytes([UInt32]0x1200).CopyTo($b,$o+120);[BitConverter]::GetBytes([UInt32]0x28).CopyTo($b,$o+124);[BitConverter]::GetBytes([UInt32]0x12a0).CopyTo($b,$o+112+104);[BitConverter]::GetBytes([UInt32]0x40).CopyTo($b,$o+116+104)
+  $s=$o+240;[Text.Encoding]::ASCII.GetBytes('.rdata').CopyTo($b,$s);[BitConverter]::GetBytes([UInt32]0x600).CopyTo($b,$s+8);[BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$s+12);[BitConverter]::GetBytes([UInt32]0x600).CopyTo($b,$s+16);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($b,$s+20)
+  $e=0x200;[BitConverter]::GetBytes([UInt32]0x1040).CopyTo($b,$e+12);[BitConverter]::GetBytes([UInt32]5).CopyTo($b,$e+16);[BitConverter]::GetBytes([UInt32]3).CopyTo($b,$e+20);[BitConverter]::GetBytes([UInt32]2).CopyTo($b,$e+24);[BitConverter]::GetBytes([UInt32]0x1050).CopyTo($b,$e+28);[BitConverter]::GetBytes([UInt32]0x1060).CopyTo($b,$e+32);[BitConverter]::GetBytes([UInt32]0x1070).CopyTo($b,$e+36)
+  [Text.Encoding]::ASCII.GetBytes('fixture.dll').CopyTo($b,0x240);[BitConverter]::GetBytes([UInt32]0x1120).CopyTo($b,0x250);[BitConverter]::GetBytes([UInt32]0x1140).CopyTo($b,0x254);[BitConverter]::GetBytes([UInt32]0x1080).CopyTo($b,0x258);[BitConverter]::GetBytes([UInt32]0x10a0).CopyTo($b,0x260);[BitConverter]::GetBytes([UInt32]0x10a8).CopyTo($b,0x264);[BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x270);[BitConverter]::GetBytes([UInt16]2).CopyTo($b,0x272);[Text.Encoding]::ASCII.GetBytes('KERNEL32.CloseHandle').CopyTo($b,0x280);[Text.Encoding]::ASCII.GetBytes('Alpha').CopyTo($b,0x2a0);[Text.Encoding]::ASCII.GetBytes('Forwarded').CopyTo($b,0x2a8)
+  [BitConverter]::GetBytes([UInt32]0x1240).CopyTo($b,0x400);[BitConverter]::GetBytes([UInt32]0x1230).CopyTo($b,0x40c);[BitConverter]::GetBytes([UInt32]0x1260).CopyTo($b,0x410);[Text.Encoding]::ASCII.GetBytes('KERNEL32.dll').CopyTo($b,0x430);[BitConverter]::GetBytes([UInt64]0x1280).CopyTo($b,0x440);[BitConverter]::GetBytes([UInt64]::Parse('8000000000000007',[Globalization.NumberStyles]::HexNumber)).CopyTo($b,0x448);[BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x480);[Text.Encoding]::ASCII.GetBytes('CloseHandle').CopyTo($b,0x482)
+  [BitConverter]::GetBytes([UInt32]1).CopyTo($b,0x4a0);[BitConverter]::GetBytes([UInt32]0x12e0).CopyTo($b,0x4a4);[BitConverter]::GetBytes([UInt32]0x12e8).CopyTo($b,0x4ac);[BitConverter]::GetBytes([UInt32]0x12f0).CopyTo($b,0x4b0);[Text.Encoding]::ASCII.GetBytes('USER32.dll').CopyTo($b,0x4e0);[BitConverter]::GetBytes([UInt64]0x1300).CopyTo($b,0x4f0);[BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x500);[Text.Encoding]::ASCII.GetBytes('MessageBeep').CopyTo($b,0x502)
+  return ,$b
+}
+function Run-Tests{
+  $b=New-Fixture;$p=Parse-Pe $b
+  if($p.coff.machine -ne '0x8664' -or $p.exports.functionCount -ne 3 -or $p.exports.nameCount -ne 2 -or $p.exports.functions[2].kind -ne 'forwarder' -or $p.imports.Count -ne 1 -or $p.imports[0].thunks.Count -ne 2 -or $p.delayImports.Count -ne 1){throw 'Positive synthetic PE fixture failed'}
+  $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-export-import-forwarder-ordinal-delay';outcome='PASS'})
+  $cases=@(
+    @{name='bad-dos';off=0;data=[byte[]]@(0,0);expect='DOS_SIGNATURE'},
+    @{name='bad-pe';off=0x80;data=[byte[]]@(0,0,0,0);expect='PE_SIGNATURE'},
+    @{name='bad-pe-offset';off=0x3c;data=[BitConverter]::GetBytes([UInt32]0xfffffff0);expect='BOUNDS'},
+    @{name='pe32';off=0x98;data=[BitConverter]::GetBytes([UInt16]0x10b);expect='PE32_PLUS'},
+    @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]0xfffffff0);expect='BOUNDS'},
+    @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},
+    @{name='bad-delay-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'}
+  )
+  foreach($x in $cases){$z=[byte[]]$b.Clone();[Array]::Copy($x.data,0,$z,$x.off,$x.data.Length);$err='';try{[void](Parse-Pe $z)}catch{$err=$_.Exception.Message};if($err -notmatch [regex]::Escape($x.expect)){throw "Test $($x.name) expected $($x.expect), got $err"};[void]$r.Add(@{name=$x.name;outcome='PASS';expected=$x.expect})}
+  return ,$r.ToArray()
+}
+if($SelfTest){$t=Run-Tests;[ordered]@{schema='sharnou-dg-0.1-parser-tests/1';outcome='PASS';passed=$t.Count;failed=0;tests=$t}|ConvertTo-Json -Depth 12;exit 0}
+if($ProcessId -le 0 -or -not $EnginePath -or -not $EvidenceRoot){throw 'Supply ProcessId, EnginePath, EvidenceRoot or use SelfTest'}
+if(-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem){Fail-Dg 'PROCESS_ARCH' '64-bit PowerShell required'}
+New-Item -ItemType Directory -Path $EvidenceRoot -Force|Out-Null
+$proc=Get-Process -Id $ProcessId -ErrorAction Stop;$proc.Refresh();$procPath=[IO.Path]::GetFullPath($proc.MainModule.FileName);$modules=@($proc.Modules|Where-Object{$_.ModuleName -ieq 'D3DCompiler_47.dll'})
+if($modules.Count -ne 1){Fail-Dg 'MODULE_COUNT' "D3DCompiler_47.dll loaded module count=$($modules.Count)"}
+$m=$modules[0];$target=[IO.Path]::GetFullPath($m.FileName);if(-not(Test-Path -LiteralPath $target -PathType Leaf)){Fail-Dg 'MODULE_PATH' $target}
+$h1=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant();$bytes=[IO.File]::ReadAllBytes($target);$pe=Parse-Pe $bytes;$ind=Independent-Core $bytes;$sig=Get-AuthenticodeSignature -LiteralPath $target;$h2=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+if($h1 -cne $h2){Fail-Dg 'HASH_RACE' $target};if($pe.coff.machine -ne '0x8664'){Fail-Dg 'MACHINE' $pe.coff.machine}
+$engine=[IO.Path]::GetFullPath($EnginePath);$exe=Parse-Pe ([IO.File]::ReadAllBytes($engine));$d3d=@($exe.imports|Where-Object{$_.dll -ieq 'D3DCOMPILER_47.dll'});$d3dCompile=@();if($d3d.Count -eq 1){$d3dCompile=@($d3d[0].thunks|Where-Object{$_.kind -eq 'name' -and $_.name -ceq 'D3DCompile'})}
+$apis=@();foreach($name in @('D3DPreprocess','D3DCompile','D3DReflect','D3DGetBlobPart','D3DStripShader','D3DDisassemble')){$x=@($pe.exports.namedExports|Where-Object{$_.name -ceq $name});$detail=@();foreach($e in $x){$f=@($pe.exports.functions|Where-Object{$_.ordinal -eq $e.ordinal}|Select-Object -First 1);$detail+=@{ordinal=$e.ordinal;kind=$f[0].kind;rva=$f[0].rva;forwarder=$f[0].forwarder}};$apis+=@{name=$name;present=($x.Count -gt 0);matches=$detail}}
+$checks=@(
+ @{field='machine';equal=($pe.coff.machine -ceq $ind.machine)},
+ @{field='export-count';equal=($pe.exports.functionCount -eq $ind.functionCount)},
+ @{field='export-names';equal=((@($pe.exports.namedExports|% name|Sort-Object -CaseSensitive)-join '|') -ceq (@($ind.names)-join '|'))},
+ @{field='name-to-ordinal';equal=((@($pe.exports.namedExports|%{ $_.name+'#'+$_.ordinal }|Sort-Object -CaseSensitive)-join '|') -ceq (@($ind.pairs)-join '|'))},
+ @{field='ordinals';equal=((@($pe.exports.functions|? kind -ne 'unassigned'|% ordinal|Sort-Object -Unique)-join ',') -ceq (@($ind.ordinals)-join ','))},
+ @{field='forwarders';equal=((@($pe.exports.functions|? kind -eq 'forwarder'|%{ $_.ordinal.ToString()+'=>'+$_.forwarder }|Sort-Object -CaseSensitive)-join '|') -ceq (@($ind.forwarders)-join '|'))},
+ @{field='imports';equal=((@($pe.imports|% dll|Sort-Object -Unique)-join '|') -ceq (@($ind.imports)-join '|'))},
+ @{field='import-symbols';equal=((@($pe.imports|% thunks|%{$_}|? kind -eq 'name'|% name|Sort-Object -Unique)-join '|') -ceq (@($ind.symbols)-join '|'))}
+)
+$verdict=if(@($checks|?{-not $_.equal}).Count -eq 0){'PASS'}else{'FAIL'};$tests=Run-Tests
+$sp=$sig.PSObject.Properties['SignatureType'];$sigType=if($sp){[string]$sp.Value}elseif($sig.Status.ToString() -eq 'Valid' -and -not $pe.securityDirectory.embeddedCertificateDirectoryPresent){'CatalogSignatureValidatedNoEmbeddedCertificate'}elseif($sig.Status.ToString() -eq 'Valid'){'EmbeddedOrCatalogAmbiguous'}else{'ProviderTypeNotExposed'}
+$signer=$sig.SignerCertificate;$os=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion';$vi=[Diagnostics.FileVersionInfo]::GetVersionInfo($target);$sys=[IO.Path]::GetFullPath([Environment]::SystemDirectory).TrimEnd('\')+'\';$app=[IO.Path]::GetDirectoryName($procPath).TrimEnd('\')+'\';$loc=if($target.StartsWith($sys,[StringComparison]::OrdinalIgnoreCase)){'WindowsSystemDirectory'}elseif($target.StartsWith($app,[StringComparison]::OrdinalIgnoreCase)){'ApplicationDirectory'}else{'Other'}
+$loaded=@{};foreach($x in $proc.Modules){$loaded[$x.ModuleName.ToLowerInvariant()]=[IO.Path]::GetFullPath($x.FileName)};$deps=[Collections.ArrayList]::new()
+$depNames=@($pe.imports|% dll)+@($pe.delayImports|% dll)+@($pe.exports.functions|? kind -eq 'forwarder'|%{if($_.forwarder -match '^([^.]+)\.'){$matches[1]}})|Sort-Object -Unique
+foreach($n in $depNames){$path=$null;if($loaded.ContainsKey($n.ToLowerInvariant())){$path=$loaded[$n.ToLowerInvariant()]};$isApi=$n -match '^(api-ms-win-|ext-ms-win-)';$row=@{module=$n;classification=if($isApi){'ApiSetContract'}elseif($path){'LoadedInTargetProcess'}else{'Unresolved'};path=$path;sha256=$null};if($path){$row.sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()};[void]$deps.Add($row)}
+$block=[Collections.ArrayList]::new();if($sig.Status.ToString() -ne 'Valid'){[void]$block.Add("Signature $($sig.Status): $($sig.StatusMessage)")};if($sigType -match 'Ambiguous|Unknown'){[void]$block.Add('Embedded/catalog signature source unresolved')};if(-not $signer){[void]$block.Add('Signer certificate unavailable')};if($verdict -ne 'PASS'){[void]$block.Add('Independent parser disagreement')};if($d3d.Count -ne 1 -or $d3dCompile.Count -ne 1 -or @($pe.exports.namedExports|? name -ceq 'D3DCompile').Count -ne 1){[void]$block.Add('Engine D3DCompile import does not map exactly to target export')};if(@($deps|? classification -eq 'Unresolved').Count){[void]$block.Add('Unresolved direct import/forwarder dependency')}
+$facts=[ordered]@{
+ schema='sharnou-dg-0.1-evidence/1';outcome=if($block.Count){'DEFER'}else{'CANDIDATE_FOR_INDEPENDENT_REVIEW'};blockers=@($block.ToArray())
+ stableBinaryFacts=[ordered]@{
+  canonicalPath=$target;locationClass=$loc;fileSizeBytes=[UInt64]$bytes.LongLength;sha256=$h2
+  version=[ordered]@{originalFilename=$vi.OriginalFilename;internalName=$vi.InternalName;description=$vi.FileDescription;company=$vi.CompanyName;product=$vi.ProductName;fileVersion=$vi.FileVersion;productVersion=$vi.ProductVersion;language=$vi.Language}
+  pe=$pe;requestedApiExports=$apis;directDependencyInventory=@($deps.ToArray())
+  signature=[ordered]@{status=[string]$sig.Status;statusMessage=[string]$sig.StatusMessage;signatureType=$sigType;signer=$(if($signer){@{subject=$signer.Subject;issuer=$signer.Issuer;thumbprint=$signer.Thumbprint;notBeforeUtc=$signer.NotBefore.ToUniversalTime().ToString('o');notAfterUtc=$signer.NotAfter.ToUniversalTime().ToString('o')}}else{$null});timestampSigner=$(if($sig.TimeStamperCertificate){$sig.TimeStamperCertificate.Subject}else{$null});embeddedCertificateDirectoryPresent=$pe.securityDirectory.embeddedCertificateDirectoryPresent}
+ }
+ runFacts=[ordered]@{utc=[DateTime]::UtcNow.ToString('o');windows=@{product=$os.ProductName;edition=$os.EditionID;displayVersion=$os.DisplayVersion;build=$os.CurrentBuildNumber;ubr=$os.UBR;architecture=$env:PROCESSOR_ARCHITECTURE};workflowRunId=$env:GITHUB_RUN_ID;workflowAttempt=$env:GITHUB_RUN_ATTEMPT;sourceCommit=$env:GITHUB_SHA;process=@{id=$ProcessId;image=$procPath;is64Bit=[Environment]::Is64BitProcess;module=$m.ModuleName;modulePath=$target;moduleBase=('0x{0:X}' -f $m.BaseAddress.ToInt64());moduleMemorySize=$m.ModuleMemorySize};engine=@{path=$engine;sha256=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToLowerInvariant();importsCompilerDll=($d3d.Count -eq 1);importsD3DCompile=($d3dCompile.Count -eq 1)};hashBefore=$h1;hashAfter=$h2;parserScriptSha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()}
+ independentVerification=@{schema='sharnou-dg-0.1-verification/1';outcome=$verdict;checks=$checks;summary=$ind}
+ parserTests=@{schema='sharnou-dg-0.1-parser-tests/1';outcome='PASS';passed=$tests.Count;failed=0;tests=$tests}
+}
+$root=[IO.Path]::GetFullPath($EvidenceRoot);$json=Join-Path $root 'DG-0.1-Evidence.json';$ver=Join-Path $root 'DG-0.1-Verification.json';$testFile=Join-Path $root 'DG-0.1-ParserTests.json';$md=Join-Path $root 'DG-0.1-Report.md';$log=Join-Path $root 'DG-0.1-Run.log';$hashFile=Join-Path $root 'DG-0.1-Hashes.txt'
+[IO.File]::WriteAllText($json,($facts|ConvertTo-Json -Depth 60),[Text.UTF8Encoding]::new($false));[IO.File]::WriteAllText($ver,($facts.independentVerification|ConvertTo-Json -Depth 30),[Text.UTF8Encoding]::new($false));[IO.File]::WriteAllText($testFile,($facts.parserTests|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+$lines=@('# DG-0.1 Exact D3DCompiler Binary Inventory','','- Outcome: **'+$facts.outcome+'**','- Path: '+$target,'- SHA-256: '+$h2,'- File version: '+$vi.FileVersion,'- PE: '+$pe.coff.machine+' / '+$pe.optional.magic+' / subsystem '+$pe.optional.subsystem,'- Signature: '+$sig.Status+' / '+$sigType,'- Export slots: '+$pe.exports.functionCount+'; named exports: '+$pe.exports.nameCount,'- Import descriptors: '+$pe.imports.Count,'- Delay-import descriptors: '+$pe.delayImports.Count,'','## Requested exports')
+foreach($a in $apis){$lines+=('- '+$a.name+': '+$a.present)};$lines+=@('','## Blockers');foreach($x in $block){$lines+=('- '+$x)};[IO.File]::WriteAllLines($md,[string[]]$lines,[Text.UTF8Encoding]::new($false))
+$logLines=@("AUDIT_UTC=$([DateTime]::UtcNow.ToString('o'))","PROCESS_ID=$ProcessId","ENGINE_PATH=$engine","MODULE_PATH=$target","SHA256_BEFORE=$h1","SHA256_AFTER=$h2","SIGNATURE_STATUS=$($sig.Status)","INDEPENDENT_VERIFICATION=$verdict","OUTCOME=$($facts.outcome)");[IO.File]::WriteAllLines($log,[string[]]$logLines,[Text.UTF8Encoding]::new($false))
+$hashes=@();foreach($f in @($json,$ver,$testFile,$md,$log,$PSCommandPath)){$hashes+=( (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($f) )};[IO.File]::WriteAllLines($hashFile,[string[]]$hashes,[Text.UTF8Encoding]::new($false))
+$facts|ConvertTo-Json -Depth 60;Write-Host ("DG01_RESULT={0}" -f $facts.outcome)

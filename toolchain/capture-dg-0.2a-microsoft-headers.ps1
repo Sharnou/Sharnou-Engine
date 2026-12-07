@@ -20,6 +20,11 @@ function WriteText([string]$Path, [string]$Text) {
     if ($parent -and !(Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
     [System.IO.File]::WriteAllText($Path, $Text, [System.Text.UTF8Encoding]::new($false))
 }
+function Get-PropertyValue($Object, [string]$Name) {
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -ne $property) { return $property.Value }
+    return $null
+}
 function Extract([string]$Id,[string]$Header,[string]$Text,[string]$Pattern,[string]$Description) {
     $found = [regex]::Matches($Text,$Pattern)
     if ($found.Count -eq 0) {
@@ -68,11 +73,22 @@ Log "Selected SDK include version $($selected.version_text) from $($selected.dir
 
 $registry=@()
 foreach ($root in @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*")) {
-    $base=$root -replace '\\\*$',''
+    $base=$root -replace '\\\\*\$',''
     if (Test-Path -LiteralPath $base) {
-        $registry += @(Get-ItemProperty -Path $root -ErrorAction SilentlyContinue |
-            Where-Object {$_.PSObject.Properties.Name -contains "DisplayName" -and $_.DisplayName -match "Windows Software Development Kit|Windows SDK"} |
-            ForEach-Object {[pscustomobject]@{display_name=$_.DisplayName;display_version=$_.DisplayVersion;publisher=$_.Publisher;install_location=$_.InstallLocation;install_date=$_.InstallDate;registry_path=$_.PSPath}})
+        $items = Get-ItemProperty -Path $root -ErrorAction SilentlyContinue
+        foreach ($item in $items) {
+            $displayName = Get-PropertyValue $item "DisplayName"
+            if ($displayName -match "Windows Software Development Kit|Windows SDK") {
+                $registry += [pscustomobject]@{
+                    display_name=$displayName
+                    display_version=(Get-PropertyValue $item "DisplayVersion")
+                    publisher=(Get-PropertyValue $item "Publisher")
+                    install_location=(Get-PropertyValue $item "InstallLocation")
+                    install_date=(Get-PropertyValue $item "InstallDate")
+                    registry_path=(Get-PropertyValue $item "PSPath")
+                }
+            }
+        }
     }
 }
 

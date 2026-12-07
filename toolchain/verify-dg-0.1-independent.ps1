@@ -8,7 +8,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function V-Fail([string]$Code,[string]$Message) { throw "DG01_VERIFY:$Code:$Message" }
+function V-Fail([string]$Code,[string]$Message) { throw "DG01_VERIFY:${Code}:$Message" }
 function V-Check([byte[]]$B,[UInt64]$O,[UInt64]$N,[string]$Label) {
     $length=[UInt64]$B.LongLength
     if($O -gt $length -or $N -gt ($length-$O)) { V-Fail 'BOUNDS' "$Label offset=$O length=$N file=$length" }

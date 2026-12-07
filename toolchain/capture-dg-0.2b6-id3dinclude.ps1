@@ -135,7 +135,7 @@ foreach($spec in @(
  @{id="LPCVOID_TYPE";header="minwindef.h";pattern='(?m)^.*\btypedef\b.*\bLPCVOID\b.*;\s*$'},
  @{id="UINT_TYPE";header="minwindef.h";pattern='(?m)^.*\btypedef\b.*\bUINT\b.*;\s*$'},
  @{id="HRESULT_TYPE";header="winnt.h";pattern='(?m)^.*\btypedef\b.*\bHRESULT\b.*;\s*$'},
- @{id="STDMETHODCALLTYPE_BRANCH";header="winnt.h";pattern='(?m)^\s*#define\s+STDMETHODCALLTYPE\s+__stdcall\s*$'}
+ @{id="STDMETHODCALLTYPE_BRANCH";header="winnt.h";pattern='(?ms)#if\s+defined\(_WIN32\)\s+\|\|\s+defined\(_MPPC_\).*?#ifdef\s+_68K_\s*#define\s+STDMETHODCALLTYPE\s+__cdecl\s*#else\s*#define\s+STDMETHODCALLTYPE\s+__stdcall\s*#endif'}
 )){
  try{$spanList.Add((GetSpan $spec.id $spec.header $spec.pattern $texts $paths))}catch{if($spec.id -eq "LPCVOID_TYPE" -or $spec.id -eq "HRESULT_TYPE"){foreach($hn in @("windef.h","winerror.h","basetsd.h")){try{$spanList.Add((GetSpan $spec.id $hn $spec.pattern $texts $paths));break}catch{}};if(@($spanList|Where-Object {$_.id -eq $spec.id}).Count -ne 1){throw}}else{throw}}
 }

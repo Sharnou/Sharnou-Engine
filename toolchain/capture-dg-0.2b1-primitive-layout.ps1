@@ -43,9 +43,17 @@ function Get-SourceBlock([string]$Name,[string]$Pattern,$HeaderRecords,$RawTextM
             $lineStart=([regex]::Matches($prefix,[string][char]10)).Count+1
             $block=$m.Value.TrimEnd()
             $lineEnd=$lineStart+([regex]::Matches($block,[string][char]10)).Count
+            $lines=$text -split "`r?`n"
+            $priorStart=[Math]::Max(0,$lineStart-24)
+            $priorEnd=[Math]::Max(0,$lineStart-2)
+            $conditional=@()
+            if($lineStart -gt 1){
+                $conditional=@($lines[$priorStart..$priorEnd] | Where-Object {$_ -match '^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b'})
+            }
             return [pscustomobject]@{
                 id=$Name;header=$header.header;source_relative_path=$header.source_relative_path
                 extraction="EXACT_REGEX_MATCH";line_start=$lineStart;line_end=$lineEnd
+                conditional_context=$conditional
                 text=$block;sha256_utf8=(HashBytes ([System.Text.Encoding]::UTF8.GetBytes($block)))
             }
         }
@@ -274,6 +282,7 @@ foreach($spec in $scalarSpecs){
         alignment_bytes=$spec.alignment;source_evidence_found=($source.Count -gt 0 -and $source[0].extraction -eq "EXACT_REGEX_MATCH")
         source_header=$(if($source.Count -gt 0){$source[0].header}else{$null})
         source_block_sha256=$(if($source.Count -gt 0){$source[0].sha256_utf8}else{$null})
+        conditional_context=$(if($source.Count -gt 0){$source[0].conditional_context}else{@()})
     }
 }
 

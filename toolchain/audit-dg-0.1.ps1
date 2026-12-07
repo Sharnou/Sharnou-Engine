@@ -234,7 +234,8 @@ function Run-Tests{
     @{name='bad-pe-offset';off=0x3c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
     @{name='pe32';off=0x98;data=[BitConverter]::GetBytes([UInt16]0x10b);expect='PE32_PLUS'},
     @{name='section-count-zero';off=0x86;data=[BitConverter]::GetBytes([UInt16]0);expect='SECTION_COUNT'},
-    @{name='section-raw-out-of-file';off=0x19c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
+    @{name='section-raw-pointer-unaligned';off=0x19c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='SECTION_RAW_ALIGNMENT'},
+    @{name='section-raw-out-of-file';off=0x19c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]511);expect='BOUNDS'},
     @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='RVA_MAP'},
     @{name='duplicate-export-name';off=0x264;data=[BitConverter]::GetBytes([UInt32]0x10a0);expect='DUPLICATE_EXPORT_NAME'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},
@@ -566,7 +567,7 @@ if($verdict -ne 'PASS'){[void]$block.Add('Independent parser disagreement')}
 if($d3d.Count -ne 1 -or $d3dCompile.Count -ne 1 -or @($pe.exports.namedExports|? name -ceq 'D3DCompile').Count -ne 1){[void]$block.Add('Engine D3DCompile import does not map exactly to target export')}
 foreach($x in $graphBlockers){[void]$block.Add($x)}
 if($closure.complete -eq $false){[void]$block.Add('Recursive dependency closure is incomplete')}
-if($tests.Count -lt 18){[void]$block.Add('Parser fixture set did not reach the current 18-case resource-aware initial qualification threshold.')}
+if($tests.Count -lt 19){[void]$block.Add('Parser fixture set did not reach the current 19-case resource-aware initial qualification threshold.')}
 $facts=[ordered]@{
  schema='sharnou-dg-0.1-evidence/1';outcome=if($block.Count){'DEFER'}else{'CANDIDATE_FOR_INDEPENDENT_REVIEW'};blockers=@($block.ToArray())
  stableBinaryFacts=[ordered]@{

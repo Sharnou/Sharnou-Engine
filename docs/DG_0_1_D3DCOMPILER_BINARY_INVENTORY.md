@@ -409,15 +409,15 @@ The run captured Windows Server 2022 Datacenter, version 21H2, build 20348, UBR 
 | DG-0.1B — exact loaded binary identity | **ACCEPT** | Same live AMD64 Engine process; module path and before/after DLL hashes match |
 | DG-0.1C — PE, export, import, signature inventory | **ACCEPT WITH BOUNDED SCOPE** | Complete exact DLL tables and trust data; transitive delay-only edges are separately deferred |
 | DG-0.1D1 — independent verification and artifact integrity | **ACCEPT** | Independent verifier PASS; 12 PE comparisons; 28 dependency-node rehashes; 18/18 final hash entries manually rechecked |
-| DG-0.1D2 — delay-import/API-set dependency disposition | **DEFER** | 89 not-loaded and 20 API-set-host-unresolved delay edges remain explicitly classified |
-| DG-0.1D3 — final reconciliation | **BLOCKED** | Requires D2 disposition and a final exact-head evidence review |
-| Aggregate DG-0.1 | **DEFER** | No DG-0.2 or GFX-0.1 implementation authorization yet |
+| DG-0.1D2 — delay-import/API-set dependency disposition | **EXCLUDE FROM THE APPROVED DEPENDENCY SCOPE** | The 89 not-loaded and 20 API-set-host-unresolved edges are transitive delay-only imports of already loaded Windows modules, not direct dependencies of the target DLL. They remain recorded and are not claimed resolved or supported. |
+| DG-0.1D3 — final reconciliation | **ACCEPT** | Run #265 source SHA, workflow, archive digest, artifact contents, all 18 internal hashes, parser report, independent verifier and Engine regression evidence reconciled |
+| Aggregate DG-0.1 | **ACCEPT — BOUNDED SCOPE** | Exact D3DCompiler DLL SHA and its direct static/forwarder dependencies on Windows Server 2022 Datacenter AMD64 build 20348 UBR 5870 only; explicitly excludes 109 transitive delay-only edges from the dependency support claim |
 
 ## 9D. Immediate next active target
 
-**DG-0.1D2 — Transitive delay-import and API-set host disposition** is the sole active milestone. It must identify the parent module and import symbol for every unresolved edge; distinguish not-loaded optional delays from contracts unavailable on this exact Server 2022 image; establish whether any unresolved edge can be reached by the Engine's current D3DCompiler use; and either resolve it through supported OS evidence or retain a defensible explicit exclusion/defer decision. No host DLL may be guessed from an API-set contract name.
+DG-0.1D2 disposition is complete for the stated audit scope: all 109 transitive delay-only edges remain itemized, but are excluded from the approved D3DCompiler dependency claim because they are not direct imports or forwarded exports of the target DLL. The 20 unresolved API-set host mappings stay explicitly unresolved; the 89 other edges stay DELAY_NOT_LOADED. No host was guessed. This is not an assertion that every feature of every transitive Windows module is supported.
 
-DG-0.1D3 then performs the final source/artifact reconciliation. Only an aggregate DG-0.1 ACCEPT for a clearly named OS lane may unlock DG-0.2. No Windows 10/11 support is implied.
+DG-0.1D3 artifact/source reconciliation is complete on run #265. The aggregate DG-0.1 milestone is ACCEPTED for the exact target DLL / OS build pair only, with the above exclusions. The next active milestone is DG-0.2A. Windows 10/11 compatibility and redistribution remain unqualified.
 
 ## 12. Primary technical references
 
@@ -427,4 +427,4 @@ DG-0.1D3 then performs the final source/artifact reconciliation. Only an aggrega
 - Microsoft understanding PE signatures and catalog signatures: https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures
 - Microsoft D3DCompiler API index: https://learn.microsoft.com/en-us/windows/win32/api/d3dcompiler/
 
-**Final milestone state:** DG-0.1 parser, exact-binary identity, PE/API tables and independent evidence integrity are qualified for the exact Windows Server 2022 Datacenter AMD64 binary above. Aggregate DG-0.1 is **DEFER** on the 109 transitive delay-import edges that have not been resolved/dispositioned. DG-0.2 remains blocked. No D3DCompiler export was invoked, no ABI was tested, and no runtime import or behavior was changed.
+**Final milestone state:** DG-0.1 is **ACCEPTED — BOUNDED SCOPE** for the exact Windows Server 2022 Datacenter AMD64 D3DCompiler_47.dll SHA and its complete direct static/forwarder dependency path. The 109 transitive delay-only edges are explicitly excluded from that claim and remain recorded as unresolved/not-loaded; no transitive closure resolution is claimed. DG-0.2A is now the next active specification. No D3DCompiler export was invoked, no ABI was tested, and no runtime import or behavior was changed.

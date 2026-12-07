@@ -96,7 +96,7 @@ $methodNames=@();$parsed=[Collections.Generic.List[object]]::new()
 foreach($m in $mm){$name=if($m.Groups["name"].Success){$m.Groups["name"].Value}else{$m.Groups["hresult"].Value};$ret=if($m.Groups["return"].Success){$m.Groups["return"].Value.Trim()}else{"HRESULT"};$methodNames+= $name;$parsed.Add([pscustomobject]@{name=$name;return_type=$ret;arguments=$m.Groups["args"].Value.Trim();source=$m.Value.Trim()})}
 if(($methodNames -join ",") -cne "Open,Close"){throw "Unexpected ID3DInclude method order: $($methodNames -join ',')"}
 $openArgs=SplitArgs $parsed[0].arguments;$closeArgs=SplitArgs $parsed[1].arguments
-$openExpected=@("D3D_INCLUDE_TYPE IncludeType","LPCSTR pFileName","LPCVOID pParentData","LPCVOID * ppData","UINT * pBytes")
+$openExpected=@("D3D_INCLUDE_TYPE IncludeType","LPCSTR pFileName","LPCVOID pParentData","LPCVOID *ppData","UINT *pBytes")
 if($openArgs.Count -ne 5 -or $closeArgs.Count -ne 1){throw "Open/Close parameter count mismatch"}
 for($i=0;$i -lt 5;$i++){if((Normalize $openArgs[$i]) -cne (Normalize $openExpected[$i])){throw "Open argument $i mismatch: $($openArgs[$i])"}}
 if((Normalize $closeArgs[0]) -cne "LPCVOID pData"){throw "Close pData declaration mismatch"}

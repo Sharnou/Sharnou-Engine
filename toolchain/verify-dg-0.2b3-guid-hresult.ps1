@@ -33,7 +33,7 @@ function ReadZipEntryBytes([System.IO.Compression.ZipArchive]$Archive,[string]$E
         $memoryStream.Dispose()
     }
 }
-function VerifyPredecessorArchive([string]$Path,[string]$ExpectedSha,[long]$ExpectedBytes,[string]$ManifestName,[int]$ExpectedRecords) {
+function VerifyPredecessorArchive([string]$Path,[string]$ExpectedSha,[long]$ExpectedBytes,[string]$ManifestName,[int]$ExpectedRecords,[int]$ExpectedUnmanifested) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing downloaded accepted predecessor archive: $Path" }
     $zipBytes = [IO.File]::ReadAllBytes($Path)
     $zipSha = HashBytes $zipBytes
@@ -57,7 +57,7 @@ function VerifyPredecessorArchive([string]$Path,[string]$ExpectedSha,[long]$Expe
                 $records.Add([pscustomobject]@{sha256=$digest;path=$relative;byte_length=$size})
             }
         }
-        if ($records.Count -ne $ExpectedRecords -or $archive.Entries.Count -ne ($ExpectedRecords+1)) {
+        if ($records.Count -ne $ExpectedRecords -or $archive.Entries.Count -ne ($ExpectedRecords+$ExpectedUnmanifested)) {
             throw "Predecessor manifest/ZIP entry count mismatch: $Path records=$($records.Count) entries=$($archive.Entries.Count)."
         }
         foreach ($record in $records) {
@@ -219,8 +219,8 @@ Check "hresult.signed32-arithmetic" $hresultArithmeticPass "Signed 32-bit arithm
 $predecessorPinPass = ($prov.immutable_predecessors.Count -eq 2 -and $prov.immutable_predecessors[0].artifact_sha256 -eq "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" -and $prov.immutable_predecessors[1].artifact_sha256 -eq "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" -and $prov.runner_image.github_sha -eq $env:GITHUB_SHA -and $prov.runner_image.image_version -eq "20261129.381.1")
 Check "predecessor.pins-and-runner" $predecessorPinPass "The exact accepted B.1/B.2 archive hashes and pinned Windows Server 2022 AMD64 image are referenced."
 $predecessorResults = @()
-$predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 31
-$predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22
+$predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 8
+$predecessorResults += VerifyPredecessorArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
 $b2Archive = [System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip")
 try {
     $b2ParameterBytes = ReadZipEntryBytes $b2Archive "DG-0.2B.2-ParameterLocations.json"

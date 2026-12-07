@@ -402,7 +402,7 @@ $typeDefinitions=[pscustomobject]@{
     schema="sharnou-dg-0.2b1-type-definitions/1";status=$(if($layoutSourcesComplete){"SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"}else{"SOURCE_CAPTURE_INCOMPLETE"})
     source_sha=$env:GITHUB_SHA;sdk_include_version=$sdkVersion
     target_platform="Windows Server 2022 AMD64; LLP64; 64-bit pointers"
-    plain_char_contract="CHAR is typedef char; signedness of plain char is implementation-defined and may be changed by /J. This B.1 evidence preserves the exact char declaration and does not claim signedness under non-default /J."
+    plain_char_contract="CHAR is typedef char; Microsoft C/C++ defaults plain char to signed char. The /J option changes it to unsigned char; B.1 fixes the default-signed baseline and explicitly excludes /J."
     scalar_types=$scalarRecords;typedef_source_blocks=@($typedefRecords)
     special_declarations=@($specialRecords);function_declarations=@($functionRecords);refiid_source_context=$refiidRecord
     pointer_forms=@(

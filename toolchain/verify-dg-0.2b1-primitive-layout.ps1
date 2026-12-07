@@ -110,7 +110,7 @@ $ref=[string]$t.refiid_source_context.text;$ok=$ref -match '(?s)#ifdef\s+__cplus
 C "REFIID forms" $ok "C++ const IID& and C const IID*"
 $charNote=([string]$t.plain_char_contract -like "*signed by default*" -and [string]$t.plain_char_contract -like "*/J*")
 C "plain CHAR default" $charNote "MSVC default is signed; /J is an explicit unsigned override and outside B.1"
-$charDocsOk=@($docs | Where-Object {$_.id -eq "MSVC-Char-Signed-By-Default" -and $_.verified_excerpt -match "char type is signed by default"}).Count -eq 1 -and @($docs | Where-Object {$_.id -eq "MSVC-J-Char-Unsigned-Override" -and $_.verified_excerpt -match "from signed char to unsigned char"}).Count -eq 1
+$charDocsOk=@($p.microsoft_rule_summaries | Where-Object {$_.id -eq "MSVC-Char-Signed-By-Default" -and $_.verified_excerpt -match "char type is signed by default"}).Count -eq 1 -and @($p.microsoft_rule_summaries | Where-Object {$_.id -eq "MSVC-J-Char-Unsigned-Override" -and $_.verified_excerpt -match "from signed char to unsigned char"}).Count -eq 1
 C "CHAR Microsoft rule snapshots" $charDocsOk "Pinned and hashed Microsoft default-signed and /J unsigned override documentation"
 $docs=@($p.microsoft_rule_summaries);$ok=$docs.Count -ge 5;foreach($d in $docs){if((HashText ([string]$d.rule_summary)) -ne [string]$d.rule_summary_sha256 -or (HashText ([string]$d.verified_excerpt)) -ne [string]$d.verified_excerpt_sha256){$ok=$false}}
 C "Microsoft rule refs" $ok "Three first-party data-model, x64 layout and pack-rule snapshots hashed"

@@ -266,7 +266,7 @@ For every selected lane:
 - Actual resolved module path for the Engine/ShaderCooker process.
 - Exact DLL file size, SHA-256, VERSIONINFO, PE machine/magic, complete export names/ordinals/forwarders and normal/delay imports.
 - Authenticode/catalog status, signer chain and whether the signature is embedded or catalog-based.
-- Actual module-load behavior and supported loader path.
+- Static module-resolution and loader-policy analysis for the intended process environment; no DLL load, DllMain execution or runtime path test in DG-0.2C.
 - Per-export presence; a missing export blocks that API on that lane.
 - Exact workflow run/source commit and artifact digest.
 

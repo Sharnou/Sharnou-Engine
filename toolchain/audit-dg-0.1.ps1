@@ -244,11 +244,16 @@ foreach($x in $proc.Modules){
 }
 $apiSetCache=@{};$apiSetRecords=[Collections.ArrayList]::new();$graphNodes=[Collections.ArrayList]::new();$graphEdges=[Collections.ArrayList]::new();$graphBlockers=[Collections.ArrayList]::new()
 $queue=[Collections.Queue]::new();$queue.Enqueue([pscustomobject]@{path=$target;depth=0;role='Target'})
-$visited=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$visitedStates=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$expandedModules=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$nodePaths=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 while($queue.Count -gt 0){
-  if($graphNodes.Count -ge 256){[void]$graphBlockers.Add('Dependency closure exceeded the 256-module audit bound.');break}
   $current=$queue.Dequeue();$currentPath=[IO.Path]::GetFullPath($current.path)
-  if(-not $visited.Add($currentPath)){continue}
+  $requiredKey='ROOT'
+  if($current.PSObject.Properties['requiredThunks']){$requiredKey=(@($current.requiredThunks|ForEach-Object{if($_.kind -eq 'ordinal'){'#'+[string]$_.ordinal}else{[string]$_.name}}|Sort-Object -CaseSensitive)-join ',')}
+  $stateKey=$currentPath+'|'+$requiredKey
+  if(-not $visitedStates.Add($stateKey)){continue}
+  if($nodePaths.Count -ge 256 -and -not $nodePaths.Contains($currentPath)){[void]$graphBlockers.Add('Dependency closure exceeded the 256-module audit bound.');break}
   try{
     if($currentPath.Equals($target,[StringComparison]::OrdinalIgnoreCase)){$currentBytes=$bytes;$currentPe=$pe;$currentHash=$h2}
     else{
@@ -259,7 +264,7 @@ while($queue.Count -gt 0){
     }
     $fvDep=[Diagnostics.FileVersionInfo]::GetVersionInfo($currentPath)
     $sigDep=Get-AuthenticodeSignature -LiteralPath $currentPath
-    [void]$graphNodes.Add(@{path=$currentPath;sha256=$currentHash;sizeBytes=[UInt64]$currentBytes.LongLength;machine=$currentPe.coff.machine;fileVersion=$fvDep.FileVersion;signatureStatus=[string]$sigDep.Status;signatureType=$(if($sigDep.PSObject.Properties['SignatureType']){[string]$sigDep.SignatureType}else{'NotExposed'});depth=[int]$current.depth;role=[string]$current.role})
+    if($nodePaths.Add($currentPath)){[void]$graphNodes.Add(@{path=$currentPath;sha256=$currentHash;sizeBytes=[UInt64]$currentBytes.LongLength;machine=$currentPe.coff.machine;fileVersion=$fvDep.FileVersion;signatureStatus=[string]$sigDep.Status;signatureType=$(if($sigDep.PSObject.Properties['SignatureType']){[string]$sigDep.SignatureType}else{'NotExposed'});depth=[int]$current.depth;role=[string]$current.role})}
   }catch{
     [void]$graphBlockers.Add("Dependency parse/identity failure for $currentPath : $($_.Exception.Message)")
     continue
@@ -294,8 +299,8 @@ while($queue.Count -gt 0){
         if(-not [IO.Path]::GetExtension($forwardModule)){$forwardModule+='.dll'}
         $forwardSymbol=$forwardText.Substring($split+1)
         if($forwardSymbol.StartsWith('#')){
-          $forwardOrdinal=0
-          if(-not [UInt64]::TryParse($forwardSymbol.Substring(1),[ref]([UInt64]$forwardOrdinal))){
+          [UInt64]$forwardOrdinal=0
+          if(-not [UInt64]::TryParse($forwardSymbol.Substring(1),[ref]$forwardOrdinal)){
             [void]$graphBlockers.Add("Invalid forwarder ordinal '$forwardText' in $currentPath")
             continue
           }
@@ -305,8 +310,10 @@ while($queue.Count -gt 0){
       }
     }
   }
-  foreach($imp in $currentPe.imports){$next+=,@{name=[string]$imp.dll;kind='StaticImport';thunks=@($imp.thunks)}}
-  foreach($imp in $currentPe.delayImports){$next+=,@{name=[string]$imp.dll;kind='DelayImport';thunks=@($imp.thunks)}}
+  if($expandedModules.Add($currentPath)){
+    foreach($imp in $currentPe.imports){$next+=,@{name=[string]$imp.dll;kind='StaticImport';thunks=@($imp.thunks)}}
+    foreach($imp in $currentPe.delayImports){$next+=,@{name=[string]$imp.dll;kind='DelayImport';thunks=@($imp.thunks)}}
+  }
   foreach($dep in $next){
     $depName=$dep.name;$hostName=$depName;$resolution='PhysicalModule';$apiHost=$null;$lookupKey=$null
     if($depName -match '^(?i:api-|ext-)'){
@@ -344,7 +351,7 @@ while($queue.Count -gt 0){
     if($dep.kind -ne 'DelayImport' -and $edgeStatus -ne 'RESOLVED_LOADED_MODULE'){
       [void]$graphBlockers.Add("Unresolved dependency edge [$($dep.kind)] $depName from $currentPath : $edgeStatus")
     }
-    if($resolvedPath -and -not $visited.Contains($resolvedPath)){
+    if($resolvedPath){
       $queue.Enqueue([pscustomobject]@{path=$resolvedPath;depth=([int]$current.depth+1);role=$dep.kind;requiredThunks=@($dep.thunks);importedAs=$depName;importer=$currentPath})
     }
   }

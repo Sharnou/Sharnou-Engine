@@ -501,7 +501,7 @@ WriteText (Join-Path $out "DG-0.2A-DeclarationDiff.md") $diff.ToString()
 WriteText (Join-Path $out "DG-0.2A-Unresolved.md") $unresolved.ToString()
 WriteText (Join-Path $out "DG-0.2A-Hashes.txt") (($hashLines -join $script:NL)+$script:NL)
 Log "Source capture complete: $($files.Count) raw headers; $($extracts.Count) extraction records; missing=$($missing.Count)."
-Log "Evidence outcome: bounded D3DGetBlobPart reconciliation recorded; final acceptance depends on the independent verifier. No D3DCompiler export, COM method or callback was invoked; no Engine runtime file changed."
+Log "Evidence outcome: six API declarations, shared types, D3D10 include aliases and bounded D3DGetBlobPart contract captured; final acceptance depends on independent verification. No D3DCompiler export, COM method or callback was invoked; no Engine runtime file changed."
 WriteText (Join-Path $out "DG-0.2A-Run.log") (($script:LogLines -join $script:NL)+$script:NL)
 if ($missingFunctions.Count -gt 0) { throw "One or more of the six API prototype blocks were not extracted: $($missingFunctions -join ', ')" }
 exit 0

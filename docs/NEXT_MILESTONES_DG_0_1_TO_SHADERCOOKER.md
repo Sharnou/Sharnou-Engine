@@ -118,6 +118,8 @@ The complete record is in [DG-0.1 inventory and final disposition](DG_0_1_D3DCOM
 **Status:** SPECIFICATION GENERATED; implementation and acceptance pending.  
 **Next active target:** **DG-0.2A — Microsoft API declarations and source provenance**.
 
+Detailed active milestone specification: [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
+
 | Order | Milestone | Required proof | Exit gate |
 |---|---|---|---|
 | 1 | **DG-0.2A — API declaration/source pin** | Exact declarations for six exports; official header/document source; parameter types, optionality, sentinel and output ownership | All declarations reconciled; no guessed prototype |

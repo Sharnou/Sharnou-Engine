@@ -33,6 +33,15 @@ jobs:
           if ($result.outcome -ne 'PASS' -or $result.passed -ne 19 -or $result.failed -ne 0) { throw ('DG-0.1 parser fixtures failed: ' + $raw) }
           Write-Host ('PASS: DG-0.1 parser fixtures ' + $result.passed + '/' + ($result.passed + $result.failed))
 
+      - name: Run independent DG-0.1 PE verifier self-tests
+        shell: pwsh
+        run: |
+          $raw = & .\\toolchain\\verify-dg-0.1-independent.ps1 -SelfTest | Out-String
+          $result = $raw | ConvertFrom-Json
+          if ($result.schema -ne 'sharnou-dg-0.1-independent-parser-tests/1') { throw 'Unexpected independent DG-0.1 parser test schema.' }
+          if ($result.outcome -ne 'PASS' -or $result.passed -ne 5 -or $result.failed -ne 0) { throw ('Independent DG-0.1 parser fixtures failed: ' + $raw) }
+          Write-Host ('PASS: independent DG-0.1 parser fixtures ' + $result.passed + '/' + ($result.passed + $result.failed))
+
       - name: Validate pinned native build contracts
         shell: powershell
         run: |
@@ -97,16 +106,27 @@ jobs:
             $dgOutcome = 'DEFER'
             $dgBlockers = 'No complete DG-0.1 inventory manifest was produced.'
           }
+          $dgIndependentPath = '.\\Build\\Evidence\\DG-0.1\\DG-0.1-IndependentVerification.json'
+          if (Test-Path -LiteralPath $dgIndependentPath -PathType Leaf) {
+            $dgIndependent = Get-Content -LiteralPath $dgIndependentPath -Raw | ConvertFrom-Json
+            $dgIndependentOutcome = $dgIndependent.outcome
+            $dgIndependentReason = if ($dgIndependent.reason) { $dgIndependent.reason } else { 'See independent verification evidence.' }
+          } else {
+            $dgIndependentOutcome = 'DEFER'
+            $dgIndependentReason = 'Independent verification artifact missing.'
+          }
           $dgSummary = @"
 
           ## DG-0.1 exact D3DCompiler binary inventory
-          - Automated evidence outcome: **$dgOutcome** (not an acceptance decision)
+          - Primary evidence outcome: **$dgOutcome** (candidate status is not an acceptance decision)
+          - Independent evidence verification: **$dgIndependentOutcome**
           - Exact loaded module path: $dgPath
           - Exact binary SHA-256: $dgHash
           - Windows signature status: $dgSig
-          - Remaining blockers: $dgBlockers
+          - Primary audit blockers: $dgBlockers
+          - Independent verifier status: $dgIndependentReason
 
-          DG-0.1 parser fixture tests ran before the Engine build. The live DLL inventory is intentionally non-gating for the existing E0.3 build: DEFER evidence does not change Engine build qualification and must not be represented as DG-0.1 acceptance.
+          DG-0.1 parser self-tests run before the Engine build. Live DLL inventory and independent verification remain non-gating for the already-qualified E0.3 build. A green E0.3 build does not mean DG-0.1 is ACCEPTED.
           "@
           $dgSummary | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $summary | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append

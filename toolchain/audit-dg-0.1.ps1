@@ -17,6 +17,17 @@ function Map-Rva([byte[]]$B,[UInt64]$R,[UInt64]$N,[object[]]$S,[UInt64]$H,[strin
   if($hits.Count -ne 1){Fail-Dg 'RVA_MAP' "$C matches=$($hits.Count) RVA=$R"}
   $o=[UInt64]$hits[0].ptr+($R-[UInt64]$hits[0].va);Check-Range $B $o $N $C;return $o
 }
+function Find-ExportRvaSection([UInt64]$R,[object[]]$S,[UInt64]$ImageSize,[string]$C){
+  if($R -eq 0 -or $R -ge $ImageSize){Fail-Dg 'EXPORT_RVA_IMAGE_RANGE' "$C RVA=$R imageSize=$ImageSize"}
+  $hits=@()
+  foreach($s in $S){
+    $v=[UInt64]$s.va
+    $span=[Math]::Max([UInt64]$s.virtualSize,[UInt64]$s.raw)
+    if($span -gt 0 -and $R -ge $v -and ($R-$v) -lt $span){$hits+=,$s}
+  }
+  if($hits.Count -ne 1){Fail-Dg 'EXPORT_RVA_SECTION' "$C matches=$($hits.Count) RVA=$R"}
+  return [string]$hits[0].name
+}
 function Read-RvaString([byte[]]$B,[UInt64]$R,[object[]]$S,[UInt64]$H,[string]$C,[UInt64]$Max=4096){
   $o=Map-Rva $B $R 1 $S $H $C;$limit=[UInt64]$B.LongLength
   foreach($s in $S){$v=[UInt64]$s.va;$z=[UInt64]$s.raw;if($R -ge $v -and $R -lt ($v+$z)){$limit=[UInt64]$s.ptr+$z;break}}
@@ -39,7 +50,7 @@ function Parse-Pe([byte[]]$B){
   $c=$p+4;$machine=Read16 $B $c;$nsec=Read16 $B ($c+2);$stamp=Read32 $B ($c+4);$os=Read16 $B ($c+16);$chars=Read16 $B ($c+18)
   if($nsec -lt 1 -or $nsec -gt 96){Fail-Dg 'SECTION_COUNT' "$nsec"}
   $o=$c+20;Check-Range $B $o $os 'optional header';if($os -lt 112 -or (Read16 $B $o) -ne 0x20b){Fail-Dg 'PE32_PLUS' 'expected PE32+'}
-  $base=Read64 $B ($o+24);$headers=[UInt64](Read32 $B ($o+60));$nd=Read32 $B ($o+108)
+  $base=Read64 $B ($o+24);$imageSize=[UInt64](Read32 $B ($o+56));$headers=[UInt64](Read32 $B ($o+60));$nd=Read32 $B ($o+108)
   if($nd -gt 16 -or $os -lt (112+$nd*8)){Fail-Dg 'DIRECTORY_COUNT' "$nd"}
   $ss=[Collections.ArrayList]::new();$st=$o+$os;Check-Range $B $st ([UInt64]$nsec*40) 'section table'
   for($i=0;$i -lt $nsec;$i++){$h=$st+($i*40);$nm=[Text.Encoding]::ASCII.GetString($B,[int]$h,8).Trim([char[]]@(0));$raw=Read32 $B ($h+16);$ptr=Read32 $B ($h+20);if($raw){Check-Range $B $ptr $raw "$nm raw"};[void]$ss.Add(@{name=$nm;va=[UInt64](Read32 $B ($h+12));raw=[UInt64]$raw;ptr=[UInt64]$ptr;virtualSize=[UInt64](Read32 $B ($h+8));flags=('0x{0:X8}' -f (Read32 $B ($h+36)))})}
@@ -49,12 +60,12 @@ function Parse-Pe([byte[]]$B){
   if($ed.address){if($ed.size -lt 40){Fail-Dg 'EXPORT_SIZE' 'short export directory'};$x=Map-Rva $B $ed.address 40 $ss.ToArray() $headers 'export header';$dnr=Read32 $B ($x+12);$ordinalBase=[UInt64](Read32 $B ($x+16));$nf=[UInt64](Read32 $B ($x+20));$nn=[UInt64](Read32 $B ($x+24));$eat=[UInt64](Read32 $B ($x+28));$npt=[UInt64](Read32 $B ($x+32));$not=[UInt64](Read32 $B ($x+36));if($nf -gt 65536 -or $nn -gt 65536){Fail-Dg 'EXPORT_COUNT' 'export count bound'};if($dnr){$dll=Read-RvaString $B $dnr $ss.ToArray() $headers 'export DLL name'}
     $eo=if($nf){Map-Rva $B $eat ($nf*4) $ss.ToArray() $headers 'EAT'}else{0};$no=if($nn){Map-Rva $B $npt ($nn*4) $ss.ToArray() $headers 'export name table'}else{0};$oo=if($nn){Map-Rva $B $not ($nn*2) $ss.ToArray() $headers 'export ordinal table'}else{0};$byIndex=@{};$unique=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     for($i=0;$i -lt $nn;$i++){$nr=Read32 $B ($no+4*$i);$name=Read-RvaString $B $nr $ss.ToArray() $headers "export name $i";if(-not $unique.Add($name)){Fail-Dg 'DUPLICATE_EXPORT_NAME' $name};$idx=Read16 $B ($oo+2*$i);if($idx -ge $nf){Fail-Dg 'NAME_ORDINAL_RANGE' $name};if(-not $byIndex.ContainsKey([int]$idx)){$byIndex[[int]$idx]=[Collections.ArrayList]::new()};[void]$byIndex[[int]$idx].Add($name);[void]$named.Add(@{name=$name;ordinal=($ordinalBase+$idx)})}
-    $end=[UInt64]$ed.address+[UInt64]$ed.size;for($i=0;$i -lt $nf;$i++){$r=[UInt64](Read32 $B ($eo+4*$i));$kind='unassigned';$fwd=$null;if($r){if($r -ge $ed.address -and $r -lt $end){$kind='forwarder';$fwd=Read-RvaString $B $r $ss.ToArray() $headers 'export forwarder' ($end-$r)}else{$kind='address';[void](Map-Rva $B $r 1 $ss.ToArray() $headers 'export RVA')}};$names=@();if($byIndex.ContainsKey($i)){$names=@($byIndex[$i].ToArray())};[void]$func.Add(@{ordinal=($ordinalBase+$i);rva=$r;kind=$kind;forwarder=$fwd;names=$names})}
+    $end=[UInt64]$ed.address+[UInt64]$ed.size;for($i=0;$i -lt $nf;$i++){$r=[UInt64](Read32 $B ($eo+4*$i));$kind='unassigned';$fwd=$null;if($r){if($r -ge $ed.address -and $r -lt $end){$kind='forwarder';$fwd=Read-RvaString $B $r $ss.ToArray() $headers 'export forwarder' ($end-$r)}else{$kind='address';$sectionName=Find-ExportRvaSection $r $ss.ToArray() $imageSize 'export RVA'}};$names=@();if($byIndex.ContainsKey($i)){$names=@($byIndex[$i].ToArray())};[void]$func.Add(@{ordinal=($ordinalBase+$i);rva=$r;kind=$kind;section=$(if($kind -eq 'address'){$sectionName}else{$null});forwarder=$fwd;names=$names})}
   }
   $imports=[Collections.ArrayList]::new();$id=$dm['IMPORT'];if($id.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($id.size/20));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$id.address+20*$i) 20 $ss.ToArray() $headers 'import desc';$oft=[UInt64](Read32 $B $d);$ts=[UInt64](Read32 $B ($d+4));$ch=[UInt64](Read32 $B ($d+8));$nr=[UInt64](Read32 $B ($d+12));$ft=[UInt64](Read32 $B ($d+16));if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};if(-not $nr -or -not $ft){Fail-Dg 'IMPORT_FIELDS' 'missing DLL name or IAT'};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'import DLL';$lk=if($oft){$oft}else{$ft};$th=Read-Thunks $B $lk $ss.ToArray() $headers $name;[void]$imports.Add(@{dll=$name;thunks=@($th);originalFirstThunk=$oft;firstThunk=$ft})};if(-not $done){Fail-Dg 'IMPORT_TERMINATOR' 'no null descriptor'}}
   $delays=[Collections.ArrayList]::new();$dd=$dm['DELAY_IMPORT'];if($dd.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($dd.size/32));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$dd.address+32*$i) 32 $ss.ToArray() $headers 'delay descriptor';$attr=[UInt32](Read32 $B $d);$f=@();for($k=1;$k -lt 8;$k++){$f += [UInt64](Read32 $B ($d+4*$k))};if($attr -eq 0 -and (($f|Measure-Object -Sum).Sum -eq 0)){$done=$true;break};if(($attr -band 0xfffffffe)-ne 0){Fail-Dg 'DELAY_ATTRIBUTES' "$attr"};$conv={param([UInt64]$v) if($v -eq 0){return [UInt64]0};if(($attr -band 1)-ne 0){return $v};if($v -lt $base){Fail-Dg 'DELAY_VA' 'delay VA underflow'};return ($v-$base)};$nr=&$conv $f[0];$iat=&$conv $f[2];$int=&$conv $f[3];if(-not $nr -or -not $iat -or -not $int){Fail-Dg 'DELAY_FIELDS' "$i"};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'delay DLL';$th=Read-Thunks $B $int $ss.ToArray() $headers $name;[void]$delays.Add(@{dll=$name;attributes=$attr;thunks=@($th)})};if(-not $done){Fail-Dg 'DELAY_TERMINATOR' 'no null delay descriptor'}}
   $security=$dm['SECURITY'];$cert=@{fileOffset=0;size=0;embeddedCertificateDirectoryPresent=$false};if($security){$cert.fileOffset=$security.address;$cert.size=$security.size;$cert.embeddedCertificateDirectoryPresent=[bool]($security.address -and $security.size)}
-  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=[UInt64](Read32 $B ($o+56));sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
+  return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=$imageSize;sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
 }
 function Independent-Core([byte[]]$B){
   if($B[0]-ne 0x4d -or $B[1]-ne 0x5a){throw 'Independent MZ failure'};$p=[BitConverter]::ToUInt32($B,0x3c);$c=[int]$p+4;$o=$c+20;$ns=[BitConverter]::ToUInt16($B,$c+2);$os=[BitConverter]::ToUInt16($B,$c+16);$hs=[BitConverter]::ToUInt32($B,$o+60);$er=[BitConverter]::ToUInt32($B,$o+112);$ez=[BitConverter]::ToUInt32($B,$o+116);$ir=[BitConverter]::ToUInt32($B,$o+120);$iz=[BitConverter]::ToUInt32($B,$o+124);$ss=@();$st=$o+$os
@@ -128,6 +139,7 @@ using System;
 using System.Text;
 using System.Runtime.InteropServices;
 public static class SharnouApiSetResolver {
+    public static string LastResolutionMethod = "NotSet";
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true, EntryPoint="LoadLibraryExW")]
     private static extern IntPtr LoadLibraryExW(string fileName, IntPtr file, uint flags);
     [DllImport("kernel32.dll", CharSet=CharSet.Ansi, SetLastError=true, EntryPoint="GetProcAddress")]
@@ -193,8 +205,10 @@ public static class SharnouApiSetResolver {
                 if (hr < 0)
                     throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_HRESULT:0x" + hr.ToString("X8"));
                 string resolved = output.ToString();
-                if (!String.IsNullOrWhiteSpace(resolved))
+                if (!String.IsNullOrWhiteSpace(resolved)) {
+                    LastResolutionMethod = "GetApiSetModuleBaseName";
                     return resolved;
+                }
                 throw new InvalidOperationException("API_SET_HOST_NAME_EMPTY");
             }
             throw new PlatformNotSupportedException("GET_API_SET_MODULE_BASE_NAME_CONTRACT_UNAVAILABLE");
@@ -209,7 +223,9 @@ public static class SharnouApiSetResolver {
         try {
             // Fallback uses the documented Windows loader API-set path and restricts
             // its search to System32. GetModuleFileName returns the actual host name.
-            return ResolveThroughSystemLoader(contract);
+            string host = ResolveThroughSystemLoader(contract);
+            LastResolutionMethod = "LoadLibraryExW-LOAD_LIBRARY_SEARCH_SYSTEM32";
+            return host;
         }
         catch (Exception loaderFailure) {
             throw new InvalidOperationException(
@@ -252,15 +268,45 @@ while($queue.Count -gt 0){
     if($currentPe.imports.Count -gt 0 -or $currentPe.delayImports.Count -gt 0){[void]$graphBlockers.Add("Dependency depth limit 32 reached at $currentPath")}
     continue
   }
+  # Resolve only exports that this parent actually imports. Enumerating every
+  # forwarder in a DLL's export table creates false dependency edges.
   $next=@()
-  foreach($imp in $currentPe.imports){$next+=,@{name=[string]$imp.dll;kind='StaticImport'}}
-  foreach($imp in $currentPe.delayImports){$next+=,@{name=[string]$imp.dll;kind='DelayImport'}}
-  foreach($fn in $currentPe.exports.functions){
-    if($fn.kind -eq 'forwarder' -and $fn.forwarder -match '^([^.]+)\.'){
-      $forwardModule=$matches[1];if(-not [IO.Path]::GetExtension($forwardModule)){$forwardModule+='.dll'}
-      $next+=,@{name=$forwardModule;kind='ExportForwarder'}
+  if($current.PSObject.Properties['requiredThunks']){
+    foreach($required in @($current.requiredThunks)){
+      $matched=@()
+      foreach($exportFn in $currentPe.exports.functions){
+        if($required.kind -eq 'ordinal' -and [UInt64]$exportFn.ordinal -eq [UInt64]$required.ordinal){$matched+=,$exportFn}
+        elseif($required.kind -eq 'name' -and @($exportFn.names | Where-Object {$_ -ceq [string]$required.name}).Count -gt 0){$matched+=,$exportFn}
+      }
+      if($matched.Count -ne 1){
+        [void]$graphBlockers.Add("Imported symbol mapping count $($matched.Count) for $($required.name) in $currentPath")
+        continue
+      }
+      $matchedFn=$matched[0]
+      if($matchedFn.kind -eq 'forwarder'){
+        $forwardText=[string]$matchedFn.forwarder
+        $split=$forwardText.LastIndexOf('.')
+        if($split -le 0 -or $split -ge ($forwardText.Length-1)){
+          [void]$graphBlockers.Add("Malformed forwarder string '$forwardText' in $currentPath")
+          continue
+        }
+        $forwardModule=$forwardText.Substring(0,$split)
+        if(-not [IO.Path]::GetExtension($forwardModule)){$forwardModule+='.dll'}
+        $forwardSymbol=$forwardText.Substring($split+1)
+        if($forwardSymbol.StartsWith('#')){
+          $forwardOrdinal=0
+          if(-not [UInt64]::TryParse($forwardSymbol.Substring(1),[ref]([UInt64]$forwardOrdinal))){
+            [void]$graphBlockers.Add("Invalid forwarder ordinal '$forwardText' in $currentPath")
+            continue
+          }
+          $forwardThunk=@{kind='ordinal';ordinal=$forwardOrdinal}
+        }else{$forwardThunk=@{kind='name';name=$forwardSymbol}}
+        $next+=,@{name=$forwardModule;kind='ExportForwarder';thunks=@($forwardThunk);forwardedFrom=$currentPath;forwardedSymbol=$forwardSymbol}
+      }
     }
   }
+  foreach($imp in $currentPe.imports){$next+=,@{name=[string]$imp.dll;kind='StaticImport';thunks=@($imp.thunks)}}
+  foreach($imp in $currentPe.delayImports){$next+=,@{name=[string]$imp.dll;kind='DelayImport';thunks=@($imp.thunks)}}
   foreach($dep in $next){
     $depName=$dep.name;$hostName=$depName;$resolution='PhysicalModule';$apiHost=$null;$lookupKey=$null
     if($depName -match '^(?i:api-|ext-)'){
@@ -273,7 +319,7 @@ while($queue.Count -gt 0){
         $hostName=$apiHost
         if(-not [IO.Path]::GetExtension($hostName)){$hostName+='.dll'}
         if(-not (@($apiSetRecords|Where-Object{$_.contract -ceq $depName}).Count)){
-          [void]$apiSetRecords.Add(@{contract=$depName;outcome='RESOLVED';hostModule=$hostName;source='GetApiSetModuleBaseName'})
+          [void]$apiSetRecords.Add(@{contract=$depName;outcome='RESOLVED';hostModule=$hostName;source=[SharnouApiSetResolver]::LastResolutionMethod})
         }
       }
     }
@@ -293,13 +339,13 @@ while($queue.Count -gt 0){
         $edgeStatus='HOST_NOT_LOADED_IN_TARGET_PROCESS'
       }
     }else{$edgeStatus='API_SET_HOST_UNRESOLVED'}
-    $edge=@{from=$currentPath;importName=$depName;edgeKind=$dep.kind;resolution=$resolution;hostModule=$apiHost;targetPath=$resolvedPath;targetSha256=$resolvedHash;status=$edgeStatus}
+    $edge=@{from=$currentPath;importName=$depName;edgeKind=$dep.kind;requestedThunks=@($dep.thunks);forwardedFrom=$dep.forwardedFrom;forwardedSymbol=$dep.forwardedSymbol;resolution=$resolution;hostModule=$apiHost;targetPath=$resolvedPath;targetSha256=$resolvedHash;status=$edgeStatus}
     [void]$graphEdges.Add($edge)
     if($dep.kind -ne 'DelayImport' -and $edgeStatus -ne 'RESOLVED_LOADED_MODULE'){
       [void]$graphBlockers.Add("Unresolved dependency edge [$($dep.kind)] $depName from $currentPath : $edgeStatus")
     }
     if($resolvedPath -and -not $visited.Contains($resolvedPath)){
-      $queue.Enqueue([pscustomobject]@{path=$resolvedPath;depth=([int]$current.depth+1);role=$dep.kind})
+      $queue.Enqueue([pscustomobject]@{path=$resolvedPath;depth=([int]$current.depth+1);role=$dep.kind;requiredThunks=@($dep.thunks);importedAs=$depName;importer=$currentPath})
     }
   }
 }

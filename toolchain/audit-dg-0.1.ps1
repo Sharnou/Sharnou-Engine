@@ -219,9 +219,9 @@ function New-Fixture{
 function Run-Tests{
   $b=New-Fixture;$p=Parse-Pe $b
   if($p.coff.machine -ne '0x8664' -or $p.exports.functionCount -ne 3 -or $p.exports.nameCount -ne 2 -or $p.exports.functions[2].kind -ne 'forwarder' -or $p.imports.Count -ne 1 -or $p.imports[0].thunks.Count -ne 2 -or $p.delayImports.Count -ne 1){throw 'Positive synthetic PE fixture failed'}
+  $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-export-import-forwarder-ordinal-delay';outcome='PASS'})
   if($p.resourceInventory.directoryCount -ne 3 -or $p.resourceInventory.dataEntryCount -ne 1 -or $p.resourceInventory.entries[0].pathText -ne 'ID:16/ID:1/ID:1033' -or $p.resourceInventory.entries[0].dataRva -ne 0x13a0){throw 'Positive PE resource tree fixture failed.'}
   [void]$r.Add(@{name='positive-resource-type-name-language-and-data-entry';outcome='PASS'})
-  $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-export-import-forwarder-ordinal-delay';outcome='PASS'})
   $virtualOnly=[byte[]]$b.Clone()
   [BitConverter]::GetBytes([UInt32]0x800).CopyTo($virtualOnly,0x190)
   [BitConverter]::GetBytes([UInt32]0x1700).CopyTo($virtualOnly,0x250)

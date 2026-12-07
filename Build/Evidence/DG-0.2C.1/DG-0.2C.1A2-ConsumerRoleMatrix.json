@@ -1,0 +1,26 @@
+{
+  "schema": "dg-0.2c.1a2-consumer-role-matrix/1",
+  "snapshot_date": "2026-12-07",
+  "roles": [
+    {"role_id":"IDE_AUTHORING_HOST","consumer":"Sharnou-IDE project authoring, validation and SPP compilation","declared_os":"Windows 10/11 64-bit in IDE Engine contract; Windows PowerShell 5.1 x64 for native .sharnou bridge","D3DCompile_consumer":"NOT FOUND IN INSPECTED IDE WORKFLOW","D3DCompiler_DLL_requirement":"NOT ESTABLISHED","compiler_role":"SPP PowerShell-to-JSON compiler plus separate .sharnou Stage 0 native compiler bridge","customer_support_decision":"DEFER; exact edition/release policy not declared"},
+    {"role_id":"ENGINE_RUNTIME_HOST","consumer":"SharnouEngine renderer and Honour War runtime","declared_os":"Engine contract Windows 10 x64; IDE engine contract Windows 10/11 64-bit; Honour War builder manifest says Windows 10 x64","D3DCompile_consumer":"PRESENT IN ENGINE SOURCE DURING RENDERER INITIALIZATION","D3DCompiler_DLL_requirement":"DEFER; source uses d3dcompiler.lib but final PE import table unavailable","customer_support_decision":"DEFER; Windows 10/11 contract conflict unresolved"},
+    {"role_id":"ENGINE_BUILD_WORKER","consumer":"Local Windows process running Sharnou-Engine toolchain/build-sharnou-engine.ps1","declared_os":"Windows 10 x64 target stated; precise worker OS requirement not pinned","D3DCompile_consumer":"No offline shader cook shown; D3DCompile calls remain inside runtime renderer source","D3DCompiler_DLL_requirement":"NOT ESTABLISHED FOR BUILD-WORKER PROCESS","compiler_role":"Expected sharnou-cxx.exe or sharnoucc.exe; actual identity/source/binary absent from inspected repository trees","execution_status":"DEFER; build not reproducible from tracked inputs"},
+    {"role_id":"CI_EVIDENCE_RUNNER_ENGINE","consumer":"Engine policy workflow","declared_os":"windows-2022 hosted runner","D3DCompile_consumer":"No shader compilation or Engine C++ build step in inspected workflow","D3DCompiler_DLL_requirement":"NOT ESTABLISHED FOR CI JOB","support_class":"CI_EVIDENCE_ONLY_NOT_CUSTOMER_SUPPORT"},
+    {"role_id":"CI_EVIDENCE_RUNNER_IDE","consumer":"IDE policy and native .sharnou bridge tests","declared_os":"windows-latest","D3DCompile_consumer":"No D3DCompile call in inspected IDE compiler bridge tests","D3DCompiler_DLL_requirement":"NOT ESTABLISHED FOR IDE CI","support_class":"CI_EVIDENCE_ONLY_NOT_CUSTOMER_SUPPORT"},
+    {"role_id":"CI_EVIDENCE_RUNNER_HONOUR_WAR","consumer":"Honour War policy, SPP and foundation test workflow","declared_os":"windows-2022 hosted runner","D3DCompile_consumer":"Workflow does not compile C++ renderer source; it conditionally exercises a runtime only if one already exists","D3DCompiler_DLL_requirement":"NOT ESTABLISHED FOR CI JOB","support_class":"CI_EVIDENCE_ONLY_NOT_CUSTOMER_SUPPORT"},
+    {"role_id":"HISTORICAL_REFERENCE_IMAGE","consumer":"DG-0.1 Windows Server 2022 DLL inventory","declared_os":"Windows Server 2022 Datacenter AMD64 historical capture","D3DCompile_consumer":"Not a product-consumer designation","D3DCompiler_DLL_requirement":"Historical DLL facts do not identify the current Engine executable import","support_class":"REFERENCE_ONLY"},
+    {"role_id":"SPECIAL_PURPOSE_IOT_DEPLOYMENT","consumer":"No named Sharnou deployment in inspected product integration sources","declared_os":"None established","D3DCompile_consumer":"UNKNOWN","D3DCompiler_DLL_requirement":"NOT ESTABLISHED","support_class":"DEFER_NO_PRODUCT_INTENT_EVIDENCE"},
+    {"role_id":"CONSOLE_RUNTIME","consumer":"No console-specific Engine backend/SDK contract in inspected sources","declared_os":"Not applicable to Windows desktop matrix","D3DCompile_consumer":"UNKNOWN","D3DCompiler_DLL_requirement":"NOT ESTABLISHED","support_class":"OUT_OF_SCOPE_FOR_WINDOWS_DESKTOP_C1"}
+  ],
+  "cross_cutting_findings": {
+    "vendored_controller_copy": {
+      "status": "DUPLICATE_BUT_REVISION_RELATION_UNRESOLVED",
+      "canonical_ide_entry": {"repository":"Sharnou/Sharnou-IDE","path":"src/SharnouIDE.ps1","git_blob_sha1":"a56104e0b8812b94babdcd9a0d6193a443c3cb9b"},
+      "honour_war_checked_in_controller": {"repository":"Sharnou/Honour-War","path":"Tools/SharnouIDE/SharnouIDE.ps1","git_blob_sha1":"86a0fab7e85fa850a2772dd82a1a123fe6257d02"},
+      "same_git_blob": false,
+      "interpretation": "The game repository carries a project-local controller copy with a different command surface. The intended ownership/synchronization contract is not explicit enough to treat it as identical to the canonical IDE source."
+    },
+    "no_customer_os_selection": true,
+    "no_engine_cxx_build_in_ci": true
+  }
+}

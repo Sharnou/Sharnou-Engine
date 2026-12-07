@@ -1,0 +1,76 @@
+{
+  "schema": "dg-0.2c.1a2-compiler-provenance/1",
+  "snapshot_date": "2026-12-07",
+  "disposition": "ACCEPT_BOUNDED_REPOSITORY_FINDING_WITH_ENGINE_CXX_COMPILER_DEFERRED",
+  "inspection_scope": {
+    "engine": {"repository":"Sharnou/Sharnou-Engine","ref":"main","commit":"0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e","tree_complete":true,"tree_truncated":false,"tracked_executable_or_linker_binaries_found":false},
+    "ide": {"repository":"Sharnou/Sharnou-IDE","ref":"main","commit":"ae596680806e7534feddd0889150874fb32fee49","tree_complete":true,"tree_truncated":false,"tracked_executable_or_linker_binaries_found":false},
+    "compiler": {"repository":"Sharnou/Sharnou-Compiler","contract_pinned_commit":"352c65e05524d494970b2d8b52b7089d12d19435","tree_complete":true,"tree_truncated":false,"tracked_executable_or_linker_binaries_found":false},
+    "honour_war": {"repository":"Sharnou/Honour-War","ref":"main","commit":"6608c5607e187f05b39b198eeb595c2e89af595b","tree_complete":true,"tree_truncated":false,"tracked_executable_or_linker_binaries_found":false},
+    "scope_limit":"No conclusion about an executable installed on the user's PC, untracked file, private/unavailable repository, or machine outside the inspected Git trees."
+  },
+  "engine_cpp_build_compiler": {
+    "product_contract_claim": "self-contained Sharnou toolchain",
+    "expected_names": ["sharnou-cxx.exe","sharnoucc.exe"],
+    "candidate_paths": ["toolchain/bin/sharnou-cxx.exe","toolchain/bin/sharnoucc.exe","Build/Toolchain/sharnou-cxx.exe","Build/Toolchain/sharnoucc.exe"],
+    "tracked_binary_found": false,
+    "source_implementation_found": false,
+    "binary_provenance": "UNKNOWN",
+    "binary_sha256": "NOT AVAILABLE — no tracked compiler binary was present in the inspected product repository trees",
+    "language_frontend": "UNKNOWN",
+    "CXX20_or_CXX_frontend_capability": "NOT ESTABLISHED",
+    "linker_identity": "UNKNOWN",
+    "linker_directive_semantics": "UNKNOWN",
+    "resolved_d3dcompiler_import_library": "UNKNOWN",
+    "compiler_qualification": "DEFER",
+    "reason": [
+      "The Engine build script names four local candidate paths but the complete Engine main tree contains no such executable.",
+      "The compiler verification script only checks MZ/PE shape and AMD64 COFF machine for a caller-supplied or candidate executable; it does not bind a source revision, SHA-256 allowlist, compiler product identity, C++ language support, link semantics, or import-library resolution.",
+      "The verification script prints the candidate SHA-256 but does not compare it with an approved compiler digest.",
+      "No successful Engine executable build tied to Engine commit 0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e was found in the inspected source contracts or workflows."
+    ],
+    "preflight_observed_checks": ["file exists","MZ signature","PE signature offset bounds","COFF machine equals AMD64 (0x8664)"],
+    "preflight_does_not_check": ["compiler source provenance","approved SHA-256 identity","C++ parser/front-end capability","C++20 support","header search or SDK provenance","pragma comment parsing","linker identity","import-library resolution","complete source/translation-unit graph","resulting executable imports"]
+  },
+  "separate_sharnou_language_compiler": {
+    "status": "IDENTIFIED_BUT_NOT_THE_ENGINE_CXX_COMPILER",
+    "repository": "Sharnou/Sharnou-Compiler",
+    "pinned_commit": "352c65e05524d494970b2d8b52b7089d12d19435",
+    "bootstrap_source": {"path":"Stage0/SharnouCompiler.ps1","git_blob_sha1":"ee01ef77b068df5d149934fbf463c43b34c54bf3"},
+    "readme": {"path":"README.md","git_blob_sha1":"5ce3df5a2805b55b2574b86532056aee7fc2514a"},
+    "execution_model": "PowerShell/.NET Stage 0 bootstrap",
+    "native_compiler_executable_present": false,
+    "self_hosted": false,
+    "verified_language_milestone": "7A",
+    "source_extension": ".sharnou",
+    "output": "AMD64 PE32+ executable",
+    "design_boundary": "purpose-built Sharnou language, not a C++-compatible toolchain",
+    "not_supported_at_pinned_contract": ["structs","pointers","arrays","function pointers","self-hosted compiler"],
+    "cannot_be_substituted_for_engine_cxx_compiler": true,
+    "evidence": [
+      {"repository":"Sharnou/Sharnou-IDE","path":"toolchain/sharnou-compiler.contract.json","git_blob_sha1":"6994061d5966c65a9257aac8b1796a3af4d1ec18","declared_compiler_source_commit":"352c65e05524d494970b2d8b52b7089d12d19435","contract_source_extension":".sharnou","native_compiler_executable":false},
+      {"repository":"Sharnou/Sharnou-IDE","path":"toolchain/Invoke-SharnouCompiler.ps1","git_blob_sha1":"785e35240e8338433622678332dc2f958b3172a3","enforcement":"rejects any input extension other than .sharnou"},
+      {"repository":"Sharnou/Sharnou-IDE","path":"README.md","git_blob_sha1":"c261998f32dab58bfa4ef16e5dc59ce30fe5ada1","statement":"explicitly says the bridge does not compile C++ Engine sources"}
+    ]
+  },
+  "separate_spp_compiler": {
+    "status": "IDENTIFIED_NOT_A_NATIVE_ENGINE_COMPILER",
+    "repository": "Sharnou/Sharnou-IDE",
+    "path": "src/Compile-Spp.ps1",
+    "git_blob_sha1": "7ed97ebdb58abde78571e470e5a7ac6d5e8344fd",
+    "output_schema": "sharnou-bytecode/1",
+    "output_representation": "JSON document containing validated SPP command records",
+    "pe_executable_output": false,
+    "CXX_source_compilation": false,
+    "D3DCompile_calls": false
+  },
+  "conclusion": {
+    "engine_cpp_compiler_identity": "DEFER",
+    "stage0_sharnou_language_compiler": "NOT_INTERCHANGEABLE",
+    "spp_compiler": "NOT_INTERCHANGEABLE",
+    "no_external_compiler_substitution": true,
+    "no_compiler_download_or_install": true,
+    "no_engine_source_or_runtime_change": true
+  },
+  "identifier_note": "Git blob SHA-1 values identify repository objects; they are not SHA-256 file-integrity hashes or signatures."
+}

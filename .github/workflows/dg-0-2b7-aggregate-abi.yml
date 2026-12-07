@@ -51,7 +51,18 @@ jobs:
         run: .\toolchain\capture-dg-0.2b7-aggregate-abi.ps1
       - name: Independently verify signatures, call frames and interfaces
         shell: pwsh
-        run: .\toolchain\verify-dg-0.2b7-aggregate-abi.ps1
+        run: |
+          try {
+            .\toolchain\verify-dg-0.2b7-aggregate-abi.ps1
+          } catch {
+            Write-Host "B.7 verifier exception detail:"
+            $_ | Format-List * -Force | Out-String | Write-Host
+            Write-Host "B.7 verifier invocation:"
+            Write-Host $_.InvocationInfo.PositionMessage
+            Write-Host "B.7 verifier script stack:"
+            Write-Host $_.ScriptStackTrace
+            throw
+          }
       - name: Upload B.7 evidence regardless of earlier failure
         if: always()
         uses: actions/upload-artifact@v4

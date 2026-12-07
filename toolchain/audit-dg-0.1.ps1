@@ -76,11 +76,11 @@ function Read-ResourceInventory([byte[]]$B,[UInt64]$R,[UInt64]$Size,[object[]]$S
       $e=$entriesOffset+([UInt64]$i*8)
       $nameField=[UInt64](Read32 $B $e)
       $targetField=[UInt64](Read32 $B ($e+4))
-      $isNamed=(($nameField -band [UInt64]0x80000000) -ne 0)
+      $isNamed=(($nameField -band [UInt64]2147483648) -ne 0)
       if($i -lt $named -and -not $isNamed){Fail-Dg 'RESOURCE_NAME_ORDER' "named entry $i lacks string flag"}
       if($i -ge $named -and $isNamed){Fail-Dg 'RESOURCE_ID_ORDER' "ID entry $i has name string flag"}
       if($isNamed){
-        $nameRelative=$nameField -band [UInt64]0x7fffffff
+        $nameRelative=$nameField -band [UInt64]2147483647
         $nameOffset=&$resourceMap $nameRelative 2 'resource name length'
         $chars=[UInt64](Read16 $B $nameOffset)
         if($chars -gt 512){Fail-Dg 'RESOURCE_NAME_LENGTH' "UTF-16 chars=$chars"}
@@ -143,7 +143,7 @@ function Parse-Pe([byte[]]$B){
   $imports=[Collections.ArrayList]::new();$id=$dm['IMPORT'];if($id.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($id.size/20));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$id.address+20*$i) 20 $ss.ToArray() $headers 'import desc';$oft=[UInt64](Read32 $B $d);$ts=[UInt64](Read32 $B ($d+4));$ch=[UInt64](Read32 $B ($d+8));$nr=[UInt64](Read32 $B ($d+12));$ft=[UInt64](Read32 $B ($d+16));if(($oft -bor $ts -bor $ch -bor $nr -bor $ft)-eq 0){$done=$true;break};if(-not $nr -or -not $ft){Fail-Dg 'IMPORT_FIELDS' 'missing DLL name or IAT'};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'import DLL';$lk=if($oft){$oft}else{$ft};$th=Read-Thunks $B $lk $ss.ToArray() $headers $name;[void]$imports.Add(@{dll=$name;thunks=@($th);originalFirstThunk=$oft;firstThunk=$ft})};if(-not $done){Fail-Dg 'IMPORT_TERMINATOR' 'no null descriptor'}}
   $delays=[Collections.ArrayList]::new();$dd=$dm['DELAY_IMPORT'];if($dd.address){$done=$false;$max=[Math]::Min(4096,[int][Math]::Floor($dd.size/32));for($i=0;$i -lt $max;$i++){$d=Map-Rva $B ([UInt64]$dd.address+32*$i) 32 $ss.ToArray() $headers 'delay descriptor';$attr=[UInt32](Read32 $B $d);$f=@();for($k=1;$k -lt 8;$k++){$f += [UInt64](Read32 $B ($d+4*$k))};if($attr -eq 0 -and (($f|Measure-Object -Sum).Sum -eq 0)){$done=$true;break};if(($attr -band 0xfffffffe)-ne 0){Fail-Dg 'DELAY_ATTRIBUTES' "$attr"};$conv={param([UInt64]$v) if($v -eq 0){return [UInt64]0};if(($attr -band 1)-ne 0){return $v};if($v -lt $base){Fail-Dg 'DELAY_VA' 'delay VA underflow'};return ($v-$base)};$nr=&$conv $f[0];$iat=&$conv $f[2];$int=&$conv $f[3];if(-not $nr -or -not $iat -or -not $int){Fail-Dg 'DELAY_FIELDS' "$i"};$name=Read-RvaString $B $nr $ss.ToArray() $headers 'delay DLL';$th=Read-Thunks $B $int $ss.ToArray() $headers $name;[void]$delays.Add(@{dll=$name;attributes=$attr;thunks=@($th)})};if(-not $done){Fail-Dg 'DELAY_TERMINATOR' 'no null delay descriptor'}}
   $security=$dm['SECURITY'];$cert=@{fileOffset=0;size=0;embeddedCertificateDirectoryPresent=$false};if($security){$cert.fileOffset=$security.address;$cert.size=$security.size;$cert.embeddedCertificateDirectoryPresent=[bool]($security.address -and $security.size)}
-  $resourceDirectory=$dm['RESOURCE'];$resourceInventory=Read-ResourceInventory $B $resourceDirectory.address $resourceDirectory.size $ss.ToArray() $headers
+  $resourceDirectory=$dm['RESOURCE'];if($null -eq $resourceDirectory){$resourceDirectory=@{address=[UInt64]0;size=[UInt64]0}};$resourceInventory=Read-ResourceInventory $B $resourceDirectory.address $resourceDirectory.size $ss.ToArray() $headers
   return [ordered]@{fileSize=[UInt64]$B.LongLength;coff=@{machine=('0x{0:X4}' -f $machine);sections=[int]$nsec;timestamp=[UInt64]$stamp;optionalHeaderSize=[int]$os;characteristics=('0x{0:X4}' -f $chars)};optional=@{magic='0x020B';imageBase=$base;entryPointRva=[UInt64](Read32 $B ($o+16));sectionAlignment=[UInt64](Read32 $B ($o+32));fileAlignment=[UInt64](Read32 $B ($o+36));sizeOfImage=$imageSize;sizeOfHeaders=$headers;checksum=[UInt64](Read32 $B ($o+64));subsystem=[int](Read16 $B ($o+68));dllCharacteristics=('0x{0:X4}' -f (Read16 $B ($o+70)));directoryCount=[UInt64]$nd};sections=@($ss.ToArray());directories=@($dirs.ToArray());securityDirectory=$cert;resourceInventory=$resourceInventory;exports=@{dllName=$dll;ordinalBase=$ordinalBase;functionCount=$func.Count;nameCount=$named.Count;functions=@($func.ToArray());namedExports=@($named.ToArray())};imports=@($imports.ToArray());delayImports=@($delays.ToArray())}
 }
 function Independent-Core([byte[]]$B){
@@ -163,17 +163,28 @@ function New-Fixture{
   $b=New-Object byte[] 0x800;$b[0]=0x4d;$b[1]=0x5a;[BitConverter]::GetBytes([UInt32]0x80).CopyTo($b,0x3c);$b[0x80]=0x50;$b[0x81]=0x45;$c=0x84
   [BitConverter]::GetBytes([UInt16]0x8664).CopyTo($b,$c);[BitConverter]::GetBytes([UInt16]1).CopyTo($b,$c+2);[BitConverter]::GetBytes([UInt16]240).CopyTo($b,$c+16);$o=$c+20
   [BitConverter]::GetBytes([UInt16]0x20b).CopyTo($b,$o);[BitConverter]::GetBytes([UInt64]0x140000000).CopyTo($b,$o+24);[BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$o+32);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($b,$o+36);[BitConverter]::GetBytes([UInt32]0x2000).CopyTo($b,$o+56);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($b,$o+60);[BitConverter]::GetBytes([UInt16]3).CopyTo($b,$o+68);[BitConverter]::GetBytes([UInt32]16).CopyTo($b,$o+108)
-  [BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$o+112);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($b,$o+116);[BitConverter]::GetBytes([UInt32]0x1200).CopyTo($b,$o+120);[BitConverter]::GetBytes([UInt32]0x28).CopyTo($b,$o+124);[BitConverter]::GetBytes([UInt32]0x12a0).CopyTo($b,$o+112+104);[BitConverter]::GetBytes([UInt32]0x40).CopyTo($b,$o+116+104)
+  [BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$o+112);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($b,$o+116);[BitConverter]::GetBytes([UInt32]0x1200).CopyTo($b,$o+120);[BitConverter]::GetBytes([UInt32]0x28).CopyTo($b,$o+124);[BitConverter]::GetBytes([UInt32]0x1340).CopyTo($b,$o+128);[BitConverter]::GetBytes([UInt32]0x58).CopyTo($b,$o+132);[BitConverter]::GetBytes([UInt32]0x12a0).CopyTo($b,$o+112+104);[BitConverter]::GetBytes([UInt32]0x40).CopyTo($b,$o+116+104)
   $s=$o+240;[Text.Encoding]::ASCII.GetBytes('.rdata').CopyTo($b,$s);[BitConverter]::GetBytes([UInt32]0x600).CopyTo($b,$s+8);[BitConverter]::GetBytes([UInt32]0x1000).CopyTo($b,$s+12);[BitConverter]::GetBytes([UInt32]0x600).CopyTo($b,$s+16);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($b,$s+20)
   $e=0x200;[BitConverter]::GetBytes([UInt32]0x1040).CopyTo($b,$e+12);[BitConverter]::GetBytes([UInt32]5).CopyTo($b,$e+16);[BitConverter]::GetBytes([UInt32]3).CopyTo($b,$e+20);[BitConverter]::GetBytes([UInt32]2).CopyTo($b,$e+24);[BitConverter]::GetBytes([UInt32]0x1050).CopyTo($b,$e+28);[BitConverter]::GetBytes([UInt32]0x1060).CopyTo($b,$e+32);[BitConverter]::GetBytes([UInt32]0x1070).CopyTo($b,$e+36)
   [Text.Encoding]::ASCII.GetBytes('fixture.dll').CopyTo($b,0x240);[BitConverter]::GetBytes([UInt32]0x1120).CopyTo($b,0x250);[BitConverter]::GetBytes([UInt32]0x1140).CopyTo($b,0x254);[BitConverter]::GetBytes([UInt32]0x1080).CopyTo($b,0x258);[BitConverter]::GetBytes([UInt32]0x10a0).CopyTo($b,0x260);[BitConverter]::GetBytes([UInt32]0x10a8).CopyTo($b,0x264);[BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x270);[BitConverter]::GetBytes([UInt16]2).CopyTo($b,0x272);[Text.Encoding]::ASCII.GetBytes('KERNEL32.CloseHandle').CopyTo($b,0x280);[Text.Encoding]::ASCII.GetBytes('Alpha').CopyTo($b,0x2a0);[Text.Encoding]::ASCII.GetBytes('Forwarded').CopyTo($b,0x2a8)
   [BitConverter]::GetBytes([UInt32]0x1240).CopyTo($b,0x400);[BitConverter]::GetBytes([UInt32]0x1230).CopyTo($b,0x40c);[BitConverter]::GetBytes([UInt32]0x1260).CopyTo($b,0x410);[Text.Encoding]::ASCII.GetBytes('KERNEL32.dll').CopyTo($b,0x430);[BitConverter]::GetBytes([UInt64]0x1280).CopyTo($b,0x440);[BitConverter]::GetBytes([UInt64]::Parse('8000000000000007',[Globalization.NumberStyles]::HexNumber)).CopyTo($b,0x448);[BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x480);[Text.Encoding]::ASCII.GetBytes('CloseHandle').CopyTo($b,0x482)
   [BitConverter]::GetBytes([UInt32]1).CopyTo($b,0x4a0);[BitConverter]::GetBytes([UInt32]0x12e0).CopyTo($b,0x4a4);[BitConverter]::GetBytes([UInt32]0x12e8).CopyTo($b,0x4ac);[BitConverter]::GetBytes([UInt32]0x12f0).CopyTo($b,0x4b0);[Text.Encoding]::ASCII.GetBytes('USER32.dll').CopyTo($b,0x4e0);[BitConverter]::GetBytes([UInt64]0x1300).CopyTo($b,0x4f0);[BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x500);[Text.Encoding]::ASCII.GetBytes('MessageBeep').CopyTo($b,0x502)
+  # Resource tree: RT_VERSION (16) / resource ID 1 / language 0x0409.
+  [BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x54c);[BitConverter]::GetBytes([UInt16]1).CopyTo($b,0x54e)
+  [BitConverter]::GetBytes([UInt32]16).CopyTo($b,0x550);[BitConverter]::GetBytes([UInt32]2147483672).CopyTo($b,0x554)
+  [BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x564);[BitConverter]::GetBytes([UInt16]1).CopyTo($b,0x566)
+  [BitConverter]::GetBytes([UInt32]1).CopyTo($b,0x568);[BitConverter]::GetBytes([UInt32]2147483696).CopyTo($b,0x56c)
+  [BitConverter]::GetBytes([UInt16]0).CopyTo($b,0x57c);[BitConverter]::GetBytes([UInt16]1).CopyTo($b,0x57e)
+  [BitConverter]::GetBytes([UInt32]0x409).CopyTo($b,0x580);[BitConverter]::GetBytes([UInt32]0x48).CopyTo($b,0x584)
+  [BitConverter]::GetBytes([UInt32]0x13a0).CopyTo($b,0x588);[BitConverter]::GetBytes([UInt32]4).CopyTo($b,0x58c);[BitConverter]::GetBytes([UInt32]1200).CopyTo($b,0x590)
+  [Text.Encoding]::ASCII.GetBytes('VRSN').CopyTo($b,0x5a0)
   return ,$b
 }
 function Run-Tests{
   $b=New-Fixture;$p=Parse-Pe $b
   if($p.coff.machine -ne '0x8664' -or $p.exports.functionCount -ne 3 -or $p.exports.nameCount -ne 2 -or $p.exports.functions[2].kind -ne 'forwarder' -or $p.imports.Count -ne 1 -or $p.imports[0].thunks.Count -ne 2 -or $p.delayImports.Count -ne 1){throw 'Positive synthetic PE fixture failed'}
+  if($p.resourceInventory.directoryCount -ne 3 -or $p.resourceInventory.dataEntryCount -ne 1 -or $p.resourceInventory.entries[0].pathText -ne 'ID:16/ID:1/ID:1033' -or $p.resourceInventory.entries[0].dataRva -ne 0x13a0){throw 'Positive PE resource tree fixture failed.'}
+  [void]$r.Add(@{name='positive-resource-type-name-language-and-data-entry';outcome='PASS'})
   $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-export-import-forwarder-ordinal-delay';outcome='PASS'})
   $virtualOnly=[byte[]]$b.Clone()
   [BitConverter]::GetBytes([UInt32]0x800).CopyTo($virtualOnly,0x190)
@@ -194,6 +205,8 @@ function Run-Tests{
     @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]4294967280);expect='RVA_MAP'},
     @{name='import-descriptors-no-terminator';off=0x420;data=[byte[]]@();expect='IMPORT_TERMINATOR'},
     @{name='delay-import-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'},
+    @{name='resource-child-outside-directory';off=0x554;data=[BitConverter]::GetBytes([UInt32]2147483736);expect='RESOURCE_RELATIVE_RANGE'},
+    @{name='resource-data-rva-outside-image';off=0x588;data=[BitConverter]::GetBytes([UInt32]4294967280);expect='RVA_MAP'},
     @{name='unterminated-export-name';off=0x2a0;data=[byte[]]@();expect='STRING_UNTERMINATED'}
   )
   foreach($x in $cases){

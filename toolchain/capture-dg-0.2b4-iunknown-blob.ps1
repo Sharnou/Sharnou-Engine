@@ -126,7 +126,7 @@ foreach ($name in $discoveryHeaders) {
 
 $unknownCppPattern = '(?ms)MIDL_INTERFACE\("(?<uuid>00000000-0000-0000-C000-000000000046)"\)\s*IUnknown\s*\{.*?\};'
 $unknownCpp=$null; $unknownCppHeader=$null; $unknownC=$null; $unknownCHeader=$null; $unknownInterfaceC=$null; $unknownInterfaceCHeader=$null
-foreach ($name in @($HeaderTexts.Keys)) {
+foreach ($name in @("unknwnbase.h")) {
     $source = [string]$HeaderTexts[$name]
     $cpp = [regex]::Match($source,$unknownCppPattern)
     if ($cpp.Success) {

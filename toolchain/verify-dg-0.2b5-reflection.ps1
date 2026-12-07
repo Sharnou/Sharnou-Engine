@@ -323,7 +323,7 @@ for($methodIndex=0;$methodIndex -lt $parsed.Count;$methodIndex++){
     $method=$parsed[$methodIndex]
     $argumentText=[string]$method.arguments
     $explicitText=""
-    if($argumentText -match '(?s)^\s*THIS_\s*(?<rest>.*)
+    if($argumentText -match '(?s)^\s*THIS_\s*(?<rest>.*)$'){
         $explicitText=$Matches["rest"].Trim()
     }elseif($argumentText -match '^\s*THIS\s*$'){
         $explicitText=""
@@ -341,7 +341,6 @@ for($methodIndex=0;$methodIndex -lt $parsed.Count;$methodIndex++){
         if($record.explicit_parameters[$argumentIndex].first_explicit_parameter_register -cne $expectedRegisters[$argumentIndex]){$methodRegisterPass=$false}
     }
 }
-
 $registerSourcePass=($vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0)
 $callFramePass=($b2PositionPass -and $b2MappingRule -and $b2ReFiidPass -and $stdcallWinBranch.Success -and $stdcallLearnPass -and $x64LearnPass -and $cppThisPass -and $cThisPass -and $methodArgumentPass -and $methodRegisterPass -and $registerSourcePass)
 $callFrameDetail=("C_THIS={0}; CPP_THIS={1}; B2_POSITION_MAP={2}; B2_REFIID_ROW={3}; WINNT_STDMETHODCALLTYPE={4}; STDCALL_LEARN={5}; X64_REGISTER_LEARN={6}; METHOD_ARGS={7}; METHOD_REGISTERS={8}; VTABLE_REGISTER_METADATA={9}. C THIS_ contributes the explicit interface pointer in position 1 (RCX); C++ carries implicit this in RCX. B.2's accepted position map assigns explicit method parameters 1-3 to RDX/R8/R9. Microsoft winnt.h resolves the Windows STDMETHODCALLTYPE branch to __stdcall, and Microsoft Learn states __stdcall is accepted/ignored on x64." -f $cThisPass,$cppThisPass,$b2PositionPass,$b2ReFiidPass,$stdcallWinBranch.Success,$stdcallLearnPass,$x64LearnPass,$methodArgumentPass,$methodRegisterPass,$registerSourcePass)

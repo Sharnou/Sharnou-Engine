@@ -134,6 +134,8 @@ public static class SharnouApiSetResolver {
     private static extern IntPtr GetProcAddress(IntPtr module, string name);
     [DllImport("kernel32.dll", SetLastError=true, EntryPoint="FreeLibrary")]
     private static extern bool FreeLibrary(IntPtr module);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true, EntryPoint="GetModuleFileNameW")]
+    private static extern UInt32 GetModuleFileNameW(IntPtr module, StringBuilder fileName, UInt32 size);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate bool IsApiSetImplementedDelegate([MarshalAs(UnmanagedType.LPStr)] string contract);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
@@ -143,9 +145,30 @@ public static class SharnouApiSetResolver {
         [MarshalAs(UnmanagedType.LPWStr)] StringBuilder moduleBaseName,
         out UInt32 actualNameLength);
 
+    private static string ResolveThroughSystemLoader(string contract) {
+        IntPtr host = LoadLibraryExW(contract, IntPtr.Zero, 0x00000800);
+        if (host == IntPtr.Zero)
+            throw new InvalidOperationException("API_SET_LOAD_LIBRARY_EX_FAILED:" + Marshal.GetLastWin32Error());
+        try {
+            StringBuilder path = new StringBuilder(32768);
+            UInt32 length = GetModuleFileNameW(host, path, (UInt32)path.Capacity);
+            if (length == 0 || length >= path.Capacity)
+                throw new InvalidOperationException("API_SET_GET_MODULE_FILE_NAME_FAILED:" + Marshal.GetLastWin32Error());
+            string fullPath = path.ToString();
+            string baseName = System.IO.Path.GetFileName(fullPath);
+            if (String.IsNullOrWhiteSpace(baseName))
+                throw new InvalidOperationException("API_SET_HOST_PATH_EMPTY");
+            return baseName;
+        }
+        finally {
+            FreeLibrary(host);
+        }
+    }
+
     public static string ResolveHost(string contract) {
         IntPtr query10 = IntPtr.Zero;
         IntPtr query11 = IntPtr.Zero;
+        Exception apiQueryFailure = null;
         try {
             query10 = LoadLibraryExW("api-ms-win-core-apiquery-l2-1-0.dll", IntPtr.Zero, 0x00000800);
             if (query10 == IntPtr.Zero)
@@ -155,29 +178,43 @@ public static class SharnouApiSetResolver {
                 throw new InvalidOperationException("IS_API_SET_IMPLEMENTED_EXPORT_MISSING:" + Marshal.GetLastWin32Error());
             var isPresent = (IsApiSetImplementedDelegate)Marshal.GetDelegateForFunctionPointer(
                 isPresentAddress, typeof(IsApiSetImplementedDelegate));
-            if (!isPresent("api-ms-win-core-apiquery-l2-1-1"))
-                throw new PlatformNotSupportedException("GET_API_SET_MODULE_BASE_NAME_CONTRACT_UNAVAILABLE");
-            query11 = LoadLibraryExW("api-ms-win-core-apiquery-l2-1-1.dll", IntPtr.Zero, 0x00000800);
-            if (query11 == IntPtr.Zero)
-                throw new InvalidOperationException("APIQUERY_1_1_LOAD_FAILED:" + Marshal.GetLastWin32Error());
-            IntPtr resolverAddress = GetProcAddress(query11, "GetApiSetModuleBaseName");
-            if (resolverAddress == IntPtr.Zero)
-                throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_EXPORT_MISSING:" + Marshal.GetLastWin32Error());
-            var resolver = (GetApiSetModuleBaseNameDelegate)Marshal.GetDelegateForFunctionPointer(
-                resolverAddress, typeof(GetApiSetModuleBaseNameDelegate));
-            StringBuilder output = new StringBuilder(260);
-            UInt32 actualLength = 0;
-            int hr = resolver(contract, 260, output, out actualLength);
-            if (hr < 0)
-                throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_HRESULT:0x" + hr.ToString("X8"));
-            string host = output.ToString();
-            if (String.IsNullOrWhiteSpace(host))
+            if (isPresent("api-ms-win-core-apiquery-l2-1-1")) {
+                query11 = LoadLibraryExW("api-ms-win-core-apiquery-l2-1-1.dll", IntPtr.Zero, 0x00000800);
+                if (query11 == IntPtr.Zero)
+                    throw new InvalidOperationException("APIQUERY_1_1_LOAD_FAILED:" + Marshal.GetLastWin32Error());
+                IntPtr resolverAddress = GetProcAddress(query11, "GetApiSetModuleBaseName");
+                if (resolverAddress == IntPtr.Zero)
+                    throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_EXPORT_MISSING:" + Marshal.GetLastWin32Error());
+                var resolver = (GetApiSetModuleBaseNameDelegate)Marshal.GetDelegateForFunctionPointer(
+                    resolverAddress, typeof(GetApiSetModuleBaseNameDelegate));
+                StringBuilder output = new StringBuilder(260);
+                UInt32 actualLength = 0;
+                int hr = resolver(contract, 260, output, out actualLength);
+                if (hr < 0)
+                    throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_HRESULT:0x" + hr.ToString("X8"));
+                string resolved = output.ToString();
+                if (!String.IsNullOrWhiteSpace(resolved))
+                    return resolved;
                 throw new InvalidOperationException("API_SET_HOST_NAME_EMPTY");
-            return host;
+            }
+            throw new PlatformNotSupportedException("GET_API_SET_MODULE_BASE_NAME_CONTRACT_UNAVAILABLE");
+        }
+        catch (Exception ex) {
+            apiQueryFailure = ex;
         }
         finally {
             if (query11 != IntPtr.Zero) FreeLibrary(query11);
             if (query10 != IntPtr.Zero) FreeLibrary(query10);
+        }
+        try {
+            // Fallback uses the documented Windows loader API-set path and restricts
+            // its search to System32. GetModuleFileName returns the actual host name.
+            return ResolveThroughSystemLoader(contract);
+        }
+        catch (Exception loaderFailure) {
+            throw new InvalidOperationException(
+                "API_SET_RESOLUTION_FAILED; APIQUERY=" + apiQueryFailure.Message +
+                "; SYSTEM32_LOADER=" + loaderFailure.Message);
         }
     }
 }

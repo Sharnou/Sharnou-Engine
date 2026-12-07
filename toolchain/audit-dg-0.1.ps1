@@ -280,6 +280,7 @@ while($queue.Count -gt 0){
       $cached=$moduleCache[$currentPath]
       $currentPe=$cached.pe;$currentHash=$cached.sha256;$currentSize=$cached.sizeBytes
       $fvDep=$cached.fileVersion;$sigDep=$cached.signature
+      $currentExportByName=$cached.exportByName;$currentExportByOrdinal=$cached.exportByOrdinal
     }else{
       if($currentPath.Equals($target,[StringComparison]::OrdinalIgnoreCase)){
         $currentBytes=$bytes;$currentPe=$pe;$currentHash=$h2
@@ -292,7 +293,19 @@ while($queue.Count -gt 0){
       $currentSize=[UInt64]$currentBytes.LongLength
       $fvDep=[Diagnostics.FileVersionInfo]::GetVersionInfo($currentPath)
       $sigDep=Get-AuthenticodeSignature -LiteralPath $currentPath
-      $moduleCache[$currentPath]=@{pe=$currentPe;sha256=$currentHash;sizeBytes=$currentSize;fileVersion=$fvDep.FileVersion;signature=$sigDep}
+      $exportByName=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+      $exportByOrdinal=@{}
+      foreach($exportRecord in $currentPe.exports.functions){
+        $exportByOrdinal[[string]$exportRecord.ordinal]=$exportRecord
+        foreach($exportName in @($exportRecord.names)){$exportByName[[string]$exportName]=$exportRecord}
+      }
+      $moduleCache[$currentPath]=@{pe=$currentPe;sha256=$currentHash;sizeBytes=$currentSize;fileVersion=$fvDep.FileVersion;signature=$sigDep;exportByName=$exportByName;exportByOrdinal=$exportByOrdinal}
+    }
+    $currentExportByName=$cached.exportByName
+    $currentExportByOrdinal=$cached.exportByOrdinal
+    if(-not $moduleCache.ContainsKey($currentPath)){
+      # Defensive invariant: every graph node must have one completed parse cache.
+      throw "DG-0.1 internal error: module cache missing after parse for $currentPath"
     }
     if($nodePaths.Add($currentPath)){[void]$graphNodes.Add(@{path=$currentPath;sha256=$currentHash;sizeBytes=$currentSize;machine=$currentPe.coff.machine;fileVersion=$fvDep.FileVersion;signatureStatus=[string]$sigDep.Status;signatureType=$(if($sigDep.PSObject.Properties['SignatureType']){[string]$sigDep.SignatureType}else{'NotExposed'});depth=[int]$current.depth;role=[string]$current.role})}
   }catch{
@@ -308,16 +321,19 @@ while($queue.Count -gt 0){
   $next=@()
   if($current.PSObject.Properties['requiredThunks']){
     foreach($required in @($current.requiredThunks)){
-      $matched=@()
-      foreach($exportFn in $currentPe.exports.functions){
-        if($required.kind -eq 'ordinal' -and [UInt64]$exportFn.ordinal -eq [UInt64]$required.ordinal){$matched+=,$exportFn}
-        elseif($required.kind -eq 'name' -and @($exportFn.names | Where-Object {$_ -ceq [string]$required.name}).Count -gt 0){$matched+=,$exportFn}
+      $matchedFn=$null
+      if($required.kind -eq 'ordinal'){
+        $ordinalKey=[string]$required.ordinal
+        if($currentExportByOrdinal.ContainsKey($ordinalKey)){$matchedFn=$currentExportByOrdinal[$ordinalKey]}
+      }elseif($required.kind -eq 'name'){
+        $symbolKey=[string]$required.name
+        if($currentExportByName.ContainsKey($symbolKey)){$matchedFn=$currentExportByName[$symbolKey]}
       }
-      if($matched.Count -ne 1){
-        [void]$graphBlockers.Add("Imported symbol mapping count $($matched.Count) for $($required.name) in $currentPath")
+      if($null -eq $matchedFn){
+        $symbolLabel=if($required.kind -eq 'ordinal'){'#'+[string]$required.ordinal}else{[string]$required.name}
+        [void]$graphBlockers.Add("Imported symbol $symbolLabel was not exported by $currentPath")
         continue
       }
-      $matchedFn=$matched[0]
       if($matchedFn.kind -eq 'forwarder'){
         $forwardText=[string]$matchedFn.forwarder
         $split=$forwardText.LastIndexOf('.')

@@ -1,7 +1,8 @@
 # DG-0.2A — Microsoft D3DCompiler API Declaration and Source Pin
 
 **Milestone:** DG-0.2A  
-**Status:** SPECIFICATION GENERATED — IMPLEMENTATION NOT STARTED  
+**Status:** READY FOR EXECUTION — SPECIFICATION COMPLETE; IMPLEMENTATION NOT STARTED  
+**GitHub execution issue:** [#4 — DG-0.2A API declaration and source pin](https://github.com/Sharnou/Sharnou-Engine/issues/4)  
 **Programme gate:** DG-0.1 ACCEPTED — BOUNDED SCOPE; see DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md  
 **Target declaration set:** Microsoft d3dcompiler.h, d3dcommon.h, and d3d11shader.h contracts for Windows AMD64  
 **Next submilestone:** DG-0.2B — AMD64 ABI and interface layout  
@@ -195,6 +196,17 @@ Record:
 
 ## 5. Shared declarations to pin
 
+### D3D_INCLUDE_TYPE
+
+Microsoft Learn currently documents the following named values:
+- `D3D_INCLUDE_LOCAL = 0`
+- `D3D_INCLUDE_SYSTEM = 1`
+- `D3D10_INCLUDE_LOCAL = 2`
+- `D3D10_INCLUDE_SYSTEM = 3`
+- `D3D_INCLUDE_FORCE_DWORD = 0x7fffffff` (sentinel to force a 32-bit enum representation; not an input value to use).
+
+These are a documentation baseline only. Exact enum underlying type, header guards and target-header availability must still be reconciled with the pinned Microsoft header. Do not pass `D3D_INCLUDE_FORCE_DWORD` as an actual IncludeType.
+
 ### D3D_SHADER_MACRO
 
 Record exact two-pointer field names/types and array terminator semantics. Require the terminating entry to have both pointer fields null. A missing terminator is malformed input and must be rejected by a future Sharnou-owned argument validator before the API is called.
@@ -275,7 +287,7 @@ This section records the current first-party Microsoft Learn syntax/semantic bas
 6. **Include callback lifetime.** `ID3DInclude::Open` takes `D3D_INCLUDE_TYPE`, `LPCSTR`, `LPCVOID`, `LPCVOID*`, and `UINT*`; the returned data pointer is valid until the matching Close. Microsoft documents that if Open succeeds, Close is guaranteed before the calling compiler API returns. Open and Close implementations should return `S_OK` on success. These are documented behavioral contracts; vtable/ABI layout remains DG-0.2B.
 7. **ID3DBlob inheritance and alias.** Microsoft documents that `ID3D10Blob` inherits `IUnknown` and that `ID3DBlob` is typedef-defined as `ID3D10Blob`. Its additional methods are `GetBufferPointer` and `GetBufferSize`. Exact declaration, vtable slot indices, return types and ABI remain to be sourced from the pinned header.
 8. **ID3D11ShaderReflection inheritance.** Microsoft documents that `ID3D11ShaderReflection` inherits `IUnknown`. This does not supply the IID literal or a header version pin.
-9. **D3D_BLOB_PART scope.** Microsoft Learn lists input, output, input-and-output, patch-constant and all-signature parts; debug info; legacy shader; XNA prepass/shader; PDB; private data; root signature; debug name; and test-only alternate/details/performance/report parts. The first thirteen are sequentially listed, and the test alternate value is explicitly `0x8000`; do not freeze numeric values inferred from list order as a header pin. The D3DCompiler_47 root-signature and debug-name parts are documented as version-specific. The initial Sharnou D3D11 path should only request the exact signature part(s) it needs.
+9. **D3D_BLOB_PART scope.** Microsoft Learn lists input, output, input-and-output, patch-constant and all-signature parts; debug info; legacy shader; XNA prepass/shader; PDB; private data; root signature; debug name; and test-only alternate/details/performance/report parts. The test alternate value is explicitly `0x8000`; subsequent test values are listed in order. Do not freeze numeric values inferred from list order as a header pin. The D3DCompiler_47 root-signature and debug-name parts are documented as version-specific. The initial Sharnou D3D11 path should only request the exact signature part(s) it needs.
 10. **D3DCOMPILER_STRIP_FLAGS.** Microsoft documents reflection `0x1`, debug `0x2`, test blobs `0x4`, private data `0x8`, root signature `0x10`, and `FORCE_DWORD = 0x7fffffff`. The root-signature strip flag is specifically Direct3D 12-related and remains out of the D3D11 cooker profile.
 11. **Disassembly flags.** Microsoft Learn lists color code, default-value prints, instruction numbering, instruction cycle (documented as no effect), disabling debug info, instruction offsets, instruction-only, and hex literals. Microsoft’s D3DDisassembleRegion page publishes numeric values for the first seven common flags (`0x01` through `0x40`); do not assume this establishes every flag’s exact declaration or the omitted hex-literal value for this header. Pin all values against the header.
 12. **No guessed IID.** Microsoft Learn examples use `IID_ID3D11ShaderReflection` but do not provide the literal IID. Multiple third-party headers/search results show different IID definitions/conditional forms; those results are not acceptable source evidence. Record the IID literal as UNRESOLVED until sourced from the exact Microsoft-origin header and its preprocessor conditions are understood.

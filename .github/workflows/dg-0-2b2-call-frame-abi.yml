@@ -1,0 +1,55 @@
+name: DG-0.2B.2 Windows AMD64 Function Call-Frame ABI
+
+on:
+  push:
+    branches:
+      - "build/e0-4-runtime-boundary-audit"
+    paths:
+      - "toolchain/capture-dg-0.2b2-call-frames.ps1"
+      - "toolchain/verify-dg-0.2b2-call-frames.ps1"
+      - ".github/workflows/dg-0-2b2-call-frame-abi.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify-call-frame-abi:
+    name: Capture Microsoft source and independently verify B.2 call frames
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Verify pinned Windows AMD64 runner
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          if ($os.BuildNumber -ne "20348" -or $env:RUNNER_ARCH -ne "X64") {
+            throw "Expected Windows Server 2022 build 20348 on AMD64."
+          }
+          if ($env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1") {
+            throw "Expected pinned win22 image 20261129.381.1; got $env:ImageOS $env:ImageVersion."
+          }
+          Write-Host "OS: $($os.Caption) build $($os.BuildNumber)"
+          Write-Host "Architecture: $env:RUNNER_ARCH"
+          Write-Host "Image: $env:ImageOS $env:ImageVersion"
+          Write-Host "Source SHA: $env:GITHUB_SHA"
+
+      - name: Capture B.1-pinned Microsoft declarations and B.2 call-frame evidence
+        shell: pwsh
+        run: .\toolchain\capture-dg-0.2b2-call-frames.ps1
+
+      - name: Independently verify prototypes, parameter maps and stack arithmetic
+        shell: pwsh
+        run: .\toolchain\verify-dg-0.2b2-call-frames.ps1
+
+      - name: Upload raw sources and qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DG-0.2B.2-Call-Frame-ABI
+          path: Build/Evidence/DG-0.2B.2/**
+          if-no-files-found: error
+          retention-days: 90

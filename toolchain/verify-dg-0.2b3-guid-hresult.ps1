@@ -126,7 +126,7 @@ if ($guidStructPass) { $guidStruct = $guidSource.Substring($guidStructStart,$gui
 $fieldNames = @("Data1","Data2","Data3","Data4")
 $fieldPositions = @()
 foreach ($name in $fieldNames) { $fieldPositions += $guidStruct.IndexOf($name,[StringComparison]::Ordinal) }
-$fieldTypesPass = ($guidStruct.Contains("unsigned long") -and $guidStruct.Contains("unsigned short") -and $guidStruct.Contains("unsigned char") -and $guidStruct.Contains("Data4[ 8 ]"))
+$fieldTypesPass = ($guidStruct.Contains("unsigned long  Data1;") -and $guidStruct.Contains("unsigned short Data2;") -and $guidStruct.Contains("unsigned short Data3;") -and $guidStruct.Contains("unsigned char  Data4[ 8 ];"))
 for ($i=1; $i -lt 4; $i++) { if ($fieldPositions[$i] -le $fieldPositions[$i-1]) { $fieldTypesPass=$false } }
 $fieldValues = $guid.fields
 $expectedOffsets = @(0,4,6,8)

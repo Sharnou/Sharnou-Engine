@@ -1,14 +1,17 @@
 # DG-0.1 — D3DCompiler Binary Identity and PE Inventory
 
 **Milestone:** DG-0.1  
-**Status:** SPECIFICATION GENERATED — IMPLEMENTATION NOT STARTED — NOT QUALIFIED  
+**Status:** PARSER/CI IMPLEMENTATION ADDED — WINDOWS QUALIFICATION IN PROGRESS — NOT ACCEPTED  
 **Planning branch:** `build/e0-4-runtime-boundary-audit`  
-**Baseline source revision:** `fe6402ed6410e2ae06752d4ee9c888c3032afa46`  
+**Initial planning baseline:** `fe6402ed6410e2ae06752d4ee9c888c3032afa46`  
+**Audit implementation:** `toolchain/audit-dg-0.1.ps1`  
+**Build integration:** `toolchain/build-sharnou-engine.ps1` (live process inventory stage)  
+**CI integration:** `.github/workflows/windows-build.yml` (parser fixture run and evidence artifact publication)  
 **Current build lane:** GitHub Actions `windows-2022`, AMD64 Windows  
 **Target binary:** the exact `D3DCompiler_47.dll` loaded by the current E0.3 Engine process  
 **Next gate:** DG-0.2 remains blocked until DG-0.1 is independently ACCEPTED.
 
-This document defines one evidence-producing milestone. It does not claim that the target DLL has been acquired, inspected, verified, or approved. No DLL binary was supplied for this specification, and no version-specific export, ordinal, signature, path, or dependency is asserted here.
+This document defines one evidence-producing milestone. The Sharnou-owned parser, synthetic fixtures, and live-process CI hook are present in the branch, but their exact-head Windows execution and resulting evidence are still under qualification. No DLL binary has yet been accepted as inspected, verified, or approved. No version-specific export, ordinal, signature, path, or dependency is asserted here.
 
 ## 1. Objective
 
@@ -154,7 +157,7 @@ A missing, invalid, revoked, unknown or inconclusive trust result is recorded ex
 
 ## 5. Sharnou-owned implementation requirements
 
-Create the DG-0.1 audit implementation inside the existing repository/toolchain workflow. It must use the already available Windows PowerShell/.NET runtime and Sharnou-owned parsing logic.
+The implementation is `toolchain/audit-dg-0.1.ps1`, invoked by the existing PowerShell build script while the interactive Engine process is alive. Its `-SelfTest` mode runs before native build steps in the Windows workflow. It must use the already available Windows PowerShell/.NET runtime and Sharnou-owned parsing logic. The inventory stage is deliberately non-gating for the inherited E0.3 build; its own outcome is reported separately.
 
 Required properties:
 
@@ -224,7 +227,7 @@ The package may contain hashes, metadata, table records and logs. It must not co
 - Missing module, ambiguous same-name module or inaccessible resolved path.
 - Signature status unknown/invalid/revoked and catalog/embedded-signature distinction.
 
-All malformed fixtures must be rejected without out-of-bounds reads, unbounded loops, hangs or process crashes. Fixture tests do not replace parsing the real target DLL.
+All malformed fixtures must be rejected without out-of-bounds reads, unbounded loops, hangs or process crashes. Fixture tests do not replace parsing the real target DLL. The first implementation currently contains one composite positive fixture and seven negative fixtures (eight tests total). This is only the initial parser test set: the remaining cases above still have to be added, tested and independently inspected before the full fixture criterion can pass.
 
 ## 8. Acceptance criteria and decision rules
 
@@ -261,7 +264,13 @@ DG-0.2 may begin only after DG-0.1 is independently ACCEPTED. GFX-0.1 and all la
 
 The current Engine import table remains unchanged during DG-0.1. The existing `D3DCompile` import is not removed or replaced here. The eventual runtime removal remains gated by GFX-0.8's actual SHSP bytecode loading, renderer regression and exact final-executable import-table proof.
 
-## 10. Primary technical references
+## 10. Execution breakdown and next milestones
+
+The DG-0.1 work is decomposed into sequential submilestones DG-0.1A (parser/fixture qualification), DG-0.1B (exact loaded binary identity), DG-0.1C (complete exports/imports/forwarders/trust/dependency inventory), and DG-0.1D (independent reconciliation and final disposition). The full gated execution sequence, including DG-0.2 and GFX-0.1 through GFX-0.9, is documented in [`NEXT_MILESTONES_DG_0_1_TO_SHADERCOOKER.md`](NEXT_MILESTONES_DG_0_1_TO_SHADERCOOKER.md).
+
+**Current implementation caution:** the first Windows self-test attempt failed on PowerShell syntax; a follow-up exposed a byte-buffer variable-shadowing issue; a subsequent fixture run exposed a signed-to-unsigned overflow in a negative test-vector constructor. These are implementation defects, not accepted test results. The repaired exact-head run must pass before DG-0.1A is considered qualified.
+
+## 11. Primary technical references
 
 - Microsoft PE format, including export, import and delay-import directory layouts: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
 - Microsoft `Get-AuthenticodeSignature`: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature

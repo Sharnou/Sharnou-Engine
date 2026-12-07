@@ -73,24 +73,22 @@ Log "Selected SDK include version $($selected.version_text) from $($selected.dir
 
 $registry=@()
 foreach ($root in @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*")) {
-    $base=$root -replace '\\\\*\$',''
-    if (Test-Path -LiteralPath $base) {
-        $items = Get-ItemProperty -Path $root -ErrorAction SilentlyContinue
-        foreach ($item in $items) {
-            $displayName = Get-PropertyValue $item "DisplayName"
-            if ($displayName -match "Windows Software Development Kit|Windows SDK") {
-                $registry += [pscustomobject]@{
-                    display_name=$displayName
-                    display_version=(Get-PropertyValue $item "DisplayVersion")
-                    publisher=(Get-PropertyValue $item "Publisher")
-                    install_location=(Get-PropertyValue $item "InstallLocation")
-                    install_date=(Get-PropertyValue $item "InstallDate")
-                    registry_path=(Get-PropertyValue $item "PSPath")
-                }
+    $items = @(Get-ItemProperty -Path $root -ErrorAction SilentlyContinue)
+    foreach ($item in $items) {
+        $displayName = Get-PropertyValue $item "DisplayName"
+        if ($displayName -match "Windows Software Development Kit|Windows SDK") {
+            $registry += [pscustomobject]@{
+                display_name=$displayName
+                display_version=(Get-PropertyValue $item "DisplayVersion")
+                publisher=(Get-PropertyValue $item "Publisher")
+                install_location=(Get-PropertyValue $item "InstallLocation")
+                install_date=(Get-PropertyValue $item "InstallDate")
+                registry_path=(Get-PropertyValue $item "PSPath")
             }
         }
     }
 }
+Log "Captured $($registry.Count) Windows SDK registry product records."
 
 $os=Get-CimInstance Win32_OperatingSystem
 $cs=Get-CimInstance Win32_ComputerSystem

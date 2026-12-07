@@ -1,7 +1,7 @@
 # DG-0.2 — D3DCompiler API, ABI, OS Support, and Redistribution Qualification
 
-**Status (updated 2026-12-07):** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 ACCEPTED — QUALIFIED; aggregate DG-0.2B static ABI baseline complete. DG-0.2C–F remain separately gated and unaccepted.  
-**Next gated target:** DG-0.2C — Windows OS/version support matrix and per-image D3DCompiler qualification ([issue #13](https://github.com/Sharnou/Sharnou-Engine/issues/13)); specification only.  
+**Status (updated 2026-12-07):** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 ACCEPTED — QUALIFIED; aggregate DG-0.2B static ABI baseline complete. DG-0.2C.1 is READY FOR EXECUTION — SPECIFICATION ONLY; C.2/C.3 and DG-0.2D–F remain separately gated and unaccepted.  
+**Next gated target:** DG-0.2C.1 — Windows Edition, Servicing and Deployment-Lane Eligibility ([issue #14](https://github.com/Sharnou/Sharnou-Engine/issues/14)), within parent DG-0.2C ([issue #13](https://github.com/Sharnou/Sharnou-Engine/issues/13)); specification only.  
 **Accepted target lane inherited from DG-0.1:** Windows Server 2022 Datacenter AMD64, build 20348 UBR 5870  
 **Exact target DLL inherited from DG-0.1:** `C:\Windows\System32\D3DCompiler_47.dll`, SHA-256 `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7`  
 **DG-0.1 source evidence:** commit `a96d915f4076075bb7292a8442bf6a2b9b062e16`, workflow run #265 / ID `47821218401`, artifact digest `sha256:17e40bc56e641b09144fba126128801ef5e1a4cfc1575af077f43fbbbe3ab81b`.
@@ -116,7 +116,7 @@ DG-0.2A was the accepted predecessor. DG-0.2B.1 through B.7 executed strictly in
 
 **Completed execution tracker:** [DG-0.2B — AMD64 ABI and Interface Layout Qualification, issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). B.1–B.7 are all ACCEPTED — QUALIFIED; no B child remains active.
 
-**Next authorized child specification:** [DG-0.2C — Windows OS/Version Support Matrix and Per-image D3DCompiler Qualification](https://github.com/Sharnou/Sharnou-Engine/issues/13). It is READY FOR EXECUTION — SPECIFICATION ONLY.
+**Next authorized child specification:** [DG-0.2C.1 — Windows Edition, Servicing and Deployment-Lane Eligibility](https://github.com/Sharnou/Sharnou-Engine/issues/14), under parent [DG-0.2C](https://github.com/Sharnou/Sharnou-Engine/issues/13). C.1 is READY FOR EXECUTION — SPECIFICATION ONLY. C.2 per-image DLL inventory remains blocked until C.1 is independently accepted.
 
 ### 4.1 Primitive Windows AMD64 ABI facts
 
@@ -236,20 +236,28 @@ Pin the declaration, size, alignment and sentinel rules for:
 
 DG-0.1 establishes only one exact Windows Server 2022 image. DG-0.2C must not propagate that file hash, export set or signature conclusion to other systems.
 
+### Sequential DG-0.2C child gates
+
+1. **C.1 — Windows Edition, Servicing and Deployment-Lane Eligibility** ([issue #14](https://github.com/Sharnou/Sharnou-Engine/issues/14)). Capture and independently verify complete official Microsoft lifecycle/edition sources; classify product/service eligibility per edition. No DLL capture or PE parsing.
+2. **C.2 — Per-image D3DCompiler binary identity, exports, dependencies and trust.** Not authorized until C.1 is accepted. Independently inventory exact D3DCompiler_47.dll identity, exports, imports/delay imports, bounded dependencies and Authenticode/catalog trust for each selected exact OS image. No DLL load or API invocation.
+3. **C.3 — Consolidated OS/API support matrix.** Not authorized until C.2 is accepted. Reconcile edition servicing eligibility with per-image binary, export and trust evidence; issue per-lane/per-API ACCEPT / DEFER / EXCLUDE decisions.
+
+Each child must pass exact-head qualification and independent downloaded-artifact inspection before the next child is authorized. A Server 2022 hosted runner validates evidence tooling only; it does not stand in for a separate image test for a client OS lane.
+
 ### Required candidate lanes
 
 | Candidate lane | Servicing position as of 2026-12-07 | Required Sharnou action |
 |---|---|---|
-| Windows Server 2022 Datacenter AMD64, build 20348 | Exact DG-0.1 audit image | Retain as the baseline; pin exact DLL SHA and OS UBR |
-| Windows 11 26H2 | Home/Pro updates through 2028-10-10; Enterprise/Education/IoT Enterprise through 2029-10-09 | Exact image/DLL/export/signature and API smoke-test lane required before support |
-| Windows 11 26H1 | Home/Pro through 2028-03-14; Enterprise/Education through 2029-03-13; IoT Enterprise is not supported on this release | Test only the intended eligible editions; no IoT claim |
-| Windows 11 25H2 | Home/Pro through 2027-10-12; Enterprise/Education/IoT Enterprise through 2028-10-10 | Exact image/DLL/export/signature and API smoke-test lane required |
-| Windows 11 24H2 | Home/Pro updates ended 2026-10-13; Enterprise/Education/IoT Enterprise updates through 2027-10-12 | Do not treat Home/Pro as a currently serviced baseline; test Enterprise only if product policy needs it |
+| Windows Server 2022 Datacenter AMD64, build 20348 | Exact DG-0.1 audit image; mainstream support ended 2026-10-14; extended support ends 2031-10-15 PT | Retain as reference; preserve DG-0.1 DLL SHA and OS UBR, but do not infer current product support |
+| Windows 11 26H2 | Home/Pro updates through 2028-10-10; Enterprise/Education/IoT Enterprise through 2029-10-09 | Exact image/DLL/export/signature and independent static verification required; API calls remain prohibited |
+| Windows 11 26H1 | Home/Pro through 2028-03-14; Enterprise/Education through 2029-03-13; IoT Enterprise is not supported on this release | Candidate only for eligible deployment paths; EXCLUDE IoT Enterprise 26H1 |
+| Windows 11 25H2 | Home/Pro through 2027-10-12; Enterprise/Education/IoT Enterprise through 2028-10-10 | Exact image/DLL/export/signature and independent static verification required; API calls remain prohibited |
+| Windows 11 24H2 | Supported-versions table: Home/Pro ended 2026-10-13; Enterprise/Education/IoT Enterprise through 2027-10-12. Home/Pro lifecycle page has 2026-10-14 06:59:59 PT | EXCLUDE Home/Pro; preserve source-specific timestamp representation; retain Enterprise-class only as a candidate |
 | Windows 10 22H2 general availability channel | End of updates for ordinary Home/Pro/Enterprise/Education editions | Not a normal security-supported release baseline; no blanket Windows 10 22H2 support claim |
-| Windows 10 Enterprise LTSC 2021 | End of servicing 2027-01-12 | Short remaining support window; only include with a clear customer/product decision |
-| Windows 10 IoT Enterprise LTSC 2021 | Servicing through 2032-01-13 | Candidate long-term Windows 10 lane, but only for the correct licensed IoT deployment |
+| Windows 10 Enterprise LTSC 2021 | Supported-version table lists 2027-01-12; dedicated lifecycle page timestamps Mainstream End Date 2027-01-13 06:59:59 PT | Short remaining window; preserve source-specific difference; only include with explicit product/customer decision |
+| Windows 10 IoT Enterprise LTSC 2021 | Servicing through 2032-01-13 | Special-purpose lane only; requires new license via authorized Windows IoT distributor; not generic consumer Windows 10 |
 
-Dates above are current Microsoft lifecycle facts at the date shown; re-check the supported-version page when DG-0.2C is executed. Product support must be edition-specific, not just “Windows 10” or “Windows 11.”
+Dates above are candidate lifecycle facts, not approval. Re-snapshot the exact official pages at C.1 execution. Windows Server 2022 extended support ends 2031-10-15 PT and Server 2025 extended support ends 2034-11-15 PT. Preserve source-specific Pacific Time and table-vs-product-page date discrepancies. Product eligibility must be edition-specific, not just “Windows 10” or “Windows 11.”
 
 ### Per-image evidence
 
@@ -385,4 +393,4 @@ The older E0.x Engine sequence is unchanged. Input, camera, Maya, subdivision an
 - DirectX SDK redistribution note: https://learn.microsoft.com/en-us/windows/desktop/directx-sdk--august-2009-
 - GDK Framework Packages: https://learn.microsoft.com/en-us/gaming/gdk/docs/gdk-dev/overviews/gdk-framework-packages
 
-**Final state (updated 2026-12-07):** DG-0.2A is ACCEPTED — BOUNDED SCOPE and DG-0.2B.1 through B.7 are ACCEPTED — QUALIFIED; the aggregate static DG-0.2B baseline is complete. DG-0.2C is the sole next specification-only gate, followed sequentially by DG-0.2D redistribution/licensing, DG-0.2E loader/security and DG-0.2F aggregate decision. None of DG-0.2C–F or GFX-0.1 has been accepted. No D3DCompiler function, COM method or callback has been called; no API/ABI wrapper or runtime import change is authorized.
+**Final state (updated 2026-12-07):** DG-0.2A is ACCEPTED — BOUNDED SCOPE and DG-0.2B.1 through B.7 are ACCEPTED — QUALIFIED; the aggregate static DG-0.2B baseline is complete. DG-0.2C.1 — Windows Edition, Servicing and Deployment-Lane Eligibility ([issue #14](https://github.com/Sharnou/Sharnou-Engine/issues/14)) is the sole next active child under DG-0.2C ([issue #13](https://github.com/Sharnou/Sharnou-Engine/issues/13)). C.2 per-image binary inventory and C.3 consolidated support decision remain sequentially blocked. DG-0.2D redistribution/licensing, DG-0.2E loader/security and DG-0.2F aggregate decision remain separately gated. No D3DCompiler function, COM method or callback has been called; no API/ABI wrapper or runtime import change is authorized.

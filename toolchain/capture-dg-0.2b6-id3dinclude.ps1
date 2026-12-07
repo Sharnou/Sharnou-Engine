@@ -115,7 +115,7 @@ $cMacro=[regex]::Match($basetyps,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defin
 if(!$cppMacro.Success -or !$cMacro.Success){throw "Could not capture complete basetyps C++/C macro branches"}
 $cppNorm=Normalize $cppMacro.Groups["body"].Value;$cNorm=Normalize $cMacro.Groups["body"].Value
 foreach($needle in @("#define DECLARE_INTERFACE(iface) interface DECLSPEC_NOVTABLE iface","#define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method","#define THIS_","#define THIS void")){if(!$cppNorm.Contains($needle)){throw "C++ interface macro not found: $needle"}}
-foreach($needle in @("#define DECLARE_INTERFACE(iface) typedef struct iface##Vtbl","#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)","#define THIS_ INTERFACE FAR* This,","#define THIS INTERFACE FAR* This")){if(!$cNorm.Contains($needle)){throw "C interface macro not found: $needle"}}
+foreach($needle in @("#define DECLARE_INTERFACE(iface) typedef interface iface {","struct iface##Vtbl FAR* lpVtbl;","#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)","#define THIS_ INTERFACE FAR* This,","#define THIS INTERFACE FAR* This")){if(!$cNorm.Contains($needle)){throw "C interface macro not found: $needle"}}
 if($cNorm -notmatch 'typedef\s+interface\s+iface' -or $cNorm -notmatch 'struct\s+iface##Vtbl' -or $cNorm -notmatch 'lpVtbl'){throw "C vtable expansion evidence incomplete"}
 $compileText=[string]$texts["d3dcompiler.h"]
 $compilePattern='(?ms)HRESULT\s+WINAPI\s+D3DCompile\s*\(.*?\)\s*;'

@@ -1,7 +1,7 @@
 # DG-0.2 — D3DCompiler API, ABI, OS Support, and Redistribution Qualification
 
-**Status:** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B–F SPECIFIED, NOT IMPLEMENTED OR ACCEPTED  
-**Next gated target:** DG-0.2B.1 — Windows AMD64 primitive types and data layout  
+**Status (updated 2026-12-07):** DG-0.2A ACCEPTED — BOUNDED SCOPE; DG-0.2B.1–B.7 ACCEPTED — QUALIFIED; aggregate DG-0.2B static ABI baseline complete. DG-0.2C–F remain separately gated and unaccepted.  
+**Next gated target:** DG-0.2C — Windows OS/version support matrix and per-image D3DCompiler qualification ([issue #13](https://github.com/Sharnou/Sharnou-Engine/issues/13)); specification only.  
 **Accepted target lane inherited from DG-0.1:** Windows Server 2022 Datacenter AMD64, build 20348 UBR 5870  
 **Exact target DLL inherited from DG-0.1:** `C:\Windows\System32\D3DCompiler_47.dll`, SHA-256 `e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7`  
 **DG-0.1 source evidence:** commit `a96d915f4076075bb7292a8442bf6a2b9b062e16`, workflow run #265 / ID `47821218401`, artifact digest `sha256:17e40bc56e641b09144fba126128801ef5e1a4cfc1575af077f43fbbbe3ab81b`.
@@ -87,7 +87,7 @@ DG-0.2A does not qualify ABI layout, call frames, vtable indexes, Windows 10/11 
 
 ### 4.0 Sequential DG-0.2B submilestones
 
-DG-0.2A is the accepted predecessor. Execution starts with **DG-0.2B.1 only**. Each B submilestone must pass an exact-head Windows qualification run, then have its raw evidence artifact inspected and independently re-hashed before the next B submilestone is promoted.
+DG-0.2A was the accepted predecessor. DG-0.2B.1 through B.7 executed strictly in sequence; each child passed its exact-head Windows gate and required independent artifact inspection. All seven B children are now ACCEPTED — QUALIFIED. The aggregate baseline remains static source/layout/call-frame qualification only.
 
 | Order | Submilestone | Required qualification | Exit gate |
 |---|---|---|---|
@@ -99,11 +99,23 @@ DG-0.2A is the accepted predecessor. Execution starts with **DG-0.2B.1 only**. E
 | B.6 | Include callback ABI and lifetime | Pin ID3DInclude::Open/Close signatures, non-IUnknown interface form, calling convention, UINT byte count, include enum and borrowed-buffer lifetime | Parameter/callback maps and balanced lifetime invariants independently verified |
 | B.7 | Aggregate ABI evidence | Re-hash source and per-stage artifacts; independent verifier re-evaluates arithmetic, source spans, call frames and vtable maps | ACCEPT / REVISE / DEFER / EXCLUDE recorded for the exact source head and evidence package |
 
+
+
+### B.7 actual acceptance record (2026-12-07)
+
+- Exact head: `6aea07ebda8595d745b64f28758fbee3e02bc91d`.
+- Windows AMD64 run #9 / ID `47898145248` and Native Engine run #430 / ID `47898145062`: both SUCCESS at that same head.
+- Artifact #16095382592; 895,710 bytes; SHA-256 `30f215a89e8f3645fcb3eaac050b0e8f45d1d05d539f2d1e8b4986adc6da6227`.
+- 53 ZIP entries; CRC PASS; 52/52 non-manifest records independently rehashed; packaged verifier 13/13 PASS; external post-download audit completed.
+- Six function prototypes/call frames, B.1–B.6 types and interface/vtable contracts, and the static D3DCompile/D3DPreprocess ID3DInclude pointer boundary reconcile to exact accepted predecessors.
+- B.1's historical 32-entry/24-row manifest limitation (seven additional outputs not declared) is explicitly retained; no manifest coverage is overstated.
+- No API/callback/COM/compiler/DLL/runtime-vtable invocation or Engine source/runtime/import/EXE mutation occurred. The accepted scope is static source-to-contract evidence only.
+
 **B authorization boundary:** no D3DCompiler export call, COM method dispatch, ID3DInclude callback invocation, API wrapper, function pointer binding, runtime integration or executable/import change is authorized in DG-0.2B. The work is source/layout/call-frame qualification only. Actual runtime probes, if later approved, belong after the full DG-0.2F aggregate gate.
 
-**Execution tracker:** [DG-0.2B — AMD64 ABI and Interface Layout Qualification, issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). B.1 is the only next target; B.2–B.7 must not run ahead.
+**Completed execution tracker:** [DG-0.2B — AMD64 ABI and Interface Layout Qualification, issue #5](https://github.com/Sharnou/Sharnou-Engine/issues/5). B.1–B.7 are all ACCEPTED — QUALIFIED; no B child remains active.
 
-**Active child specification:** [DG-0.2B.1 — Windows AMD64 Primitive Types and Data Layout](DG_0_2B_1_PRIMITIVE_TYPES_LAYOUT.md), [GitHub issue #6](https://github.com/Sharnou/Sharnou-Engine/issues/6).
+**Next authorized child specification:** [DG-0.2C — Windows OS/Version Support Matrix and Per-image D3DCompiler Qualification](https://github.com/Sharnou/Sharnou-Engine/issues/13). It is READY FOR EXECUTION — SPECIFICATION ONLY.
 
 ### 4.1 Primitive Windows AMD64 ABI facts
 
@@ -372,4 +384,4 @@ The older E0.x Engine sequence is unchanged. Input, camera, Maya, subdivision an
 - DirectX SDK redistribution note: https://learn.microsoft.com/en-us/windows/desktop/directx-sdk--august-2009-
 - GDK Framework Packages: https://learn.microsoft.com/en-us/gaming/gdk/docs/gdk-dev/overviews/gdk-framework-packages
 
-**Final state:** DG-0.2A is **ACCEPTED — BOUNDED SCOPE**. DG-0.2B.1 is the next gated implementation/evidence target; DG-0.2B.2–B.7, DG-0.2C–F and GFX-0.1 remain sequentially blocked. The aggregate DG-0.2 programme is not accepted. No D3DCompiler function, COM method or callback has been called, and no API/ABI wrapper or runtime import change is authorized.
+**Final state (updated 2026-12-07):** DG-0.2A is ACCEPTED — BOUNDED SCOPE and DG-0.2B.1 through B.7 are ACCEPTED — QUALIFIED; the aggregate static DG-0.2B baseline is complete. DG-0.2C is the sole next specification-only gate, followed sequentially by DG-0.2D redistribution/licensing, DG-0.2E loader/security and DG-0.2F aggregate decision. None of DG-0.2C–F or GFX-0.1 has been accepted. No D3DCompiler function, COM method or callback has been called; no API/ABI wrapper or runtime import change is authorized.

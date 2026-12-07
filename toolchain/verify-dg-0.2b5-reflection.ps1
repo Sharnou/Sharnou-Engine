@@ -205,8 +205,8 @@ $directNames=@($parsed|Select-Object -Skip 3|ForEach-Object {$_.name})
 Check "base-and-direct-method-boundary" (($baseNames -join ",") -eq "QueryInterface,AddRef,Release" -and $directNames.Count -eq 19 -and $declaration.inherited_override_names.Count -eq 3 -and $declaration.direct_method_count -eq 19) "The first three entries are the IUnknown overrides; the remaining 19 are ID3D11ShaderReflection direct methods."
 
 $macroSource=[string]$headerTexts["basetyps.h"]
-$cppBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)\r?\n#else\s*\r?\n#define\s+interface\s+struct')
-$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\s*\r?\n#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
+$cppBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)\r?\n#else\r?\n\s*#define\s+interface\s+struct')
+$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
 $cppText=$cppBranch.Groups['body'].Value;$cText=$cBranch.Groups['body'].Value
 $cppNormalized=[regex]::Replace($cppText,'\s+',' ').Trim()
 $cNormalized=[regex]::Replace($cText,'\s+',' ').Trim()

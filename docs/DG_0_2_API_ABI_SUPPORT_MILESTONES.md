@@ -50,6 +50,8 @@ Ordinals and RVAs are binary-version-specific inventory facts. They are not ABI 
 
 ## 3. DG-0.2A — Microsoft declaration and source provenance
 
+Detailed execution checklist: [DG-0.2A API Declaration and Source Pin](DG_0_2A_API_DECLARATION_PIN.md).
+
 ### Objective
 
 Pin authoritative Microsoft declarations for the six exports and all directly used shared types. Record the exact source/version of every structure, enum, IID and interface contract before building Sharnou-side representations.

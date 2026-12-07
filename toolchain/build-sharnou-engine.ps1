@@ -246,6 +246,16 @@ try {
             }
         }
     }
+    # The child process is finished; bind its captured console and any runner-failure record into the evidence hash manifest.
+    $dgHashManifest = Join-Path $dgEvidenceRoot 'DG-0.1-Hashes.txt'
+    if (Test-Path -LiteralPath $dgHashManifest -PathType Leaf) {
+        foreach ($dgHashPath in @($dgAuditConsoleLog, (Join-Path $dgEvidenceRoot 'DG-0.1-RunnerFailure.log'))) {
+            if (Test-Path -LiteralPath $dgHashPath -PathType Leaf) {
+                $dgHashLine = (Get-FileHash -LiteralPath $dgHashPath -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($dgHashPath) + [Environment]::NewLine
+                [IO.File]::AppendAllText($dgHashManifest, $dgHashLine, [Text.UTF8Encoding]::new($false))
+            }
+        }
+    }
 
     # Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
     # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.

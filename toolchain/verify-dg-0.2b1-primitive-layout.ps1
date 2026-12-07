@@ -58,7 +58,7 @@ foreach($b in $all){
 }
 C "source spans" ($bad -eq 0 -and $all.Count -gt 0) "Source blocks, line spans and extraction hashes ($($all.Count) records)"
 $expected=@{
-CHAR=@("char",1,1,"plain char; implementation-defined signedness; MSVC default assumed; /J override excluded")
+CHAR=@("char",1,1,"signed by default under MSVC; /J override to unsigned explicitly excluded by B.1 baseline")
 BYTE=@("unsigned char",1,1,"unsigned");WORD=@("unsigned short",2,2,"unsigned");SHORT=@("short",2,2,"signed");USHORT=@("unsigned short",2,2,"unsigned")
 INT=@("int",4,4,"signed");UINT=@("unsigned int",4,4,"unsigned");LONG=@("long",4,4,"signed");ULONG=@("unsigned long",4,4,"unsigned");DWORD=@("unsigned long",4,4,"unsigned")
 BOOL=@("int",4,4,"signed");HRESULT=@("long",4,4,"signed");INT8=@("signed char",1,1,"signed");INT16=@("short",2,2,"signed");INT32=@("int",4,4,"signed");INT64=@("__int64",8,8,"signed")
@@ -108,9 +108,11 @@ C "no aggregate by value" $byValueOk "All six captured APIs use pointer forms fo
 
 $ref=[string]$t.refiid_source_context.text;$ok=$ref -match '(?s)#ifdef\s+__cplusplus\s*#define\s+REFIID\s+const\s+IID\s*&' -and $ref -match '(?s)#else\s*#define\s+REFIID\s+const\s+IID\s*\*\s*__MIDL_CONST'
 C "REFIID forms" $ok "C++ const IID& and C const IID*"
-$charNote=([string]$t.plain_char_contract -like "*implementation-defined*" -and [string]$t.plain_char_contract -like "*/J*")
-C "plain CHAR caveat" $charNote "Preserves typedef char and excludes compiler /J override instead of asserting signedness universally"
-$docs=@($p.microsoft_rule_summaries);$ok=$docs.Count -ge 3;foreach($d in $docs){if((HashText ([string]$d.rule_summary)) -ne [string]$d.rule_summary_sha256 -or (HashText ([string]$d.verified_excerpt)) -ne [string]$d.verified_excerpt_sha256){$ok=$false}}
+$charNote=([string]$t.plain_char_contract -like "*signed by default*" -and [string]$t.plain_char_contract -like "*/J*")
+C "plain CHAR default" $charNote "MSVC default is signed; /J is an explicit unsigned override and outside B.1"
+$charDocsOk=@($docs | Where-Object {$_.id -eq "MSVC-Char-Signed-By-Default" -and $_.verified_excerpt -match "char type is signed by default"}).Count -eq 1 -and @($docs | Where-Object {$_.id -eq "MSVC-J-Char-Unsigned-Override" -and $_.verified_excerpt -match "from signed char to unsigned char"}).Count -eq 1
+C "CHAR Microsoft rule snapshots" $charDocsOk "Pinned and hashed Microsoft default-signed and /J unsigned override documentation"
+$docs=@($p.microsoft_rule_summaries);$ok=$docs.Count -ge 5;foreach($d in $docs){if((HashText ([string]$d.rule_summary)) -ne [string]$d.rule_summary_sha256 -or (HashText ([string]$d.verified_excerpt)) -ne [string]$d.verified_excerpt_sha256){$ok=$false}}
 C "Microsoft rule refs" $ok "Three first-party data-model, x64 layout and pack-rule snapshots hashed"
 $pack=0
 foreach($h in $p.selected_headers){

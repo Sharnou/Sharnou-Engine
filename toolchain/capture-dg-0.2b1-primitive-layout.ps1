@@ -254,16 +254,30 @@ $docs=@(
         last_updated="2025-10-03"
         rule_summary="Microsoft documents /Zp16 as the x64 default, says Windows SDK headers assume platform-default alignment and warns against changing it with /Zp or #pragma pack. Member alignment is limited by the pack boundary. Paraphrased summary, not verbatim quotation."
         verified_excerpt="16 | Packs structures on 16-byte boundaries (default for x64 and ARM64EC)."
+    },
+    [pscustomobject]@{
+        id="MSVC-Char-Signed-By-Default"
+        url="https://learn.microsoft.com/en-us/cpp/c-language/data-type-specifiers-and-equivalents?view=msvc-170"
+        last_updated="2021-08-03"
+        rule_summary="Microsoft C/C++ documentation treats plain char as signed by default and equates char with signed char, unless the /J option changes the default."
+        verified_excerpt="It also assumes that the char type is signed by default. Throughout this documentation, char is equivalent to signed char."
+    },
+    [pscustomobject]@{
+        id="MSVC-J-Char-Unsigned-Override"
+        url="https://learn.microsoft.com/en-us/cpp/build/reference/j-default-char-type-is-unsigned?view=msvc-170"
+        last_updated="2021-08-03"
+        rule_summary="Microsoft documents /J as the option that changes default char from signed char to unsigned char; B.1 excludes this non-default override."
+        verified_excerpt="Changes the default char type from signed char to unsigned char"
     }
 )
 foreach($doc in $docs){
     $doc | Add-Member -NotePropertyName summary_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.rule_summary)))
     $doc | Add-Member -NotePropertyName verified_excerpt_sha256 -NotePropertyValue (HashBytes ([System.Text.Encoding]::UTF8.GetBytes($doc.verified_excerpt)))
 }
-Log "Pinned three first-party Microsoft LLP64/x64 layout and packing-rule excerpts."
+Log "Pinned five first-party Microsoft LLP64/x64 layout, packing and char-signedness rule excerpts."
 
 $scalarSpecs=@(
-    @{name="CHAR";canonical="char";width=1;signedness="plain char; implementation-defined signedness; MSVC default assumed; /J override excluded";alignment=1},
+    @{name="CHAR";canonical="char";width=1;signedness="signed by default under MSVC; /J override to unsigned explicitly excluded by B.1 baseline";alignment=1},
     @{name="BYTE";canonical="unsigned char";width=1;signedness="unsigned";alignment=1},
     @{name="WORD";canonical="unsigned short";width=2;signedness="unsigned";alignment=2},
     @{name="SHORT";canonical="short";width=2;signedness="signed";alignment=2},

@@ -16,7 +16,7 @@ Before any DLL-backed feature is implemented, DG-0.1 must inspect the exact bina
 
 ## 2. Independent candidate assessment
 
-### 2.1 D3DCompiler_47.dll — KEEP TEMPORARILY; REDUCE RUNTIME ROLE
+### 2.1 D3DCompiler_47.dll — ISOLATE TO SHADER COOKER; REMOVE FROM GAME RUNTIME AFTER GFX-0.8
 
 **Known use in current Engine baseline:** the E0.3 PE import inventory reported `D3DCompile`. This confirms an HLSL compiler dependency in the current interactive executable; it does not mean every function below is imported or called.
 
@@ -24,20 +24,20 @@ The documented `d3dcompiler.h` function surface includes:
 
 | Function | Capability | Planned disposition |
 |---|---|---|
-| `D3DCompile` | Compile HLSL/effect source into target bytecode | Keep temporarily; shader cooker |
+| `D3DCompile` | Compile HLSL/effect source into target bytecode | Mandatory isolated ShaderCooker operation; remove game-runtime import after GFX-0.8 |
 | `D3DCompile2` | HLSL compilation with extra options | Optional cooker |
 | `D3DCompileFromFile` | Compile HLSL from a file | Optional cooker |
-| `D3DPreprocess` | Macro/include preprocessing without compilation | Cooker diagnostics |
-| `D3DReflect` | Reflect compiled shader inputs, outputs, resources and constant-buffer metadata | Adopt in cooker/validator |
+| `D3DPreprocess` | Macro/include preprocessing without compilation | Explicit secure preprocessing operation when macros/includes are used |
+| `D3DReflect` | Reflect compiled shader inputs, outputs, resources and constant-buffer metadata | Mandatory isolated cooker validation operation |
 | `D3DReflectLibrary` | Reflect HLSL function libraries | Defer until shader libraries exist |
 | `D3DCreateBlob` | Allocate a compiler blob | Utility |
-| `D3DGetBlobPart` | Extract a selected compiled-shader part | Adopt for signatures/metadata validation |
+| `D3DGetBlobPart` | Extract a selected compiled-shader part | Mandatory signature/metadata extraction operation |
 | `D3DSetBlobPart` | Attach/update private shader data | Optional metadata packaging |
 | `D3DGetInputSignatureBlob` | Extract input signature | Prefer generic blob-part API where supported |
 | `D3DGetOutputSignatureBlob` | Extract output signature | Prefer generic blob-part API where supported |
 | `D3DGetInputAndOutputSignatureBlob` | Extract both signatures | Legacy compatibility only; verify availability |
-| `D3DStripShader` | Remove selected non-runtime shader data | Cooker/package optimization |
-| `D3DDisassemble` | Disassemble compiled shader bytecode | Developer diagnostics only |
+| `D3DStripShader` | Remove selected non-runtime shader data | Conditional release-only operation after metadata is persisted; retain debug bytecode |
+| `D3DDisassemble` | Disassemble compiled shader bytecode | Optional isolated developer diagnostic; never required by runtime |
 | `D3DDisassembleRegion` | Disassemble a bytecode region | Advanced diagnostics |
 | `D3DDisassemble10Effect` | Disassemble legacy D3D10 effect bytecode | Exclude from initial pipeline |
 | `D3DGetDebugInfo` | Retrieve shader debug information | Debug-only |

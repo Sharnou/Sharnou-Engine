@@ -18,7 +18,7 @@ function VerifyArchive([string]$path,[string]$sha,[long]$bytes,[int]$entries,[in
  }finally{$z.Dispose()}
 }
 function Normalize([string]$s){return [regex]::Replace($s,'\s+',' ').Trim()}
-function SplitArgs([string]$s){$s=[regex]::Replace($s,'(?m)^\s*THIS_\s*','');$s=[regex]::Replace($s,'(?m)^\s*THIS\s*$','');$s=$s.Trim();if(!$s){return @()};$r=[Collections.Generic.List[string]]::new();$d=0;$st=0;for($i=0;$i-lt $s.Length;$i++){if($s[$i]-eq '('){$d++}elseif($s[$i]-eq ')'){$d--}elseif($s[$i]-eq ','-and $d-eq 0){$r.Add($s.Substring($st,$i-$st).Trim());$st=$i+1}};$r.Add($s.Substring($st).Trim());return @($r)}
+function SplitArgs([string]$s){$s=[regex]::Replace($s,'(?m)^\s*THIS_\s*','');$s=[regex]::Replace($s,'(?m)^\s*THIS\s*$','');$s=$s.Trim();if(!$s){return @()};$r=[Collections.Generic.List[string]]::new();$d=0;$st=0;for($i=0;$i-lt $s.Length;$i++){if($s[$i]-eq '('){$d++}elseif($s[$i]-eq ')'){$d--}elseif($s[$i]-eq ','-and $d-eq 0){$r.Add($s.Substring($st,$i-$st).Trim());$st=$i+1}};$r.Add($s.Substring($st).Trim());return ,@($r)}
 $declaration=ReadJson "DG-0.2B.6-ID3DInclude-Declaration.json";$vtable=ReadJson "DG-0.2B.6-ID3DInclude-VTable.json";$open=ReadJson "DG-0.2B.6-Open-Callback.json";$close=ReadJson "DG-0.2B.6-Close-Callback.json";$life=ReadJson "DG-0.2B.6-Buffer-Lifetime.json";$frame=ReadJson "DG-0.2B.6-Call-Frame.json";$prov=ReadJson "DG-0.2B.6-SourceProvenance.json"
 $expected=@{
  "DG-0.2B.1-Baseline.zip"=@("3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0",639092,32,24,"DG-0.2B.1-Hashes.txt")

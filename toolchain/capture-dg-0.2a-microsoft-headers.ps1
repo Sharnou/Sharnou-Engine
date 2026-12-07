@@ -194,7 +194,7 @@ foreach ($id in @("D3DPreprocess","D3DCompile","D3DReflect","D3DGetBlobPart","D3
 }
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("Raw header bytes are preserved under Headers/<SDK-version>/. Extracted text is byte-span traceable to those files.")
-[void]$unresolved=[System.Text.StringBuilder]::new()
+$unresolved=[System.Text.StringBuilder]::new()
 [void]$unresolved.AppendLine("# DG-0.2A unresolved items")
 [void]$unresolved.AppendLine()
 [void]$unresolved.AppendLine("Disposition: DEFER pending provenance and declaration review. DG-0.2B is not authorized.")

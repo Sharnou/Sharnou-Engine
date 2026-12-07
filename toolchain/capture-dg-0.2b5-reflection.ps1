@@ -188,10 +188,10 @@ for($i=0;$i -lt $matches.Count;$i++){
     if(!$contracts.ContainsKey($name)){throw "No explicit ABI contract for source method $name"}
     $contract=$contracts[$name]
     $ret=if($m.Groups["return"].Success){$m.Groups["return"].Value.Trim()}else{"HRESULT"}
-    if($ret -cne $contract.return){throw "Return type mismatch for $name: source=$ret expected=$($contract.return)"}
+    if($ret -cne $contract.return){throw "Return type mismatch for ${name}: source=$ret expected=$($contract.return)"}
     $args=$m.Groups["args"].Value
     foreach($param in $contract.params){
-        if(!$args.Contains($param.name) -or !$args.Contains($param.type.Replace(" *","*")) -and !$args.Contains($param.type)){throw "Source argument token mismatch for $name::$($param.name) ($($param.type))."}
+        if(!$args.Contains($param.name) -or !$args.Contains($param.type.Replace(" *","*")) -and !$args.Contains($param.type)){throw "Source argument token mismatch for ${name}::$($param.name) ($($param.type))."}
     }
     $parameters=@($contract.params|ForEach-Object { [pscustomobject]@{name=$_.name;declared_type=$_.type;direction=$_.direction;pointer_depth=$_.pointer_depth;width_bytes=$_.width;first_explicit_parameter_register=$_.register} })
     $thisRegister="RCX"

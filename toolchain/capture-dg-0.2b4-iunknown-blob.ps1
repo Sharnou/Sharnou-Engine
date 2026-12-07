@@ -125,7 +125,7 @@ foreach ($name in $discoveryHeaders) {
 }
 
 $unknownCppPattern = '(?ms)MIDL_INTERFACE\("(?<uuid>00000000-0000-0000-C000-000000000046)"\)\s*IUnknown\s*\{.*?\};'
-$unknownCpp=$null; $unknownCppHeader=$null; $unknownC=$null; $unknownCHeader=$null; $unknownInterfaceC=$null
+$unknownCpp=$null; $unknownCppHeader=$null; $unknownC=$null; $unknownCHeader=$null; $unknownInterfaceC=$null; $unknownInterfaceCHeader=$null
 foreach ($name in @($HeaderTexts.Keys)) {
     $source = [string]$HeaderTexts[$name]
     $cpp = [regex]::Match($source,$unknownCppPattern)
@@ -136,9 +136,9 @@ foreach ($name in @($HeaderTexts.Keys)) {
     $c = [regex]::Match($source,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
     if ($c.Success) { $unknownC=$c; $unknownCHeader=$name }
     $ci = [regex]::Match($source,'(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};')
-    if ($ci.Success) { $unknownInterfaceC=$ci }
+    if ($ci.Success) { $unknownInterfaceC=$ci; $unknownInterfaceCHeader=$name }
 }
-if ($null -eq $unknownCpp -or $null -eq $unknownC -or $null -eq $unknownInterfaceC) {
+if ($null -eq $unknownCpp -or $null -eq $unknownC -or $null -eq $unknownInterfaceC -or $null -eq $unknownInterfaceCHeader) {
     throw "Could not establish complete Microsoft IUnknown C++ and C/vtable declarations from captured installed headers."
 }
 $unknownMethodNames = @([regex]::Matches($unknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)') | ForEach-Object {$_.Groups["name"].Value})

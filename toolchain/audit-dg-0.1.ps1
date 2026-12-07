@@ -218,10 +218,16 @@ function New-Fixture{
 }
 function Run-Tests{
   $b=New-Fixture;$p=Parse-Pe $b
-  if($p.coff.machine -ne '0x8664' -or $p.exports.functionCount -ne 3 -or $p.exports.nameCount -ne 2 -or $p.exports.functions[2].kind -ne 'forwarder' -or $p.imports.Count -ne 1 -or $p.imports[0].thunks.Count -ne 2 -or $p.delayImports.Count -ne 1){throw 'Positive synthetic PE fixture failed'}
-  $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-export-import-forwarder-ordinal-delay';outcome='PASS'})
+  if($p.coff.machine -ne '0x8664' -or $p.exports.ordinalBase -ne 5 -or $p.exports.functionCount -ne 3 -or $p.exports.nameCount -ne 2 -or $p.exports.functions[1].names.Count -ne 0 -or $p.exports.functions[2].kind -ne 'forwarder' -or $p.imports.Count -ne 1 -or $p.imports[0].thunks.Count -ne 2 -or $p.imports[0].thunks[1].kind -ne 'ordinal' -or $p.delayImports.Count -ne 1){throw 'Positive synthetic PE fixture failed'}
+  $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-nondefault-ordinal-base-ordinal-only-export-named-ordinal-import-forwarder-delay';outcome='PASS'})
   if($p.resourceInventory.directoryCount -ne 3 -or $p.resourceInventory.dataEntryCount -ne 1 -or $p.resourceInventory.entries[0].pathText -ne 'ID:16/ID:1/ID:1033' -or $p.resourceInventory.entries[0].dataRva -ne 0x13a0){throw 'Positive PE resource tree fixture failed.'}
   [void]$r.Add(@{name='positive-resource-type-name-language-and-data-entry';outcome='PASS'})
+  $certificateFixture=[byte[]]$b.Clone()
+  [BitConverter]::GetBytes([UInt32]0x7e0).CopyTo($certificateFixture,0x98+112+(4*8))
+  [BitConverter]::GetBytes([UInt32]0x20).CopyTo($certificateFixture,0x98+112+(4*8)+4)
+  $certificateParsed=Parse-Pe $certificateFixture
+  if(-not $certificateParsed.securityDirectory.embeddedCertificateDirectoryPresent -or $certificateParsed.securityDirectory.fileOffset -ne 0x7e0 -or $certificateParsed.securityDirectory.size -ne 0x20){throw 'PE security directory file-offset semantics fixture failed.'}
+  [void]$r.Add(@{name='positive-security-directory-file-offset-semantics';outcome='PASS'})
   $virtualOnly=[byte[]]$b.Clone()
   [BitConverter]::GetBytes([UInt32]0x800).CopyTo($virtualOnly,0x190)
   [BitConverter]::GetBytes([UInt32]0x1700).CopyTo($virtualOnly,0x250)
@@ -244,12 +250,34 @@ function Run-Tests{
     @{name='delay-import-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'},
     @{name='resource-child-outside-directory';off=0x554;data=[BitConverter]::GetBytes([UInt32]2147483736);expect='RESOURCE_RELATIVE_RANGE'},
     @{name='resource-data-rva-outside-image';off=0x588;data=[BitConverter]::GetBytes([UInt32]4294967280);expect='RVA_MAP'},
-    @{name='unterminated-export-name';off=0x2a0;data=[byte[]]@();expect='STRING_UNTERMINATED'}
+    @{name='unterminated-export-name';off=0x2a0;data=[byte[]]@();expect='STRING_UNTERMINATED'},
+    @{name='section-virtual-overlap';off=0x86;data=[BitConverter]::GetBytes([UInt16]2);expect='SECTION_VIRTUAL_OVERLAP'},
+    @{name='section-raw-overlap';off=0x86;data=[BitConverter]::GetBytes([UInt16]2);expect='SECTION_RAW_OVERLAP'},
+    @{name='certificate-directory-file-range';off=0;data=[byte[]]@();expect='BOUNDS'},
+    @{name='unterminated-export-forwarder';off=0;data=[byte[]]@();expect='STRING_UNTERMINATED'},
+    @{name='delay-descriptors-no-terminator';off=0;data=[byte[]]@();expect='DELAY_TERMINATOR'},
+    @{name='resource-directory-cycle';off=0x554;data=[BitConverter]::GetBytes([UInt32]2147483648);expect='RESOURCE_CYCLE'}
   )
   foreach($x in $cases){
     $z=[byte[]]$b.Clone()
     if($x.name -eq 'unterminated-export-name'){for($fillIndex=0x2a0;$fillIndex -lt $z.Length;$fillIndex++){$z[$fillIndex]=0x41}}
     elseif($x.name -eq 'import-descriptors-no-terminator'){[BitConverter]::GetBytes([UInt32]0x1230).CopyTo($z,0x420);[BitConverter]::GetBytes([UInt32]0x1260).CopyTo($z,0x424)}
+    elseif($x.name -eq 'section-virtual-overlap'){
+      $h=0x188+40;[Text.Encoding]::ASCII.GetBytes('.data').CopyTo($z,$h);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($z,$h+8);[BitConverter]::GetBytes([UInt32]0x1000).CopyTo($z,$h+12)
+    }
+    elseif($x.name -eq 'section-raw-overlap'){
+      [BitConverter]::GetBytes([UInt32]0x3000).CopyTo($z,0x98+56)
+      $h=0x188+40;[Text.Encoding]::ASCII.GetBytes('.data').CopyTo($z,$h);[BitConverter]::GetBytes([UInt32]0x100).CopyTo($z,$h+8);[BitConverter]::GetBytes([UInt32]0x2000).CopyTo($z,$h+12);[BitConverter]::GetBytes([UInt32]0x200).CopyTo($z,$h+16);[BitConverter]::GetBytes([UInt32]0x400).CopyTo($z,$h+20)
+    }
+    elseif($x.name -eq 'certificate-directory-file-range'){
+      [BitConverter]::GetBytes([UInt32]4294967280).CopyTo($z,0x98+112+(4*8));[BitConverter]::GetBytes([UInt32]32).CopyTo($z,0x98+112+(4*8)+4)
+    }
+    elseif($x.name -eq 'unterminated-export-forwarder'){
+      for($fillIndex=0x280;$fillIndex -lt 0x300;$fillIndex++){$z[$fillIndex]=0x41}
+    }
+    elseif($x.name -eq 'delay-descriptors-no-terminator'){
+      [BitConverter]::GetBytes([UInt32]1).CopyTo($z,0x4c0);[BitConverter]::GetBytes([UInt32]0x12e0).CopyTo($z,0x4c4);[BitConverter]::GetBytes([UInt32]0x12e8).CopyTo($z,0x4cc);[BitConverter]::GetBytes([UInt32]0x12f0).CopyTo($z,0x4d0)
+    }
     else{[Array]::Copy($x.data,0,$z,$x.off,$x.data.Length)}
     $err='';try{[void](Parse-Pe $z)}catch{$err=$_.Exception.Message}
     if($err -notmatch [regex]::Escape($x.expect)){throw "Test $($x.name) expected $($x.expect), got $err"}

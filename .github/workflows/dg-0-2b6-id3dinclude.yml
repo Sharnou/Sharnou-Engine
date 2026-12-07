@@ -1,4 +1,5 @@
 name: DG-0.2B.6 Windows AMD64 ID3DInclude Callback Qualification
+# Re-run after B.6 PowerShell parser single-array fix.
 
 on:
   push:

@@ -301,6 +301,7 @@ while($queue.Count -gt 0){
       }
       $moduleCache[$currentPath]=@{pe=$currentPe;sha256=$currentHash;sizeBytes=$currentSize;fileVersion=$fvDep.FileVersion;signature=$sigDep;exportByName=$exportByName;exportByOrdinal=$exportByOrdinal}
     }
+    $cached=$moduleCache[$currentPath]
     $currentExportByName=$cached.exportByName
     $currentExportByOrdinal=$cached.exportByOrdinal
     if(-not $moduleCache.ContainsKey($currentPath)){

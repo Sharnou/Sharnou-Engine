@@ -549,7 +549,7 @@ $log=@(
     ('TRANSITIVE_DELAY_APISET_UNRESOLVED='+$report.dependency.transitiveDelayApiSetHostUnresolved),
     ('HASH_MANIFEST_ENTRIES_VERIFIED='+$hashChecks.Count)
 )
-[IO.File]::WriteAllLines($log,[string[]]$log,[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllLines($logPath,[string[]]$log,[Text.UTF8Encoding]::new($false))
 Write-Output ($report | ConvertTo-Json -Depth 40 -Compress)
 Write-Host 'DG01_INDEPENDENT_VERIFY=PASS'
 exit 0

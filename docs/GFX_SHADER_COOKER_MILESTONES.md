@@ -36,7 +36,7 @@ Do not indiscriminately call all six on every shader. The cooker uses the select
 
 ## 2. DG-0.1 — Exact D3DCompiler binary identity
 
-**Next active milestone.** Detailed execution contract: [DG-0.1 D3DCompiler Binary Identity and PE Inventory](DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md).
+**ACCEPTED — BOUNDED SCOPE** for the exact Server 2022 Datacenter AMD64 DLL hash recorded in the [DG-0.1 final inventory](DG_0_1_D3DCOMPILER_BINARY_INVENTORY.md). The 109 transitive delay-only edges are explicitly excluded from the approved target dependency claim; no full transitive closure is asserted. This does not qualify Windows 10/11, API calls, ABI, or redistribution.
 
 ### Objective
 
@@ -304,7 +304,7 @@ Outcomes are ACCEPT / REVISE / DEFER / EXCLUDE. Documentation, API presence or o
 
 ## 13. Immediate next action
 
-**DG-0.1 — Exact D3DCompiler binary identity and export inventory** is the only next active implementation target for this programme. The six function wrappers are not authorized until the exact target DLL and its ABI are established. No source-level or runtime integration is made by this milestone specification.
+**DG-0.2A — Microsoft API declarations and source provenance** is the next active specification target. The full gated sequence is recorded in [DG-0.2 API/ABI/support milestones](DG_0_2_API_ABI_SUPPORT_MILESTONES.md). No D3DCompiler export call, COM wrapper, callback, runtime integration or Engine import change is authorized until DG-0.2F is independently ACCEPTED.
 
 ## 14. Primary references
 

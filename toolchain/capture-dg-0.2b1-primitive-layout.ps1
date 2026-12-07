@@ -272,8 +272,8 @@ foreach($spec in $scalarSpecs){
     $scalarRecords += [pscustomobject]@{
         name=$spec.name;canonical_type=$spec.canonical;width_bytes=$spec.width;signedness=$spec.signedness
         alignment_bytes=$spec.alignment;source_evidence_found=($source.Count -gt 0 -and $source[0].extraction -eq "EXACT_REGEX_MATCH")
-        source_header=if($source.Count -gt 0){$source[0].header}else{$null}
-        source_block_sha256=if($source.Count -gt 0){$source[0].sha256_utf8}else{$null}
+        source_header=$(if($source.Count -gt 0){$source[0].header}else{$null})
+        source_block_sha256=$(if($source.Count -gt 0){$source[0].sha256_utf8}else{$null})
     }
 }
 
@@ -308,9 +308,9 @@ $enumContracts=@(
 
 $typedefMissing=@($typedefRecords | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id)
 $specialMissing=@($specialRecords | Where-Object {$_.extraction -eq "NOT_FOUND"} | Select-Object -ExpandProperty id)
-$layoutSourcesComplete=($typedefMissing.Count -eq 0 -and $specialMissing.Count -eq 0 -and $refiidRecord.extraction -ne "NOT_FOUND")
+$layoutSourcesComplete=($typedefMissing.Count -eq 0 -and $specialMissing.Count -eq 0 -and $refiidRecord.extraction -ne "NOT_FOUND" -and @($scalarRecords | Where-Object {!$_.source_evidence_found}).Count -eq 0)
 $typeDefinitions=[pscustomobject]@{
-    schema="sharnou-dg-0.2b1-type-definitions/1";status=if($layoutSourcesComplete){"SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"}else{"SOURCE_CAPTURE_INCOMPLETE"}
+    schema="sharnou-dg-0.2b1-type-definitions/1";status=$(if($layoutSourcesComplete){"SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"}else{"SOURCE_CAPTURE_INCOMPLETE"})
     source_sha=$env:GITHUB_SHA;sdk_include_version=$sdkVersion
     target_platform="Windows Server 2022 AMD64; LLP64; 64-bit pointers"
     scalar_types=$scalarRecords;typedef_source_blocks=@($typedefRecords)
@@ -320,7 +320,7 @@ $typeDefinitions=[pscustomobject]@{
     no_compiler_probe=$true;no_runtime_calls=$true
 }
 $layoutCalculations=[pscustomobject]@{
-    schema="sharnou-dg-0.2b1-layout-calculations/1";status=if($layoutSourcesComplete){"CALCULATED_PENDING_INDEPENDENT_VERIFICATION"}else{"CALCULATION_SOURCE_INCOMPLETE"}
+    schema="sharnou-dg-0.2b1-layout-calculations/1";status=$(if($layoutSourcesComplete){"CALCULATED_PENDING_INDEPENDENT_VERIFICATION"}else{"CALCULATION_SOURCE_INCOMPLETE"})
     architecture="AMD64";data_model="LLP64";pointer_bytes=8;long_bytes=4;int_bytes=4
     enum_bytes=4;enum_alignment_bytes=4
     default_x64_pack_boundary=16;pack_source="Microsoft /Zp page; Windows SDK assumes platform-default packing."

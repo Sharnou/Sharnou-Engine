@@ -280,7 +280,7 @@ $manifestPass = $true
 foreach ($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Where-Object { $_.Name -ne "DG-0.2B.3-Hashes.txt" })) {
     $relative = [IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
     $line = $manifestText.Split([Environment]::NewLine) | Where-Object { $_.Contains("  $relative  ($($file.Length) bytes)") }
-    if (@($line).Count -ne 1 -or -not $line[0].StartsWith((HashBytes ([IO.File]::ReadAllBytes($file.FullName))),[StringComparison]::Ordinal)) { $manifestPass=$false }
+    if (@($line).Count -ne 1 -or -not $line.StartsWith((HashBytes ([IO.File]::ReadAllBytes($file.FullName))),[StringComparison]::Ordinal)) { $manifestPass=$false }
 }
 if (!$manifestPass) { throw "Final B.3 manifest self-audit failed." }
 if ($failed.Count -gt 0) {

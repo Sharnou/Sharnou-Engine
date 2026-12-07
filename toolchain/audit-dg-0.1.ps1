@@ -3,7 +3,7 @@ param([int]$ProcessId=0,[string]$EnginePath='',[string]$EvidenceRoot='',[switch]
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 
-function Fail-Dg([string]$Code,[string]$Message){throw "DG01:$Code:$Message"}
+function Fail-Dg([string]$Code,[string]$Message){throw "DG01:${Code}:$Message"}
 function Check-Range([byte[]]$B,[UInt64]$O,[UInt64]$N,[string]$C){
   $t=[UInt64]$B.LongLength
   if($O -gt $t -or $N -gt ($t-$O)){Fail-Dg 'BOUNDS' "$C offset=$O length=$N file=$t"}

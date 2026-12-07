@@ -128,7 +128,7 @@ foreach($name in $required){
 if($Headers.Count -ne $required.Count){throw "Unexpected Microsoft header capture count."}
 
 $shader=[string]$Texts["d3d11shader.h"]
-$warningPattern='(?ms)// The ID3D11ShaderReflection IID may change from SDK version to SDK version.*?// if the reflection API changes\..*?// pick up the new IID\.'
+$warningPattern='(?ms)// The ID3D11ShaderReflection IID may change from SDK version to SDK version.*?// if the reflection API changes\..*?// will pick up the new IID\.'
 $warning=[regex]::Match($shader,$warningPattern)
 $iidComment=[regex]::Match($shader,'(?m)^// 8d536ca1-0cca-4956-a837-786963755584\s*$')
 $uuidPattern='(?m)^interface DECLSPEC_UUID\("(?<uuid>8d536ca1-0cca-4956-a837-786963755584)"\) ID3D11ShaderReflection;\s*$'

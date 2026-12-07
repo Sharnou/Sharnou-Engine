@@ -122,16 +122,167 @@ $checks=@(
 $verdict=if(@($checks|?{-not $_.equal}).Count -eq 0){'PASS'}else{'FAIL'};$tests=Run-Tests
 $sp=$sig.PSObject.Properties['SignatureType'];$sigType=if($sp){[string]$sp.Value}elseif($sig.Status.ToString() -eq 'Valid' -and -not $pe.securityDirectory.embeddedCertificateDirectoryPresent){'CatalogSignatureValidatedNoEmbeddedCertificate'}elseif($sig.Status.ToString() -eq 'Valid'){'EmbeddedOrCatalogAmbiguous'}else{'ProviderTypeNotExposed'}
 $signer=$sig.SignerCertificate;$os=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion';$vi=[Diagnostics.FileVersionInfo]::GetVersionInfo($target);$sys=[IO.Path]::GetFullPath([Environment]::SystemDirectory).TrimEnd('\')+'\';$app=[IO.Path]::GetDirectoryName($procPath).TrimEnd('\')+'\';$loc=if($target.StartsWith($sys,[StringComparison]::OrdinalIgnoreCase)){'WindowsSystemDirectory'}elseif($target.StartsWith($app,[StringComparison]::OrdinalIgnoreCase)){'ApplicationDirectory'}else{'Other'}
-$loaded=@{};foreach($x in $proc.Modules){$loaded[$x.ModuleName.ToLowerInvariant()]=[IO.Path]::GetFullPath($x.FileName)};$deps=[Collections.ArrayList]::new()
-$depNames=@($pe.imports|% dll)+@($pe.delayImports|% dll)+@($pe.exports.functions|? kind -eq 'forwarder'|%{if($_.forwarder -match '^([^.]+)\.'){$m=$matches[1];if(-not [IO.Path]::GetExtension($m)){$m+='.dll'};$m}})|Sort-Object -Unique
-foreach($n in $depNames){$path=$null;if($loaded.ContainsKey($n.ToLowerInvariant())){$path=$loaded[$n.ToLowerInvariant()]};$isApi=$n -match '^(api-ms-win-|ext-ms-win-)';$row=@{module=$n;classification=if($isApi){'ApiSetContract'}elseif($path){'LoadedInTargetProcess'}else{'Unresolved'};path=$path;sha256=$null};if($path){$row.sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()};[void]$deps.Add($row)}
-$block=[Collections.ArrayList]::new();if($sig.Status.ToString() -ne 'Valid'){[void]$block.Add("Signature $($sig.Status): $($sig.StatusMessage)")};if($sigType -match 'Ambiguous|Unknown'){[void]$block.Add('Embedded/catalog signature source unresolved')};if(-not $signer){[void]$block.Add('Signer certificate unavailable')};if($verdict -ne 'PASS'){[void]$block.Add('Independent parser disagreement')};if($d3d.Count -ne 1 -or $d3dCompile.Count -ne 1 -or @($pe.exports.namedExports|? name -ceq 'D3DCompile').Count -ne 1){[void]$block.Add('Engine D3DCompile import does not map exactly to target export')};if(@($deps|? classification -eq 'Unresolved').Count){[void]$block.Add('Unresolved direct import/forwarder dependency')};if(@($deps|? classification -eq 'ApiSetContract').Count){[void]$block.Add('API-set contracts are identified but their exact host resolution is not yet independently mapped')};[void]$block.Add('Recursive dependency closure beyond the exact process-loaded direct dependency set remains pending')
+if(-not ('SharnouApiSetResolver' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class SharnouApiSetResolver {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true, EntryPoint="LoadLibraryExW")]
+    private static extern IntPtr LoadLibraryExW(string fileName, IntPtr file, uint flags);
+    [DllImport("kernel32.dll", CharSet=CharSet.Ansi, SetLastError=true, EntryPoint="GetProcAddress")]
+    private static extern IntPtr GetProcAddress(IntPtr module, string name);
+    [DllImport("kernel32.dll", SetLastError=true, EntryPoint="FreeLibrary")]
+    private static extern bool FreeLibrary(IntPtr module);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate bool IsApiSetImplementedDelegate([MarshalAs(UnmanagedType.LPStr)] string contract);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int GetApiSetModuleBaseNameDelegate(
+        [MarshalAs(UnmanagedType.LPStr)] string contract,
+        UInt32 bufferLength,
+        [MarshalAs(UnmanagedType.LPWStr)] StringBuilder moduleBaseName,
+        out UInt32 actualNameLength);
+
+    public static string ResolveHost(string contract) {
+        IntPtr query10 = IntPtr.Zero;
+        IntPtr query11 = IntPtr.Zero;
+        try {
+            query10 = LoadLibraryExW("api-ms-win-core-apiquery-l2-1-0.dll", IntPtr.Zero, 0x00000800);
+            if (query10 == IntPtr.Zero)
+                throw new InvalidOperationException("APIQUERY_1_0_LOAD_FAILED:" + Marshal.GetLastWin32Error());
+            IntPtr isPresentAddress = GetProcAddress(query10, "IsApiSetImplemented");
+            if (isPresentAddress == IntPtr.Zero)
+                throw new InvalidOperationException("IS_API_SET_IMPLEMENTED_EXPORT_MISSING:" + Marshal.GetLastWin32Error());
+            var isPresent = (IsApiSetImplementedDelegate)Marshal.GetDelegateForFunctionPointer(
+                isPresentAddress, typeof(IsApiSetImplementedDelegate));
+            if (!isPresent("api-ms-win-core-apiquery-l2-1-1"))
+                throw new PlatformNotSupportedException("GET_API_SET_MODULE_BASE_NAME_CONTRACT_UNAVAILABLE");
+            query11 = LoadLibraryExW("api-ms-win-core-apiquery-l2-1-1.dll", IntPtr.Zero, 0x00000800);
+            if (query11 == IntPtr.Zero)
+                throw new InvalidOperationException("APIQUERY_1_1_LOAD_FAILED:" + Marshal.GetLastWin32Error());
+            IntPtr resolverAddress = GetProcAddress(query11, "GetApiSetModuleBaseName");
+            if (resolverAddress == IntPtr.Zero)
+                throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_EXPORT_MISSING:" + Marshal.GetLastWin32Error());
+            var resolver = (GetApiSetModuleBaseNameDelegate)Marshal.GetDelegateForFunctionPointer(
+                resolverAddress, typeof(GetApiSetModuleBaseNameDelegate));
+            StringBuilder output = new StringBuilder(260);
+            UInt32 actualLength = 0;
+            int hr = resolver(contract, 260, output, out actualLength);
+            if (hr < 0)
+                throw new InvalidOperationException("GET_API_SET_MODULE_BASE_NAME_HRESULT:0x" + hr.ToString("X8"));
+            string host = output.ToString();
+            if (String.IsNullOrWhiteSpace(host))
+                throw new InvalidOperationException("API_SET_HOST_NAME_EMPTY");
+            return host;
+        }
+        finally {
+            if (query11 != IntPtr.Zero) FreeLibrary(query11);
+            if (query10 != IntPtr.Zero) FreeLibrary(query10);
+        }
+    }
+}
+'@
+}
+$loaded=@{}
+foreach($x in $proc.Modules){
+  $key=$x.ModuleName.ToLowerInvariant()
+  if(-not $loaded.ContainsKey($key)){$loaded[$key]=[Collections.ArrayList]::new()}
+  [void]$loaded[$key].Add([pscustomobject]@{name=$x.ModuleName;path=[IO.Path]::GetFullPath($x.FileName);base=('0x{0:X}' -f $x.BaseAddress.ToInt64());size=[UInt64]$x.ModuleMemorySize})
+}
+$apiSetCache=@{};$apiSetRecords=[Collections.ArrayList]::new();$graphNodes=[Collections.ArrayList]::new();$graphEdges=[Collections.ArrayList]::new();$graphBlockers=[Collections.ArrayList]::new()
+$queue=[Collections.Queue]::new();$queue.Enqueue([pscustomobject]@{path=$target;depth=0;role='Target'})
+$visited=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+while($queue.Count -gt 0){
+  if($graphNodes.Count -ge 256){[void]$graphBlockers.Add('Dependency closure exceeded the 256-module audit bound.');break}
+  $current=$queue.Dequeue();$currentPath=[IO.Path]::GetFullPath($current.path)
+  if(-not $visited.Add($currentPath)){continue}
+  try{
+    if($currentPath.Equals($target,[StringComparison]::OrdinalIgnoreCase)){$currentBytes=$bytes;$currentPe=$pe;$currentHash=$h2}
+    else{
+      $beforeDep=(Get-FileHash -LiteralPath $currentPath -Algorithm SHA256).Hash.ToLowerInvariant()
+      $currentBytes=[IO.File]::ReadAllBytes($currentPath);$currentPe=Parse-Pe $currentBytes
+      $currentHash=(Get-FileHash -LiteralPath $currentPath -Algorithm SHA256).Hash.ToLowerInvariant()
+      if($beforeDep -cne $currentHash){throw "Dependency file changed while being parsed: $currentPath"}
+    }
+    $fvDep=[Diagnostics.FileVersionInfo]::GetVersionInfo($currentPath)
+    $sigDep=Get-AuthenticodeSignature -LiteralPath $currentPath
+    [void]$graphNodes.Add(@{path=$currentPath;sha256=$currentHash;sizeBytes=[UInt64]$currentBytes.LongLength;machine=$currentPe.coff.machine;fileVersion=$fvDep.FileVersion;signatureStatus=[string]$sigDep.Status;signatureType=$(if($sigDep.PSObject.Properties['SignatureType']){[string]$sigDep.SignatureType}else{'NotExposed'});depth=[int]$current.depth;role=[string]$current.role})
+  }catch{
+    [void]$graphBlockers.Add("Dependency parse/identity failure for $currentPath : $($_.Exception.Message)")
+    continue
+  }
+  if($current.depth -ge 32){
+    if($currentPe.imports.Count -gt 0 -or $currentPe.delayImports.Count -gt 0){[void]$graphBlockers.Add("Dependency depth limit 32 reached at $currentPath")}
+    continue
+  }
+  $next=@()
+  foreach($imp in $currentPe.imports){$next+=,@{name=[string]$imp.dll;kind='StaticImport'}}
+  foreach($imp in $currentPe.delayImports){$next+=,@{name=[string]$imp.dll;kind='DelayImport'}}
+  foreach($fn in $currentPe.exports.functions){
+    if($fn.kind -eq 'forwarder' -and $fn.forwarder -match '^([^.]+)\.'){
+      $forwardModule=$matches[1];if(-not [IO.Path]::GetExtension($forwardModule)){$forwardModule+='.dll'}
+      $next+=,@{name=$forwardModule;kind='ExportForwarder'}
+    }
+  }
+  foreach($dep in $next){
+    $depName=$dep.name;$hostName=$depName;$resolution='PhysicalModule';$apiHost=$null;$lookupKey=$null
+    if($depName -match '^(?i:api-|ext-)'){
+      $resolution='ApiSetSchema'
+      if(-not $apiSetCache.ContainsKey($depName.ToLowerInvariant())){
+        try{$apiHost=[SharnouApiSetResolver]::ResolveHost($depName);$apiSetCache[$depName.ToLowerInvariant()]=$apiHost}
+        catch{$apiSetCache[$depName.ToLowerInvariant()]=$null;[void]$apiSetRecords.Add(@{contract=$depName;outcome='UNRESOLVED';reason=$_.Exception.Message})}
+      }else{$apiHost=$apiSetCache[$depName.ToLowerInvariant()]}
+      if($apiHost){
+        $hostName=$apiHost
+        if(-not [IO.Path]::GetExtension($hostName)){$hostName+='.dll'}
+        if(-not (@($apiSetRecords|Where-Object{$_.contract -ceq $depName}).Count)){
+          [void]$apiSetRecords.Add(@{contract=$depName;outcome='RESOLVED';hostModule=$hostName;source='GetApiSetModuleBaseName'})
+        }
+      }
+    }
+    $lookupKey=$hostName.ToLowerInvariant();$loadedMatches=@()
+    if($loaded.ContainsKey($lookupKey)){$loadedMatches=@($loaded[$lookupKey].ToArray())}
+    $resolvedPath=$null;$resolvedHash=$null;$edgeStatus='UNRESOLVED'
+    if($apiHost -or $resolution -eq 'PhysicalModule'){
+      if($loadedMatches.Count -eq 1){
+        $resolvedPath=$loadedMatches[0].path
+        try{$resolvedHash=(Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256).Hash.ToLowerInvariant();$edgeStatus='RESOLVED_LOADED_MODULE'}
+        catch{$resolvedPath=$null;$resolvedHash=$null;$edgeStatus='MODULE_HASH_FAILED'}
+      }elseif($loadedMatches.Count -gt 1){
+        $edgeStatus='AMBIGUOUS_LOADED_MODULE'
+      }elseif($dep.kind -eq 'DelayImport'){
+        $edgeStatus='DELAY_NOT_LOADED'
+      }else{
+        $edgeStatus='HOST_NOT_LOADED_IN_TARGET_PROCESS'
+      }
+    }else{$edgeStatus='API_SET_HOST_UNRESOLVED'}
+    $edge=@{from=$currentPath;importName=$depName;edgeKind=$dep.kind;resolution=$resolution;hostModule=$apiHost;targetPath=$resolvedPath;targetSha256=$resolvedHash;status=$edgeStatus}
+    [void]$graphEdges.Add($edge)
+    if($dep.kind -ne 'DelayImport' -and $edgeStatus -ne 'RESOLVED_LOADED_MODULE'){
+      [void]$graphBlockers.Add("Unresolved dependency edge [$($dep.kind)] $depName from $currentPath : $edgeStatus")
+    }
+    if($resolvedPath -and -not $visited.Contains($resolvedPath)){
+      $queue.Enqueue([pscustomobject]@{path=$resolvedPath;depth=([int]$current.depth+1);role=$dep.kind})
+    }
+  }
+}
+$deps=@($graphEdges|Where-Object{$_.from -ceq $target})
+$closure=[ordered]@{complete=($graphBlockers.Count -eq 0);nodeCount=$graphNodes.Count;edgeCount=$graphEdges.Count;maximumDepth=32;maximumNodes=256;nodes=@($graphNodes.ToArray());edges=@($graphEdges.ToArray());apiSetResolutions=@($apiSetRecords.ToArray());blockers=@($graphBlockers.ToArray())}
+$block=[Collections.ArrayList]::new()
+if($sig.Status.ToString() -ne 'Valid'){[void]$block.Add("Signature $($sig.Status): $($sig.StatusMessage)")}
+if($sigType -match 'Ambiguous|Unknown'){[void]$block.Add('Embedded/catalog signature source unresolved')}
+if(-not $signer){[void]$block.Add('Signer certificate unavailable')}
+if($verdict -ne 'PASS'){[void]$block.Add('Independent parser disagreement')}
+if($d3d.Count -ne 1 -or $d3dCompile.Count -ne 1 -or @($pe.exports.namedExports|? name -ceq 'D3DCompile').Count -ne 1){[void]$block.Add('Engine D3DCompile import does not map exactly to target export')}
+foreach($x in $graphBlockers){[void]$block.Add($x)}
+if($closure.complete -eq $false){[void]$block.Add('Recursive dependency closure is incomplete')}
+if($tests.Count -lt 8){[void]$block.Add('Parser fixture set did not reach the currently required 8 initial fixtures.')}
 $facts=[ordered]@{
  schema='sharnou-dg-0.1-evidence/1';outcome=if($block.Count){'DEFER'}else{'CANDIDATE_FOR_INDEPENDENT_REVIEW'};blockers=@($block.ToArray())
  stableBinaryFacts=[ordered]@{
   canonicalPath=$target;locationClass=$loc;fileSizeBytes=[UInt64]$bytes.LongLength;sha256=$h2
   version=[ordered]@{originalFilename=$vi.OriginalFilename;internalName=$vi.InternalName;description=$vi.FileDescription;company=$vi.CompanyName;product=$vi.ProductName;fileVersion=$vi.FileVersion;productVersion=$vi.ProductVersion;language=$vi.Language}
-  pe=$pe;requestedApiExports=$apis;directDependencyInventory=@($deps.ToArray())
+  pe=$pe;requestedApiExports=$apis;directDependencyInventory=@($deps);dependencyClosure=$closure
   signature=[ordered]@{status=[string]$sig.Status;statusMessage=[string]$sig.StatusMessage;signatureType=$sigType;signer=$(if($signer){@{subject=$signer.Subject;issuer=$signer.Issuer;thumbprint=$signer.Thumbprint;notBeforeUtc=$signer.NotBefore.ToUniversalTime().ToString('o');notAfterUtc=$signer.NotAfter.ToUniversalTime().ToString('o')}}else{$null});timestampSigner=$(if($sig.TimeStamperCertificate){$sig.TimeStamperCertificate.Subject}else{$null});embeddedCertificateDirectoryPresent=$pe.securityDirectory.embeddedCertificateDirectoryPresent}
  }
  runFacts=[ordered]@{utc=[DateTime]::UtcNow.ToString('o');windows=@{product=$os.ProductName;edition=$os.EditionID;displayVersion=$os.DisplayVersion;build=$os.CurrentBuildNumber;ubr=$os.UBR;architecture=$env:PROCESSOR_ARCHITECTURE};workflowRunId=$env:GITHUB_RUN_ID;workflowAttempt=$env:GITHUB_RUN_ATTEMPT;sourceCommit=$env:GITHUB_SHA;process=@{id=$ProcessId;image=$procPath;is64Bit=[Environment]::Is64BitProcess;module=$m.ModuleName;modulePath=$target;moduleBase=('0x{0:X}' -f $m.BaseAddress.ToInt64());moduleMemorySize=$m.ModuleMemorySize};engine=@{path=$engine;sha256=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToLowerInvariant();importsCompilerDll=($d3d.Count -eq 1);importsD3DCompile=($d3dCompile.Count -eq 1)};hashBefore=$h1;hashAfter=$h2;parserScriptSha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()}
@@ -140,8 +291,30 @@ $facts=[ordered]@{
 }
 $root=[IO.Path]::GetFullPath($EvidenceRoot);$json=Join-Path $root 'DG-0.1-Evidence.json';$ver=Join-Path $root 'DG-0.1-Verification.json';$testFile=Join-Path $root 'DG-0.1-ParserTests.json';$md=Join-Path $root 'DG-0.1-Report.md';$log=Join-Path $root 'DG-0.1-Run.log';$hashFile=Join-Path $root 'DG-0.1-Hashes.txt'
 [IO.File]::WriteAllText($json,($facts|ConvertTo-Json -Depth 60),[Text.UTF8Encoding]::new($false));[IO.File]::WriteAllText($ver,($facts.independentVerification|ConvertTo-Json -Depth 30),[Text.UTF8Encoding]::new($false));[IO.File]::WriteAllText($testFile,($facts.parserTests|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
-$lines=@('# DG-0.1 Exact D3DCompiler Binary Inventory','','- Outcome: **'+$facts.outcome+'**','- Path: '+$target,'- SHA-256: '+$h2,'- File version: '+$vi.FileVersion,'- PE: '+$pe.coff.machine+' / '+$pe.optional.magic+' / subsystem '+$pe.optional.subsystem,'- Signature: '+$sig.Status+' / '+$sigType,'- Export slots: '+$pe.exports.functionCount+'; named exports: '+$pe.exports.nameCount,'- Import descriptors: '+$pe.imports.Count,'- Delay-import descriptors: '+$pe.delayImports.Count,'','## Requested exports')
-foreach($a in $apis){$lines+=('- '+$a.name+': '+$a.present)};$lines+=@('','## Blockers');foreach($x in $block){$lines+=('- '+$x)};[IO.File]::WriteAllLines($md,[string[]]$lines,[Text.UTF8Encoding]::new($false))
+$lines=[Collections.Generic.List[string]]::new()
+$lines.Add('# DG-0.1 Exact D3DCompiler Binary Inventory')
+$lines.Add('')
+$lines.Add(('- Outcome: **{0}**' -f $facts.outcome))
+$lines.Add(('- Path: {0}' -f $target))
+$lines.Add(('- SHA-256: {0}' -f $h2))
+$lines.Add(('- File version: {0}' -f $vi.FileVersion))
+$lines.Add(('- PE: {0} / {1} / subsystem {2}' -f $pe.coff.machine,$pe.optional.magic,$pe.optional.subsystem))
+$lines.Add(('- Signature: {0} / {1}' -f $sig.Status,$sigType))
+$lines.Add(('- Export slots: {0}; named exports: {1}' -f $pe.exports.functionCount,$pe.exports.nameCount))
+$lines.Add(('- Import descriptors: {0}' -f $pe.imports.Count))
+$lines.Add(('- Delay-import descriptors: {0}' -f $pe.delayImports.Count))
+$lines.Add(('- Dependency closure: {0} nodes / {1} edges / complete={2}' -f $closure.nodeCount,$closure.edgeCount,$closure.complete))
+$lines.Add('')
+$lines.Add('## Requested exports')
+foreach($a in $apis){$lines.Add(('- {0}: {1} ({2})' -f $a.name,$a.present,($a.matches|ConvertTo-Json -Compress)))}
+$lines.Add('')
+$lines.Add('## API-set mappings')
+foreach($a in $apiSetRecords){$lines.Add(('- {0}: {1} {2}' -f $a.contract,$a.outcome,$a.hostModule))}
+$lines.Add('')
+$lines.Add('## Blockers')
+if($block.Count -eq 0){$lines.Add('- None reported by automated inventory; independent evidence review is still required.')}
+else{foreach($x in $block){$lines.Add(('- '+$x))}}
+[IO.File]::WriteAllLines($md,$lines.ToArray(),[Text.UTF8Encoding]::new($false))
 $logLines=@("AUDIT_UTC=$([DateTime]::UtcNow.ToString('o'))","PROCESS_ID=$ProcessId","ENGINE_PATH=$engine","MODULE_PATH=$target","SHA256_BEFORE=$h1","SHA256_AFTER=$h2","SIGNATURE_STATUS=$($sig.Status)","INDEPENDENT_VERIFICATION=$verdict","OUTCOME=$($facts.outcome)");[IO.File]::WriteAllLines($log,[string[]]$logLines,[Text.UTF8Encoding]::new($false))
 $hashes=@();foreach($f in @($json,$ver,$testFile,$md,$log,$PSCommandPath)){$hashes+=( (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($f) )};[IO.File]::WriteAllLines($hashFile,[string[]]$hashes,[Text.UTF8Encoding]::new($false))
 $facts|ConvertTo-Json -Depth 60;Write-Host ("DG01_RESULT={0}" -f $facts.outcome)

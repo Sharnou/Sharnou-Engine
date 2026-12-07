@@ -234,7 +234,7 @@ function Run-Tests{
     @{name='bad-pe-offset';off=0x3c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
     @{name='pe32';off=0x98;data=[BitConverter]::GetBytes([UInt16]0x10b);expect='PE32_PLUS'},
     @{name='section-count-zero';off=0x86;data=[BitConverter]::GetBytes([UInt16]0);expect='SECTION_COUNT'},
-    @{name='section-raw-out-of-file';off=0x198;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
+    @{name='section-raw-out-of-file';off=0x19c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
     @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='RVA_MAP'},
     @{name='duplicate-export-name';off=0x264;data=[BitConverter]::GetBytes([UInt32]0x10a0);expect='DUPLICATE_EXPORT_NAME'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},

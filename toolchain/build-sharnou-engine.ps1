@@ -390,7 +390,21 @@ try {
             'SharnouEngineInteractive.sharnou' = (Join-Path $repo 'src\native\SharnouEngineInteractive.sharnou')
         }
         foreach ($hashLine in $finalHashLines) {
-            if ($hashLine -notmatch '^([0-9a-fA-F]{64})\s+(.+)
+            $separatorIndex = $hashLine.IndexOf('  ')
+            if ($separatorIndex -ne 64) { throw "Malformed final DG-0.1 hash line: $hashLine" }
+            $expectedHash = $hashLine.Substring(0,64).ToLowerInvariant()
+            if ($expectedHash -match '[^0-9a-f]') { throw "Malformed SHA-256 value in final DG-0.1 hash line: $hashLine" }
+            $hashName = $hashLine.Substring(66).Trim()
+            if ($sourceMap.ContainsKey($hashName)) { $hashPath = $sourceMap[$hashName] }
+            else { $hashPath = Join-Path $dgEvidenceRoot $hashName }
+            if (-not (Test-Path -LiteralPath $hashPath -PathType Leaf)) { throw "Final DG-0.1 hash target is missing: $hashName" }
+            $actualHash = (Get-FileHash -LiteralPath $hashPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -cne $expectedHash) { throw "Final DG-0.1 hash mismatch: $hashName" }
+        }
+        Write-Host ("DG01_FINAL_HASH_MANIFEST=PASS entries=$($finalHashLines.Count)") -ForegroundColor Green
+    }
+
+    # Synchronously deliver WM_SYSCOMMAND/SC_CLOSE to the registered WndProc.
     # Unlike PostMessage, SendMessageTimeout waits for window-procedure dispatch.
     $messageResult = [IntPtr]::Zero
     $sendStatus = [SharnouWindowCloseProbe]::SendMessageTimeout($mainWindow, [UInt32]0x112, ([IntPtr]0xF060), [IntPtr]::Zero, [UInt32]0x0002, [UInt32]5000, [ref]$messageResult)

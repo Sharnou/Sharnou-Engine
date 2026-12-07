@@ -374,7 +374,7 @@ All six requested functions are present as named, non-forwarded exports in this 
 | `D3DStripShader` | 28 | 962464 |
 | `D3DDisassemble` | 11 | 31776 |
 
-The current Engine executable was independently identified as AMD64 PE32+, 11,776 bytes, SHA-256 `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70` (workflow log canonical output: `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70`). **Use the latter full 64-hex value as the authoritative output hash.** Its actual import table has 5 DLLs / 28 APIs and contains `D3DCOMPILER_47.dll!D3DCompile`. The independently inspected DLL contains the matching named export. No runtime import was changed by this milestone.
+The current Engine executable was independently identified as AMD64 PE32+, 11,776 bytes, SHA-256 `403E2079FD3559FA484B2B8C52C30F95AA85E5F6C2E1B74E45AA0CFBF523DB70`. Its actual import table has 5 DLLs / 28 APIs and contains `D3DCOMPILER_47.dll!D3DCompile`. The independently inspected DLL contains the matching named export. No runtime import was changed by this milestone.
 
 ### Dependency closure — explicit outstanding limitation
 
@@ -413,7 +413,7 @@ The run captured Windows Server 2022 Datacenter, version 21H2, build 20348, UBR 
 | DG-0.1D3 — final reconciliation | **ACCEPT** | Run #265 source SHA, workflow, archive digest, artifact contents, all 18 internal hashes, parser report, independent verifier and Engine regression evidence reconciled |
 | Aggregate DG-0.1 | **ACCEPT — BOUNDED SCOPE** | Exact D3DCompiler DLL SHA and its direct static/forwarder dependencies on Windows Server 2022 Datacenter AMD64 build 20348 UBR 5870 only; explicitly excludes 109 transitive delay-only edges from the dependency support claim |
 
-## 9D. Immediate next active target
+## 9D. Final disposition and next active target
 
 DG-0.1D2 disposition is complete for the stated audit scope: all 109 transitive delay-only edges remain itemized, but are excluded from the approved D3DCompiler dependency claim because they are not direct imports or forwarded exports of the target DLL. The 20 unresolved API-set host mappings stay explicitly unresolved; the 89 other edges stay DELAY_NOT_LOADED. No host was guessed. This is not an assertion that every feature of every transitive Windows module is supported.
 

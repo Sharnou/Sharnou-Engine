@@ -1,0 +1,49 @@
+name: DG-0.2A Microsoft Windows SDK Header Capture
+
+on:
+  push:
+    branches:
+      - "build/e0-4-runtime-boundary-audit"
+    paths:
+      - "toolchain/capture-dg-0.2a-microsoft-headers.ps1"
+      - ".github/workflows/dg-0-2a-header-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture-microsoft-header-source:
+    name: Capture preinstalled Microsoft SDK declarations (read-only)
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record runner identity and capture Microsoft SDK headers
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          if ($os.BuildNumber -ne "20348") {
+            throw "Expected Windows Server 2022 build 20348; found $($os.BuildNumber)."
+          }
+          if ($env:RUNNER_ARCH -ne "X64") {
+            throw "Expected X64 runner; found $($env:RUNNER_ARCH)."
+          }
+          Write-Host "Runner OS: $($os.Caption) $($os.Version) build $($os.BuildNumber)"
+          Write-Host "Runner architecture: $($env:RUNNER_ARCH)"
+          Write-Host "Runner image OS: $env:ImageOS"
+          Write-Host "Runner image version: $env:ImageVersion"
+          Write-Host "Source SHA: $env:GITHUB_SHA"
+          Write-Host "This job reads only existing Windows SDK header files; it does not install or invoke SDK tools."
+          .\toolchain\capture-dg-0.2a-microsoft-headers.ps1
+
+      - name: Upload exact headers and reproducible evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DG-0.2A-Microsoft-Headers-\${{ github.sha }}
+          path: Build/Evidence/DG-0.2A/**
+          if-no-files-found: error
+          retention-days: 90

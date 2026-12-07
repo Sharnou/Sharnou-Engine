@@ -1,0 +1,78 @@
+{
+  "schema": "sharnou-dg-0.2c.1-rea1-consumer-specimen-binding/1",
+  "package": "DG-0.2C.1-REA.1",
+  "disposition": "ACCEPT_BOUNDED_BINDING",
+  "consumer": {
+    "kind": "CI native-bootstrap executable; not the complete C++ Engine",
+    "workflow_run": 47904639767,
+    "source_commit": "004ecc327235905137ac83e4eea0f5381b5943b3",
+    "artifact_id": 16098072772,
+    "artifact_zip_sha256": "2ed90eac30469d1dddd93c2ed914450a189e0e1d4b9a1b32e04b831ca2ec8712",
+    "artifact_zip_size": 450265,
+    "executable": "Build/Runtime/SharnouEngine.exe",
+    "executable_size": 11776,
+    "executable_sha256": "403e2079fd3559fa484b2b8c52c30f95aa85e5f6c2e1b74e45aa0cfbf523db70",
+    "machine": "AMD64",
+    "pe_magic": "PE32+",
+    "normal_import_descriptors": 10,
+    "delay_import_directory": "ABSENT",
+    "direct_import": {
+      "module": "D3DCOMPILER_47.dll",
+      "symbol": "D3DCompile",
+      "load_kind": "normal PE import"
+    },
+    "secondary_verify_exe_sha256": "592d4cb2c8a2b935da740ff5fa241d082e83e45b64de1154cf66716f84076b33",
+    "independent_verification": {
+      "outcome": "PASS",
+      "pe_checks_equal": 12,
+      "dependency_nodes_rehashed": 28,
+      "manifest_entries_verified": 14
+    },
+    "scope_limit": "The artifact source is src/native/SharnouEngineInteractive.sharnou. Its contract explicitly says the complete C++ Engine source tree is not compiled by this pipeline."
+  },
+  "cpp_engine": {
+    "source_head": "0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e",
+    "source_path": "src/SharnouEngine.cpp",
+    "source_blob": "41eed35c2f676d9e65d2b7184718728264ea1243",
+    "source_facts": ["includes d3dcompiler.h", "links d3dcompiler.lib", "calls D3DCompile twice in renderer initialization"],
+    "final_cpp_executable_imports": "DEFERRED",
+    "prior_local_binary_candidate_sha256": "FBFC8B689D80FAF3D807DE195C1E3F4FFBFDB33CF907FCEAC590941F723C7E2A",
+    "prior_local_candidate_bytes_reverified": false
+  },
+  "specimen": {
+    "id": "REA-SPEC-0001",
+    "module": "D3DCompiler_47.dll",
+    "historical_path": "C:\\Windows\\System32\\D3DCompiler_47.dll",
+    "sha256": "e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7",
+    "size": 4575232,
+    "version": "10.0.20348.5773 (WinBuild.160101.0800)",
+    "machine": "AMD64",
+    "pe_magic": "PE32+",
+    "named_exports": 29,
+    "D3DCompile_ordinal": 3,
+    "catalog_signature": "Valid",
+    "raw_dll_bytes_in_downloaded_artifact": false,
+    "identity_status": "BOUND_BY_SHA256_AND_HISTORICAL_INDEPENDENT_VERIFICATION"
+  },
+  "registration": {
+    "manual_dll_registration_required": false,
+    "basis": [
+      "The consumer imports D3DCompile directly using a normal PE import descriptor.",
+      "The recorded named export set does not include DllRegisterServer, DllUnregisterServer, DllGetClassObject or DllCanUnloadNow.",
+      "RegisterClassExA is imported from USER32.dll and registers a window class, not a DLL."
+    ],
+    "runtime_com_activation_tested": false
+  },
+  "policy": {
+    "original_dll_independence_for_replacement": "REQUIRED",
+    "windows_runtime_independence": "NOT_REQUIRED",
+    "windows_edition_registration": "OUT_OF_SCOPE",
+    "windows_apis_and_system_dlls_may_remain": true,
+    "SharnouRbxAbi_dll": "RETAIN_EXISTING_CROSS_SECTOR_COMPONENT"
+  },
+  "next_gate": {
+    "package": "DG-0.2C.1-REA.2",
+    "title": "Static PE and Dependency Characterization",
+    "entry_condition": "Reacquire raw REA-SPEC-0001 bytes from a permitted source and verify the SHA-256 exactly matches the bound value. Keep the complete C++ Engine executable import identity deferred until its exact bytes are parsed."
+  }
+}

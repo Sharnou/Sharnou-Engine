@@ -67,11 +67,11 @@ Documented capability groups include:
 - Mesh verification results, face-reduction options, buffer descriptions, units, package compression and texture-edge behavior.
 
 Candidate operations to validate against the exact SDK/API contract:
-- `Print3DManager.GetForCurrentView` / print UI workflow.
-- `Printing3D3MFPackage.LoadAsync` and package save/serialization operations.
-- `Printing3DModel.VerifyAsync`.
-- `Printing3DModel.RepairAsync` and `TryPartialRepairAsync`.
-- `Printing3DModel.TryReduceFacesAsync`.
+- `Print3DManager.GetForCurrentView` and `ShowPrintUIAsync` for print-task handoff.
+- `Printing3D3MFPackage.LoadAsync`, `LoadModelFromPackageAsync`, `SaveAsync` and `SaveModelToPackageAsync`.
+- `Printing3DMesh.GetVertexPositions`, `GetVertexNormals`, `GetTriangleIndices`, `GetTriangleMaterialIndices` and corresponding `Create*` buffer methods.
+- `Printing3DMesh.VerifyAsync` for manifold-edge and normal-triangle validation; inspect `Printing3DMeshVerificationResult.IsValid`, `NonmanifoldTriangles` and `ReversedNormalTriangles`.
+- `Printing3DModel.RepairAsync`, `RepairWithProgressAsync`, `TryPartialRepairAsync` and `TryReduceFacesAsync` overloads.
 - `Printing3DModel.Clone`.
 
 **Decision:** add only as an optional Sharnou IDE 3MF export/print extension. Useful for printable figurines, character maquettes, props and physical prototypes. It is unrelated to GPU frame rendering, PBR or in-game input. It must not be a launch dependency of `SharnouEngine.exe`.

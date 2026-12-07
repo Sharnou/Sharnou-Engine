@@ -96,16 +96,35 @@ function Run-Tests{
   $b=New-Fixture;$p=Parse-Pe $b
   if($p.coff.machine -ne '0x8664' -or $p.exports.functionCount -ne 3 -or $p.exports.nameCount -ne 2 -or $p.exports.functions[2].kind -ne 'forwarder' -or $p.imports.Count -ne 1 -or $p.imports[0].thunks.Count -ne 2 -or $p.delayImports.Count -ne 1){throw 'Positive synthetic PE fixture failed'}
   $r=[Collections.ArrayList]::new();[void]$r.Add(@{name='positive-export-import-forwarder-ordinal-delay';outcome='PASS'})
+  $virtualOnly=[byte[]]$b.Clone()
+  [BitConverter]::GetBytes([UInt32]0x800).CopyTo($virtualOnly,0x190)
+  [BitConverter]::GetBytes([UInt32]0x1700).CopyTo($virtualOnly,0x250)
+  $vp=Parse-Pe $virtualOnly
+  if($vp.exports.functions[0].kind -ne 'address' -or $vp.exports.functions[0].section -ne '.rdata'){throw 'Virtual-only export RVA fixture failed.'}
+  [void]$r.Add(@{name='positive-export-rva-virtual-only-section';outcome='PASS'})
   $cases=@(
     @{name='bad-dos';off=0;data=[byte[]]@(0,0);expect='DOS_SIGNATURE'},
     @{name='bad-pe';off=0x80;data=[byte[]]@(0,0,0,0);expect='PE_SIGNATURE'},
     @{name='bad-pe-offset';off=0x3c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
     @{name='pe32';off=0x98;data=[BitConverter]::GetBytes([UInt16]0x10b);expect='PE32_PLUS'},
+    @{name='section-count-zero';off=0x86;data=[BitConverter]::GetBytes([UInt16]0);expect='SECTION_COUNT'},
+    @{name='section-raw-out-of-file';off=0x198;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
     @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='RVA_MAP'},
+    @{name='duplicate-export-name';off=0x264;data=[BitConverter]::GetBytes([UInt32]0x10a0);expect='DUPLICATE_EXPORT_NAME'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},
-    @{name='bad-delay-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'}
+    @{name='bad-import-name-rva';off=0x440;data=[BitConverter]::GetBytes([UInt64]::MaxValue);expect='RVA_MAP'},
+    @{name='import-descriptors-no-terminator';off=0x420;data=[BitConverter]::GetBytes([UInt32]0x1230);expect='IMPORT_TERMINATOR'},
+    @{name='delay-import-attributes';off=0x4a0;data=[BitConverter]::GetBytes([UInt32]2);expect='DELAY_ATTRIBUTES'},
+    @{name='unterminated-export-name';off=0x2a0;data=([byte[]]::new(0x560)|ForEach-Object{[byte]0x41});expect='STRING_UNTERMINATED'}
   )
-  foreach($x in $cases){$z=[byte[]]$b.Clone();[Array]::Copy($x.data,0,$z,$x.off,$x.data.Length);$err='';try{[void](Parse-Pe $z)}catch{$err=$_.Exception.Message};if($err -notmatch [regex]::Escape($x.expect)){throw "Test $($x.name) expected $($x.expect), got $err"};[void]$r.Add(@{name=$x.name;outcome='PASS';expected=$x.expect})}
+  foreach($x in $cases){
+    $z=[byte[]]$b.Clone()
+    if($x.name -eq 'unterminated-export-name'){[Array]::Fill[byte]($z,[byte]0x41,0x2a0,($z.Length-0x2a0))}
+    else{[Array]::Copy($x.data,0,$z,$x.off,$x.data.Length)}
+    $err='';try{[void](Parse-Pe $z)}catch{$err=$_.Exception.Message}
+    if($err -notmatch [regex]::Escape($x.expect)){throw "Test $($x.name) expected $($x.expect), got $err"}
+    [void]$r.Add(@{name=$x.name;outcome='PASS';expected=$x.expect})
+  }
   return ,$r.ToArray()
 }
 if($SelfTest){$t=Run-Tests;[ordered]@{schema='sharnou-dg-0.1-parser-tests/1';outcome='PASS';passed=$t.Count;failed=0;tests=$t}|ConvertTo-Json -Depth 12;exit 0}

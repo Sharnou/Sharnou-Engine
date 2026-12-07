@@ -88,7 +88,7 @@ function Run-Tests{
   $cases=@(
     @{name='bad-dos';off=0;data=[byte[]]@(0,0);expect='DOS_SIGNATURE'},
     @{name='bad-pe';off=0x80;data=[byte[]]@(0,0,0,0);expect='PE_SIGNATURE'},
-    @{name='bad-pe-offset';off=0x3c;data=[BitConverter]::GetBytes([UInt32]0xfffffff0);expect='BOUNDS'},
+    @{name='bad-pe-offset';off=0x3c;data=[BitConverter]::GetBytes([UInt32]::MaxValue - [UInt32]15);expect='BOUNDS'},
     @{name='pe32';off=0x98;data=[BitConverter]::GetBytes([UInt16]0x10b);expect='PE32_PLUS'},
     @{name='bad-eat';off=0x21c;data=[BitConverter]::GetBytes([UInt32]0xfffffff0);expect='BOUNDS'},
     @{name='bad-name-ordinal';off=0x272;data=[BitConverter]::GetBytes([UInt16]9);expect='NAME_ORDINAL_RANGE'},

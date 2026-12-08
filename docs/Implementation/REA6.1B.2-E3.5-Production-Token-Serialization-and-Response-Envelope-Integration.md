@@ -6,7 +6,7 @@
 **Tracking issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **E3.5 scope:** production 24-byte B.2 token-record serialization, frozen E1 SHL1 response-envelope integration, and exact-head native qualification.  
 **Exact accepted E3.4 starting Engine head for E3.5:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
-**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
 
 ## 1. E3.4 requalification prerequisite — ACCEPT
 
@@ -47,7 +47,7 @@ E3.5 must fail closed if any input identity differs.
 | E3.4-D accepted workflow | run `48154964389`; artifact `16212461451` |
 | E3.4-D outer artifact SHA-256 | `1f88958c056bdc29eb47815363be720faf97a16a30f26b282630b3f800636bec` |
 | E3.4-D inner package SHA-256 | `fe22ce3374b2920c41ff1e409c0877845d702aa550928f8b26bb06105dba61c2` |
-| Compiler | `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794` |
+| Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
 | B.2 lexer specification blob | `9dda2201278926827ca2eb70adc452b47baa0b13` |
 | B.2 machine-readable token contract blob | `f337576204d06726cddb3a6cef5f7a3b48c770b2` |
 | B.2 22-vector corpus blob | `02a0ee8daa291e560890ebfb3e25865205bb5bec` |
@@ -276,7 +276,7 @@ The 15 named tests are in addition to the 22×2 and 81×2 matrices. Expected inv
 
 The implementation must preserve the E1 two-pass commit discipline:
 
-1. Validate both pointers; return -1 if either is null, without writes.
+1. Call the qualified `sh_string_is_null` builtin for both counted String arguments before any capacity check or byte-span operation. If either pointer is null, return -1 without writes. This check is pointer-only; never infer nullness from a zero byte length.
 2. Validate the minimum 36-byte output header capacity; return -2 if too small, without writes.
 3. Validate source-size limit and the entire counted source without writing output.
 4. Count the exact production token records, including the one EOF, and determine the first lexical diagnostic.

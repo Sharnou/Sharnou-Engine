@@ -182,7 +182,7 @@
     "include_policy": "NULL only; non-null fail closed",
     "compiler_language_scope": "Exact Engine shader plus the single REA.4 macro conditional path; unsupported syntax and targets fail closed",
     "windows_policy": "Windows AMD64 runtime; retain Windows/Direct3D 11 dependencies; no OS-independence goal",
-    "build_toolchain": "No MSVC, Visual Studio, MSBuild, Clang, CMake, downloaded toolchain, or third-party compiler dependency",
+    "build_toolchain": "No MSVC, Visual Studio, MSBuild, Clang, or CMake; no downloaded native toolchain or third-party compiler dependency.",
     "engine_import_table": "DEFERRED until actual final PE executable and dependency package are inspected"
   },
   "unresolved": {

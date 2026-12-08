@@ -48,6 +48,8 @@ try{
         Check 'Report exact Engine source SHA-256 values' ($report.source_hashes.engine -eq 'fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1' -and $report.source_hashes.macro -eq '4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f')
         Check 'Source Git blob IDs match pinned REA6.0 source head' ($report.source_blobs.engine -eq '33bd48b65d01a6c2755c857b1afd29d98df137de' -and $report.source_blobs.macro -eq '778cbdb5e91ea18b4f92c50c772e7059941b3508' -and $report.source_blobs.attributes -eq '9cece8e905c0ce40f820a276edeee47879ad29d9')
         Check 'Grammar and corpus schemas are exact' ($grammar.schema -eq 'sharnou-rea6.1-hlsl-subset/1' -and $corpus.schema -eq 'sharnou-rea6.1-front-end-corpus/1')
+        $memberKeys=@($grammar.types.members | ForEach-Object { $_.receiver+'.'+$_.member+'->'+$_.returns })
+        Check 'Independent review confirms Engine shader swizzle type signatures' (($memberKeys -join '|') -eq 'float4.x->float|float4.rgb->float3|float4.a->float')
         Check 'Report is specification-only; parser/DXBC remain unqualified' ($report.specification_only -and -not $report.parser_implementation_started -and -not $report.parser_behavior_qualified -and -not $report.dxbc_qualified -and -not $grammar.scope.parser_implementation_started)
         Check 'Positive/negative counts match corpus' ($report.positive_case_count -eq 4 -and $report.negative_case_count -eq 22 -and $report.grammar_case_count -eq 26 -and $corpus.cases.Count -eq 26)
         $ids=@($corpus.cases | ForEach-Object {$_.id})

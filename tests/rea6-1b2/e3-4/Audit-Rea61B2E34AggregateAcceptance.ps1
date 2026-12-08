@@ -7,7 +7,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $script:checks=[Collections.Generic.List[object]]::new()
 $script:log=[Collections.Generic.List[string]]::new()
 $script:crcTable=[uint32[]]::new(256)
-for($n=0;$n-lt 256;$n++){$v=[uint32]$n;for($j=0;$j-lt 8;$j++){if($v-band 1){$v=[uint32](([uint64]$v-shr 1)-bxor [uint64]0xEDB88320)}else{$v=[uint32]($v-shr 1)}};$script:crcTable[$n]=$v}
+for($n=0;$n-lt 256;$n++){$v=[uint32]$n;for($j=0;$j-lt 8;$j++){if($v-band 1){$v=[uint32](([uint64]$v-shr 1)-bxor [uint64]3988292384)}else{$v=[uint32]($v-shr 1)}};$script:crcTable[$n]=$v}
 $P=[ordered]@{
  branch='implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208'
  bRun='48102383616';bArt='16186484094';bHead='5ba0f32242ccb951b0c63be7417f06cf3675d156';bStart='b30542c00bb6e99b0fbaa4968b69ec352d47837b'

@@ -342,7 +342,7 @@ try {
 
     $capability=[ordered]@{
         schema='rea61b2-e2-capability-profile/1'
-        positive=[
+        positive=@(
             '48 simultaneously initialized/mutated/read-back integer locals',
             'String local initialization, reassignment and helper passing',
             'nested if/else, nested lexical blocks and while loop',
@@ -353,7 +353,7 @@ try {
             'nested helper-to-helper calls and four-GP-slot helper call shape',
             'actual AMD64 DLL invocation with >4-GiB pointers and guarded capacities',
             'PE export, executable section, forwarder, import and unwind inspection'
-        ]
+        )
         negative_capability_not_used_not_qualified=@(
             'arrays','general heap allocation','recursion','modulo/remainder','bitwise operations',
             'shifts','compound assignment','break','continue','nested-function return'

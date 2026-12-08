@@ -91,7 +91,8 @@ function VerifyZipCrc([string]$ZipPath){
         foreach($entry in $zip.Entries){
             if(-not $directory.ContainsKey($entry.FullName)){throw "ZIP entry missing from central directory: $($entry.FullName)"}
             if($entry.FullName.EndsWith('/')){throw 'Candidate package must contain files only; directory records are not permitted.'}
-            if($entry.FullName.StartsWith('/') -or $entry.FullName.StartsWith([string][char]92) -or $entry.FullName.Contains([char]92) -or $entry.FullName.Contains(':') -or ($entry.FullName.Split('/') -contains '..') -or ($entry.FullName.Split('/') -contains '.')){throw 'Downloaded ZIP contains an unsafe or traversal path.'}
+            $normalizedEntryName=$entry.FullName.Replace([char]92,[char]47)
+            if($normalizedEntryName.StartsWith('/') -or $normalizedEntryName.Contains(':') -or ($normalizedEntryName.Split('/') -contains '..') -or ($normalizedEntryName.Split('/') -contains '.')){throw 'Downloaded ZIP contains an unsafe or traversal path.'}
             $stream=$entry.Open();$ms=[IO.MemoryStream]::new()
             try{$stream.CopyTo($ms);[byte[]]$bytes=$ms.ToArray()}
             finally{$stream.Dispose();$ms.Dispose()}

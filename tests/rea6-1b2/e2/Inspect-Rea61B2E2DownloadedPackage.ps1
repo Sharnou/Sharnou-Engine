@@ -250,6 +250,36 @@ try {
         if((Sha $bytes)-ne $manifest[$p].sha -or $bytes.Length-ne $manifest[$p].size){throw "Manifest hash/size mismatch: $p"}
     }
     Check 'Every downloaded member independently rehashed and sized' $true ("$($manifest.Count)/$($manifest.Count)")
+
+    # A primary failure package is still a valid review object. Verify its closed
+    # manifest, then record DEFER instead of failing on evidence files that cannot
+    # exist before native replay (for example native-replay.json).
+    if(-not $members.ContainsKey('PrimaryReport.json')){throw 'Downloaded candidate has no PrimaryReport.json.'}
+    $earlyReport=[Text.Encoding]::UTF8.GetString([byte[]]$members['PrimaryReport.json'])|ConvertFrom-Json
+    if([string]$earlyReport.disposition -ne 'PASS_PRIMARY_NATIVE_E2_CANDIDATE'){
+        $deferred=[ordered]@{
+            schema='rea61b2-e2-independent-review/1'
+            disposition='DEFER_PRIMARY_NATIVE_E2_NOT_PASS'
+            primary_disposition=[string]$earlyReport.disposition
+            primary_error=[string]$earlyReport.error
+            candidate_zip_sha256=(Sha ([IO.File]::ReadAllBytes($PackageZip)))
+            closed_manifest_rows=$manifest.Count
+            downloaded_payload_members=$payloadNames.Count
+            checks=$checks.ToArray()
+            check_count=$checks.Count
+            passed=$checks.Count
+            failed=1
+            downloaded_dll_pe_inspection_performed=$false
+            independent_native_replay_performed=$false
+            lexer_implemented=$false
+            lexical_vectors_executed_by_lexer=0
+            b2_aggregate_accepted=$false
+        }
+        New-Item -ItemType Directory -Path (Split-Path -Parent $ReviewOutput) -Force|Out-Null
+        [IO.File]::WriteAllText($ReviewOutput,($deferred|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
+        Write-Host 'Independent E2 package review: DEFER; primary report is not a passing candidate.'
+        return
+    }
     foreach($required in @('PrimaryReport.json','source-identities.json','suite-results.json','native-replay.json','capability-profile.json','pe-audit.json','SharnouRea61B2E2CapabilityProbe.dll','REA6.1B.2-E2-Capability-Probe.sharnou')){
         if(-not $members.ContainsKey($required)){throw "Required E2 package member missing: $required"}
     }
@@ -319,10 +349,10 @@ try {
     New-Item -ItemType Directory -Path $temp -Force|Out-Null
     $downloadPath=Join-Path $temp 'Downloaded-E2-Capability-Probe.dll'
     [IO.File]::WriteAllBytes($downloadPath,$dll)
-    $interop=New-InteropType;$delegateType=New-DelegateType;$loadArgs=[object[]]::new(1);$loadArgs[0]=$downloadPath
+    $interop=New-InteropType;$delegateType=New-DelegateType;$loadArgs=[object[]]::new(1);$loadArgs[0]=[string]$downloadPath
     $module=[IntPtr]$interop.GetMethod('LoadLibraryW').Invoke([object]$null,$loadArgs)
     Check 'Independent LoadLibraryW of downloaded DLL' ($module-ne [IntPtr]::Zero)
-    $getArgs=[object[]]::new(2);$getArgs[0]=$module;$getArgs[1]='SharnouRea61B2E2CapabilityProbe'
+    $getArgs=[object[]]::new(2);$getArgs[0]=[IntPtr]$module;$getArgs[1]=[string]'SharnouRea61B2E2CapabilityProbe'
     $address=[IntPtr]$interop.GetMethod('GetProcAddress').Invoke([object]$null,$getArgs)
     Check 'Independent GetProcAddress of exact export' ($address-ne [IntPtr]::Zero)
     $script:downloadedProbe=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($address,$delegateType)
@@ -350,7 +380,7 @@ try {
     Check 'Downloaded native replay matches all six primary return/output records' $primaryReplayAgrees
     Check 'All independent replay pointers exceed 4 GiB' (@($replays|Where-Object{-not $_.inputPointerAbove4GiB -or -not $_.outputPointerAbove4GiB}).Count-eq 0)
     Check 'Independent call buffers were freshly allocated for each replay' (@($replays.inputPointer|Select-Object -Unique).Count-eq 6 -and @($replays.outputPointer|Select-Object -Unique).Count-eq 6)
-    $freeArgs=[object[]]::new(1);$freeArgs[0]=$module
+    $freeArgs=[object[]]::new(1);$freeArgs[0]=[IntPtr]$module
     $freed=[bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$freeArgs);$module=[IntPtr]::Zero
     Check 'Downloaded DLL successfully unloaded after independent native replay' $freed
     Check 'Independent replay did not execute the lexer corpus or promote scanner implementation' ($report.lexical_vectors_executed_by_lexer-eq 0 -and -not $report.lexer_implemented -and -not $report.b2_aggregate_accepted)
@@ -380,6 +410,6 @@ try {
     exit 1
 }finally{
     foreach($p in $allocations){try{[Runtime.InteropServices.Marshal]::FreeHGlobal($p)}catch{}}
-    if($module-ne [IntPtr]::Zero -and $null-ne $interop){try{$a=[object[]]::new(1);$a[0]=$module;$null=$interop.GetMethod('FreeLibrary').Invoke([object]$null,$a)}catch{}}
+    if($module-ne [IntPtr]::Zero -and $null-ne $interop){try{$a=[object[]]::new(1);$a[0]=[IntPtr]$module;$null=$interop.GetMethod('FreeLibrary').Invoke([object]$null,$a)}catch{}}
     if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue}
 }

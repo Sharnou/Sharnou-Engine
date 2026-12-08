@@ -1,0 +1,150 @@
+{
+  "schema": "sharnou-rea61b2-e35d-exact-head-aggregate-acceptance/1",
+  "disposition": "BLOCKED_PENDING_E35B_AND_E35C_ACCEPT",
+  "milestone": "REA6.1B.2-E3.5-D",
+  "parent_issue": 29,
+  "prerequisites": {
+    "b_required": "ACCEPT",
+    "c_required": "ACCEPT",
+    "a_required": "ACCEPT_COMPILE_PE_SCOPE_ONLY"
+  },
+  "a": {
+    "run_id": 48180206156,
+    "head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
+    "primary_artifact_id": 16224564982,
+    "primary_outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
+    "review_artifact_id": 16225383362,
+    "review_outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+    "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+    "dll_bytes": 73216
+  },
+  "b": {
+    "run_id": "PIN_ONLY_AFTER_B_ACCEPT",
+    "head_sha": "PIN_ONLY_AFTER_B_ACCEPT",
+    "artifact_id": "PIN_ONLY_AFTER_B_ACCEPT",
+    "outer_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
+    "inner_candidate_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
+    "required_calls": 221
+  },
+  "c": {
+    "run_id": "PIN_ONLY_AFTER_C_ACCEPT",
+    "head_sha": "PIN_ONLY_AFTER_C_ACCEPT",
+    "artifact_id": "PIN_ONLY_AFTER_C_ACCEPT",
+    "outer_sha256": "PIN_ONLY_AFTER_C_ACCEPT",
+    "inner_review_sha256": "PIN_ONLY_AFTER_C_ACCEPT",
+    "required_calls": 221
+  },
+  "ancestry": {
+    "d_head_descends_from_b": true,
+    "d_head_descends_from_c": true,
+    "d_head_descends_from_a": true,
+    "d_head_descends_from_e34": true,
+    "frozen_inputs_unchanged": true
+  },
+  "frozen_inputs": {
+    "e35_spec_blob": "7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1",
+    "e35_matrix_blob": "e504f21a3ace78fa202d8c101455639317ecb8d7",
+    "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
+    "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
+    "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
+    "b2_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "e1_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
+    "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92",
+    "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "e32_event_corpus_blob": "cc3582e27c454570530cf370e472b001343bc017",
+    "e33_event_corpus_blob": "8d6351773aeee31c3b46d8fecc97785fce149d46",
+    "e34_event_corpus_blob": "859f15d7aa1a51db3616dd627e903e334f0439ee",
+    "e34_production_source_blob": "cc94978942cbfafafb12200e66ca13df3c3e8283",
+    "e35a_production_source_blob": "e378cfb55afb80235c96c005eb5993a8992a658c"
+  },
+  "implementation": {
+    "auditor": "tests/rea6-1b2/e3-5/Audit-Rea61B2E35AggregateAcceptance.ps1",
+    "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5d-aggregate.yml",
+    "aggregate_package": "REA6.1B.2-E3.5-Aggregate-Review.zip",
+    "aggregate_artifact": "REA6.1B.2-E3.5-D-aggregate-evidence",
+    "independent_review_artifact": "REA6.1B.2-E3.5-D-independent-review"
+  },
+  "population": {
+    "b": {
+      "normative": 44,
+      "projection": 162,
+      "boundaries": 15,
+      "total": 221
+    },
+    "c": {
+      "normative": 44,
+      "projection": 162,
+      "boundaries": 15,
+      "total": 221
+    },
+    "aggregate": {
+      "normative": 88,
+      "projection": 324,
+      "boundaries": 30,
+      "total": 442
+    },
+    "one_to_one_pairing": true,
+    "required_missing_rows": 0,
+    "required_duplicate_rows": 0,
+    "unexplained_mismatches": 0
+  },
+  "dll": {
+    "name": "SharnouRea61B2LexerResponseV1.dll",
+    "bytes": 73216,
+    "sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+    "export": "SharnouRea61B2LexerResponseV1",
+    "export_count": 1,
+    "unwind_runtime_function_count": 13,
+    "pdata_sha256": "ee8fc13d0c404cf1ca62cc15dd30966af6ca9fa93ab8415e59edc55dd135f5f2",
+    "xdata_sha256": "3c039ee3777eeb7daf3f148e8a39ad92984121f76b7281f8f94c6ecd7fda7199"
+  },
+  "compiler_regressions": {
+    "b": "93/93",
+    "c": "93/93",
+    "each_lane_separate": true
+  },
+  "independent_reviewer": {
+    "separate_download_job": true,
+    "must_download_d_artifact": true,
+    "must_reopen_b_and_c_packages": true,
+    "must_recompute_442_row_reconciliation": true,
+    "must_not_trust_primary_pass_flag": true
+  },
+  "evidence_package": {
+    "name": "REA6.1B.2-E3.5-Aggregate-Review.zip",
+    "closed_manifest": true,
+    "crc_checked": true,
+    "lossless_raw_responses": true,
+    "include_b_ledger": true,
+    "include_c_ledger": true,
+    "include_442_pairwise_comparison": true,
+    "include_recomputed_hashes": true,
+    "include_pe_unwind_reconciliation": true
+  },
+  "acceptance": {
+    "a_b_c_verified": false,
+    "b_calls": 0,
+    "c_calls": 0,
+    "total_calls_reconciled": 0,
+    "one_to_one_pairs": 0,
+    "unexplained_mismatches": 0,
+    "all_response_bytes_match_expected": false,
+    "all_memory_invariants_pass": false,
+    "b_compiler": "NOT_VERIFIED",
+    "c_compiler": "NOT_VERIFIED",
+    "dll_identity_matches": false,
+    "aggregate_package_closed": false,
+    "independent_reviewer_passed": false,
+    "e35_accepted": false,
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false
+  },
+  "status_fields": {
+    "e3_5_d_aggregate_qualified": false,
+    "e3_5_accepted": false,
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false
+  },
+  "next_gate": "E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
+}

@@ -11,7 +11,7 @@ $ShaExpected = 'e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7
 $SizeExpected = 4575232L
 $VersionExpected = '10.0.20348.5773'
 $BuildExpected = '20348'
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if ([IO.Path]::IsPathRooted($EvidenceRoot)) { $EvidenceRoot = [IO.Path]::GetFullPath($EvidenceRoot) }
 else { $EvidenceRoot = [IO.Path]::GetFullPath((Join-Path $RepoRoot $EvidenceRoot)) }
 

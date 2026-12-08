@@ -1,0 +1,150 @@
+name: REA6.1B.2 E3.5-A Production Response Compile and PE Qualification
+
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
+    paths:
+      - "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou"
+      - "tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1"
+      - "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1"
+      - "docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md"
+      - "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  primary:
+    name: Exact-head Windows AMD64 production compile and PE audit
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact accepted Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run four inherited Compiler suites, compile production source and audit actual PE/unwind
+        id: primary
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1B.2-E3.5-A"
+
+      - name: Upload closed E3.5-A primary candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-A-compile-evidence
+          path: Build/Evidence/REA6.1B.2-E3.5-A/REA6.1B.2-E3.5-A-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Require primary compile and PE qualification
+        if: always()
+        shell: powershell
+        env:
+          PRIMARY_OUTCOME: ${{ steps.primary.outcome }}
+        run: |
+          if ($env:PRIMARY_OUTCOME -ne 'success') {
+            Write-Error "E3.5-A primary compile/PE gate failed: $env:PRIMARY_OUTCOME"
+            exit 1
+          }
+
+  independent-review:
+    name: Separate Windows download, manifest, PE and unwind review
+    needs: [primary]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact accepted Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download primary package from this workflow run
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-A-compile-evidence
+          path: review-input
+
+      - name: Independently inspect downloaded candidate ZIP and actual DLL bytes
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'review-input/REA6.1B.2-E3.5-A-Candidate.zip'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1" -PackageZip $zip -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -ReviewRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1B.2-E3.5-A-Review"
+
+      - name: Emit explicit DEFER record when primary artifact is unavailable
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $root = 'Build/Evidence/REA6.1B.2-E3.5-A-Review/review'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          @{
+            schema='rea61b2-e35a-independent-review/1'
+            disposition='DEFER_PRIMARY_CANDIDATE_UNAVAILABLE'
+            checks=@()
+            check_count=0
+            passed=0
+            failed=1
+            native_execution_performed=$false
+            e3_5_a_compile_pe_qualified=$false
+            e3_5_accepted=$false
+            e3_aggregate_accepted=$false
+            e4_authorized=$false
+          } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'IndependentReview.json') -Encoding UTF8
+
+      - name: Upload independent downloaded-artifact review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-A-independent-review
+          path: Build/Evidence/REA6.1B.2-E3.5-A-Review/REA6.1B.2-E3.5-A-independent-review.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Require exact-run primary and independent-review success
+        if: always()
+        shell: powershell
+        env:
+          PRIMARY_JOB_OUTCOME: ${{ needs.primary.result }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+        run: |
+          if ($env:PRIMARY_JOB_OUTCOME -ne 'success' -or $env:CANDIDATE_OUTCOME -ne 'success' -or $env:REVIEW_OUTCOME -ne 'success') {
+            Write-Error "E3.5-A cannot qualify: primary=$env:PRIMARY_JOB_OUTCOME candidate=$env:CANDIDATE_OUTCOME review=$env:REVIEW_OUTCOME"
+            exit 1
+          }

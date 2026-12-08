@@ -338,7 +338,6 @@ try {
         'docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md'='4e6315852ec342d4849aa8ec9ace9bc5622ca15e'
         'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Cursor-Cases.json'='339397ed86a82fa150e17c4a8c0e96920b765f12'
         'tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json'='cc3582e27c454570530cf370e472b001343bc017'
-        'docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md'='4e6315852ec342d4849aa8ec9ace9bc5622ca15e'
         'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Probe.sharnou'='ce2dd6fe1f3916a230b5946febdfa154f2b728c7'
         'docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md'='730949568965828afa93ec3f95c862a115f179cd'
         'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json'='8d6351773aeee31c3b46d8fecc97785fce149d46'

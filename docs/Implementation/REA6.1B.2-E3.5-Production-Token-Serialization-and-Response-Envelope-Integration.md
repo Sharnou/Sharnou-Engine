@@ -1,9 +1,9 @@
 # REA6.1B.2-E3.5 — Production Token Serialization and Native Response-Envelope Integration
 
-**Disposition:** E3.4 ACCEPT independently rechecked; E3.5 SPECIFICATION/CORPUS-MATRIX FROZEN; READY FOR E3.5-A.  
+**Disposition:** E3.4 ACCEPT; E3.5-A ACCEPTED for compile/PE/source-shape only; E3.5-B READY FOR IMPLEMENTATION, NOT EXECUTED.  
 **Parent program:** DG-0.2C.1 / REA6.1B.2 native byte lexer.  
-**Sole next authorized E3 milestone:** E3.5.  
-**Tracking issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
+**Sole next authorized E3.5 subgate:** E3.5-B primary 221-call native qualification.  
+**Tracking issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29). B: [#32](https://github.com/Sharnou/Sharnou-Engine/issues/32); C: [#33](https://github.com/Sharnou/Sharnou-Engine/issues/33); D: [#34](https://github.com/Sharnou/Sharnou-Engine/issues/34).  
 **E3.5 scope:** production 24-byte B.2 token-record serialization, frozen E1 SHL1 response-envelope integration, and exact-head native qualification.  
 **Exact accepted E3.4 starting Engine head for E3.5:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
 **Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
@@ -328,7 +328,7 @@ Use these exact names for E3.5 implementation outputs; do not create competing c
 | C independent review package | §REA6.1B.2-E3.5-Independent-Review.zip§ |
 | D aggregate review package | §REA6.1B.2-E3.5-Aggregate-Review.zip§ |
 
-A/B/C/D run as separate Windows Server 2022 AMD64 qualification lanes. C downloads B's exact immutable artifact; D downloads B and C. No local workspace copy substitutes for the downloaded candidate. Record the exact source head and artifact ID for every run. The E3.5 implementation and runner commits must descend from the exact E3.4 baseline; never float a run to a later branch head.
+A/B/C/D run as separate Windows Server 2022 AMD64 qualification lanes. B downloads and invokes the exact A-qualified DLL artifact; C downloads B's exact immutable candidate artifact and independently replays it; D downloads B and C and reconciles both populations. No local workspace copy substitutes for a downloaded candidate. Record each exact source head and artifact ID. Each later workflow head must descend from its predecessor and the E3.4 baseline; do not require different sequential runs to have identical head SHAs, and never float a run or artifact.
 
 ## 11. Ordered E3.5 subgates
 
@@ -338,7 +338,7 @@ These are sequential subgates of one milestone. None is a separate overall accep
 Create the production native source and exact-head build/PE/unwind qualification. The output must use the frozen E1 ABI/header and B.2 token records. A may ACCEPT source/compile/PE scope only; it does not accept runtime vector behavior.
 
 ### E3.5-B — Primary exact-head native qualification
-On Windows Server 2022 AMD64, run the 221-call matrix against the actual built DLL, run Compiler 93/93, validate all response bytes and token digests, verify pointer/guard invariants and create a closed candidate package.
+On Windows Server 2022 AMD64, download the exact A-qualified production DLL artifact, verify its identity, and run the 221-call matrix against those exact DLL bytes. Do not rebuild or substitute the DLL. Run Compiler 93/93, validate all response bytes and token digests, verify pointer/guard invariants and create a closed candidate package.
 
 ### E3.5-C — Independent downloaded-package qualification
 A separate Windows Server 2022 AMD64 job must download the exact B artifact, rehash every manifest payload, independently parse the downloaded DLL, rebuild the expected token projections from frozen corpora, and replay all 221 calls against the downloaded DLL. No primary-generated output table is treated as the oracle.

@@ -13,6 +13,7 @@ $EvidenceRoot = [IO.Path]::GetFullPath($EvidenceRoot)
 $candidate = Join-Path $EvidenceRoot 'candidate'
 $logs = Join-Path $candidate 'logs'
 $fixture = Join-Path $EngineRoot 'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Byte-Cursor-Probe.sharnou'
+$caseFile = Join-Path $EngineRoot 'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Cursor-Cases.json'
 $dllPath = Join-Path $candidate 'SharnouRea61B2E31ByteCursor.dll'
 $package = Join-Path $EvidenceRoot 'REA6.1B.2-E3.1-Candidate.zip'
 $utf8 = [Text.UTF8Encoding]::new($false)

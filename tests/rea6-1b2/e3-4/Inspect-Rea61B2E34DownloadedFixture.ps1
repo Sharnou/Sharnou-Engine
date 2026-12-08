@@ -121,8 +121,20 @@ try{
     if($primary.disposition-ne 'PASS_E3_4A_NATIVE_FIXTURE_COMPILE' -or $primary.native_execution_performed-ne $false -or $primary.inherited_compiler_regressions-ne '93/93'){throw 'Primary report does not represent a complete E3.4-A compile-only pass.'}
     $suiteFile=Join-Path $temp 'suite-results.json'
     if(-not(Test-Path -LiteralPath $suiteFile -PathType Leaf)){throw 'Inherited Compiler suite records are missing.'}
-    $suiteRows=@(Get-Content -LiteralPath $suiteFile -Raw|ConvertFrom-Json)
-    $suitePassed=0;foreach($row in $suiteRows){$suitePassed+=[int]$row.passed;if(-not $row.passedAll){throw "Primary inherited suite did not pass: $($row.name)"}}
+    $suiteDocument=Get-Content -LiteralPath $suiteFile -Raw|ConvertFrom-Json
+    $suiteRows=[Collections.Generic.List[object]]::new()
+    foreach($item in $suiteDocument){
+        if($item -is [array]){
+            foreach($nested in $item){$suiteRows.Add($nested)}
+        } else {
+            $suiteRows.Add($item)
+        }
+    }
+    $suitePassed=0
+    foreach($row in $suiteRows){
+        $suitePassed+=[int]$row.passed
+        if(-not $row.passedAll){throw "Primary inherited suite did not pass: $($row.name)"}
+    }
     if($suiteRows.Count-ne 4 -or $suitePassed-ne 93){throw "Inherited Compiler suite artifact total is not 93/93: $suitePassed/$($suiteRows.Count)."}
     $engineHead=GitValue $EngineRoot @('rev-parse','HEAD')
     $compilerHead=GitValue $CompilerRoot @('rev-parse','HEAD')

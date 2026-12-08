@@ -39,7 +39,8 @@
         "bytes": 357,
         "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
       }
-    }
+    },
+    "e35_spec_blob": "8e73b2e1209a7313e9482656f1e9f040ab6965cf"
   },
   "response_envelope": {
     "magic_ascii": "SHL1",
@@ -667,5 +668,21 @@
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
     "e4_authorized": false
+  },
+  "implementation_artifacts": {
+    "native_source": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
+    "a_compile_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1",
+    "b_primary_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1",
+    "c_independent_reviewer": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1",
+    "d_aggregate_auditor": "tests/rea6-1b2/e3-5/Audit-Rea61B2E35AggregateAcceptance.ps1",
+    "a_workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml",
+    "b_workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5b-primary.yml",
+    "c_workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5c-independent.yml",
+    "d_workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5d-aggregate.yml",
+    "dll": "SharnouRea61B2LexerResponseV1.dll",
+    "export": "SharnouRea61B2LexerResponseV1",
+    "b_candidate_package": "REA6.1B.2-E3.5-Candidate.zip",
+    "c_independent_package": "REA6.1B.2-E3.5-Independent-Review.zip",
+    "d_aggregate_package": "REA6.1B.2-E3.5-Aggregate-Review.zip"
   }
 }

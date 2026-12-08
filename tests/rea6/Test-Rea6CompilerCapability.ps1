@@ -181,10 +181,10 @@ function Get-PeAudit([string]$Path) {
         sectionCount=$sectionCount
         exportFunctionCount=$functionCount
         exportNameCount=$nameCount
-        sections=@($sections)
-        exports=@($exports)
-        normalImports=@($imports)
-        delayImports=@($delayImports)
+        sections=$sections.ToArray()
+        exports=$exports.ToArray()
+        normalImports=$imports.ToArray()
+        delayImports=$delayImports.ToArray()
         exportDirectoryRva=('0x{0:X8}' -f $exportRva)
         exportDirectorySize=('0x{0:X8}' -f $exportSize)
     }
@@ -407,9 +407,9 @@ $report = [ordered]@{
     expected_compiler_source_head=$expectedCompilerHead
     compiler_origin=$remote
     runner=[ordered]@{os=$env:RUNNER_OS;architecture=$env:RUNNER_ARCH;windows_build=[Environment]::OSVersion.Version.Build;is64BitProcess=[Environment]::Is64BitProcess;powerShellVersion=$PSVersionTable.PSVersion.ToString();imageOS=$env:ImageOS;imageVersion=$env:ImageVersion}
-    source_blob_identities=@($compilerBlobResults)
-    source_sha256_inventory=@($sourceHashes)
-    inherited_suites=@($suiteResults)
+    source_blob_identities=$compilerBlobResults.ToArray()
+    source_sha256_inventory=$sourceHashes.ToArray()
+    inherited_suites=$suiteResults.ToArray()
     compiler_probe=[ordered]@{
         fixture_path='candidate/REA6-Export-Probe.sharnou'
         fixture_sha256=if (Test-Path $fixturePath) {Get-Sha256 $fixturePath} else {$null}
@@ -423,7 +423,7 @@ $report = [ordered]@{
         hlsl_codegen_qualified=$false
         d3d11_shader_creation_qualified=$false
     }
-    diagnostics=@($errors)
+    diagnostics=$errors.ToArray()
     milestone_acceptance=$false
     implementation_qualified=$false
 }

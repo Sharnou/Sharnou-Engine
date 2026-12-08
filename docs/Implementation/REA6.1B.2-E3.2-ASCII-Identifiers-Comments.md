@@ -93,7 +93,7 @@ This is not the production B.2 token ABI. No 24-byte production token record, fl
 
 ## 6. Required cases and acceptance
 
-The committed case file `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` supplies 22 deterministic raw-byte cases with expected event streams or diagnostic outcomes:
+The committed case file `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` supplies 24 deterministic raw-byte cases with expected event streams or diagnostic outcomes:
 - empty input and whitespace-only input;
 - all six whitespace bytes, including CR/LF position accounting;
 - identifier start/continuation and maximality;

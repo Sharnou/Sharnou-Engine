@@ -20,22 +20,54 @@ These acceptances do not establish a lexer. No lexical vector has been executed 
 
 ## E2 — bounded scanner capability feasibility (SOLE NEXT AUTHORIZED MILESTONE)
 
-Objective: prove that the exact accepted Compiler supports the scalar-state/control-flow/helper-call profile required by a bounded native scanner, without arrays, general allocation, recursion or language extensions.
+**Current disposition:** READY FOR EXACT-HEAD WINDOWS EXECUTION — NOT QUALIFIED.  
+**Starting Engine head:** `8835b9f61b41fbcb85bd062d4bc8e51d260a3f74`.  
+**Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
 
-Required exact-head native probe coverage:
-1. Mutable integer locals and fixed-type String locals/assignments.
-2. At least 48 independent scalar local slots, with deterministic value propagation and stack-frame validation.
-3. `if/else`, nested lexical blocks, `while`, loop-counter updates and all six integer comparisons (`<`, `>`, `<=`, `>=`, `==`, `!=`).
-4. Checked signed integer add/subtract/multiply/divide within valid range; division by zero and overflow remain fail-closed.
-5. `sh_string_length`, `sh_span_read_u8_at`, and `sh_span_write_u8` on caller-owned spans.
-6. Helper calls using `String + Integer` and `String + Integer + Integer` argument shapes, including nested helper calls. The latter consumes exactly four Win64 GP argument slots.
-7. Export remains exactly two counted String parameters; no fifth argument.
-8. Runtime execution against the actual emitted AMD64 PE32+ DLL, with source/output pointers above 4 GiB, exact output bytes, one-short bounded-write behavior, sentinels and return-value checks.
-9. Inherited Compiler suites remain 93/93; the downloaded DLL and candidate manifest are independently inspected and replayed.
+The objective is to prove that the exact accepted Compiler supports the bounded scalar-state, control-flow, counted-span and helper-call profile needed by a native scanner. This is feasibility only; it is not scanner implementation and does not execute any accepted lexical vector.
 
-Capability exclusions must be explicit: no arrays, no general heap, no recursion, no modulo, no bitwise operations, no shifts, no compound assignment, no break/continue and no nested-function return. The scanner design must use supported scalar-state patterns only; if any required capability fails, E2 is REVISE/DEFER and the smallest necessary Compiler prerequisite is separately gated.
+### Committed E2 implementation assets
 
-E2 ACCEPT does not implement scanning or execute the 22 lexical corpus. It only qualifies the bounded language/runtime profile needed for E3.
+- Native Sharnou source fixture: `tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou`.
+- Primary exact-head Windows runner: `tests/rea6-1b2/e2/Run-Rea61B2E2CapabilityProbe.ps1`.
+- Independent downloaded-package reviewer: `tests/rea6-1b2/e2/Inspect-Rea61B2E2DownloadedPackage.ps1`.
+- Execution workflow: `.github/workflows/dg-0-2c1-rea6-1b2-e2-capability.yml`.
+- Test and acceptance protocol: `REA6.1B.2-E2-Bounded-Scanner-Capability-Feasibility.md`.
+
+These files are an implementation candidate and execution harness only. No native pass or acceptance is inferred from their presence. The workflow must execute on Windows Server 2022 AMD64 at the exact pushed Engine head and pin the Compiler at the SHA above.
+
+### Required native coverage
+
+1. Exactly one exported function with exactly two counted String parameters, preserving four Win64 GP argument slots.
+2. At least 48 simultaneously live, independently initialized integer locals. All must be mutated and copied into deterministic output so every local is observable.
+3. Integer local mutation and fixed-type String initialization/reassignment.
+4. Nested `if/else`, nested lexical scopes, nested conditional outcomes, a `while` loop and loop-counter updates.
+5. All six comparisons (`<`, `>`, `<=`, `>=`, `==`, `!=`) over runtime values, with cases covering less-than, greater-than and equality.
+6. Bounded signed add/subtract/multiply/divide. Division is guarded; the test matrix includes a zero-divisor path which must not execute division. No overflow or undefined operation is intentionally triggered.
+7. `sh_string_length`, `sh_span_read_u8_at`, and `sh_span_write_u8` over caller-owned counted spans.
+8. Internal helper calls with `String + Integer` and `String + Integer + Integer` parameters, including nested helper-to-helper calls. The three-parameter helper consumes four Win64 GP slots when the String pointer/length pair is counted separately.
+9. Actual DLL invocation through the two-counted-String/four-slot ABI with source/output pointers above 4 GiB. Three distinct input vectors each run with exact 66-byte output capacity and one-byte-short 65-byte capacity. Verify all output bytes, return values, input immutability and output sentinels.
+10. Actual emitted AMD64 PE32+ DLL audit: exact export set, executable-backed export RVA, no forwarder, complete normal/delay/CLR import-directory boundary, and decoded AMD64 `.pdata/.xdata` unwind metadata for the exported frame.
+11. Inherited Compiler regressions exactly 93/93 and a separate Windows reviewer that downloads the candidate, rehashes the closed manifest, independently parses the downloaded DLL and replays all six native cases.
+
+The output layout and exact expected values for the three vectors are specified in `REA6.1B.2-E2-Bounded-Scanner-Capability-Feasibility.md`. A compile-only result, source example, primary-only test or uninspected package is insufficient.
+
+### Sequential internal evidence gates
+
+These are sub-gates within E2, not permission to begin E3:
+
+- **E2.1 — Source/ABI shape:** exact one-export/two-String ABI; 48 live scalar locals; helper signatures; source-level exclusions.
+- **E2.2 — Compiler regression and emission:** accepted Compiler identities, 93/93 inherited suites and actual native DLL emission.
+- **E2.3 — PE/native execution:** export/import/unwind audit and six high-address exact/one-short native invocations.
+- **E2.4 — Independent package review:** full downloaded ZIP closure, independent PE analysis and native replay against the downloaded DLL.
+
+E2 aggregate ACCEPT requires all four gates to pass on the same exact Engine head, with zero unexplained primary/independent mismatches.
+
+### Explicit exclusions and stop conditions
+
+No arrays, general heap allocation, recursion, modulo/remainder, bitwise operations, shifts, compound assignment, `break`, `continue` or nested-function return. Do not add Compiler language features to make the probe pass. If a required positive capability fails, stop with REVISE/DEFER and isolate the smallest required Compiler prerequisite as a separate, independently gated item.
+
+E2 does not implement a scanner, execute any of the 22 lexical vectors, accept aggregate B.2, or authorize B.3 onward. No preprocessor execution, parser, AST, semantic analysis, typed IR, DXBC, SM5, D3D11, renderer, Engine executable or final import-table work. Do not delegate to D3DCompiler_47.dll or use an external compiler, assembler, linker, wrapper, SDK or third-party toolchain. Keep `SharnouRbxAbi.dll` unchanged. No PR, merge, release or default-branch promotion.
 
 ## E3 — staged scanner implementation (BLOCKED until E2 ACCEPT)
 

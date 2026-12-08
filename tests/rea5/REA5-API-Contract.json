@@ -25,7 +25,7 @@
   },
   "shared_export_abi": {
     "source_language_signature": "export fn Name(string request, string response) -> int32",
-    "c_abi_signature": "HRESULT WINAPI Name(const void* requestData, uint32_t requestBytes, void* responseData, uint32_t responseCapacity)",
+    "c_abi_signature": "int32_t WINAPI Name(const void* requestData, uint32_t requestBytes, void* responseData, uint32_t responseCapacity); // signed HRESULT bit pattern in EAX",
     "return": "signed int32 HRESULT in EAX",
     "parameters": [
       {
@@ -288,7 +288,7 @@
       "min_response_capacity_bytes": 40,
       "response_pointer_required": true,
       "insufficient_buffer_hresult": "0x8007007A",
-      "insufficient_buffer_behavior": "when at least 40 bytes supplied, write response header only, set CallStatus to insufficient-buffer HRESULT, retain actual CompileStatus, set PayloadBytes=0, and report total RequiredBytes; caller allocates that size and retries identical request",
+      "insufficient_buffer_behavior": "when at least 40 bytes are supplied, write response header only, set CallStatus to 0x8007007A, retain the actual CompileStatus and required PayloadKind, set PayloadOffset=0 and PayloadBytes=0, and report total RequiredBytes; caller allocates that size and retries the identical request",
       "success": {
         "hresult": "0x00000000",
         "compile_status": "0x00000000",
@@ -307,7 +307,9 @@
       },
       "buffer_lifetime": "caller response buffer is valid while caller retains it; compiler keeps no pointer after return",
       "overlap": "request and response spans must not overlap",
-      "no_process_pointer_in_request": true
+      "no_process_pointer_in_request": true,
+      "required_bytes": "40 + full payload size, whether the payload is DXBC or diagnostics",
+      "full_buffer_behavior": "when responseCapacity >= RequiredBytes, set CallStatus=CompileStatus, PayloadOffset=40 when PayloadBytes>0 (otherwise 0), and copy all payload bytes to the caller-owned response buffer"
     },
     "request_policy": {
       "encoding": "UTF-8 for text spans; counted bytes without NUL terminators",

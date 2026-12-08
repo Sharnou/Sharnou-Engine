@@ -18,7 +18,7 @@ function Get-Sha256Bytes([byte[]]$Bytes) {
  finally { $sha.Dispose() }
 }
 function Get-Sha256File([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
-function Git([string[]]$GitArgs) {
+function Get-GitValue([string[]]$GitArgs) {
  $value=& git -C $EngineRoot @GitArgs
  if($LASTEXITCODE-ne 0){throw ('Git failed: '+($GitArgs -join ' '))}
  return ([string]$value).Trim()

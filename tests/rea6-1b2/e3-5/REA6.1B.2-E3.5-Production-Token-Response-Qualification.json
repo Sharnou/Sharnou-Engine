@@ -40,8 +40,8 @@
         "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
       }
     },
-    "e35_spec_blob": "13ce81259da9c79a1aaef7772aa354583766eaf8",
-    "e35_response_case_corpus_blob": "0f539e1c334e6f3c6096961962706bed1e12f1e5"
+    "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
+    "e35_response_case_corpus_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c"
   },
   "response_envelope": {
     "magic_ascii": "SHL1",
@@ -699,9 +699,9 @@
   "tracking_issue": 29,
   "response_case_corpus": {
     "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json",
-    "blob": "0f539e1c334e6f3c6096961962706bed1e12f1e5",
+    "blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
     "schema": "sharnou-rea61b2-e35-production-response-corpus/1",
-    "status": "DERIVED_GOLDENS_FROM_ACCEPTED_E3_EVENT_CORPORA; NOT IMPLEMENTATION EVIDENCE",
+    "status": "DERIVED_GOLDENS_FROM_ACCEPTED_E3_EVENT_CORPORA; NOT_IMPLEMENTATION_EVIDENCE",
     "rows": 81,
     "unique_raw_inputs": 80,
     "partitions": {

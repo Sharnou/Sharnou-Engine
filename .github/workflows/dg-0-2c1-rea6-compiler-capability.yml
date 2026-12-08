@@ -1,0 +1,121 @@
+name: DG-0.2C.1 REA.6.0 Compiler Capability Requalification
+
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-shader-compiler-20261208"
+    paths:
+      - "docs/Implementation/REA6-Sharnou-Shader-Compiler-Implementation.md"
+      - "tests/rea6/**"
+      - ".github/workflows/dg-0-2c1-rea6-compiler-capability.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rea6-compiler-capability-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compiler-capability:
+    name: Exact-head Sharnou Compiler and export ABI qualification
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact Engine milestone head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout immutable Sharnou Compiler candidate
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 3e7d0217ab40f48404d91a00fcd04c31c10c0e01
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Execute exact-head compiler tests and fresh two-export ABI probe
+        id: rea6test
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (& git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Engine checkout mismatch: $head != $env:GITHUB_SHA" }
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw "Runner architecture mismatch: $env:RUNNER_OS/$env:RUNNER_ARCH" }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw "Runner build mismatch: $([Environment]::OSVersion.Version.Build)" }
+          & "$env:GITHUB_WORKSPACE/tests/rea6/Test-Rea6CompilerCapability.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/DG-0.2C.1/REA.6" -EngineHead $env:GITHUB_SHA
+      - name: Upload candidate bytes, logs, report and closed manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6-compiler-capability-candidate
+          path: Build/Evidence/DG-0.2C.1/REA.6/**
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+      - name: Fail when exact-head capability qualification did not pass
+        if: steps.rea6test.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'REA6.0 compiler capability qualification failed; preserve the candidate artifact for diagnosis.'
+          exit 1
+
+  independent-package-review:
+    name: Independent inspection of downloaded REA6.0 evidence
+    needs: [compiler-capability]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Engine verifier at this exact workflow head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout the immutable Compiler source for provenance verification
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 3e7d0217ab40f48404d91a00fcd04c31c10c0e01
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download candidate artifact
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6-compiler-capability-candidate
+          path: review-input/candidate
+      - name: Independently inspect the downloaded package
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/tests/rea6/Inspect-Rea6Package.ps1" -CandidateRoot "$env:GITHUB_WORKSPACE/review-input/candidate" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -ReviewOutput "$env:GITHUB_WORKSPACE/Build/Evidence/DG-0.2C.1/REA.6/IndependentReview.json"
+      - name: Record DEFER when no candidate artifact is available
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $path = 'Build/Evidence/DG-0.2C.1/REA.6/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+          [ordered]@{ schema='sharnou-rea6-independent-package-review/1'; review_disposition='DEFER_NO_CANDIDATE_ARTIFACT'; checks=@(); check_count=0; passed=0; failed=1; failures=@('Candidate artifact was not available for independent review.'); milestone_acceptance=$false; implementation_qualified=$false } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $path -Encoding UTF8
+      - name: Upload separate independent-review record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6-independent-package-review
+          path: Build/Evidence/DG-0.2C.1/REA.6/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Fail when independent review did not pass
+        if: steps.candidate.outcome != 'success' || steps.review.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'REA6.0 independent package review did not pass.'
+          exit 1

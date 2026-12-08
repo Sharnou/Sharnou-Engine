@@ -95,7 +95,7 @@ The Engine integration will call ShnCompileHlslV1 by its Sharnou-owned symbol. T
 
 ### 3.1 Four-slot versioned compile API
 
-**ABI feasibility correction:** the Sharnou Compiler has a separately qualified synthetic DLL/export candidate at exact source head \`54d8641a68bf59c6fe583a8a54592aea63b76096\`. Its documented supported external signature is exactly two Sharnou \`string\` parameters lowered to four Win64 integer slots: \`input pointer, input byte length, output pointer, output capacity\`. It explicitly does not establish fifth/stack arguments, varargs or arbitrary C ABI signatures. REA.5 therefore does **not** use the D3DCompile-shaped eleven-argument signature. The new API is deliberately designed around the already-evidenced four-slot ABI.
+**ABI feasibility correction:** the Sharnou Compiler has a separately qualified synthetic DLL/export candidate at exact source head `54d8641a68bf59c6fe583a8a54592aea63b76096`. Its documented supported external signature is exactly two Sharnou `string` parameters lowered to four Win64 integer slots: `input pointer, input byte length, output pointer, output capacity`. It explicitly does not establish fifth/stack arguments, varargs or arbitrary C ABI signatures. REA.5 therefore does **not** use the D3DCompile-shaped eleven-argument signature. The new API is deliberately designed around the already-evidenced four-slot ABI.
 
 Candidate C declaration:
 
@@ -111,7 +111,7 @@ The Sharnou source-level exported declaration is a two-string function:
         // Parse the bounded SHNQ1 request span and write the SHNR1 response span.
     }
 
-Each \`string\` is a pointer plus a 32-bit byte length. On Windows AMD64 the two pairs occupy RCX/EDX and R8/R9D; the return HRESULT is in EAX. This keeps the exported interface within four GP argument slots, with no fifth argument, no stack-passed parameters, no varargs, no FP/vector arguments and no C++ name mangling. Exact compiler acceptance of this API source and all required implementation operations remains a REA.6 proof requirement.
+Each `string` is a pointer plus a 32-bit byte length. On Windows AMD64 the two pairs occupy RCX/EDX and R8/R9D; the return HRESULT is in EAX. This keeps the exported interface within four GP argument slots, with no fifth argument, no stack-passed parameters, no varargs, no FP/vector arguments and no C++ name mangling. Exact compiler acceptance of this API source and all required implementation operations remains a REA.6 proof requirement.
 
 The request and response are caller-owned byte spans. Their contents are versioned, offset-based binary records; no process-local pointers are serialized inside the request. No allocator, COM object, C++ object, callback, string object or memory owner crosses the DLL boundary. The DLL may use private internal allocations during the synchronous call, but it retains no pointer into either caller buffer after return.
 
@@ -121,9 +121,9 @@ All integers are unsigned little-endian except HRESULT fields. Offsets are relat
 
 | Offset | Field | Type | V1 rule |
 |---:|---|---|---|
-| 0 | Magic | uint32 | ASCII \`SHNQ\` (\`0x514E4853\`) |
+| 0 | Magic | uint32 | ASCII `SHNQ` (`0x514E4853`) |
 | 4 | HeaderBytes | uint32 | Exactly 80 |
-| 8 | AbiVersion | uint32 | \`0x00010000\` |
+| 8 | AbiVersion | uint32 | `0x00010000` |
 | 12 | Flags1 | uint32 | Must be zero |
 | 16 | Flags2 | uint32 | Must be zero |
 | 20 | SourceOffset | uint32 | Offset of HLSL source bytes |
@@ -140,18 +140,18 @@ All integers are unsigned little-endian except HRESULT fields. Offsets are relat
 | 64 | RequestFlags | uint32 | Must be zero in V1 |
 | 68 | Reserved[3] | uint32[3] | All zero |
 
-Each 16-byte macro entry contains four uint32 fields: \`NameOffset\`, \`NameBytes\`, \`DefinitionOffset\`, \`DefinitionBytes\`. Macro names are bounded ASCII identifiers; definitions are counted UTF-8 text. A macro list uses the explicit MacroCount, not a pointer terminator. MacroCount zero means no definitions. This is a new Sharnou wire format; REA.4's terminated D3D_SHADER_MACRO probe remains the golden semantic test input, which the request packer translates into one counted macro entry.
+Each 16-byte macro entry contains four uint32 fields: `NameOffset`, `NameBytes`, `DefinitionOffset`, `DefinitionBytes`. Macro names are bounded ASCII identifiers; definitions are counted UTF-8 text. A macro list uses the explicit MacroCount, not a pointer terminator. MacroCount zero means no definitions. This is a new Sharnou wire format; REA.4's terminated D3D_SHADER_MACRO probe remains the golden semantic test input, which the request packer translates into one counted macro entry.
 
-Before reading any range, the DLL must validate the complete request length, header version/size, offset-plus-length overflow, table-size multiplication, and every span against \`requestBytes\`. Structural header and macro-table bytes cannot overlap variable payload spans. Variable payload spans must be pairwise non-overlapping in V1. The source and response buffer ranges must not overlap. Unsupported encodings, unknown flags, nonzero reserved fields, duplicate macro names or malformed ranges fail closed before parsing.
+Before reading any range, the DLL must validate the complete request length, header version/size, offset-plus-length overflow, table-size multiplication, and every span against `requestBytes`. Structural header and macro-table bytes cannot overlap variable payload spans. Variable payload spans must be pairwise non-overlapping in V1. The source and response buffer ranges must not overlap. Unsupported encodings, unknown flags, nonzero reserved fields, duplicate macro names or malformed ranges fail closed before parsing.
 
 V1 request binding:
 
-- Engine VS: source fixture, entrypoint \`VS\`, target \`vs_5_0\`, no macros, flags zero.
-- Engine PS: same source fixture, entrypoint \`PS\`, target \`ps_5_0\`, no macros, flags zero.
-- Macro probe: frozen macro fixture, entrypoint \`PS\`, target \`ps_5_0\`, one \`REA4_TINT_MODE=7\` entry.
+- Engine VS: source fixture, entrypoint `VS`, target `vs_5_0`, no macros, flags zero.
+- Engine PS: same source fixture, entrypoint `PS`, target `ps_5_0`, no macros, flags zero.
+- Macro probe: frozen macro fixture, entrypoint `PS`, target `ps_5_0`, one `REA4_TINT_MODE=7` entry.
 - Negative probe: same frozen Engine source and missing entrypoint name, to validate Sharnou-owned diagnostics rather than to require Microsoft-identical text.
 
-Only \`vs_5_0\` and \`ps_5_0\` are supported. The V1 format contains no include-handler pointer or callback field. SourceName is a diagnostic label only and never initiates a file lookup.
+Only `vs_5_0` and `ps_5_0` are supported. The V1 format contains no include-handler pointer or callback field. SourceName is a diagnostic label only and never initiates a file lookup.
 
 ### 3.3 SHNR1 response wire format and output ownership
 
@@ -159,9 +159,9 @@ The fixed response header is 40 bytes. The caller supplies the response buffer a
 
 | Offset | Field | Type | Meaning |
 |---:|---|---|---|
-| 0 | Magic | uint32 | ASCII \`SHNR\` (\`0x31524853\`) |
+| 0 | Magic | uint32 | ASCII `SHNR` (`0x31524853`) |
 | 4 | HeaderBytes | uint32 | Exactly 40 |
-| 8 | AbiVersion | uint32 | \`0x00010000\` |
+| 8 | AbiVersion | uint32 | `0x00010000` |
 | 12 | CallStatus | int32 | HRESULT returned by the export |
 | 16 | CompileStatus | int32 | Actual compile/validation HRESULT |
 | 20 | PayloadKind | uint32 | 0 none, 1 DXBC bytecode, 2 UTF-8 diagnostics |
@@ -170,9 +170,9 @@ The fixed response header is 40 bytes. The caller supplies the response buffer a
 | 32 | RequiredBytes | uint32 | 40 + full required payload bytes |
 | 36 | Reserved | uint32 | Zero |
 
-The response buffer must be non-null and at least 40 bytes. A smaller/null response returns \`E_POINTER\`/\`E_INVALIDARG\` without writing. The request must be non-null and at least 80 bytes. When the response is at least 40 bytes but too small for the complete payload, the DLL writes the complete header, sets \`CallStatus = HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)\`, reports the actual compile HRESULT in \`CompileStatus\`, sets \`PayloadBytes=0\`, and reports the total required size in \`RequiredBytes\`. The caller can allocate that size and retry the exact request. On a successful full-size call, both returned HRESULT and CompileStatus are \`S_OK\`, PayloadKind is DXBC and the payload is the bytecode. On a compile error, the function returns the Sharnou-owned compile HRESULT; PayloadKind may contain Sharnou UTF-8 diagnostics. The response bytes remain valid until the caller reuses or frees its response buffer.
+The response buffer must be non-null and at least 40 bytes. A smaller/null response returns `E_POINTER`/`E_INVALIDARG` without writing. The request must be non-null and at least 80 bytes. When the response is at least 40 bytes but too small for the complete payload, the DLL writes the complete header, sets `CallStatus = HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)`, reports the actual compile HRESULT in `CompileStatus`, sets `PayloadBytes=0`, and reports the total required size in `RequiredBytes`. The caller can allocate that size and retry the exact request. On a successful full-size call, both returned HRESULT and CompileStatus are `S_OK`, PayloadKind is DXBC and the payload is the bytecode. On a compile error, the function returns the Sharnou-owned compile HRESULT; PayloadKind may contain Sharnou UTF-8 diagnostics. The response bytes remain valid until the caller reuses or frees its response buffer.
 
-The API never returns a DLL-owned blob, interface pointer, memory pointer, allocator token, callback or opaque object. The Engine passes \`response + PayloadOffset\` and \`PayloadBytes\` directly to the D3D11 shader-creation call while the response buffer remains alive. D3D11 device/context COM objects remain managed through the Engine's existing COM ownership code; the compiler result itself is not a COM object.
+The API never returns a DLL-owned blob, interface pointer, memory pointer, allocator token, callback or opaque object. The Engine passes `response + PayloadOffset` and `PayloadBytes` directly to the D3D11 shader-creation call while the response buffer remains alive. D3D11 device/context COM objects remain managed through the Engine's existing COM ownership code; the compiler result itself is not a COM object.
 
 ### 3.4 Capability-query API
 

@@ -1,0 +1,148 @@
+{
+  "schema": "sharnou-rea61b2-e35c-independent-package-qualification/1",
+  "disposition": "BLOCKED_PENDING_E35B_ACCEPT",
+  "milestone": "REA6.1B.2-E3.5-C",
+  "parent_issue": 29,
+  "predecessor_issue": 32,
+  "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+  "accepted_a": {
+    "run_id": 48180206156,
+    "head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
+    "primary_artifact_id": 16224564982,
+    "primary_outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
+    "review_artifact_id": 16225383362,
+    "review_outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+    "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+    "dll_bytes": 73216
+  },
+  "prerequisite": {
+    "e35b_required_disposition": "ACCEPT",
+    "b_run_id": "PIN_ONLY_AFTER_B_ACCEPT",
+    "b_head_sha": "PIN_ONLY_AFTER_B_ACCEPT",
+    "b_artifact_id": "PIN_ONLY_AFTER_B_ACCEPT",
+    "b_outer_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
+    "b_inner_candidate_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
+    "require_exact_b_run_and_artifact": true,
+    "no_latest_artifact_fallback": true,
+    "b_head_must_be_ancestor_of_c_github_sha": true,
+    "a_and_e34_anchors_must_be_ancestors_of_c_github_sha": true,
+    "frozen_inputs_unchanged_since_a_and_b": true,
+    "require_same_dll_sha256_as_a_and_b": true,
+    "require_downloaded_b_artifact": true
+  },
+  "frozen_inputs": {
+    "e35_spec_blob": "7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1",
+    "e35_matrix_blob": "e504f21a3ace78fa202d8c101455639317ecb8d7",
+    "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
+    "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
+    "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
+    "b2_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "e1_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
+    "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92",
+    "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "e32_event_corpus_blob": "cc3582e27c454570530cf370e472b001343bc017",
+    "e33_event_corpus_blob": "8d6351773aeee31c3b46d8fecc97785fce149d46",
+    "e34_event_corpus_blob": "859f15d7aa1a51db3616dd627e903e334f0439ee",
+    "e34_production_source_blob": "cc94978942cbfafafb12200e66ca13df3c3e8283",
+    "e35a_production_source_blob": "e378cfb55afb80235c96c005eb5993a8992a658c"
+  },
+  "implementation": {
+    "runner": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1",
+    "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5c-independent.yml",
+    "review_package": "REA6.1B.2-E3.5-Independent-Review.zip",
+    "workflow_artifact": "REA6.1B.2-E3.5-C-independent-review",
+    "dll": "SharnouRea61B2LexerResponseV1.dll",
+    "export": "SharnouRea61B2LexerResponseV1"
+  },
+  "execution_environment": {
+    "os": "Windows Server 2022",
+    "os_build": 20348,
+    "architecture": "AMD64",
+    "process_bits": 64,
+    "exact_c_workflow_sha": true
+  },
+  "required_invocations": {
+    "normative_b2_vectors": {
+      "cases": 22,
+      "modes_per_case": 2,
+      "calls": 44
+    },
+    "e31_to_e34_projection": {
+      "named_rows": 81,
+      "modes_per_row": 2,
+      "calls": 162,
+      "unique_raw_inputs": 80,
+      "success_rows": 54,
+      "diagnostic_rows": 27,
+      "success_records_including_eof": 267,
+      "accepted_overlays": 9
+    },
+    "transport_resource_boundaries": {
+      "named_tests": 15,
+      "calls": 15
+    },
+    "required_total_calls_per_lane": 221
+  },
+  "independent_derivation": {
+    "must_use_original_source_and_event_corpora": true,
+    "must_not_use_b_expected_table": true,
+    "must_not_use_b_call_outcomes_as_oracle": true,
+    "must_rebuild_headers_and_token_records": true,
+    "must_recompute_sha256": true,
+    "unresolved_out_of_scope_stop_rows": 0
+  },
+  "compiler_regressions": {
+    "pe_dll_exports": 26,
+    "pe_dll_host_invocation": 33,
+    "string_pointer_length_abi": 11,
+    "stage7a": 23,
+    "total": 93,
+    "required": "93/93"
+  },
+  "memory_invariants": {
+    "fresh_allocations_each_call": true,
+    "all_non_null_pointers_above_0xFFFFFFFF": true,
+    "input_output_disjoint": true,
+    "source_immutable": true,
+    "guards_unchanged": true,
+    "unused_tail_unchanged": true,
+    "status_1_2_write_exactly_36_bytes": true,
+    "returns_minus_1_minus_2_write_nothing": true
+  },
+  "evidence_package": {
+    "package_name": "REA6.1B.2-E3.5-Independent-Review.zip",
+    "workflow_artifact": "REA6.1B.2-E3.5-C-independent-review",
+    "closed_manifest": true,
+    "crc_checked": true,
+    "include_raw_response_bytes": true,
+    "include_221_call_ledger": true,
+    "include_independent_expected_reconstruction": true,
+    "include_actual_dll_pe_unwind_audit": true
+  },
+  "acceptance": {
+    "b_exact_run_and_artifact_verified": false,
+    "b_head_is_ancestor_of_c_head": false,
+    "all_frozen_inputs_exact": false,
+    "downloaded_dll_matches_a_and_b": false,
+    "independent_pe_and_unwind_audit_passed": false,
+    "normative_calls_passed": 0,
+    "projection_calls_passed": 0,
+    "boundary_calls_passed": 0,
+    "required_native_calls_passed": 0,
+    "compiler_regressions": "NOT_RUN",
+    "independent_expected_reconstruction": "NOT_RUN",
+    "review_package_closed": false,
+    "e35_overall_acceptance": false,
+    "e3_aggregate_acceptance": false,
+    "e4_authorization": false
+  },
+  "status_fields": {
+    "e3_5_c_independent_qualified": false,
+    "native_execution_performed": false,
+    "e3_5_accepted": false,
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false
+  },
+  "next_gate": "E3.5-D_BLOCKED_UNTIL_E3.5-B_AND_E3.5-C_ACCEPT"
+}

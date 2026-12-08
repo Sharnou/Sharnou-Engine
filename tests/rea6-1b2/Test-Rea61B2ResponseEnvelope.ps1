@@ -2,6 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$EngineRoot,[Parameter(Mandatory=$true)][string]$EvidenceRoot)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $EngineRoot=[IO.Path]::GetFullPath($EngineRoot);$EvidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)
 $root=Join-Path $EvidenceRoot 'candidate';New-Item -ItemType Directory -Path $root -Force|Out-Null
 $checks=[Collections.Generic.List[object]]::new()

@@ -322,6 +322,40 @@ function RunReviewSuite([string]$name,[string]$rel,[int]$expected,[string]$root,
  $ok=$exit-eq 0-and $pass-eq $expected-and $fail-eq 0;$rows.Add([pscustomobject]@{name=$name;path=$rel;expected=$expected;passed=$pass;failed=$fail;exitCode=$exit;passedAll=$ok});if(-not $ok){throw "Compiler suite $name failed $pass/$expected, failed=$fail."}
 }
 
+
+function PackageReview([string]$ReviewDir,[string]$TemporaryRoot) {
+    $manifest=Join-Path $ReviewDir 'evidence-manifest.tsv'
+    if(Test-Path -LiteralPath $manifest){Remove-Item -LiteralPath $manifest -Force}
+    $rows=[Collections.Generic.List[string]]::new()
+    $prefix=$ReviewDir.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar))+[IO.Path]::DirectorySeparatorChar
+    foreach($file in (Get-ChildItem -LiteralPath $ReviewDir -File -Recurse|Sort-Object FullName)){
+        if($file.FullName-eq $manifest){continue}
+        $relative=$file.FullName.Substring($prefix.Length).Replace('\','/')
+        $digest=Sha ([IO.File]::ReadAllBytes($file.FullName))
+        $rows.Add(('{0}{1}{2}{1}{3}' -f $digest,[char]9,$file.Length,$relative))
+    }
+    [IO.File]::WriteAllLines($manifest,$rows.ToArray(),[Text.UTF8Encoding]::new($false))
+    $seen=@{}
+    foreach($line in [IO.File]::ReadAllLines($manifest)){
+        $parts=$line.Split([char]9)
+        if($parts.Count-ne 3){throw 'Independent-review manifest row is malformed.'}
+        $relative=$parts[2]
+        if($seen.ContainsKey($relative)){throw "Duplicate independent-review manifest path $relative."}
+        $path=Join-Path $ReviewDir ($relative.Replace('/',[IO.Path]::DirectorySeparatorChar))
+        if(-not(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length-ne [int64]$parts[1] -or (Sha ([IO.File]::ReadAllBytes($path)))-cne $parts[0]){throw "Independent-review manifest self-check failed: $relative"}
+        $seen[$relative]=$true
+    }
+    $actual=@(Get-ChildItem -LiteralPath $ReviewDir -File -Recurse|Where-Object{$_.FullName-ne $manifest}).Count
+    if($actual-ne $seen.Count){throw 'Independent-review manifest does not close over every payload file.'}
+    $temporaryZip=Join-Path $TemporaryRoot 'REA6.1B.2-E3.4-C-Independent-Review.zip'
+    $finalZip=Join-Path $ReviewDir 'REA6.1B.2-E3.4-C-Independent-Review.zip'
+    if(Test-Path -LiteralPath $temporaryZip){Remove-Item -LiteralPath $temporaryZip -Force}
+    if(Test-Path -LiteralPath $finalZip){Remove-Item -LiteralPath $finalZip -Force}
+    [IO.Compression.ZipFile]::CreateFromDirectory($ReviewDir,$temporaryZip,[IO.Compression.CompressionLevel]::Optimal,$false)
+    Copy-Item -LiteralPath $temporaryZip -Destination $finalZip -Force
+    return [pscustomobject]@{path=$finalZip;sha256=(Sha ([IO.File]::ReadAllBytes($finalZip)));bytes=(Get-Item -LiteralPath $finalZip).Length;manifest_rows=$seen.Count}
+}
+
 try{
  if($env:RUNNER_OS-ne 'Windows'-or $env:RUNNER_ARCH-ne 'X64'-or -not [Environment]::Is64BitProcess-or [Environment]::OSVersion.Version.Build-ne 20348){throw 'E3.4-C requires Windows Server 2022 AMD64 64-bit.'}
  New-Item -ItemType Directory -Path $temp -Force|Out-Null;$dir=Split-Path -Parent $ReviewOutput;if(-not $dir){$dir=$ReviewOutput};New-Item -ItemType Directory -Path $dir -Force|Out-Null;$logs=Join-Path $dir 'logs';New-Item -ItemType Directory -Path $logs -Force|Out-Null
@@ -360,8 +394,8 @@ try{
  $ep=[ordered]@{'docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md'='8fe56c4e2d6577b58f8236b21608ba28cc56ffa6';'docs/Implementation/REA6.1B.2-E3.4-B-Primary-Native-Qualification.md'='89cfb9abb2c9c4bc1497f1c0a4a99e2372780653';'docs/Implementation/REA6.1B.2-Lexer-Implementation-Plan.md'='27dbe3980bc6e5b2091f6f59f58ae5ed1bd9e0bf';'tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json'='859f15d7aa1a51db3616dd627e903e334f0439ee';'tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Probe.sharnou'='cc94978942cbfafafb12200e66ca13df3c3e8283';'tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json'='cc3582e27c454570530cf370e472b001343bc017';'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json'='8d6351773aeee31c3b46d8fecc97785fce149d46'}
  $cp=[ordered]@{'Stage0/SharnouCompiler.ps1'='5faa1078ac9aa03b8bbea416b766ca667a7b2bed';'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec';'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff';'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198';'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae';'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'}
  $identityRows=[Collections.Generic.List[object]]::new()
- foreach($p in $ep.Keys){$v=GitValue $EngineRoot @('rev-parse',('HEAD:'+$p));if($v-ne $ep[$p]){throw "Engine source blob mismatch $p"};$identityRows.Add([pscustomobject]@{repo='engine';path=$p;blob=$v})}
- foreach($p in $cp.Keys){$v=GitValue $CompilerRoot @('rev-parse',('HEAD:'+$p));if($v-ne $cp[$p]){throw "Compiler source blob mismatch $p"};$identityRows.Add([pscustomobject]@{repo='compiler';path=$p;blob=$v})}
+ foreach($p in $ep.Keys){$v=([string](& git -C $EngineRoot rev-parse ('HEAD:'+$p))).Trim();if($LASTEXITCODE-ne 0){throw "git rev-parse failed for Engine $p"};if($v-ne $ep[$p]){throw "Engine source blob mismatch $p"};$identityRows.Add([pscustomobject]@{repo='engine';path=$p;blob=$v})}
+ foreach($p in $cp.Keys){$v=([string](& git -C $CompilerRoot rev-parse ('HEAD:'+$p))).Trim();if($LASTEXITCODE-ne 0){throw "git rev-parse failed for Compiler $p"};if($v-ne $cp[$p]){throw "Compiler source blob mismatch $p"};$identityRows.Add([pscustomobject]@{repo='compiler';path=$p;blob=$v})}
  foreach($x in $ids.engine_files){if(-not $ep.Contains([string]$x.path)-or $ep[[string]$x.path]-ne [string]$x.blob){throw "Unrecognized Engine identity $($x.path)"}}
  foreach($x in $ids.compiler_files){if(-not $cp.Contains([string]$x.path)-or $cp[[string]$x.path]-ne [string]$x.blob){throw "Unrecognized Compiler identity $($x.path)"}}
  Check 'Seven frozen Engine and six Compiler source/regression blobs independently pass' ($identityRows.Count-eq 13)
@@ -440,6 +474,8 @@ try{
  [IO.File]::WriteAllLines((Join-Path $logs 'reviewer-native-replay.tsv'),@($replays|ForEach-Object{($_.caseName+[char]9+$_.mode+[char]9+$_.inputPointer+[char]9+$_.outputPointer+[char]9+$_.actualReturn+[char]9+$_.outputSha256)}),[Text.UTF8Encoding]::new($false))
  $res=[ordered]@{schema='rea61b2-e34c-independent-review/1';disposition='PASS_INDEPENDENT_DOWNLOADED_E3_4B_REVIEW';candidate_engine_head=$candidateHead;review_head=$reviewHead;compiler_head=$compilerHead;outer_artifact_id=16186484094;outer_artifact_sha256=$outerSha;inner_candidate_sha256=$innerSha;downloaded_dll_sha256=$dllSha;downloaded_dll_bytes=$dll.Length;manifest_payload_rows=25;case_count=81;unique_raw_inputs=80;event_transitions=9;unchanged_E3_2=$u32;unchanged_E3_3=$u33;unmodified_E3_4=$u34;compiler_regressions='93/93';independent_native_invocations=162;exact_capacity_calls=81;one_byte_short_calls=81;unique_input_allocations=$nuI;unique_output_allocations=$nuO;unique_pointer_addresses=$nuAll;primary_independent_mismatches=$diff.Count;checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0;e3_4_b_accepted=$true;e3_4_c_accepted=$true;e3_4_d_authorized=$true;e3_4_accepted=$false;e3_5_authorized=$false;integrated_b2_22_vectors_executed=$false;b2_aggregate_accepted=$false}
  [IO.File]::WriteAllText($ReviewOutput,($res|ConvertTo-Json -Depth 28),[Text.UTF8Encoding]::new($false))
+ $reviewPackage=PackageReview $dir $temp
+ Write-Host ("E3.4-C independent package SHA256={0}; manifest rows={1}" -f $reviewPackage.sha256,$reviewPackage.manifest_rows)
 }catch{
  $fail=[ordered]@{schema='rea61b2-e34c-independent-review/1';disposition='REVISE_INDEPENDENT_E3_4C_REVIEW_FAILED';error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName;script_stack=[string]$_.ScriptStackTrace;script_line=[int]$_.InvocationInfo.ScriptLineNumber;checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1;attempted_native_invocations=$replays.Count;e3_4_b_accepted=$true;e3_4_c_accepted=$false;e3_4_d_authorized=$false;e3_4_accepted=$false;e3_5_authorized=$false;integrated_b2_22_vectors_executed=$false;b2_aggregate_accepted=$false}
  try{[IO.File]::WriteAllText($ReviewOutput,($fail|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))}catch{}

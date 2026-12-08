@@ -9,3 +9,9 @@ The frozen corpus runs three vertex and three pixel baseline invocations, one nu
 The only target export invoked is D3DCompile. Blob vtable calls are limited to GetBufferSize, GetBufferPointer and Release on returned output interfaces. There is no COM activation, registry or DLL registration change, arbitrary DLL search, engine build, engine binary/source edit, or change to SharnouRbxAbi.dll.
 
 All behavior outside the frozen tests remains UNKNOWN/DEFERRED/EXCLUDED. No cross-version or full dependency-closure claim is made. Runtime success is only a candidate result; REA.4 acceptance requires downloaded artifact inspection and evidence-only disposition. REA.5 remains gated.
+
+## Frozen-input byte preservation
+
+The HLSL files are hashed as canonical LF byte sequences. The adjacent `.gitattributes` file applies `*.hlsl -text` so Windows checkout must preserve those exact bytes instead of converting LF to CRLF. The runtime harness rechecks both lengths and SHA-256 values before the first D3DCompile call.
+
+The exact consumer output arguments are two non-null output-slot addresses: the Engine passes `&v, &e` for the vertex compile and `&p, &e` for the pixel compile. The initial issue wording that called the diagnostic-output pointer NULL was reconciled against the accepted pinned source and corrected; `pSourceName`, `pDefines`, and `pInclude` remain NULL.

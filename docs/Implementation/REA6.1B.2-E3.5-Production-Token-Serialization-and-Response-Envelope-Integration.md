@@ -56,6 +56,7 @@ E3.5 must fail closed if any input identity differs.
 | E1 accepted validation run | `48032523273`; primary 59/59, independent reviewer 96/96 |
 | E3.4 primary fixture source blob | `cc94978942cbfafafb12200e66ca13df3c3e8283` |
 | E3.4 primary native DLL | 27,136 bytes; SHA-256 `d8c619f3701dfea795f3929cd6b18446bca2bb9211376da7669deb6792ad0739` |
+| Derived E3.5 production-response golden corpus | `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json`; 81 rows; blob `0f539e1c334e6f3c6096961962706bed1e12f1e5` |
 | Original full-source fixture: engine_shader.hlsl | 603 bytes; SHA-256 `fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1` |
 | Original full-source fixture: macro_probe.hlsl | 357 bytes; SHA-256 `4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f` |
 
@@ -237,13 +238,15 @@ Each vector receives two output-capacity modes:
 Reconstruct the accepted 81-row queue from the immutable E3.2 (24), E3.3 (24) and E3.4 (33) corpora and the exact nine-transition register accepted by E3.4-D. This is a production-output regression lane, not a replacement for the 22 normative B.2 vectors.
 
 - Preserve all 81 case names and the intentional duplicate raw input `2e` under two named cases.
-- Verify the original raw source and original expected events before applying a transition.
+- Verify each original raw source and original expected event stream before applying any transition.
 - Require exactly one accepted E3.2→E3.3 transition, four E3.2→E3.4 transitions and four E3.3→E3.4 transitions.
 - Require unchanged golden partitions 19 E3.2, 20 E3.3 and 33 E3.4 rows.
-- Independently project complete expected events through Section 6 to B.2 token records; project diagnostics to SHL1 status 1 headers.
-- Compare all 24-byte token records (or exact diagnostic header) to native output, not only event-counts or a DLL-provided digest.
+- Use the frozen derived production-response golden corpus `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json` (blob `0f539e1c334e6f3c6096961962706bed1e12f1e5`). It contains the exact projected SHL1 header fields/bytes, token-record bytes, token count, token-record SHA-256, complete response length/hash and one-byte-short expectation for all 81 rows. The file explicitly declares itself derived golden data, not implementation evidence.
+- Independently reconstruct all expected production outputs from the original E3.2/E3.3/E3.4 source corpora, accepted overlays and Section 6 projection. Compare the independently derived bytes to the 81-row production-response golden file, then compare actual native output to those same bytes. A corpus file hash or report flag alone is insufficient.
+- The production-response goldens contain 54 SUCCESS rows and 27 LEXICAL_DIAGNOSTIC rows; the success rows contain 267 token records including EOF. All 81 raw inputs are independently compared to the source corpora; unique raw-input count remains 80.
+- Recompute token-record SHA-256 and complete response SHA-256 independently. Diagnostics must be compared as exact 36-byte headers; success cases compare every 24-byte record and the exact response bytes.
 
-Each row receives exact-response-capacity and one-byte-short modes. The success/diagnostic behavior is identical to `7.1. This is 162 primary and 162 independent calls.
+Each row receives exact-response-capacity and one-byte-short modes. The success/diagnostic behavior is identical to Section 7.1. This is 162 primary and 162 independent calls.
 
 ### 7.3 Fixed transport/resource boundary matrix — 15 named tests
 

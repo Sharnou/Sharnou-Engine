@@ -1,0 +1,569 @@
+{
+  "schema": "sharnou-rea6.1-hlsl-subset/1",
+  "status": "SPECIFICATION_CANDIDATE_NOT_IMPLEMENTATION",
+  "scope": {
+    "language": "closed HLSL subset for exact REA.4 Engine and macro fixtures",
+    "general_hlsl_compatibility": false,
+    "parser_implementation_started": false,
+    "parser_behavior_qualified": false,
+    "inputs": [
+      {
+        "id": "engine_hlsl",
+        "path": "tests/rea4/engine_shader.hlsl",
+        "bytes": 603,
+        "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1",
+        "git_blob": "33bd48b65d01a6c2755c857b1afd29d98df137de"
+      },
+      {
+        "id": "macro_hlsl",
+        "path": "tests/rea4/macro_probe.hlsl",
+        "bytes": 357,
+        "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f",
+        "git_blob": "778cbdb5e91ea18b4f92c50c772e7059941b3508"
+      }
+    ],
+    "gitattributes": {
+      "path": "tests/rea4/.gitattributes",
+      "git_blob": "9cece8e905c0ce40f820a276edeee47879ad29d9",
+      "required_rule": "*.hlsl -text"
+    },
+    "byte_contract": {
+      "encoding": "ASCII",
+      "bom": false,
+      "embedded_nul": false,
+      "c_string_terminator": false,
+      "line_endings": "LF",
+      "exact_path_bytes": true
+    }
+  },
+  "limits": {
+    "provenance": "REA.5 request design; constraints only, not measured implementation facts",
+    "max_request_bytes": 1100000,
+    "max_source_bytes": 1048576,
+    "max_macro_entries": 32,
+    "max_macro_name_bytes": 256,
+    "max_macro_definition_bytes": 1024,
+    "max_output_payload_bytes": 4194304,
+    "max_response_bytes": 4194344,
+    "max_conditional_nesting_depth": 32,
+    "max_tokens": 100000
+  },
+  "lexer": {
+    "identifier": "[A-Za-z_][A-Za-z0-9_]*",
+    "case_sensitive": true,
+    "numeric_literals": {
+      "decimal_integer": "[0-9]+",
+      "decimal_float": [
+        "[0-9]*\\.[0-9]+",
+        "[0-9]+\\.[0-9]*"
+      ],
+      "allow_leading_dot": true,
+      "unary_minus": true,
+      "reject": [
+        "hexadecimal",
+        "exponent notation",
+        "digit separators",
+        "numeric suffixes",
+        "non-decimal literals"
+      ]
+    },
+    "comments": {
+      "line": "// to LF",
+      "block": "/* ... */",
+      "nested_block": false,
+      "unterminated": "SHN_LEX_UNTERMINATED_COMMENT"
+    },
+    "whitespace": "ASCII whitespace",
+    "punctuation": [
+      "(",
+      ")",
+      "{",
+      "}",
+      "[",
+      "]",
+      ",",
+      ":",
+      ";",
+      "."
+    ],
+    "operators": [
+      "=",
+      "*=",
+      "*",
+      ">",
+      "-"
+    ],
+    "reject_operators": [
+      "+",
+      "/",
+      "==",
+      "!=",
+      "++",
+      "--",
+      "&&",
+      "||",
+      "!",
+      "&",
+      "|",
+      "^",
+      "%",
+      "<",
+      "<=",
+      ">="
+    ],
+    "string_literals": false,
+    "non_ascii_diagnostic": "SHN_LEX_NON_ASCII_SOURCE",
+    "invalid_character_diagnostic": "SHN_LEX_INVALID_CHARACTER",
+    "invalid_number_diagnostic": "SHN_LEX_INVALID_NUMBER"
+  },
+  "preprocessor": {
+    "directive_position": "first non-whitespace character on logical line",
+    "supported": [
+      "#ifndef IDENT",
+      "#if IDENT == DECIMAL_INTEGER",
+      "#if IDENT != DECIMAL_INTEGER",
+      "#else",
+      "#endif",
+      "#error message..."
+    ],
+    "macro_table": {
+      "source": "SHNQ1 counted external macro records",
+      "permitted_name": "REA4_TINT_MODE",
+      "permitted_success_value": "7",
+      "object_like_only": true,
+      "macro_probe_requires_exactly_one_definition": true,
+      "duplicate_name": "SHN_PP_MACRO_TABLE",
+      "extra_macro_names": "SHN_PP_MACRO_TABLE",
+      "missing_or_wrong_value": "active frozen #error -> SHN_PP_ERROR_DIRECTIVE",
+      "textual_define": false,
+      "function_like": false
+    },
+    "conditional_expression": "one external macro identifier compared to one decimal integer using == or !=",
+    "inactive_text": "not lexed as HLSL; directives are still validated for nesting",
+    "max_nesting_depth": 32,
+    "errors": [
+      "SHN_PP_UNSUPPORTED_DIRECTIVE",
+      "SHN_PP_CONDITIONAL_STRUCTURE",
+      "SHN_PP_MACRO_TABLE",
+      "SHN_PP_ERROR_DIRECTIVE"
+    ],
+    "unsupported": [
+      "#include",
+      "#define",
+      "#undef",
+      "#elif",
+      "#pragma"
+    ]
+  },
+  "ebnf": {
+    "translation_unit": "external_declaration, { external_declaration }",
+    "external_declaration": [
+      "cbuffer_declaration",
+      "texture_declaration",
+      "sampler_declaration",
+      "structure_declaration",
+      "function_definition"
+    ],
+    "cbuffer_declaration": "\"cbuffer\" IDENT \":\" \"register\" \"(\" \"b0\" \")\" \"{\" cbuffer_member { cbuffer_member } \"}\" \";\"",
+    "cbuffer_member": "[ \"row_major\" ] numeric_type IDENT \";\"",
+    "texture_declaration": "\"Texture2D\" IDENT \":\" \"register\" \"(\" \"t0\" \")\" \";\"",
+    "sampler_declaration": "\"SamplerState\" IDENT \":\" \"register\" \"(\" \"s0\" \")\" \";\"",
+    "structure_declaration": "\"struct\" IDENT \"{\" structure_field { structure_field } \"}\" \";\"",
+    "structure_field": "value_type IDENT \":\" semantic \";\"",
+    "function_definition": "return_type IDENT \"(\" parameter { \",\" parameter } \")\" [ \":\" semantic ] compound_statement",
+    "parameter": "value_type IDENT",
+    "value_type": [
+      "numeric_type",
+      "same-translation-unit structure identifier"
+    ],
+    "numeric_type": [
+      "float",
+      "float2",
+      "float3",
+      "float4",
+      "float4x4"
+    ],
+    "return_type": [
+      "float4",
+      "same-translation-unit structure identifier"
+    ],
+    "statement": [
+      "compound_statement",
+      "local_declaration",
+      "assignment ;",
+      "if_statement",
+      "return_statement"
+    ],
+    "local_declaration": "value_type IDENT [ \"=\" expression ] \";\"",
+    "assignment": "lvalue ( \"=\" | \"*=\" ) expression \";\"",
+    "lvalue": "IDENT [ \".\" IDENT ]",
+    "if_statement": "\"if\" \"(\" expression \")\" statement",
+    "return_statement": "\"return\" expression \";\"",
+    "expression_precedence": [
+      "comparison: >",
+      "multiplicative: *",
+      "unary: -",
+      "postfix member/Sample",
+      "primary literal/identifier/call/parenthesized expression"
+    ],
+    "semantic": [
+      "POSITION",
+      "NORMAL",
+      "TEXCOORD0",
+      "SV_POSITION",
+      "SV_TARGET"
+    ]
+  },
+  "declarations": {
+    "cbuffer": {
+      "name": "Frame",
+      "register": "b0",
+      "members": [
+        [
+          "WVP",
+          "row_major float4x4"
+        ],
+        [
+          "Tint",
+          "float4"
+        ],
+        [
+          "UseTexture",
+          "float4"
+        ]
+      ]
+    },
+    "texture": {
+      "name": "Albedo",
+      "type": "Texture2D",
+      "register": "t0"
+    },
+    "sampler": {
+      "name": "Samp",
+      "type": "SamplerState",
+      "register": "s0"
+    },
+    "structures": {
+      "VSIn": [
+        [
+          "p",
+          "float3",
+          "POSITION"
+        ],
+        [
+          "n",
+          "float3",
+          "NORMAL"
+        ],
+        [
+          "uv",
+          "float2",
+          "TEXCOORD0"
+        ]
+      ],
+      "PSIn": [
+        [
+          "p",
+          "float4",
+          "SV_POSITION"
+        ],
+        [
+          "n",
+          "float3",
+          "NORMAL"
+        ],
+        [
+          "uv",
+          "float2",
+          "TEXCOORD0"
+        ]
+      ],
+      "REA4_PSIn": [
+        [
+          "Position",
+          "float4",
+          "SV_POSITION"
+        ]
+      ]
+    },
+    "entrypoints": [
+      {
+        "name": "VS",
+        "return_type": "PSIn",
+        "parameters": [
+          {
+            "name": "i",
+            "type": "VSIn"
+          }
+        ],
+        "stage": "vertex",
+        "target": "vs_5_0",
+        "semantic": null,
+        "source": "engine_hlsl"
+      },
+      {
+        "name": "PS",
+        "return_type": "float4",
+        "parameters": [
+          {
+            "name": "i",
+            "type": "PSIn"
+          }
+        ],
+        "stage": "pixel",
+        "target": "ps_5_0",
+        "semantic": "SV_TARGET",
+        "source": "engine_hlsl"
+      },
+      {
+        "name": "PS",
+        "return_type": "float4",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "REA4_PSIn"
+          }
+        ],
+        "stage": "pixel",
+        "target": "ps_5_0",
+        "semantic": "SV_TARGET",
+        "source": "macro_hlsl"
+      }
+    ]
+  },
+  "types": {
+    "numeric": [
+      "float",
+      "float2",
+      "float3",
+      "float4",
+      "float4x4"
+    ],
+    "integer_literals": {
+      "type": "int32_constant",
+      "float_conversion": "only as constructor component"
+    },
+    "structures": "declared aggregate types; only pinned top-level structures",
+    "resource_types": [
+      "Texture2D",
+      "SamplerState"
+    ],
+    "semantics": {
+      "POSITION": "float3",
+      "NORMAL": "float3",
+      "TEXCOORD0": "float2",
+      "SV_POSITION": "float4",
+      "SV_TARGET": "float4"
+    },
+    "constructors": [
+      {
+        "name": "float3",
+        "args": [
+          "float",
+          "float",
+          "float"
+        ],
+        "returns": "float3"
+      },
+      {
+        "name": "float4",
+        "args": [
+          "float3",
+          "float"
+        ],
+        "returns": "float4"
+      },
+      {
+        "name": "float4",
+        "args": [
+          "float",
+          "float",
+          "float",
+          "float"
+        ],
+        "returns": "float4"
+      }
+    ],
+    "intrinsics": [
+      {
+        "name": "mul",
+        "args": [
+          "float4",
+          "float4x4"
+        ],
+        "returns": "float4"
+      },
+      {
+        "name": "normalize",
+        "args": [
+          "float3"
+        ],
+        "returns": "float3"
+      },
+      {
+        "name": "dot",
+        "args": [
+          "float3",
+          "float3"
+        ],
+        "returns": "float"
+      },
+      {
+        "name": "max",
+        "args": [
+          "float",
+          "float"
+        ],
+        "returns": "float"
+      }
+    ],
+    "resource_methods": [
+      {
+        "receiver": "Albedo:Texture2D",
+        "name": "Sample",
+        "args": [
+          "Samp:SamplerState",
+          "float2"
+        ],
+        "returns": "float4"
+      }
+    ],
+    "members": [
+      {
+        "receiver": "float3",
+        "member": "x",
+        "returns": "float"
+      },
+      {
+        "receiver": "float3",
+        "member": "rgb",
+        "returns": "float3"
+      },
+      {
+        "receiver": "float4",
+        "member": "a",
+        "returns": "float"
+      }
+    ],
+    "operators": [
+      {
+        "operator": "*",
+        "left": "float3",
+        "right": "float",
+        "returns": "float3"
+      },
+      {
+        "operator": "*",
+        "left": "float4",
+        "right": "float",
+        "returns": "float4"
+      },
+      {
+        "operator": "*",
+        "left": "float",
+        "right": "float3",
+        "returns": "float3"
+      },
+      {
+        "operator": "*",
+        "left": "float",
+        "right": "float4",
+        "returns": "float4"
+      },
+      {
+        "operator": ">",
+        "left": "float",
+        "right": "float",
+        "returns": "bool"
+      },
+      {
+        "operator": "=",
+        "constraint": "exact compatible lvalue type"
+      },
+      {
+        "operator": "*=",
+        "constraint": "float4 lvalue and float4 RHS"
+      },
+      {
+        "operator": "unary -",
+        "constraint": "numeric expression used in vector constructor"
+      }
+    ],
+    "cbuffer_layout": "not qualified in REA6.1; exact packing/RDEF layout is REA6.2",
+    "unsupported_types": [
+      "double",
+      "double2",
+      "double3",
+      "double4",
+      "half",
+      "min16float",
+      "int",
+      "uint",
+      "bool",
+      "float2x2",
+      "float3x3",
+      "float3x4",
+      "float4x3",
+      "float4x4x4"
+    ]
+  },
+  "stable_diagnostics": [
+    "SHN_PP_UNSUPPORTED_DIRECTIVE",
+    "SHN_PP_CONDITIONAL_STRUCTURE",
+    "SHN_PP_MACRO_TABLE",
+    "SHN_PP_ERROR_DIRECTIVE",
+    "SHN_LEX_INVALID_CHARACTER",
+    "SHN_LEX_INVALID_NUMBER",
+    "SHN_LEX_UNTERMINATED_COMMENT",
+    "SHN_LEX_NON_ASCII_SOURCE",
+    "SHN_PARSE_UNSUPPORTED_ARRAY",
+    "SHN_PARSE_UNSUPPORTED_OPERATOR",
+    "SHN_PARSE_UNSUPPORTED_CONSTRUCT",
+    "SHN_PARSE_UNEXPECTED_TOKEN",
+    "SHN_TYPE_UNKNOWN_TYPE",
+    "SHN_TYPE_UNSUPPORTED_BUILTIN",
+    "SHN_TYPE_INVALID_SWIZZLE",
+    "SHN_TYPE_ASSIGNMENT_MISMATCH",
+    "SHN_TYPE_SEMANTIC_MISMATCH",
+    "SHN_TYPE_CONSTRUCTOR_ARITY",
+    "SHN_TYPE_REGISTER_BINDING",
+    "SHN_TYPE_DUPLICATE_MEMBER",
+    "SHN_COMPILE_ENTRYPOINT_NOT_FOUND",
+    "SHN_COMPILE_STAGE_PROFILE_MISMATCH",
+    "SHN_COMPILE_UNSUPPORTED_PROFILE"
+  ],
+  "explicitly_excluded": [
+    "general HLSL compatibility",
+    "#include",
+    "textual #define",
+    "#undef",
+    "#elif",
+    "#pragma",
+    "function-like macros",
+    "arbitrary macro identifiers",
+    "arrays",
+    "templates",
+    "namespaces",
+    "nested structures",
+    "overloads",
+    "multiple parameters",
+    "multiple return values",
+    "loops",
+    "switch",
+    "discard",
+    "arbitrary arithmetic",
+    "unlisted constructors",
+    "unlisted intrinsics",
+    "unlisted swizzles",
+    "unlisted resources and bindings",
+    "unlisted semantics",
+    "geometry stage",
+    "hull stage",
+    "domain stage",
+    "compute stage",
+    "shader model 5.1+",
+    "DXIL",
+    "debug metadata",
+    "Microsoft diagnostic-text parity"
+  ]
+}

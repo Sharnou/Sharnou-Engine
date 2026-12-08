@@ -16,7 +16,7 @@
     "e34_accepted": true
   },
   "pins": {
-    "compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+    "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
     "lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
     "lexer_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
     "lexer_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
@@ -41,7 +41,31 @@
       }
     },
     "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
-    "e35_response_case_corpus_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c"
+    "e35_response_case_corpus_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "compiler_pointer_null_observation": {
+      "builtin": "sh_string_is_null",
+      "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+      "tracking_issue": 221,
+      "workflow_run_id": 48169405496,
+      "workflow_conclusion": "success",
+      "primary_native_vectors": "11/11",
+      "primary_compiler_regressions": "93/93",
+      "primary_checks": "25/25",
+      "independent_downloaded_dll_replay": "11/11",
+      "independent_review_checks": "12/12",
+      "candidate_artifact_id": 16222930172,
+      "candidate_package_sha256": "be5f0b037d51058915c85494b8a15a2cffcd26725b7b084b88e7ecbf1c57d3c8",
+      "independent_review_artifact_id": 16222550412,
+      "independent_review_artifact_sha256": "aa08caf06f829eb8c8ad0287998a7fcd2e543a4485b3929aa5c9e4d25548c457",
+      "qualification_dll_sha256": "027fffd76becee44b5f50f729f87f8b89fcc753e2248a45fa2c492603b526ace",
+      "qualification_dll_bytes": 4608,
+      "e1_changed": false,
+      "string_pointer_length_abi_changed": false,
+      "os_imports_added": false,
+      "status": "ACCEPT_CAPABILITY_SCOPE_ONLY"
+    }
   },
   "response_envelope": {
     "magic_ascii": "SHL1",
@@ -124,7 +148,8 @@
       "output_capacity"
     ],
     "pointer_precedence": "validate both pointers before output capacity; only then read source",
-    "empty_input": "non-null input pointer with length 0; success has one EOF at offset 0,line 1,column 1"
+    "empty_input": "non-null input pointer with length 0; success has one EOF at offset 0,line 1,column 1",
+    "pointer_null_precedence": "Call sh_string_is_null for input and output String pointer slots before output-capacity validation; do not infer nullness from zero byte length."
   },
   "limits": {
     "source_bytes_max": 1048576,
@@ -633,7 +658,14 @@
     "status_1_header_only": true,
     "status_0_header_written_last": true,
     "no_os_api_dependency": true,
-    "no_arrays_general_heap_recursion_bitwise_or_shift_operations": true
+    "no_arrays_general_heap_recursion_bitwise_or_shift_operations": true,
+    "pointer_null_observability": {
+      "builtin": "sh_string_is_null",
+      "null_input_or_output_returns_minus_one": true,
+      "zero_length_non_null_string_is_not_null": true,
+      "nullness_not_inferred_from_length": true,
+      "no_pointer_dereference_for_null_test": true
+    }
   },
   "pe_qualification": {
     "architecture": "AMD64 PE32+ DLL",
@@ -685,7 +717,7 @@
     "parser, AST, semantic analysis or typed IR",
     "DXBC, SM5, D3D11, renderer or final Engine executable integration",
     "modification of frozen E1 envelope or B.2 lexer specification/corpus",
-    "Compiler language extensions or Compiler baseline promotion",
+    "Compiler baseline promotion or additional Compiler language extensions beyond the separately qualified sh_string_is_null capability",
     "PR, merge, release or default-branch promotion"
   ],
   "acceptance_flags": {
@@ -737,5 +769,16 @@
       "Verify one-byte-short outputs: success -> return 0/status 2/header only; diagnostics at capacity 35 -> return -2/no writes."
     ],
     "source_status_field": "source_corpus_status"
+  },
+  "dependency_revision": {
+    "disposition": "CONTROLLED_COMPILER_PIN_UPDATE",
+    "reason": "The original pinned Compiler did not expose String pointer-null observability. A separately qualified additive builtin now satisfies E1 null-before-capacity precedence.",
+    "previous_compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+    "new_compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "accepted_e34_engine_baseline_unchanged": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+    "e1_contract_changed": false,
+    "b2_contract_changed": false,
+    "accepted_e31_to_e34_inputs_changed": false,
+    "new_compiler_commit_pinned_for_e35_only": true
   }
 }

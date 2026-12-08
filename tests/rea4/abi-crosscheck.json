@@ -1,0 +1,139 @@
+{
+  "schema": "sharnou-dg-0.2c1-rea4-abi-crosscheck/1",
+  "accepted_predecessor": {
+    "milestone": "C.1-REA.3",
+    "source_commit": "20fe676ea7f733a6e7013eab5f5277fb29c2627e",
+    "candidate_bundle_sha256": "c10e77cf245773642c46ed042f07ad0d564d521eea91efbb8492cea1c3cd2d7d",
+    "windows_artifact_id": 16121831645,
+    "windows_artifact_sha256": "938fd9cb8343e77e53b21ec3e84a04ff96edc03c937af6d4c69027c0bf144db5"
+  },
+  "platform": "AMD64 / Windows LLP64",
+  "signature": "HRESULT WINAPI D3DCompile(LPCVOID pSrcData, SIZE_T SrcDataSize, LPCSTR pSourceName, const D3D_SHADER_MACRO* pDefines, ID3DInclude* pInclude, LPCSTR pEntrypoint, LPCSTR pTarget, UINT Flags1, UINT Flags2, ID3DBlob** ppCode, ID3DBlob** ppErrorMsgs)",
+  "return": {
+    "type": "HRESULT",
+    "width_bytes": 4,
+    "signed": "int32"
+  },
+  "calling_convention": {
+    "declared": "WINAPI / __stdcall",
+    "amd64": "Microsoft x64 ABI; __stdcall is ignored on AMD64"
+  },
+  "delegate_parameter_count": 11,
+  "parameters": [
+    {
+      "position": 1,
+      "name": "pSrcData",
+      "native_type": "LPCVOID",
+      "interop_type": "IntPtr",
+      "location": "RCX"
+    },
+    {
+      "position": 2,
+      "name": "SrcDataSize",
+      "native_type": "SIZE_T",
+      "interop_type": "UIntPtr",
+      "location": "RDX"
+    },
+    {
+      "position": 3,
+      "name": "pSourceName",
+      "native_type": "LPCSTR",
+      "interop_type": "IntPtr",
+      "location": "R8"
+    },
+    {
+      "position": 4,
+      "name": "pDefines",
+      "native_type": "const D3D_SHADER_MACRO*",
+      "interop_type": "IntPtr",
+      "location": "R9"
+    },
+    {
+      "position": 5,
+      "name": "pInclude",
+      "native_type": "ID3DInclude*",
+      "interop_type": "IntPtr",
+      "location": "caller stack +0x20"
+    },
+    {
+      "position": 6,
+      "name": "pEntrypoint",
+      "native_type": "LPCSTR",
+      "interop_type": "IntPtr",
+      "location": "caller stack +0x28"
+    },
+    {
+      "position": 7,
+      "name": "pTarget",
+      "native_type": "LPCSTR",
+      "interop_type": "IntPtr",
+      "location": "caller stack +0x30"
+    },
+    {
+      "position": 8,
+      "name": "Flags1",
+      "native_type": "UINT",
+      "interop_type": "uint32",
+      "location": "caller stack +0x38"
+    },
+    {
+      "position": 9,
+      "name": "Flags2",
+      "native_type": "UINT",
+      "interop_type": "uint32",
+      "location": "caller stack +0x40"
+    },
+    {
+      "position": 10,
+      "name": "ppCode",
+      "native_type": "ID3DBlob**",
+      "interop_type": "out IntPtr",
+      "location": "caller stack +0x48"
+    },
+    {
+      "position": 11,
+      "name": "ppErrorMsgs",
+      "native_type": "ID3DBlob**",
+      "interop_type": "out IntPtr",
+      "location": "caller stack +0x50"
+    }
+  ],
+  "stack": {
+    "call_site_alignment_bytes": 16,
+    "shadow_space_bytes": 32,
+    "raw_outgoing_area_bytes": 88,
+    "rounded_outgoing_area_bytes": 96
+  },
+  "macro_layout": {
+    "type": "D3D_SHADER_MACRO",
+    "size_bytes": 16,
+    "alignment_bytes": 8,
+    "Name_offset": 0,
+    "Definition_offset": 8,
+    "all_null_terminator_required": true,
+    "macro_array_bytes_for_one_definition_plus_terminator": 32
+  },
+  "blob_interface": {
+    "consumer_typedef": "ID3DBlob",
+    "declared_interface": "ID3D10Blob",
+    "iid": "8BA5FB08-5195-40E2-AC58-0D989C3A0102",
+    "vtable_slots": {
+      "QueryInterface": 0,
+      "AddRef": 1,
+      "Release": 2,
+      "GetBufferPointer": 3,
+      "GetBufferSize": 4
+    },
+    "pointer_width_bytes": 8,
+    "Release_return_width_bytes": 4
+  },
+  "pre_call_assertions": [
+    "11 delegate parameters in the exact order above.",
+    "SIZE_T represented by UIntPtr; HRESULT represented by signed Int32; Flags1 and Flags2 represented by UInt32.",
+    "The last two delegate arguments are out IntPtr slots.",
+    "StdCall annotation corresponds to WINAPI while AMD64 uses the Microsoft x64 ABI.",
+    "D3D_SHADER_MACRO contains two pointer-sized members; terminator has both pointers NULL.",
+    "ID3D10Blob vtable slots 2, 3 and 4 are Release, GetBufferPointer and GetBufferSize."
+  ],
+  "ownership": "Every non-null returned blob interface is retained while GetBufferSize/GetBufferPointer are called and bytes copied; the corresponding returned reference receives one Release attempt. No post-final-Release pointer lifetime is inferred."
+}

@@ -8,7 +8,7 @@
 **Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.  
 **Accepted E3.3 specification blob:** `b3736064e13582309e2f45ab8514767ddade16b3`.  
 **Accepted E3.3 numeric corpus blob:** `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
-**New E3.4 input corpus:** `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `9baac3c0e9bca19a67268f987f454db23fd16aa8`.  
+**New E3.4 input corpus:** `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `f23764fbca19908f88c1d4eb4274e6a1b736023d`.  
 **Exact E3.4 implementation starting Engine head:** pinned in tracking issue #26 to the commit containing this document, E3.4 input corpus and the synchronized implementation plan. Do not float the Engine head or any accepted input blob.
 
 ## 1. Objective and strict boundary

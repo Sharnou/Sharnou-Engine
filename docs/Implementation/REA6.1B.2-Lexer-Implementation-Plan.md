@@ -194,12 +194,12 @@ The first E3.3 trial [run 48075963376](https://github.com/Sharnou/Sharnou-Engine
 
 ### E3.4 — punctuation, operators and opaque preprocessor directives: SOLE NEXT AUTHORIZED SUBSTAGE
 
-Tracking issue: [#26](https://github.com/Sharnou/Sharnou-Engine/issues/26) — OPEN. Exact starting Engine head: `b65a3d1eee2df5d88a8738c0eea8c3586a72c9f1`.  
-Specification: `docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md`, blob `3afe978230d92ee453e21e2ad75fa08f2525d27d`.  
+Tracking issue: [#26](https://github.com/Sharnou/Sharnou-Engine/issues/26) — OPEN. The E3.4 exact starting Engine head is pinned by issue #26 to the commit containing the corrected specification/corpus hash and synchronized plan. The earlier candidate head `b65a3d1eee2df5d88a8738c0eea8c3586a72c9f1` is superseded because the specification's embedded corpus-blob reference required correction.  
+Specification: `docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md`, corrected blob to be frozen in issue #26 after commit.  
 New E3.4 case corpus: `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `f23764fbca19908f88c1d4eb4274e6a1b736023d`.  
 E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.  
 E3.3 carry-forward numeric corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
-Accepted E3.3 implementation head: `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`. The exact E3.4 implementation starting Engine head is frozen in issue #26 at `b65a3d1eee2df5d88a8738c0eea8c3586a72c9f1`. Do not float it.
+Accepted E3.3 implementation head: `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`. The exact E3.4 implementation starting Engine head is frozen in issue #26 to the commit containing this corrected plan, corrected E3.4 spec and unchanged case corpus. Do not float it.
 
 E3.4 adds only the ten B.2 punctuation categories, the five supported operators, all listed unsupported operator spellings as `UnsupportedOperator`, and the preprocessor hash/directive/opaque-body lexical events. Slash comments keep precedence over slash-operator recognition. Directive names are classified as identifiers but are not semantically validated; directive bodies remain opaque, with global NUL/non-ASCII checks preserved. Preprocessing execution remains excluded.
 

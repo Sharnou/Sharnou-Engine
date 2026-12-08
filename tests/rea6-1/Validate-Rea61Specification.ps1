@@ -78,6 +78,7 @@ try {
     Add-Check 'Grammar explicitly denies general HLSL compatibility' ($grammar.scope.general_hlsl_compatibility -eq $false)
     Add-Check 'Parser implementation remains unstarted and unqualified' ($grammar.scope.parser_implementation_started -eq $false -and $grammar.scope.parser_behavior_qualified -eq $false)
     Add-Check 'Grammar binds both frozen source files and exact hashes' ($grammar.scope.inputs.Count -eq 2 -and $grammar.scope.inputs[0].sha256 -eq 'fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1' -and $grammar.scope.inputs[1].sha256 -eq '4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f')
+    Add-Check 'Grammar Git blob bindings agree with actual checkout' ($grammar.scope.inputs[0].git_blob -eq $hlslBlob -and $grammar.scope.inputs[1].git_blob -eq $macroBlob -and $grammar.scope.gitattributes.required_rule -eq '*.hlsl -text')
     $requiredDirectives = @('#ifndef IDENT','#if IDENT == DECIMAL_INTEGER','#if IDENT != DECIMAL_INTEGER','#else','#endif','#error message...')
     Add-Check 'All six supported preprocessor forms are explicit' (($requiredDirectives | Where-Object {$_ -notin $grammar.preprocessor.supported}).Count -eq 0 -and $grammar.preprocessor.supported.Count -eq 6)
     Add-Check 'Macro success is one exact REA4_TINT_MODE=7 definition' ($grammar.preprocessor.macro_table.permitted_name -eq 'REA4_TINT_MODE' -and $grammar.preprocessor.macro_table.permitted_success_value -eq '7' -and $grammar.preprocessor.macro_table.macro_probe_requires_exactly_one_definition)
@@ -106,7 +107,7 @@ try {
         [IO.File]::WriteAllBytes($casePath,$materializedBytes)
         $caseSha = Get-Hash $materializedBytes
         if ($case.class -eq 'positive') {
-            if (-not $case.expected.accepted -or $case.expected.diagnostic) { throw "Invalid positive oracle: $($case.id)" }
+            if (-not $case.expected.accepted -or $case.expected.PSObject.Properties['diagnostic']) { throw "Invalid positive oracle: $($case.id)" }
         } elseif ($case.class -eq 'negative') {
             if ($case.expected.accepted -or $case.expected.diagnostic -notin $stableCodes) { throw "Invalid negative oracle: $($case.id)" }
         } else { throw "Unknown corpus class: $($case.id)" }
@@ -126,6 +127,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'tests/rea4/engine_shader.hlsl') -Destination (Join-Path $fixtureOut 'engine_shader.hlsl') -Force
     Copy-Item -LiteralPath (Join-Path $root 'tests/rea4/macro_probe.hlsl') -Destination (Join-Path $fixtureOut 'macro_probe.hlsl') -Force
     $diagnosticCases = @($negative | Group-Object {$_.expected.diagnostic} | ForEach-Object {[pscustomobject]@{diagnostic=$_.Name;cases=$_.Count}})
+    $passedCount = @($checks | Where-Object {$_.passed}).Count
     $report = [ordered]@{
         schema='sharnou-rea6.1-specification-validation/1'
         disposition=if($errors.Count -eq 0){'PASS_REA6_1_SPECIFICATION_AND_CORPUS'}else{'FAIL_REA6_1_SPECIFICATION'}
@@ -142,7 +144,7 @@ try {
         materialized_cases=@($corpus.cases | ForEach-Object {[pscustomobject]@{id=$_.id;class=$_.class;entrypoint=$_.entrypoint;target=$_.target;expected=$_.expected;path=('fixtures/'+$_.id+'.hlsl');sha256=(Get-Hash ([IO.File]::ReadAllBytes((Join-Path $fixtureOut ($_.id+'.hlsl')))))}})
         checks=$checks.ToArray()
         check_count=$checks.Count
-        passed=@($checks | Where-Object {$_.passed}).Count
+        passed=$passedCount
         failed=$errors.Count
         failures=$errors.ToArray()
         specification_only=$true

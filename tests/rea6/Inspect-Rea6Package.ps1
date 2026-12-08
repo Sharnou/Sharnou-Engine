@@ -153,7 +153,7 @@ try {
         Check 'actual PE hash/size matches report' ((Hash $dll) -eq $r.compiler_probe.output_sha256 -and [int64](Get-Item $dll).Length -eq [int64]$r.compiler_probe.output_bytes)
         Check 'fixture hash matches report' ((Hash $fixture) -eq $r.compiler_probe.fixture_sha256)
         Check 'fresh PE has no original compiler import or forwarder' ($r.compiler_probe.forbidden_original_compiler_dependency -eq $false)
-        Check 'caller-owned output and signed return were observed' ($r.compiler_probe.runtime.compileResult -eq -31 -and $r.compiler_probe.runtime.capabilitiesResult -eq 57 -and $r.compiler_probe.runtime.outputByteAfterWrite -eq 90 -and $r.compiler_probe.runtime.outputByteAfterZeroCapacity -eq 17 -and $r.compiler_probe.runtime.freed)
+        Check 'caller-owned output, signed EAX, capacity enforcement and unload were observed' ($r.compiler_probe.runtime.compileResult -eq -31 -and $r.compiler_probe.runtime.capabilitiesResult -eq 58 -and $r.compiler_probe.runtime.zeroCapacityResult -eq 56 -and $r.compiler_probe.runtime.outputByteAfterWrite -eq 90 -and $r.compiler_probe.runtime.outputByteAfterZeroCapacity -eq 17 -and $r.compiler_probe.runtime.requestPointerAbove4GiB -and $r.compiler_probe.runtime.responsePointerAbove4GiB -and $r.compiler_probe.runtime.loaded -and $r.compiler_probe.runtime.compileExportResolved -and $r.compiler_probe.runtime.capabilitiesExportResolved -and $r.compiler_probe.runtime.freed)
         $pe=IndependentPeReview $dll
         Check 'independent raw-byte PE identity' ($pe.machine -eq '0x8664' -and $pe.optionalHeader -eq '0x020B' -and $pe.isDll -and $pe.exportFunctionCount -eq 2 -and $pe.exportNameCount -eq 2)
         $rawForbiddenImports=@($pe.normalImports + $pe.delayImports | Where-Object {$_ -match '(?i)d3dcompiler'})
@@ -163,6 +163,7 @@ try {
         Check 'export ordinals and RVAs independently recorded' (@($pe.exports | Where-Object {$_.ordinal -gt 0 -and $_.rva -match '^0x[0-9A-F]{8}
         $compilerHead=(& git -C $compiler rev-parse HEAD).Trim()
         Check 'independent review checks exact Compiler checkout' ($compilerHead -eq '3e7d0217ab40f48404d91a00fcd04c31c10c0e01')
+        Check 'report identifies Sharnou Compiler source repository' ($r.compiler_repository -eq 'Sharnou/Sharnou-Compiler' -and $r.compiler_origin -match 'Sharnou/Sharnou-Compiler')
         $expectedBlobs=[ordered]@{
             'Stage0/SharnouCompiler.ps1'='9e3e4ccf97fced2c93ce43a46db767ca624882ce'
             'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'

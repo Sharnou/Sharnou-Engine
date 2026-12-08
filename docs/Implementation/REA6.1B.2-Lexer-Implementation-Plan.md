@@ -120,6 +120,21 @@ Specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md
 
 E3.2 qualifies ASCII/NUL validation, the six accepted whitespace bytes, maximal ASCII identifiers, line comments, non-nested block comments, diagnostic spans and position accounting. It must stop without classifying E3.3/E3.4 bytes. Its evidence record is a separate six-u32 trace format, not a production B.2 token.
 
+### E3.2 implementation candidate and Windows qualification harness — EXECUTION PENDING
+
+An E3.2 native Sharnou source fixture and isolated execution harness have been assembled against the frozen E3.2 specification/corpus and accepted Compiler pin. This is an implementation candidate, not acceptance evidence.
+
+- Native source fixture: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Probe.sharnou`.
+- Exact-head primary runner: `tests/rea6-1b2/e3-2/Run-Rea61B2E32AsciiComments.ps1`.
+- Independent downloaded-package reviewer: `tests/rea6-1b2/e3-2/Inspect-Rea61B2E32DownloadedPackage.ps1`.
+- Windows Server 2022 AMD64 workflow: `.github/workflows/dg-0-2c1-rea6-1b2-e3-2-ascii-comments.yml`.
+
+The native fixture performs a bounded counted-span prevalidation pass for the first NUL/non-ASCII byte and its E3.1 line/byte-column position, followed by E3.2-only whitespace, identifier, line-comment, block-comment, control-byte and OutOfScopeStop classification. It emits the isolated 24-byte/six-u32 evidence events; it does not emit production B.2 token records or implement E3.3/E3.4 behavior. The frozen 24-case JSON drives 24 exact-capacity and 24 one-byte-short native invocations.
+
+The primary job must qualify the actual Compiler-emitted AMD64 DLL, exact export/ABI, PE imports/exports/unwind, inherited Compiler suites 93/93, all 48 invocations, input immutability, high pointers, sentinels and a closed manifest. A separate Windows job must independently rehash the downloaded package, inspect the downloaded PE and replay all 48 invocations against the downloaded DLL. Both jobs must pass on the exact candidate commit before E3.2 can be ACCEPTED.
+
+**Current qualification state:** implementation candidate present; native Windows execution and independent downloaded-package review are still pending. E3.2 remains the sole next milestone. E3.3, E3.4, E3.5, E3 aggregate, E4 and B.3+ remain blocked. No E3.2 acceptance or aggregate B.2 acceptance is inferred from the source or harness files.
+
 - **E3.2:** SOLE NEXT AUTHORIZED SUBSTAGE.
 - **E3.3:** BLOCKED until E3.2 ACCEPT; decimal integer/float scanning and malformed-number diagnostics.
 - **E3.4:** BLOCKED until E3.3 ACCEPT; punctuation, longest-match operators and opaque preprocessor directive/body tokens.

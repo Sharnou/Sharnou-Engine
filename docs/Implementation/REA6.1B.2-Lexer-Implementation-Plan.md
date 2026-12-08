@@ -114,29 +114,58 @@ After the E3.1 acceptance documentation and final specification blob were pinned
 
 **Boundary:** E3.1 accepts only raw byte Peek/Advance and source-position progression. It does not implement ASCII validation, whitespace/comment handling, identifiers, numbers, punctuation/operators, directives, production token records, or any of the 22 lexical vectors. Both evidence reports record `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
 
-### E3.2 — ASCII validation, trivia, identifiers and comments: SOLE NEXT
-Tracking issue: [#24](https://github.com/Sharnou/Sharnou-Engine/issues/24). Exact E3.2 starting Engine head: `9ff475024af89ca9bf3d72fe453a4944ed83feaa`.  
-Specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md`. Case file: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` (24 cases: 10 complete scans, 9 diagnostics, 5 out-of-scope stops).
+### E3.2 — ASCII validation, trivia, identifiers and comments: ACCEPT
 
-E3.2 qualifies ASCII/NUL validation, the six accepted whitespace bytes, maximal ASCII identifiers, line comments, non-nested block comments, diagnostic spans and position accounting. It must stop without classifying E3.3/E3.4 bytes. Its evidence record is a separate six-u32 trace format, not a production B.2 token.
+Tracking issue: [#24](https://github.com/Sharnou/Sharnou-Engine/issues/24) — CLOSED / ACCEPT.  
+Exact implementation Engine head: `1720142eb42ff966b57b4e73d7e47f4823a80849`.  
+Frozen specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md`, blob `4e6315852ec342d4849aa8ec9ace9bc5622ca15e`.  
+Frozen case corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.  
+Accepted Compiler pin: `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
 
-### E3.2 implementation candidate and Windows qualification harness — EXECUTION PENDING
+#### E3.2 exact-head acceptance evidence
 
-An E3.2 native Sharnou source fixture and isolated execution harness have been assembled against the frozen E3.2 specification/corpus and accepted Compiler pin. This is an implementation candidate, not acceptance evidence.
+Windows Server 2022 AMD64 workflow [run 48066435670](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48066435670) completed both jobs successfully on exact Engine head `1720142eb42ff966b57b4e73d7e47f4823a80849`:
+- Primary native candidate: **34/34 PASS**, zero failures.
+- Independent downloaded-package review: **34/34 PASS**, zero failures.
+- Inherited Compiler regression suites: **93/93 PASS**.
+- All 24 frozen E3.2 case streams passed in both exact-capacity and one-byte-short modes: **48/48 primary native calls**.
+- Independent replay against the separately downloaded DLL: **48/48 calls PASS**, with 48 unique input and 48 unique output allocations, all pointers above 4 GiB, source spans unchanged, and guard sentinels preserved.
+- Closed candidate manifest: **18/18 payload members** independently rehashed and size-verified; 19 ZIP members including the manifest itself.
+- Independent reviewer verified downloaded ZIP closure, every manifest row, source/spec/corpus/compiler pins, exact export, import directories, unwind records, LoadLibraryW, GetProcAddress, and equality of every downloaded-DLL replay with primary return/output evidence.
 
-- Native source fixture: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Probe.sharnou`.
-- Exact-head primary runner: `tests/rea6-1b2/e3-2/Run-Rea61B2E32AsciiComments.ps1`.
-- Independent downloaded-package reviewer: `tests/rea6-1b2/e3-2/Inspect-Rea61B2E32DownloadedPackage.ps1`.
-- Windows Server 2022 AMD64 workflow: `.github/workflows/dg-0-2c1-rea6-1b2-e3-2-ascii-comments.yml`.
+Actual native DLL:
+- File: `SharnouRea61B2E32AsciiComments.dll`.
+- Size: **18,432 bytes**.
+- SHA-256: `c4fee44d92c879e7cda3be07eb52749fc000d8b3646df8a37ba53de172959521`.
+- PE: AMD64 PE32+ DLL, 7 sections, exactly one named executable-backed non-forwarded export.
+- Normal-import, delay-import and CLR directories are empty.
+- Six runtime-function records were independently decoded; exported frame allocation: **15,496 bytes**.
 
-The native fixture performs a bounded counted-span prevalidation pass for the first NUL/non-ASCII byte and its E3.1 line/byte-column position, followed by E3.2-only whitespace, identifier, line-comment, block-comment, control-byte and OutOfScopeStop classification. It emits the isolated 24-byte/six-u32 evidence events; it does not emit production B.2 token records or implement E3.3/E3.4 behavior. The frozen 24-case JSON drives 24 exact-capacity and 24 one-byte-short native invocations.
+Artifact integrity:
+- Candidate inner ZIP SHA-256: `b0829b421683877d70248799d1a8ece6b3b078cff689b957979052dd4ec11db5`.
+- Uploaded primary Actions artifact digest: `30275f4ef9625679a70d9c179e39285a1510ef83a51e2933d59693d67b4dfc11`.
+- Independent review artifact digest: `eb8ed6c5fd9b2262167d97dc262bd0f24f07d043fdcade94eb207f2a22afdfde`.
 
-The primary job must qualify the actual Compiler-emitted AMD64 DLL, exact export/ABI, PE imports/exports/unwind, inherited Compiler suites 93/93, all 48 invocations, input immutability, high pointers, sentinels and a closed manifest. A separate Windows job must independently rehash the downloaded package, inspect the downloaded PE and replay all 48 invocations against the downloaded DLL. Both jobs must pass on the exact candidate commit before E3.2 can be ACCEPTED.
+The same exact Engine head was also reconfirmed for accepted prerequisites:
+- E2 [run 48066435522](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48066435522): primary **23/23**, independent **30/30**, Compiler regressions 93/93.
+- E3.1 [run 48066435457](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48066435457): primary **31/31**, independent **34/34**, Compiler regressions 93/93; 20 primary plus 20 independent downloaded-DLL cursor calls.
 
-**Current qualification state:** implementation candidate present; native Windows execution and independent downloaded-package review are still pending. E3.2 remains the sole next milestone. E3.3, E3.4, E3.5, E3 aggregate, E4 and B.3+ remain blocked. No E3.2 acceptance or aggregate B.2 acceptance is inferred from the source or harness files.
+**E3.2 disposition: ACCEPT — only the bounded ASCII/source validation, whitespace/trivia, identifier and line/block comment behavior described by its frozen specification.** The candidate report explicitly records `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`. This acceptance does not establish numeric scanning, punctuation/operators/directives, production token records, the integrated 22-vector lexer, E3 aggregate, E4, or B.2 aggregate acceptance.
 
-- **E3.2:** SOLE NEXT AUTHORIZED SUBSTAGE.
-- **E3.3:** BLOCKED until E3.2 ACCEPT; decimal integer/float scanning and malformed-number diagnostics.
+### E3.3 — decimal integer/float recognition and invalid-number diagnostics: SOLE NEXT AUTHORIZED SUBSTAGE
+
+Tracking issue: [#25](https://github.com/Sharnou/Sharnou-Engine/issues/25) (to be created after this frozen document set is committed).  
+Specification: `docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md`.  
+New numeric case corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
+E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.  
+Exact E3.3 starting Engine head will be pinned in issue #25 to the commit that contains this plan, E3.3 specification and E3.3 case corpus.
+
+E3.3 adds only `[0-9]+` DecimalInteger, `\.[0-9]+` and `[0-9]+\.[0-9]*` DecimalFloat, and terminal `SHN_LEX_INVALID_NUMBER` diagnostics when a numeric spelling is immediately followed by a maximal identifier-continuation run. Dot punctuation and unary Minus remain E3.4 scope. It replays all 24 accepted E3.2 regression cases plus 24 new numeric cases in exact/one-byte-short mode: **96 primary native calls and 96 independent downloaded-DLL calls**.
+
+**E3.3 implementation and Windows execution are NOT YET DONE.** Its specification/corpus generation is not implementation or qualification evidence. E3.4 and E3.5 remain blocked pending immediate predecessor acceptance. E3 aggregate, E4, B.3–B.6 and REA6.2 remain blocked/downstream. B.2 aggregate remains NOT ACCEPTED.
+
+- **E3.2:** ACCEPT.
+- **E3.3:** SOLE NEXT AUTHORIZED SUBSTAGE; exact-head native implementation and independent replay pending.
 - **E3.4:** BLOCKED until E3.3 ACCEPT; punctuation, longest-match operators and opaque preprocessor directive/body tokens.
 - **E3.5:** BLOCKED until E3.4 ACCEPT; production 24-byte token serialization and frozen E1 response-envelope integration.
 

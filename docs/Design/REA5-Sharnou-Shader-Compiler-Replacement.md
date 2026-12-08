@@ -279,6 +279,7 @@ The V1 output is not required to match the Microsoft-produced fixture hashes byt
 - No DLL function retains pointers to request or response storage after return.
 - The compiler has no mutable process-global compilation state. Every call uses private request, parser, IR, diagnostics and output state; immutable lookup tables may be shared.
 - The four-slot ABI is re-entrant. Concurrent callers use disjoint response buffers and independent per-call state.
+- The exact scratch/workspace allocator is not assumed by this design. REA.6 must demonstrate either a per-call Sharnou-owned bounded arena or a caller-buffer-backed workspace, with no unsynchronized global arena and no allocator crossing the DLL boundary. Its byte limits, cleanup behavior and concurrency rules must be measured and tested.
 - The blob refcount/COM lifetime mechanism from the first design draft is removed. This avoids an unproven compiler-side COM object implementation and avoids cross-module allocation ownership.
 - The implementation may use private internal allocation, but every failure path must clean up all compiler-owned temporary memory before returning. The DLL must not leak request pointers or produce a partially initialized caller response.
 - Request size, source bytes, macro count, identifier/definition length, nesting depth, token count, IR size and output size receive explicit caps. The exact numeric limits must be exercised by REA.6 boundary tests.
@@ -372,6 +373,7 @@ The design will be considered implementable only when the later evidence plan in
 | SHEX token encoding and SM5 semantics | Only the container/chunk boundary is observed here | Define a minimal instruction set and prove every emitted token with independent validation and D3D11 execution |
 | RDEF/signature metadata | Chunk sizes are observed; full layouts not qualified in REA.4 | Specify exact fields/offsets/types and add independent parser/verifier fixtures |
 | Sharnou Compiler DLL/export foundation | Historical synthetic two-string PE32+ DLL/export and host-call profile is qualified at one exact branch head; not a general shader DLL | Revalidate exact selected compiler head and prove the SHNQ1/SHNR1 implementation requires no unsupported ABI/codegen capability |
+| Per-call compiler workspace | Exact Sharnou compiler allocation/arena behavior for HLSL and DXBC workloads is not yet qualified | Prove bounded, re-entrant, leak-free per-call workspace on the selected compiler head without a global scratch race or external allocator dependency |
 | Engine final import table | Deferred | Inspect actual final PE after implementation/integration |
 | Other Windows builds and exports | Outside REA.4/REA.5 scope | Keep excluded unless separately authorized and qualified |
 
@@ -382,7 +384,8 @@ The digest and token backend risks are genuine implementation feasibility gates.
 REA.5 can be accepted only after:
 - the design package is pinned to the accepted REA.4 artifact and exact case/source hashes, and the historical Sharnou synthetic DLL capability artifact is independently hash-pinned without treating it as a shader compiler;
 - the API/export/structure and ownership contracts are internally consistent and separately reviewed; the machine-readable ABI is pinned in tests/rea5/REA5-API-Contract.json;
-- the compiler scope is fail-closed and tied to the real Engine shader and macro test;
+- the compiler scope is fail-closed and tied to the real Engine shader and macro test; the case-to-component and REA.6 proof mapping is pinned in `tests/rea5/REA5-Traceability.json`;
+- the historical synthetic Sharnou Compiler DLL capability is pinned in `tests/rea5/REA5-Compiler-DLL-Capability-Evidence.json` and is not generalized to HLSL/DXBC implementation capability;
 - the DXBC format/checksum/token risks and resolution plan are explicit;
 - the Windows dependency policy and toolchain constraints are preserved;
 - an exact-head Windows design-validation job passes;

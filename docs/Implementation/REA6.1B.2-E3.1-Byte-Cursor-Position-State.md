@@ -7,7 +7,7 @@
 **Accepted input contract:** B.2 `REA6.1B.2-Lexer-Contract.json`, unchanged.  
 **Parent acceptance:** E2 Windows run [48055254016](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48055254016), exact Engine head `db6a1449385e15cbc30aa09fb0932890dbc47e04`.
 
-The exact E3.1 starting Engine head is the implementation branch head created by the commit that adds this specification. Tracking issue #23 records that exact head. Do not float the Engine base or Compiler pin after issue creation.
+The E3.1 execution baseline is frozen only after this specification is complete. Tracking issue #23 records the exact branch HEAD used as the implementation starting point. Any later specification change requires a fresh explicit baseline pin before execution; do not silently float the Engine head or Compiler pin.
 
 ## 1. Objective and strict boundary
 

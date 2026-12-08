@@ -1,0 +1,118 @@
+{
+  "schema": "sharnou-rea61b2-e35a-compile-pe-qualification/1",
+  "disposition": "FROZEN_SUBGATE_PLAN_NOT_IMPLEMENTATION",
+  "milestone": "REA6.1B.2-E3.5-A",
+  "parent_issue": 29,
+  "generated_from_engine_head": "96b188217f2c119b3cb09e1f7c3032cb897bf186",
+  "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+  "compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+  "frozen_inputs": {
+    "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
+    "e35_matrix_blob": "0d384fe5ebea5640a11637592d0056052b3bbe7a",
+    "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
+    "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
+    "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
+    "b2_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "e1_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
+    "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92",
+    "e32_event_corpus_blob": "cc3582e27c454570530cf370e472b001343bc017",
+    "e33_event_corpus_blob": "8d6351773aeee31c3b46d8fecc97785fce149d46",
+    "e34_event_corpus_blob": "859f15d7aa1a51db3616dd627e903e334f0439ee",
+    "e34_source_blob": "cc94978942cbfafafb12200e66ca13df3c3e8283"
+  },
+  "implementation": {
+    "source_path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
+    "source_export": "SharnouRea61B2LexerResponseV1",
+    "source_signature": "int32 SharnouRea61B2LexerResponseV1(String input_source, String output_response)",
+    "compile_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1",
+    "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml",
+    "emitted_dll": "SharnouRea61B2LexerResponseV1.dll",
+    "actions_artifact_name": "REA6.1B.2-E3.5-A-compile-evidence"
+  },
+  "execution_environment": {
+    "os": "Windows Server 2022",
+    "os_build": 20348,
+    "architecture": "AMD64",
+    "process_bits": 64,
+    "engine_head_must_equal_github_sha": true,
+    "engine_head_must_descend_from_e34_anchor": true,
+    "compiler_head_must_equal_pin": true
+  },
+  "compile_scope": {
+    "compiler_kind": "DynamicLibrary",
+    "inherited_compiler_regression_suites": [
+      {
+        "name": "pe-dll-exports",
+        "expected_passed": 26
+      },
+      {
+        "name": "pe-dll-host-invocation",
+        "expected_passed": 33
+      },
+      {
+        "name": "string-pointer-length-abi",
+        "expected_passed": 11
+      },
+      {
+        "name": "stage7a",
+        "expected_passed": 23
+      }
+    ],
+    "expected_total": 93,
+    "actual_native_invocations": 0
+  },
+  "pe_requirements": {
+    "machine": "0x8664",
+    "optional_header_magic": "0x020B",
+    "is_dll": true,
+    "exact_export_count": 1,
+    "exact_export_name": "SharnouRea61B2LexerResponseV1",
+    "export_must_be_executable_backed": true,
+    "export_must_not_be_forwarded": true,
+    "normal_import_directory_absent": true,
+    "delay_import_directory_absent": true,
+    "clr_directory_absent": true,
+    "independently_parse_sections_and_export_directory": true,
+    "independently_decode_all_pdata_runtime_function_records": true,
+    "independently_decode_all_referenced_xdata_unwind_info": true,
+    "reconcile_unwind_bytes_to_actual_pdata_xdata_and_linked_sidecars": true,
+    "assume_e34_runtime_function_count_or_dll_hash": false
+  },
+  "required_evidence": [
+    "source-and-compiler-identity.json",
+    "compile.log",
+    "pe-verifier.log",
+    "pe-audit.json",
+    "unwind-audit.json",
+    "suite-results.json",
+    "PrimaryReport.json",
+    "manifest.tsv"
+  ],
+  "acceptance_checks": [
+    "exact workflow Engine SHA; frozen E3.4 ancestry",
+    "all pinned source/corpus/compiler blob identities",
+    "one frozen production source and one named public export",
+    "two-counted-String four-slot Win64 ABI shape",
+    "pinned Sharnou Compiler DynamicLibrary compile success",
+    "Compiler regression suites 93/93",
+    "actual AMD64 PE32+ DLL structure",
+    "one executable-backed non-forwarded export",
+    "normal imports absent",
+    "delay imports absent",
+    "CLR directory absent",
+    "all .pdata/.xdata unwind entries decoded and linked",
+    "actual DLL SHA-256 and byte length recorded",
+    "closed A artifact manifest",
+    "downloaded artifact CRC, paths, sizes and SHA-256 independently verified",
+    "native_execution_performed=false"
+  ],
+  "status_fields": {
+    "e3_5_a_compile_pe_qualified": false,
+    "native_execution_performed": false,
+    "e3_5_accepted": false,
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false
+  },
+  "acceptance_rule": "ACCEPT only after every A acceptance check is independently evidenced on one exact workflow commit and the downloaded A artifact is revalidated; compile or static source checks alone are insufficient.",
+  "next_gate": "E3.5-B_BLOCKED_UNTIL_E3.5-A_ACCEPT"
+}

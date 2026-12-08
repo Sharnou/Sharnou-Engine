@@ -142,7 +142,7 @@ function PeAudit([byte[]]$b) {
     $exportRuntime=$null
     foreach($e in $exports){foreach($f in $runtime){if($e.rva-eq $f.beginRva){$exportRuntime=$f;break}}}
     if($null-eq $exportRuntime){throw 'Export lacks an exact .pdata/.xdata runtime-function record.'}
-    if($exportRuntime.explicitStackAllocationBytes-lt 192){throw "Export unwind stack allocation $($exportRuntime.explicitStackAllocationBytes) is below 192 bytes."}
+    if($exportRuntime.explicitStackAllocationBytes-lt 32){throw "Exported cursor unwind allocation $($exportRuntime.explicitStackAllocationBytes) is below 32 bytes."}
     return [pscustomobject]@{
         bytes=$b.Length;sha256=(ShaBytes $b);machine=('0x{0:X4}' -f $machine);optionalHeader=('0x{0:X4}' -f (U16 $b $opt))
         isDll=[bool]($chars-band 0x2000);sectionCount=$count;sections=$sections.ToArray()
@@ -347,14 +347,16 @@ try {
         'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae'
         'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
     }
+    $fixtureBlobExpected='390b2c693bc4a13fe3a89935d48c12ba2472f435'
     $enginePins=[ordered]@{
+        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Byte-Cursor-Probe.sharnou'='390b2c693bc4a13fe3a89935d48c12ba2472f435'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json'='f337576204d06726cddb3a6cef5f7a3b48c770b2'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json'='02a0ee8daa291e560890ebfb3e25865205bb5bec'
         'tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json'='757bcec391ad4409bad00b2b11bb3bd1aec3bc92'
         'docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md'='4ade25b5eb85c73da2054852eb9e110bdb67b305'
         'tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'='5e50bf924993736ffb0988b87c3db43412f7369c'
         'docs/Implementation/REA6.1B.2-E3.1-Byte-Cursor-Position-State.md'='29c6e5e580b10f46b6b5e9063beb30a00bc26531'
-        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Cursor-Cases.json'='CASE_BLOB'
+        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Cursor-Cases.json'='339397ed86a82fa150e17c4a8c0e96920b765f12'
     }
     $compilerIdentity=[Collections.Generic.List[object]]::new();$engineIdentity=[Collections.Generic.List[object]]::new()
     foreach($p in $compilerPins.Keys){

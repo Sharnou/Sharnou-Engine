@@ -199,8 +199,8 @@ The DLL owns the whole pipeline:
 4. **Typed shader IR:** establish types, stage inputs/outputs, register bindings, constant-buffer layout and resource/sampler bindings. Unsupported grammar or type conversions are explicit diagnostics, not silently accepted syntax.
 5. **Stage lowering:** lower VS and PS functions separately to a deterministic stage-specific instruction representation.
 6. **DXBC backend:** emit the V1 DXBC container and Shader Model 5.0 tokenized program, including the signatures and resource metadata required by the two Engine shaders.
-7. **Independent validation:** validate all container bounds, chunk directory/offsets, stage/version metadata, signatures, resource bindings and digest before constructing the returned blob.
-8. **Blob construction:** copy final bytes into immutable Sharnou-owned storage and return one owned reference.
+7. **Independent validation:** validate all container bounds, chunk directory/offsets, stage/version metadata, signatures, resource bindings and digest before marking a response payload as successful.
+8. **Response writing:** copy final bytecode or UTF-8 diagnostics into the caller-owned SHNR1 response span only after verifying the entire payload fits; never return a pointer into DLL-owned storage.
 
 No stage may load D3DCompiler_47.dll, call D3DCompile, invoke an include callback, or use compiler results from another implementation at runtime.
 

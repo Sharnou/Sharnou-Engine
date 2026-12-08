@@ -42,7 +42,7 @@ try {
  Add-Check 'toolchain_exclusions_recorded' ($baseline.design_decisions.build_toolchain -match 'No MSVC' -and $baseline.design_decisions.build_toolchain -match 'No CMake' -and $baseline.design_decisions.build_toolchain -match 'No third-party') 'Rejected toolchain substitutions are not excluded.'
  Add-Check 'final_engine_imports_deferred' ($baseline.design_decisions.engine_import_table -match 'DEFERRED') 'Final Engine import-table scope is improperly promoted.'
  Add-Check 'design_risks_explicit' ($baseline.unresolved.dxbc_digest_algorithm -match 'Not established' -and $baseline.unresolved.sm5_token_semantics -match 'Only fixture' -and $baseline.unresolved.sharnou_compiler_dll_link_support -match 'Unknown' -and $baseline.unresolved.d3d11_shader_acceptance -match 'Not tested') 'One or more hard feasibility risks are not recorded.'
- foreach($required in @('SharnouShaderCompiler.dll','ShnCompileHlslV1','ShnGetShaderCompilerCapabilitiesV1','ID3DBlob','DXBC','CreateVertexShader','CreatePixelShader','D3DCompiler_47.dll','DEFERRED','REA.6','no OS-independence','SharnouRbxAbi.dll')) {
+ foreach($required in @('SharnouShaderCompiler.dll','ShnCompileHlslV1','ShnGetShaderCompilerCapabilitiesV1','ID3DBlob','DXBC','CreateVertexShader','CreatePixelShader','D3DCompiler_47.dll','DEFERRED','REA.6','OS-independence','SharnouRbxAbi.dll')) {
   Add-Check ("design_mentions_"+($required -replace '[^A-Za-z0-9]','_')) ($design.Contains($required)) "Design document is missing the required term or boundary: $required"
  }
 

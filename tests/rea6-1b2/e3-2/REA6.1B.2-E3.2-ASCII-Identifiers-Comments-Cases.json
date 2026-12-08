@@ -1,0 +1,653 @@
+{
+  "schema": "sharnou-rea6-1b2-e3-2-ascii-identifiers-comments-cases/1",
+  "status": "E3.2_INPUTS_AND_EXPECTED_EVENTS_ONLY",
+  "input_unit": "raw bytes; hex is authoritative; no text normalization",
+  "event_record_schema": "six u32 LE fields: kind, byte_offset, byte_length, line, column, diagnostic_id",
+  "event_kinds": {
+    "1": "Identifier",
+    "2": "WhitespaceRun",
+    "3": "LineComment",
+    "4": "BlockComment",
+    "5": "EOF",
+    "6": "OutOfScopeStop",
+    "7": "Diagnostic"
+  },
+  "diagnostic_ids": {
+    "0": "NONE",
+    "1": "SHN_LEX_INVALID_CHARACTER",
+    "2": "SHN_LEX_NON_ASCII_SOURCE",
+    "3": "SHN_LEX_UNTERMINATED_COMMENT"
+  },
+  "cases": [
+    {
+      "id": "empty",
+      "source_hex": "",
+      "events": [
+        {
+          "kind": 5,
+          "source_byte_offset": 0,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "whitespace_all",
+      "source_hex": "20090b0c0d0a",
+      "events": [
+        {
+          "kind": 2,
+          "source_byte_offset": 0,
+          "source_byte_length": 6,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 6,
+          "source_byte_length": 0,
+          "line": 2,
+          "column": 1,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "whitespace_crlf",
+      "source_hex": "2009200d0a0a",
+      "events": [
+        {
+          "kind": 2,
+          "source_byte_offset": 0,
+          "source_byte_length": 6,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 6,
+          "source_byte_length": 0,
+          "line": 3,
+          "column": 1,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "identifier_forms",
+      "source_hex": "416c706861205f6e616d65206e616d6539205f5a5f30",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 5,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 5,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 6,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 6,
+          "source_byte_length": 5,
+          "line": 1,
+          "column": 7,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 11,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 12,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 12,
+          "source_byte_length": 5,
+          "line": 1,
+          "column": 13,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 17,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 18,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 18,
+          "source_byte_length": 4,
+          "line": 1,
+          "column": 19,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 22,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 23,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "keyword_words_remain_identifiers",
+      "source_hex": "666c6f617420696620656c73652072657475726e207265676973746572",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 5,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 5,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 6,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 6,
+          "source_byte_length": 2,
+          "line": 1,
+          "column": 7,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 8,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 9,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 9,
+          "source_byte_length": 4,
+          "line": 1,
+          "column": 10,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 13,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 14,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 14,
+          "source_byte_length": 6,
+          "line": 1,
+          "column": 15,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 20,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 21,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 21,
+          "source_byte_length": 8,
+          "line": 1,
+          "column": 22,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 29,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 30,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "line_comment_lf",
+      "source_hex": "2f2f20636f6d6d656e7420746578740a6964656e746966696572",
+      "events": [
+        {
+          "kind": 3,
+          "source_byte_offset": 0,
+          "source_byte_length": 15,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 15,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 16,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 16,
+          "source_byte_length": 10,
+          "line": 2,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 26,
+          "source_byte_length": 0,
+          "line": 2,
+          "column": 11,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "line_comment_eof",
+      "source_hex": "2f2f20636f6d6d656e7420617420454f46",
+      "events": [
+        {
+          "kind": 3,
+          "source_byte_offset": 0,
+          "source_byte_length": 17,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 17,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 18,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "block_comment_simple",
+      "source_hex": "2f2a20636f6d6d656e74202a2f6964656e746966696572",
+      "events": [
+        {
+          "kind": 4,
+          "source_byte_offset": 0,
+          "source_byte_length": 13,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 13,
+          "source_byte_length": 10,
+          "line": 1,
+          "column": 14,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 23,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 24,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "block_comment_multiline",
+      "source_hex": "2f2a2066697273740d0a7365636f6e640a7468697264202a2f5f6e616d65",
+      "events": [
+        {
+          "kind": 4,
+          "source_byte_offset": 0,
+          "source_byte_length": 25,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 25,
+          "source_byte_length": 5,
+          "line": 3,
+          "column": 9,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 30,
+          "source_byte_length": 0,
+          "line": 3,
+          "column": 14,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "block_comment_first_closer",
+      "source_hex": "2f2a206f75746572202f2a20696e6e6572202a2f207461696c",
+      "events": [
+        {
+          "kind": 4,
+          "source_byte_offset": 0,
+          "source_byte_length": 20,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 20,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 21,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 1,
+          "source_byte_offset": 21,
+          "source_byte_length": 4,
+          "line": 1,
+          "column": 22,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 25,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 26,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "complete"
+    },
+    {
+      "id": "unterminated_block_comment",
+      "source_hex": "69642f2a206e6576657220636c6f736564",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 2,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 7,
+          "source_byte_offset": 2,
+          "source_byte_length": 15,
+          "line": 1,
+          "column": 3,
+          "diagnostic_id": 3
+        }
+      ],
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_UNTERMINATED_COMMENT"
+    },
+    {
+      "id": "non_ascii_source",
+      "source_hex": "4180",
+      "events": [
+        {
+          "kind": 7,
+          "source_byte_offset": 1,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 2
+        }
+      ],
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_NON_ASCII_SOURCE"
+    },
+    {
+      "id": "utf8_bom",
+      "source_hex": "efbbbf666c6f6174",
+      "events": [
+        {
+          "kind": 7,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 2
+        }
+      ],
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_NON_ASCII_SOURCE"
+    },
+    {
+      "id": "embedded_nul",
+      "source_hex": "410042",
+      "events": [
+        {
+          "kind": 7,
+          "source_byte_offset": 1,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 1
+        }
+      ],
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_INVALID_CHARACTER"
+    },
+    {
+      "id": "nul_in_line_comment",
+      "source_hex": "2f2f410042",
+      "events": [
+        {
+          "kind": 7,
+          "source_byte_offset": 3,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 4,
+          "diagnostic_id": 1
+        }
+      ],
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_INVALID_CHARACTER"
+    },
+    {
+      "id": "non_ascii_in_block_comment",
+      "source_hex": "2f2a41802a2f",
+      "events": [
+        {
+          "kind": 7,
+          "source_byte_offset": 3,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 4,
+          "diagnostic_id": 2
+        }
+      ],
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_NON_ASCII_SOURCE"
+    },
+    {
+      "id": "control_byte_outside_comment",
+      "source_hex": "410142",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 6,
+          "source_byte_offset": 1,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "out_of_scope_stop",
+      "stop_offset": 1
+    },
+    {
+      "id": "out_of_scope_number",
+      "source_hex": "6964656e746966696572203137",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 10,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 10,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 11,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 6,
+          "source_byte_offset": 11,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 12,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "out_of_scope_stop",
+      "stop_offset": 11
+    },
+    {
+      "id": "out_of_scope_punctuation",
+      "source_hex": "6964656e7469666965723b",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 10,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 6,
+          "source_byte_offset": 10,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 11,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "out_of_scope_stop",
+      "stop_offset": 10
+    },
+    {
+      "id": "out_of_scope_operator",
+      "source_hex": "6964656e7469666965722b6f74686572",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 10,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 6,
+          "source_byte_offset": 10,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 11,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "out_of_scope_stop",
+      "stop_offset": 10
+    },
+    {
+      "id": "out_of_scope_directive",
+      "source_hex": "23696620464f4f",
+      "events": [
+        {
+          "kind": 6,
+          "source_byte_offset": 0,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "out_of_scope_stop",
+      "stop_offset": 0
+    },
+    {
+      "id": "unclassified_slash",
+      "source_hex": "612f62",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 6,
+          "source_byte_offset": 1,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 0
+        }
+      ],
+      "status": "out_of_scope_stop",
+      "stop_offset": 1
+    }
+  ]
+}

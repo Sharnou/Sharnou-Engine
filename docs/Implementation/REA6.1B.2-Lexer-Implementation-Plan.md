@@ -91,17 +91,38 @@ No arrays, general heap allocation, recursion, modulo/remainder, bitwise operati
 
 E2 does not implement a scanner, execute any of the 22 lexical vectors, accept aggregate B.2, or authorize B.3 onward. No preprocessor execution, parser, AST, semantic analysis, typed IR, DXBC, SM5, D3D11, renderer, Engine executable or final import-table work. Do not delegate to D3DCompiler_47.dll or use an external compiler, assembler, linker, wrapper, SDK or third-party toolchain. Keep `SharnouRbxAbi.dll` unchanged. No PR, merge, release or default-branch promotion.
 
-## E3 — staged scanner implementation (SOLE NEXT AUTHORIZED MILESTONE)
+## E3 — staged scanner implementation (E3.2 SOLE NEXT; E3.1 ACCEPTED)
 
-**E2 is ACCEPTED. E3.1 is now the sole next authorized substage.** E3 is not accepted as a whole, and no downstream E3 substage is authorized yet.
+**E3.1 is ACCEPTED. E3.2 is now the sole next authorized substage.** E3 aggregate is not accepted.
 
-- **E3.1 — byte cursor, counted source access and line/byte-column state: SOLE NEXT.** Specification: `docs/Implementation/REA6.1B.2-E3.1-Byte-Cursor-Position-State.md`. Implement and qualify only the cursor/position primitive and its native evidence harness.
-- **E3.2 — ASCII validation, whitespace, identifiers and comment handling: BLOCKED** until E3.1 ACCEPT.
-- **E3.3 — decimal integer/float scanning and exact malformed-number diagnostics: BLOCKED** until E3.2 ACCEPT.
-- **E3.4 — punctuation, longest-match operators and opaque preprocessor directive/body tokens: BLOCKED** until E3.3 ACCEPT.
-- **E3.5 — exact 24-byte token serialization and the E1 frozen response header: BLOCKED** until E3.4 ACCEPT.
+### E3.1 — byte cursor and position state: ACCEPT
+Windows Server 2022 AMD64 workflow [run 48060298756](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48060298756) passed on exact Engine head `f20592142fdd41b87259a206e4520851196650db`, rooted at E3.1 starting head `771317844a00c7bf5ed5a9f263f0e2515878db2f`, Compiler pin `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
 
-Each substage requires exact small input/output fixtures, actual Windows native DLL execution, pinned inherited regressions, a closed evidence manifest and independent downloaded-package replay before the next substage is considered. No preprocessor execution is allowed.
+- Primary native Windows qualification: **31/31 checks**.
+- Independent downloaded-package Windows review: **34/34 checks**.
+- Inherited Compiler regression suites: **93/93**.
+- Ten raw-byte cases, exact and one-byte-short: **20/20 primary calls and 20/20 independent downloaded-DLL replays**.
+- Closed candidate manifest: **18/18 payload members independently rehashed and sized**.
+- Actual DLL: AMD64 PE32+, 15,872 bytes, SHA-256 `22886da2c9c43f83dffbfe0597efac720c66cd21625a48f4da5ea6d0d08b7591`; seven PE sections; exact one executable-backed non-forwarded export; normal/delay/CLR imports absent; three independently decoded unwind entries; exported frame allocation 12,888 bytes.
+- Candidate outer artifact SHA-256: `86d1bf0f0b4c9cf0359d3951897cae9721eca401b7f9593ffe49b754bb1a397a`.
+- Candidate inner ZIP SHA-256: `0c8d13a7ef992e93a101a47362b2e3bfa76a3f26ec617319e07d04640e6b8bb6`.
+- Independent review artifact SHA-256: `ad1add29a7655524513fd515039c849715913c26a9e3ba1012a1724b7aea41cf`.
+
+The 1 MiB maximum case produced an 832-byte bounded trace and independently matched final state `offset=1,048,576; line=257; column=1`. All native calls used fresh pointers above 4 GiB, preserved source bytes and `0xA5` sentinels, and primary/reviewer traces matched exactly.
+
+**Boundary:** E3.1 accepts only raw byte Peek/Advance and source-position progression. It does not implement ASCII validation, whitespace/comment handling, identifiers, numbers, punctuation/operators, directives, production token records, or any of the 22 lexical vectors. Both evidence reports record `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
+
+### E3.2 — ASCII validation, trivia, identifiers and comments: SOLE NEXT
+Specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md`. Case file: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`.
+
+E3.2 qualifies ASCII/NUL validation, the six accepted whitespace bytes, maximal ASCII identifiers, line comments, non-nested block comments, diagnostic spans and position accounting. It must stop without classifying E3.3/E3.4 bytes. Its evidence record is a separate six-u32 trace format, not a production B.2 token.
+
+- **E3.2:** SOLE NEXT AUTHORIZED SUBSTAGE.
+- **E3.3:** BLOCKED until E3.2 ACCEPT; decimal integer/float scanning and malformed-number diagnostics.
+- **E3.4:** BLOCKED until E3.3 ACCEPT; punctuation, longest-match operators and opaque preprocessor directive/body tokens.
+- **E3.5:** BLOCKED until E3.4 ACCEPT; production 24-byte token serialization and frozen E1 response-envelope integration.
+
+Each substage requires exact-head Windows native DLL execution, the accepted Compiler pin, 93/93 inherited regressions, source/PE/import/unwind inspection, closed candidate manifest, and independent downloaded-package replay before the next substage is authorized. No preprocessing execution is allowed.
 
 ## E4 — integrated B.2 native lexer qualification (BLOCKED until E3 ACCEPT)
 

@@ -80,3 +80,5 @@ jobs:
 # Re-run audit after dynamic PE directory property fix and error-stack instrumentation.
 
 # Re-run after isolated UNWIND_INFO reconciliation probes were added.
+
+# Re-run with the AMD64 UNWIND_INFO FrameOffset retained as 16-byte units.

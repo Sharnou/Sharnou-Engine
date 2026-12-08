@@ -157,6 +157,33 @@ ShnGetShaderCompilerCapabilitiesV1 returns a caller-sized, versioned structure w
 
 The capability record is descriptive, not a substitute for rejecting unsupported requests at the compile boundary.
 
+Candidate V1 capabilities layout (all fields are fixed-width 32-bit integers/byte arrays; 112 bytes, 4-byte alignment):
+
+    struct SHN_SHADER_COMPILER_CAPABILITIES_V1 {
+        uint32_t StructSize;                  // 0
+        uint32_t AbiMajor;                    // 4
+        uint32_t AbiMinor;                    // 8
+        uint32_t CompilerMajor;               // 12
+        uint32_t CompilerMinor;               // 16
+        uint32_t CompilerPatch;               // 20
+        uint32_t StageMask;                   // 24
+        uint32_t TargetMask;                  // 28
+        uint32_t FeatureMask;                 // 32
+        uint32_t MaxSourceBytes;              // 36
+        uint32_t MaxMacroCount;               // 40
+        uint32_t MaxMacroNameBytes;           // 44
+        uint32_t MaxMacroDefinitionBytes;     // 48
+        uint32_t MaxOutputBytes;              // 52
+        uint32_t MaxNestingDepth;             // 56
+        uint32_t MaxTokenCount;               // 60
+        uint32_t Reserved[4];                 // 64..79
+        char BuildId[32];                     // 80..111
+    };
+
+The function requires a non-null structure whose StructSize is at least 112 bytes, writes exactly the V1 structure, sets reserved fields to zero, and returns S_OK. A smaller/null structure returns E_INVALIDARG. Candidate V1 caps are 1 MiB source, 32 macro definitions, 256-byte macro names, 1,024-byte macro definitions, 4 MiB output, nesting depth 32 and 100,000 tokens. They are design limits, not yet implemented facts; REA.6 must exercise boundary and over-limit cases before these limits can be accepted.
+
+The returned blob contract is also explicit: QueryInterface(REFIID, void**) returns HRESULT; AddRef and Release return ULONG; GetBufferPointer returns LPVOID; GetBufferSize returns SIZE_T. On AMD64 the vtable order is the five slots recorded above. The initial reference count is one. QueryInterface supports IID_IUnknown and the IID_ID3D10Blob identity used by the ID3DBlob alias; unsupported identities return E_NOINTERFACE. QueryInterface with a null output pointer returns E_POINTER. Release returning zero destroys the object and backing storage.
+
 ## 4. Internal compiler pipeline
 
 The DLL owns the whole pipeline:

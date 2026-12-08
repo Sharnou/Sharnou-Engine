@@ -9,7 +9,7 @@ fn ReaE2ReadBias(string span, int offset, int bias) {
 }
 fn ReaE2Nested(string span, int offset, int bias) {
     let pair_value = ReaE2ReadLength(span, offset);
-    let triple_value = ReaE2ReadBias(span, offset, bias);
+    let triple_value = ReaE2ReadBias(span, offset + 1, bias);
     return pair_value + triple_value;
 }
 export fn SharnouRea61B2E2CapabilityProbe(string input, string output) {

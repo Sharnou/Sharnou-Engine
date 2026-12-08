@@ -64,7 +64,8 @@
         "exponent notation",
         "digit separators",
         "numeric suffixes",
-        "non-decimal literals"
+        "non-decimal literals",
+        "identifier-continuation immediately after a numeric token"
       ]
     },
     "comments": {
@@ -212,7 +213,11 @@
       "TEXCOORD0",
       "SV_POSITION",
       "SV_TARGET"
-    ]
+    ],
+    "postfix_expression": "primary_expression, { sample_invocation | member_selection }",
+    "member_selection": "\".\", identifier",
+    "sample_invocation": "\".\", \"Sample\", \"(\", expression, \",\", expression, \")\"",
+    "primary_expression": "numeric_literal | identifier, [ \"(\", [ argument_list ], \")\" ] | \"(\", expression, \")\""
   },
   "declarations": {
     "cbuffer": {
@@ -456,18 +461,6 @@
         "operator": "*",
         "left": "float4",
         "right": "float",
-        "returns": "float4"
-      },
-      {
-        "operator": "*",
-        "left": "float",
-        "right": "float3",
-        "returns": "float3"
-      },
-      {
-        "operator": "*",
-        "left": "float",
-        "right": "float4",
         "returns": "float4"
       },
       {

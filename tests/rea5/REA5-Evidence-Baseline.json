@@ -170,7 +170,6 @@
       "ShnGetShaderCompilerCapabilitiesV1"
     ],
     "implementation": "Sharnou-owned HLSL subset front-end + typed shader IR + DXBC/SM5 backend",
-    "blob_contract": "Sharnou-allocated ID3DBlob-compatible object with owned memory and atomic reference counting; no COM activation",
     "target_profiles": [
       "vs_5_0",
       "ps_5_0"
@@ -179,13 +178,13 @@
       "Flags1": 0,
       "Flags2": 0
     },
-    "include_policy": "NULL only; non-null fail closed",
+    "include_policy": "No include-handler or callback field exists in SHNQ1; include functionality fails closed.",
     "compiler_language_scope": "Exact Engine shader plus the single REA.4 macro conditional path; unsupported syntax and targets fail closed",
     "windows_policy": "Windows AMD64 runtime; retain Windows/Direct3D 11 dependencies; no OS-independence goal",
     "build_toolchain": "No MSVC, Visual Studio, MSBuild, Clang, or CMake; no downloaded native toolchain or third-party compiler dependency.",
     "engine_import_table": "DEFERRED until actual final PE executable and dependency package are inspected",
-    "compile_export_abi": "Two Sharnou string parameters (input request span and output response span), mapping to four Win64 GP slots; no fifth/stack args.",
-    "output_ownership": "Caller-owned SHNQ1 request and SHNR1 response buffers; no COM blob, allocator crossing or DLL-owned output pointer."
+    "compile_export_abi": "Two Sharnou string parameters (input request span and output response span), mapping to RCX/EDX and R8/R9D; exactly four Win64 GP slots; no stack args or fifth argument.",
+    "output_ownership": "Caller-owned SHNQ1 request and SHNR1 response buffers; no COM blob, allocator crossing, retained pointer or DLL-owned output object."
   },
   "unresolved": {
     "dxbc_digest_algorithm": "Not established; documented as proprietary in LLVM's DXContainer description.",

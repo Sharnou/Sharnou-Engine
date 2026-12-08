@@ -75,7 +75,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          & "$env:GITHUB_WORKSPACE/tests/rea4/Invoke-Rea4.ps1" -EvidenceRoot "Build/Evidence/DG-0.2C.1/REA.4" -ExpectedHead $env:GITHUB_SHA
+          $evidence = 'Build/Evidence/DG-0.2C.1/REA.4'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $runnerLog = Join-Path $evidence 'runner.log'
+          $pwsh = Join-Path $PSHOME 'pwsh.exe'
+          & $pwsh -NoProfile -File "$env:GITHUB_WORKSPACE/tests/rea4/Invoke-Rea4.ps1" -EvidenceRoot $evidence -ExpectedHead $env:GITHUB_SHA *>&1 | Tee-Object -FilePath $runnerLog
+          $runnerExit = $LASTEXITCODE
+          if ($runnerExit -ne 0) { exit $runnerExit }
       - name: Build SHA-256 evidence manifest
         if: always()
         shell: pwsh

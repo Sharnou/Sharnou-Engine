@@ -1,0 +1,2 @@
+# REA.4 frozen HLSL must remain byte-identical to its pinned LF source bytes.
+*.hlsl -text

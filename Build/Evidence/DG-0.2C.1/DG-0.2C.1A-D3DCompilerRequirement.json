@@ -1,0 +1,130 @@
+{
+  "schema": "dg-0.2c.1a1-d3dcompiler-requirement/1",
+  "snapshot_date": "2026-12-07",
+  "status": "SOURCE_CONSUMER_PRESENT_EXACT_DLL_DEPENDENCY_NOT_ESTABLISHED",
+  "scope": {
+    "repository_head": {
+      "repository": "Sharnou/Sharnou-Engine",
+      "branch": "main",
+      "commit": "0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e"
+    },
+    "assessment_boundary": "source, product contracts, build scripts and checked-in workflows only",
+    "pe_import_table_inspected": false,
+    "dll_bytes_inspected": false,
+    "runtime_api_invoked": false,
+    "os_image_tested": false
+  },
+  "api_consumer": {
+    "api": "D3DCompile",
+    "source_consumer_status": "PRESENT",
+    "repository": "Sharnou/Sharnou-Engine",
+    "source_path": "src/SharnouEngine.cpp",
+    "source_git_blob_sha1": "41eed35c2f676d9e65d2b7184718728264ea1243",
+    "source_commit": "0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e",
+    "evidence": {
+      "header": "#include <d3dcompiler.h>",
+      "link_directive": "#pragma comment(lib, \"d3dcompiler.lib\")",
+      "consumer_function": "Renderer::createPipeline",
+      "operations": [
+        {
+          "shader_stage": "vertex",
+          "entry_point": "VS",
+          "profile": "vs_5_0",
+          "api": "D3DCompile"
+        },
+        {
+          "shader_stage": "pixel",
+          "entry_point": "PS",
+          "profile": "ps_5_0",
+          "api": "D3DCompile"
+        }
+      ],
+      "shader_source": "HLSL embedded as a C++ string in the Engine source",
+      "execution_timing": "runtime renderer initialization; createPipeline is invoked from Renderer initialization"
+    },
+    "classification": "CURRENT_ENGINE_RUNTIME_SOURCE_CONSUMER"
+  },
+  "specific_module": {
+    "requested_module": "D3DCompiler_47.dll",
+    "requirement_status": "DEFER",
+    "exact_module_identity": "NOT_ESTABLISHED",
+    "reason": [
+      "The source names the generic d3dcompiler.lib link input; it does not name a versioned DLL.",
+      "The actual compiler executable, linker behavior and resolved import library are not pinned by the inspected build path.",
+      "No successfully built executable from the exact Engine source commit was supplied or inspected.",
+      "The final executable import table has not been inspected; that table must determine the actual imported module name."
+    ],
+    "inferred_runtime_dependency": "A link-time D3DCompiler dependency is suggested by the source link directive and D3DCompile call sites, but the exact resulting PE import is not proven."
+  },
+  "workflow_roles": {
+    "engine_runtime_shader_compilation": {
+      "status": "SOURCE_CONSUMER_PRESENT",
+      "timing": "runtime initialization",
+      "evidence": "Engine renderer compiles embedded HLSL using D3DCompile"
+    },
+    "ide_authoring_shader_compilation": {
+      "status": "NOT_ESTABLISHED",
+      "evidence": "The inspected IDE SPP compiler emits sharnou-bytecode/1 JSON; the separate native compiler bridge compiles .sharnou source and is explicitly not the C++ Engine-source compiler."
+    },
+    "offline_shader_cook_or_build_worker": {
+      "status": "NOT_ESTABLISHED",
+      "evidence": "No separate shader-cook command/job/contract was found in the inspected tracked repository trees and workflows."
+    },
+    "ci_evidence_runner": {
+      "status": "CI_ONLY",
+      "evidence": "Inspected Engine and Honour War workflows use windows-2022 for policy/test jobs; this does not make the runner a customer-supported product target."
+    }
+  },
+  "build_chain": {
+    "engine_build_script": "Sharnou/Sharnou-Engine/toolchain/build-sharnou-engine.ps1",
+    "engine_entry_source": "src/SharnouEngine.cpp",
+    "compiler_candidates": [
+      "toolchain/bin/sharnou-cxx.exe",
+      "toolchain/bin/sharnoucc.exe",
+      "Build/Toolchain/sharnou-cxx.exe",
+      "Build/Toolchain/sharnoucc.exe"
+    ],
+    "compiler_identity_pinned": false,
+    "compiler_check": "verify-sharnou-toolchain.ps1 validates AMD64 PE format only",
+    "link_command_or_resolved_import_library_evidence": "NOT ESTABLISHED",
+    "successful_build_evidence_for_exact_head": "NOT PROVIDED",
+    "related_ide_compiler_contract": {
+      "repository": "Sharnou/Sharnou-IDE",
+      "path": "toolchain/sharnou-compiler.contract.json",
+      "commit": "ae596680806e7534feddd0889150874fb32fee49",
+      "pinned_compiler_source_commit": "352c65e05524d494970b2d8b52b7089d12d19435",
+      "scope": "Stage 0 .sharnou source compiler to AMD64 PE32+",
+      "explicit_limit": "does not compile SPP, C++ Engine sources, or produce SharnouIDE.exe"
+    },
+    "reconciliation_status": "UNRESOLVED"
+  },
+  "secondary_source_consumer": {
+    "repository": "Sharnou/Honour-War",
+    "commit": "6608c5607e187f05b39b198eeb595c2e89af595b",
+    "path": "Engine/SharnouEngine/src/D3D11Renderer.cpp",
+    "git_blob_sha1": "8918ef76c698b53d75ffeca18890ef6b261f2212",
+    "status": "D3DCompile_CALLS_PRESENT_BUILD_INCLUSION_UNPROVEN",
+    "note": "A parallel renderer source also compiles embedded HLSL with D3DCompile. The canonical standalone builder delegates to the Sharnou-Engine repository build script; no evidence in the inspected workflow proves this duplicate file is compiled into the canonical executable."
+  },
+  "decision": {
+    "d3dcompile_api_in_engine_source": "PRESENT",
+    "d3dcompiler_47_dll": "DEFER",
+    "offline_authoring_or_shader_cook_lane": "NOT_ESTABLISHED",
+    "proceed_to_per_image_dll_inventory": false,
+    "reason": "The runtime source consumer exists, but the exact linked module and exact executable import table are unproven. Do not qualify images or bundle a DLL based on source-only inference.",
+    "next_required_evidence": [
+      "Resolve and pin the exact compiler binary/interface used by build-sharnou-engine.ps1.",
+      "Reconcile the Engine C++ build contract with the IDE's distinct .sharnou/Spp compiler contracts.",
+      "Establish a successful build of the exact Engine source head using the approved Sharnou-owned build path.",
+      "Only in a separately authorized PE/import stage, inspect the produced executable import table to determine the actual D3DCompiler module name."
+    ]
+  },
+  "hard_constraints": {
+    "no_dll_create_copy_modify_delete_or_bundle": true,
+    "no_dll_load_or_api_invocation": true,
+    "no_pe_or_import_table_inspection_in_a1": true,
+    "no_engine_source_change": true,
+    "no_os_lane_qualification": true,
+    "no_c1_b_c2_c3_dg_0_2d_through_f_or_gfx_runtime_authorization": true
+  }
+}

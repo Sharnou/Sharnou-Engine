@@ -1,0 +1,127 @@
+name: REA6.1B.2 Phase 0 Native LE-u32 Serializer Feasibility
+
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
+    paths:
+      - "tests/rea6-1b2/**"
+      - "docs/Implementation/REA6.1B.2-LE-Serializer-Phase0.md"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-serializer-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  primary-native:
+    name: Exact-head Windows AMD64 serializer probe
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine milestone head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout accepted Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Execute inherited suites and native serializer probe
+        id: primary
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'Wrong runner OS/architecture.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw 'Expected Windows Server 2022 build 20348.' }
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/Run-Rea61B2SerializerProbe.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1B.2-Serializer"
+
+      - name: Upload primary candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-serializer-candidate
+          path: Build/Evidence/REA6.1B.2-Serializer/REA6.1B.2-Serializer-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Require primary success
+        if: steps.primary.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'B.2 Phase 0 primary serializer qualification failed.'
+          exit 1
+
+  independent-review:
+    name: Independent downloaded-package and native replay
+    needs: [primary-native]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout accepted Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download primary candidate
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-serializer-candidate
+          path: review-input
+
+      - name: Independently inspect package and replay native calls
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'review-input/REA6.1B.2-Serializer-Candidate.zip'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/REA6.1B.2-Serializer/IndependentReview.json'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/Inspect-Rea61B2SerializerPackage.ps1" -PackageZip $zip -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -ReviewOutput $out
+
+      - name: Record defer if candidate is missing
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $out = 'Build/Evidence/REA6.1B.2-Serializer/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          [ordered]@{schema='rea61b2-serializer-independent-review/1';disposition='DEFER_NO_CANDIDATE';checks=@();check_count=0;passed=0;failed=1;native_lexer_implemented=$false;response_envelope_frozen=$false} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $out -Encoding UTF8
+
+      - name: Upload independent review record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-serializer-independent-review
+          path: Build/Evidence/REA6.1B.2-Serializer/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Require independent review success
+        if: always() && (steps.candidate.outcome != 'success' || steps.review.outcome != 'success')
+        shell: powershell
+        run: |
+          Write-Error 'B.2 Phase 0 independent downloaded-package review did not pass.'
+          exit 1

@@ -1,0 +1,176 @@
+name: C.1-REA.4 Observable D3DCompile Runtime Characterization
+
+on:
+  push:
+    branches:
+      - "evidence/dg-0.2c1-rea4-runtime-20261208"
+    paths:
+      - "tests/rea4/**"
+      - ".github/workflows/dg-0-2c1-rea4-runtime.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  specimen-gate:
+    name: Reacquire and hash-bind the exact REA.2 specimen
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Verify exact source head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (& git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Checkout head mismatch: $head vs $env:GITHUB_SHA" }
+          if ($env:RUNNER_ARCH -ne 'X64' -or $env:RUNNER_OS -ne 'Windows') { throw "Unexpected runner platform: $env:RUNNER_OS/$env:RUNNER_ARCH" }
+          Write-Host "Source head: $head"
+          Write-Host "Runner: $env:ImageOS $env:ImageVersion"
+      - name: Reacquire and verify exact specimen before any DLL load
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/tests/rea4/Invoke-Rea4.ps1" -GateOnly -EvidenceRoot "Build/Evidence/DG-0.2C.1/REA.4/GateJob" -ExpectedHead $env:GITHUB_SHA
+      - name: Upload first-gate evidence, including failure records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA4-specimen-gate
+          path: Build/Evidence/DG-0.2C.1/REA.4/GateJob/**
+          if-no-files-found: warn
+          retention-days: 90
+
+  runtime-characterization:
+    name: Execute bounded D3DCompile corpus in a disposable process
+    needs: specimen-gate
+    if: needs.specimen-gate.result == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Download the passed first-gate record
+        uses: actions/download-artifact@v4
+        with:
+          name: REA4-specimen-gate
+          path: Build/Evidence/DG-0.2C.1/REA.4/GateJob
+      - name: Require the first-gate record from the prior job
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'Build/Evidence/DG-0.2C.1/REA.4/GateJob/specimen-gate.json'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'First-gate artifact is missing.' }
+          $gate = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($gate.status -ne 'PASS_EXACT_SPECIMEN_IDENTITY' -or
+              $gate.sha256 -ne 'e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7' -or
+              $gate.source_commit -ne $env:GITHUB_SHA) {
+            throw 'Prior-job specimen gate is not a pass for the exact frozen specimen and commit.'
+          }
+      - name: Run parent gate and isolated eight-case corpus
+        id: invoke
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = 'Build/Evidence/DG-0.2C.1/REA.4'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $runnerLog = Join-Path $evidence 'runner.log'
+          $pwsh = Join-Path $PSHOME 'pwsh.exe'
+          & $pwsh -NoProfile -File "$env:GITHUB_WORKSPACE/tests/rea4/Invoke-Rea4.ps1" -EvidenceRoot $evidence -ExpectedHead $env:GITHUB_SHA *>&1 | Tee-Object -FilePath $runnerLog
+          $runnerExit = $LASTEXITCODE
+          if ($runnerExit -ne 0) { exit $runnerExit }
+      - name: Build SHA-256 evidence manifest
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = 'Build/Evidence/DG-0.2C.1/REA.4'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $root = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)
+          $files = @()
+          foreach ($base in @('tests/rea4', $evidence)) {
+            $basePath = Join-Path $root $base
+            if (Test-Path -LiteralPath $basePath) {
+              $files += Get-ChildItem -LiteralPath $basePath -Force -File -Recurse |
+                Where-Object { $_.FullName -ne (Join-Path $root "$evidence/evidence-manifest.tsv") }
+            }
+          }
+          $rows = foreach ($file in ($files | Sort-Object FullName -Unique)) {
+            $relative = $file.FullName.Substring($root.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hash + [char]9 + [string]$file.Length + [char]9 + $relative
+          }
+          [IO.File]::WriteAllLines((Join-Path $root "$evidence/evidence-manifest.tsv"), @($rows), [Text.UTF8Encoding]::new($false))
+          Write-Host "Manifest records: $(@($rows).Count)"
+      - name: Upload immutable runtime evidence and exact inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA4-runtime-evidence
+          path: |
+            Build/Evidence/DG-0.2C.1/REA.4/**
+            tests/rea4/**
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 90
+
+  independent-package-review:
+    name: Independently inspect downloaded REA.4 evidence
+    needs: [specimen-gate, runtime-characterization]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact verifier source
+        uses: actions/checkout@v4
+      - name: Download runtime evidence artifact
+        id: runtime-artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA4-runtime-evidence
+          path: review-input/runtime
+      - name: Download the initial specimen gate separately
+        id: gate-artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA4-specimen-gate
+          path: review-input/gate
+      - name: Independently verify manifest, inputs, cases, outputs and ownership
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repoSnapshot = 'review-input/runtime'
+          $evidence = Join-Path $repoSnapshot 'Build/Evidence/DG-0.2C.1/REA.4'
+          $reviewPath = 'Build/Evidence/DG-0.2C.1/REA.4/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $reviewPath) -Force | Out-Null
+          if (Test-Path -LiteralPath (Join-Path $evidence 'evidence-manifest.tsv') -PathType Leaf) {
+            & "$env:GITHUB_WORKSPACE/tests/rea4/Verify-Rea4Candidate.ps1" -EvidenceRoot $evidence -RepositorySnapshotRoot $repoSnapshot -ReviewOutput $reviewPath
+          } else {
+            $gatePath = 'review-input/gate/specimen-gate.json'
+            $gate = $null
+            if (Test-Path -LiteralPath $gatePath -PathType Leaf) { $gate = Get-Content -LiteralPath $gatePath -Raw -Encoding UTF8 | ConvertFrom-Json }
+            $status = if ($null -ne $gate -and $gate.status -eq 'STOP_AND_DEFER') { 'DEFER_SPECIMEN_MISMATCH' } else { 'DEFER_NO_RUNTIME_EVIDENCE_PACKAGE' }
+            [ordered]@{
+              schema = 'sharnou-dg-0.2c1-rea4-independent-review/1'
+              review_disposition = $status
+              specimen_gate = $gate
+              runtime_evidence_package_present = $false
+              d3dcompile_invocations = 0
+              milestone_acceptance = $false
+              reviewed_at_utc = [DateTime]::UtcNow.ToString('o')
+            } | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $reviewPath -Encoding UTF8
+            Write-Host "REA.4 independent review: $status"
+          }
+      - name: Upload separate independent-review disposition
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA4-independent-review
+          path: Build/Evidence/DG-0.2C.1/REA.4/IndependentReview.json
+          if-no-files-found: warn
+          retention-days: 90

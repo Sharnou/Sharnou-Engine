@@ -1,0 +1,179 @@
+{
+  "schema": "sharnou-dg-0.2c1-rea5-traceability/1",
+  "status": "DESIGN_CANDIDATE_NOT_QUALIFIED",
+  "predecessor": {
+    "issue": 15,
+    "source_head": "3e7c2fc11ee843fad0f6191250d4fcb23b4fa4c4",
+    "workflow_run_id": 47962046112,
+    "runtime_artifact_id": 16123193446,
+    "runtime_artifact_sha256": "52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5"
+  },
+  "source_inputs": [
+    {
+      "name": "EngineShader",
+      "bytes": 603,
+      "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1",
+      "request": {
+        "entrypoint": "VS or PS",
+        "target": "vs_5_0 or ps_5_0",
+        "flags1": 0,
+        "flags2": 0,
+        "macro_count": 0,
+        "source_name": "absent"
+      },
+      "design_components": [
+        "SHNQ1 request packer",
+        "UTF-8 lexer/preprocessor",
+        "HLSL parser and type checker",
+        "stage-specific typed IR",
+        "DXBC/SM5 code generator",
+        "SHNR1 response writer"
+      ],
+      "rea6_proofs": [
+        "exact VS output response",
+        "exact PS output response",
+        "independent DXBC container validator",
+        "real CreateVertexShader/CreatePixelShader acceptance",
+        "controlled D3D11 render"
+      ]
+    },
+    {
+      "name": "MacroProbe",
+      "bytes": 357,
+      "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f",
+      "request": {
+        "entrypoint": "PS",
+        "target": "ps_5_0",
+        "macro_count": 1,
+        "macro": {
+          "name": "REA4_TINT_MODE",
+          "definition": "7"
+        },
+        "macro_encoding": "SHNQ1 counted 16-byte offset/length record"
+      },
+      "rea4_output": {
+        "hresult": "0x00000000",
+        "bytes": 488,
+        "sha256": "e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa"
+      },
+      "design_components": [
+        "counted macro table validation",
+        "conditional preprocessor",
+        "macro expansion",
+        "pixel-stage IR",
+        "DXBC/SM5 code generator"
+      ],
+      "rea6_proofs": [
+        "macro entry boundary checks",
+        "same conditional branch semantic proof",
+        "no null-terminated pointer-array dependency"
+      ]
+    },
+    {
+      "name": "MissingEntrypoint",
+      "request": {
+        "entrypoint": "REA4_ENTRYPOINT_DOES_NOT_EXIST",
+        "target": "ps_5_0",
+        "macro_count": 0
+      },
+      "rea4_observation": {
+        "hresult": "0x80004005",
+        "code_blob_present": false,
+        "diagnostics_bytes": 69,
+        "diagnostics_sha256": "c3aa071929a578de9b1ee28bb251d336e8c9668bb8aefba5c021c29ab02fc4ac"
+      },
+      "design_components": [
+        "entrypoint resolution",
+        "Sharnou diagnostic serializer",
+        "SHNR1 diagnostics payload"
+      ],
+      "rea6_proofs": [
+        "stable Sharnou-owned error classification",
+        "diagnostics payload sizing",
+        "no Microsoft text/HRESULT identity claim"
+      ]
+    }
+  ],
+  "response_contract_trace": {
+    "code_payload": "Caller-owned response bytes; offset and size in SHNR1 header; no ID3DBlob pointer or allocator crossing.",
+    "diagnostics_payload": "Caller-owned UTF-8 bytes; status is HRESULT; no Microsoft diagnostic-text compatibility claim.",
+    "insufficient_capacity": "40-byte response header reports actual compile HRESULT and RequiredBytes; retry identical request with larger caller buffer.",
+    "ownership": "No returned interface; no retained input/output pointer; caller retains response through CreateVertexShader/CreatePixelShader."
+  },
+  "dxbc_golden_fixtures": [
+    {
+      "case": "VS",
+      "bytes": 1152,
+      "sha256": "7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0",
+      "chunks": [
+        "RDEF",
+        "ISGN",
+        "OSGN",
+        "SHEX",
+        "STAT"
+      ],
+      "observed_sizes": [
+        396,
+        108,
+        108,
+        300,
+        148
+      ]
+    },
+    {
+      "case": "PS",
+      "bytes": 1336,
+      "sha256": "7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2",
+      "chunks": [
+        "RDEF",
+        "ISGN",
+        "OSGN",
+        "SHEX",
+        "STAT"
+      ],
+      "observed_sizes": [
+        472,
+        108,
+        44,
+        472,
+        148
+      ]
+    },
+    {
+      "case": "MacroPS",
+      "bytes": 488,
+      "sha256": "e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa",
+      "chunks": [
+        "RDEF",
+        "ISGN",
+        "OSGN",
+        "SHEX",
+        "STAT"
+      ],
+      "observed_sizes": [
+        100,
+        44,
+        44,
+        60,
+        148
+      ]
+    }
+  ],
+  "non_equivalences": [
+    "Microsoft output byte-for-byte hashes are regression references, not required output equality.",
+    "The REA.4 missing-entrypoint HRESULT and diagnostic text are observations, not a required Microsoft-compatible error contract.",
+    "REA.4 blob ownership observations do not create a blob interface requirement in the new Sharnou span API.",
+    "The three DXBC fixtures do not define the complete DXBC/SM5 format."
+  ],
+  "required_rea6_exit_evidence": [
+    "Exact selected Sharnou Compiler head can build and load the two-string/four-GP export.",
+    "Generated DLL export table contains only the documented Sharnou exports and no Microsoft compiler symbol.",
+    "Independent PE import/export/relocation/section/unwind verification.",
+    "No static, delay-load, dynamic or delegated D3DCompiler dependency.",
+    "SHNQ1/SHNR1 malformed offsets and capacity/overflow boundaries fail closed.",
+    "All three valid/macro inputs produce valid DXBC that Direct3D 11 accepts.",
+    "Negative case returns stable Sharnou diagnostics.",
+    "The resulting shaders render the pinned Engine draw path correctly.",
+    "SharnouRbxAbi.dll remains unchanged."
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "sharnou-dg-0.2c1-rea4-corpus/1",
+  "source_commit": "20fe676ea7f733a6e7013eab5f5277fb29c2627e",
+  "specimen": {
+    "label": "REA-SPEC-0001",
+    "absolute_path": "C:\\Windows\\System32\\D3DCompiler_47.dll",
+    "sha256": "e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7",
+    "size_bytes": 4575232,
+    "file_version": "10.0.20348.5773",
+    "pe_machine": "0x8664",
+    "optional_header_magic": "0x020B"
+  },
+  "consumer_binding": {
+    "repository": "Sharnou/Sharnou-Engine",
+    "source_commit": "20fe676ea7f733a6e7013eab5f5277fb29c2627e",
+    "source_path": "src/SharnouEngine.cpp",
+    "source_blob_sha": "41eed35c2f676d9e65d2b7184718728264ea1243",
+    "source_symbol": "shn::Renderer::createPipeline",
+    "hlsl_source": "engine_shader.hlsl",
+    "representation": "Exact Engine raw-string bytes including leading and trailing newline, excluding the C string NUL terminator.",
+    "consumer_calls": [
+      {
+        "stage": "vertex",
+        "entrypoint": "VS",
+        "target": "vs_5_0",
+        "pSourceName": null,
+        "pDefines": null,
+        "pInclude": null,
+        "Flags1": 0,
+        "Flags2": 0,
+        "ppCode": "non-null address of caller-owned code-output ComPtr",
+        "ppErrorMsgs": "non-null address of caller-owned diagnostic-output ComPtr"
+      },
+      {
+        "stage": "pixel",
+        "entrypoint": "PS",
+        "target": "ps_5_0",
+        "pSourceName": null,
+        "pDefines": null,
+        "pInclude": null,
+        "Flags1": 0,
+        "Flags2": 0,
+        "ppCode": "non-null address of caller-owned code-output ComPtr",
+        "ppErrorMsgs": "non-null address of caller-owned diagnostic-output ComPtr"
+      }
+    ],
+    "note": "Source-level consumer binding only; this does not prove the final executable's PE import table.",
+    "output_argument_reconciliation": {
+      "source_evidence": "src/SharnouEngine.cpp at the pinned source commit: D3DCompile(..., &v, &e) and D3DCompile(..., &p, &e)",
+      "ppCode": "non-null pointer to the code-output ComPtr",
+      "ppErrorMsgs": "non-null pointer to the diagnostic-output ComPtr; this is not a NULL argument",
+      "initial_harness_slots": "The isolated harness initializes both output interface slots to NULL before each invocation.",
+      "note": "This explicitly corrects the initial issue wording that described the diagnostic-output argument as NULL. The source code is controlling."
+    }
+  },
+  "inputs": [
+    {
+      "path": "engine_shader.hlsl",
+      "size_bytes": 603,
+      "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1",
+      "encoding": "ASCII",
+      "terminator_included": false
+    },
+    {
+      "path": "macro_probe.hlsl",
+      "size_bytes": 357,
+      "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f",
+      "encoding": "ASCII",
+      "terminator_included": false
+    }
+  ],
+  "valid_baseline_repetitions_per_stage": 3,
+  "cases": [
+    "baseline-vs-001",
+    "baseline-vs-002",
+    "baseline-vs-003",
+    "baseline-ps-001",
+    "baseline-ps-002",
+    "baseline-ps-003",
+    "macro-ps-001",
+    "negative-missing-entrypoint-001"
+  ],
+  "macro_probe": {
+    "entrypoint": "PS",
+    "target": "ps_5_0",
+    "name": "REA4_TINT_MODE",
+    "definition": "7",
+    "terminator": {
+      "name": null,
+      "definition": null
+    },
+    "proof": "The frozen source fails preprocessing unless this macro exists and equals 7; its conditional branch determines the emitted pixel-shader expression."
+  },
+  "negative_probe": {
+    "entrypoint": "REA4_ENTRYPOINT_DOES_NOT_EXIST",
+    "target": "ps_5_0",
+    "source_path": "engine_shader.hlsl",
+    "purpose": "Controlled missing-entrypoint failure using valid frozen HLSL bytes."
+  },
+  "flags": {
+    "Flags1": 0,
+    "Flags2": 0
+  }
+}

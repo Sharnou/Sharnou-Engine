@@ -203,11 +203,11 @@ function Replay-Downloaded([string]$name,[byte[]]$inputBytes,[bool]$exact){
     $actualReturn=[int]$script:downloadedProbe.Invoke($ip,[uint32]4,$op,[uint32]$capacity)
     if($ip.ToInt64()-le [uint32]::MaxValue -or $op.ToInt64()-le [uint32]::MaxValue){throw "$name downloaded replay did not use >4-GiB pointers."}
     $sourceAfter=[byte[]]::new(4);[Runtime.InteropServices.Marshal]::Copy($ip,$sourceAfter,0,4)
-    if((BitConverter::ToString($sourceAfter))-ne (BitConverter::ToString($inputBytes))){throw "$name modified its source span."}
+    if(([BitConverter]::ToString($sourceAfter))-ne ([BitConverter]::ToString($inputBytes))){throw "$name modified its source span."}
     if($exact){
         $actual=[byte[]]::new(66);[Runtime.InteropServices.Marshal]::Copy($op,$actual,0,66);$guard=[int][Runtime.InteropServices.Marshal]::ReadByte($op,66)
         $expectedReturn=1+[int]$expected[55]+3+[int]$expected[59]
-        if($actualReturn-ne $expectedReturn -or (BitConverter::ToString($actual))-ne (BitConverter::ToString($expected)) -or $guard-ne 0xA5){throw "$name exact-capacity native replay mismatch."}
+        if($actualReturn-ne $expectedReturn -or ([BitConverter]::ToString($actual))-ne ([BitConverter]::ToString($expected)) -or $guard-ne 0xA5){throw "$name exact-capacity native replay mismatch."}
     }else{
         $actual=[byte[]]::new(65);[Runtime.InteropServices.Marshal]::Copy($op,$actual,0,65);$guard=[int][Runtime.InteropServices.Marshal]::ReadByte($op,65)
         $prefix=[byte[]]$expected[0..64];$expectedReturn=-1+[int]$expected[55]+3+[int]$expected[59]

@@ -269,6 +269,13 @@ function Invoke-Suite([string]$Name,[string]$RelativePath,[int]$ExpectedPasses) 
     if (-not $ok) { $errors.Add("Suite $Name did not meet its exact record floor: expected=$ExpectedPasses actualPass=$passCount fail=$failCount exit=$exitCode") }
 }
 $compilerHead = ''
+$remote = ''
+$module = [IntPtr]::Zero
+$free = $null
+$request = [IntPtr]::Zero
+$response = [IntPtr]::Zero
+$capRequest = [IntPtr]::Zero
+$capResponse = [IntPtr]::Zero
 $compilerBlobResults = New-Object 'System.Collections.Generic.List[object]'
 $runtime = [ordered]@{
     loaded=$false; compileExportResolved=$false; capabilitiesExportResolved=$false

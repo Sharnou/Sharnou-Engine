@@ -158,7 +158,7 @@ function DecodeUnwind([byte[]]$b,[uint64]$r,$sections){
    default {throw "Unsupported UNWIND_CODE opcode $op"}
   }
  }
- return [pscustomobject]@{version=$v;flags=$f;prologue_size=[int]$x[1];slots=$slots;frame_register=($fr-band 15);frame_offset=(($fr-shr 4)*16);hex=([BitConverter]::ToString($x)).Replace('-','').ToLowerInvariant();sha256=(HashBytes $x);allocation=$alloc;push_bytes=$push;total=($alloc+$push);operations=$ops.ToArray()}
+ return [pscustomobject]@{version=$v;flags=$f;prologue_size=[int]$x[1];slots=$slots;frame_register=($fr-band 15);frame_offset=(($fr-shr 4));frame_offset_bytes=(($fr-shr 4)*16);hex=([BitConverter]::ToString($x)).Replace('-','').ToLowerInvariant();sha256=(HashBytes $x);allocation=$alloc;push_bytes=$push;total=($alloc+$push);operations=$ops.ToArray()}
 }
 function AuditPe([string]$dll,$bp,$bu,$bl,$buj,[byte[]]$ubin,$cp){
  $b=[IO.File]::ReadAllBytes($dll);$sha=HashBytes $b
@@ -197,7 +197,7 @@ function AuditPe([string]$dll,$bp,$bu,$bl,$buj,[byte[]]$ubin,$cp){
   Check "Unwind $i exact raw bytes match B hex" ($d.hex-eq ([string]$ub.unwind_info_hex).ToLowerInvariant()) "actual=$($d.hex) sidecar=$($ub.unwind_info_hex)"
   Check "Unwind $i header/version/slots match C decoder" ($d.version-eq $cb.version -and $d.flags-eq $cb.flags -and $d.prologue_size-eq $cb.prologue_size -and $d.slots-eq $cb.code_slots -and $d.frame_register-eq $cb.frame_register -and $d.frame_offset-eq $cb.frame_offset) "actual version=$($d.version) flags=$($d.flags) prologue=$($d.prologue_size) slots=$($d.slots) frame=$($d.frame_register)/$($d.frame_offset); C version=$($cb.version) flags=$($cb.flags) prologue=$($cb.prologue_size) slots=$($cb.code_slots) frame=$($cb.frame_register)/$($cb.frame_offset)"
   Check "Unwind $i stack operation totals match C" ($d.allocation-eq $cb.stack_allocation_excluding_pushes -and $d.push_bytes-eq $cb.saved_nonvolatile_push_bytes -and $d.total-eq $cb.stack_allocation_bytes_including_pushes) "allocation=$($d.allocation) savedPush=$($d.push_bytes)"
-  $rows.Add([pscustomobject]@{index=$i;symbol=$lb.symbol;begin_rva=$begin;end_rva=$end;unwind_rva=$ur;sha256=$d.sha256;version=$d.version;flags=$d.flags;prologue_size=$d.prologue_size;code_slots=$d.slots;frame_register=$d.frame_register;frame_offset=$d.frame_offset;allocation_excluding_pushes=$d.allocation;saved_nonvolatile_push_bytes=$d.push_bytes;allocation_including_pushes=$d.total;operations=$d.operations})
+  $rows.Add([pscustomobject]@{index=$i;symbol=$lb.symbol;begin_rva=$begin;end_rva=$end;unwind_rva=$ur;sha256=$d.sha256;version=$d.version;flags=$d.flags;prologue_size=$d.prologue_size;code_slots=$d.slots;frame_register=$d.frame_register;frame_offset=$d.frame_offset;frame_offset_bytes=$d.frame_offset_bytes;allocation_excluding_pushes=$d.allocation;saved_nonvolatile_push_bytes=$d.push_bytes;allocation_including_pushes=$d.total;operations=$d.operations})
  }
  $frame=@($rows|Where-Object {$_.begin_rva-eq $exps[0].rva})
  Check 'Export frame stack accounting = 21872 + 8 = 21880' ($frame.Count-eq 1 -and $frame[0].allocation_excluding_pushes-eq 21872 -and $frame[0].saved_nonvolatile_push_bytes-eq 8 -and $frame[0].allocation_including_pushes-eq 21880 -and $bu.exported_frame_stack_allocation_bytes-eq 21872 -and $cp.functions[9].stack_allocation_excluding_pushes-eq 21872 -and $cp.functions[9].stack_allocation_bytes_including_pushes-eq 21880) 'saved push excluded from 21872 allocation'

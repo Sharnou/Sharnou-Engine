@@ -1,0 +1,81 @@
+{
+  "schema": "sharnou-rea6-1b2-e3-1-cursor-cases/1",
+  "description": "Deterministic counted-byte inputs for the E3.1 cursor native trace harness.",
+  "maximum_source_bytes": 1048576,
+  "full_trace_threshold_bytes": 128,
+  "checkpoint_stride_bytes": 65536,
+  "byte_ranges_are_raw_binary": true,
+  "cases": [
+    {
+      "name": "empty",
+      "kind": "hex",
+      "hex": ""
+    },
+    {
+      "name": "single_ascii",
+      "kind": "hex",
+      "hex": "41"
+    },
+    {
+      "name": "lf_single",
+      "kind": "hex",
+      "hex": "0A"
+    },
+    {
+      "name": "lf_repeated",
+      "kind": "hex",
+      "hex": "0A0A0A0A"
+    },
+    {
+      "name": "cr_lf_edges",
+      "kind": "hex",
+      "hex": "0D0A0D0D0A"
+    },
+    {
+      "name": "whitespace_bytes",
+      "kind": "hex",
+      "hex": "090B0C20"
+    },
+    {
+      "name": "mixed_raw_bytes",
+      "kind": "hex",
+      "hex": "410D0A09002F2F0A2F2AFF80EFBBBF0A"
+    },
+    {
+      "name": "all_bytes_00_7F",
+      "kind": "byte_range",
+      "start": 0,
+      "count": 128
+    },
+    {
+      "name": "all_bytes_80_FF",
+      "kind": "byte_range",
+      "start": 128,
+      "count": 128
+    },
+    {
+      "name": "maximum_1mib_position_mix",
+      "kind": "periodic_pattern",
+      "length": 1048576,
+      "base_byte": 65,
+      "period": 4096,
+      "events": [
+        {
+          "offset_mod": 4093,
+          "value": 9,
+          "name": "TAB"
+        },
+        {
+          "offset_mod": 4094,
+          "value": 13,
+          "name": "CR"
+        },
+        {
+          "offset_mod": 4095,
+          "value": 10,
+          "name": "LF"
+        }
+      ]
+    }
+  ]
+}

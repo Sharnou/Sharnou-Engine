@@ -23,9 +23,9 @@ function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
     if(-not $Passed){throw "Independent E3.4-A review failed: $Name $Detail"}
 }
 function ShaFile([string]$Path){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
-function GitValue([string]$Root,[string[]]$Args) {
-    $v=& git -C $Root @Args
-    if($LASTEXITCODE-ne 0){throw "git failed: $($Args -join ' ')"}
+function GitValue([string]$Root,[string[]]$GitArguments) {
+    $v=& git -C $Root @GitArguments
+    if($LASTEXITCODE-ne 0){throw "git failed: $($GitArguments -join ' ')"}
     return ([string]$v).Trim()
 }
 function U16([byte[]]$b,[int]$o){if($o-lt 0 -or ($o+2)-gt $b.Length){throw 'Reviewer PE U16 bounds.'};return [BitConverter]::ToUInt16($b,$o)}

@@ -113,7 +113,8 @@ The 1 MiB maximum case produced an 832-byte bounded trace and independently matc
 **Boundary:** E3.1 accepts only raw byte Peek/Advance and source-position progression. It does not implement ASCII validation, whitespace/comment handling, identifiers, numbers, punctuation/operators, directives, production token records, or any of the 22 lexical vectors. Both evidence reports record `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
 
 ### E3.2 — ASCII validation, trivia, identifiers and comments: SOLE NEXT
-Specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md`. Case file: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`.
+Tracking issue: [#24](https://github.com/Sharnou/Sharnou-Engine/issues/24). Exact E3.2 starting Engine head: `dc282715e46cc2b68d0b5d229011ecaa8b93a5e8`.  
+Specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md`. Case file: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` (24 cases: 10 complete scans, 9 diagnostics, 5 out-of-scope stops).
 
 E3.2 qualifies ASCII/NUL validation, the six accepted whitespace bytes, maximal ASCII identifiers, line comments, non-nested block comments, diagnostic spans and position accounting. It must stop without classifying E3.3/E3.4 bytes. Its evidence record is a separate six-u32 trace format, not a production B.2 token.
 

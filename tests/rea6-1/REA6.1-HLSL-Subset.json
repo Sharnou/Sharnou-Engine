@@ -435,12 +435,12 @@
     ],
     "members": [
       {
-        "receiver": "float3",
+        "receiver": "float4",
         "member": "x",
         "returns": "float"
       },
       {
-        "receiver": "float3",
+        "receiver": "float4",
         "member": "rgb",
         "returns": "float3"
       },
@@ -456,12 +456,6 @@
         "left": "float3",
         "right": "float",
         "returns": "float3"
-      },
-      {
-        "operator": "*",
-        "left": "float4",
-        "right": "float",
-        "returns": "float4"
       },
       {
         "operator": ">",

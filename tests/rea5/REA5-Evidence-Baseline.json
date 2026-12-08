@@ -1,0 +1,198 @@
+{
+  "schema": "sharnou-dg-0.2c1-rea5-evidence-baseline/1",
+  "predecessor": {
+    "issue": 15,
+    "state": "closed",
+    "disposition": "ACCEPT_BOUNDED",
+    "source_head": "3e7c2fc11ee843fad0f6191250d4fcb23b4fa4c4",
+    "workflow_run_id": 47962046112,
+    "runtime_artifact_id": 16123193446,
+    "runtime_artifact_sha256": "52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5",
+    "independent_review_artifact_id": 16124875029,
+    "independent_review_sha256": "5424ad0c9afca33bdd021121b20dd60c01a692a57be83094ba9cc077b66b6cc7"
+  },
+  "specimen": {
+    "path": "C:\\Windows\\System32\\D3DCompiler_47.dll",
+    "sha256": "e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7",
+    "size_bytes": 4575232,
+    "file_version": "10.0.20348.5773",
+    "machine": "0x8664",
+    "pe_magic": "0x020B"
+  },
+  "environment": {
+    "os": "Windows Server 2022 Datacenter",
+    "build": "20348",
+    "arch": "AMD64",
+    "image": "win22 / 20261129.381.1",
+    "powershell": "7.6.10"
+  },
+  "source": {
+    "repository": "Sharnou/Sharnou-Engine",
+    "commit": "20fe676ea7f733a6e7013eab5f5277fb29c2627e",
+    "path": "src/SharnouEngine.cpp",
+    "engine_shader": {
+      "size_bytes": 603,
+      "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1"
+    },
+    "macro_probe": {
+      "size_bytes": 357,
+      "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
+    }
+  },
+  "compile_observations": [
+    {
+      "id": "baseline-vs-001",
+      "entry": "VS",
+      "target": "vs_5_0",
+      "repeat_count": 3,
+      "hresult": "0x00000000",
+      "size_bytes": 1152,
+      "sha256": "7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0"
+    },
+    {
+      "id": "baseline-ps-001",
+      "entry": "PS",
+      "target": "ps_5_0",
+      "repeat_count": 3,
+      "hresult": "0x00000000",
+      "size_bytes": 1336,
+      "sha256": "7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2"
+    },
+    {
+      "id": "macro-ps-001",
+      "entry": "PS",
+      "target": "ps_5_0",
+      "macro": "REA4_TINT_MODE=7",
+      "hresult": "0x00000000",
+      "size_bytes": 488,
+      "sha256": "e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa"
+    },
+    {
+      "id": "negative-missing-entrypoint-001",
+      "entry": "REA4_ENTRYPOINT_DOES_NOT_EXIST",
+      "target": "ps_5_0",
+      "hresult": "0x80004005",
+      "code_blob_present": false,
+      "diagnostics_size_bytes": 69,
+      "diagnostics_sha256": "c3aa071929a578de9b1ee28bb251d336e8c9668bb8aefba5c021c29ab02fc4ac"
+    }
+  ],
+  "dxbc_fixture_chunks": [
+    {
+      "fixture": "VS",
+      "header": "DXBC",
+      "version": "1.0",
+      "chunk_count": 5,
+      "chunks": [
+        [
+          "RDEF",
+          396
+        ],
+        [
+          "ISGN",
+          108
+        ],
+        [
+          "OSGN",
+          108
+        ],
+        [
+          "SHEX",
+          300
+        ],
+        [
+          "STAT",
+          148
+        ]
+      ]
+    },
+    {
+      "fixture": "PS",
+      "header": "DXBC",
+      "version": "1.0",
+      "chunk_count": 5,
+      "chunks": [
+        [
+          "RDEF",
+          472
+        ],
+        [
+          "ISGN",
+          108
+        ],
+        [
+          "OSGN",
+          44
+        ],
+        [
+          "SHEX",
+          472
+        ],
+        [
+          "STAT",
+          148
+        ]
+      ]
+    },
+    {
+      "fixture": "macro-PS",
+      "header": "DXBC",
+      "version": "1.0",
+      "chunk_count": 5,
+      "chunks": [
+        [
+          "RDEF",
+          100
+        ],
+        [
+          "ISGN",
+          44
+        ],
+        [
+          "OSGN",
+          44
+        ],
+        [
+          "SHEX",
+          60
+        ],
+        [
+          "STAT",
+          148
+        ]
+      ]
+    }
+  ],
+  "design_decisions": {
+    "dll_name": "SharnouShaderCompiler.dll",
+    "exports": [
+      "ShnCompileHlslV1",
+      "ShnGetShaderCompilerCapabilitiesV1"
+    ],
+    "implementation": "Sharnou-owned HLSL subset front-end + typed shader IR + DXBC/SM5 backend",
+    "blob_contract": "Sharnou-allocated ID3DBlob-compatible object with owned memory and atomic reference counting; no COM activation",
+    "target_profiles": [
+      "vs_5_0",
+      "ps_5_0"
+    ],
+    "supported_flags": {
+      "Flags1": 0,
+      "Flags2": 0
+    },
+    "include_policy": "NULL only; non-null fail closed",
+    "compiler_language_scope": "Exact Engine shader plus the single REA.4 macro conditional path; unsupported syntax and targets fail closed",
+    "windows_policy": "Windows AMD64 runtime; retain Windows/Direct3D 11 dependencies; no OS-independence goal",
+    "build_toolchain": "No MSVC, Visual Studio, MSBuild, Clang, CMake, downloaded toolchain, or third-party compiler dependency",
+    "engine_import_table": "DEFERRED until actual final PE executable and dependency package are inspected"
+  },
+  "unresolved": {
+    "dxbc_digest_algorithm": "Not established; documented as proprietary in LLVM's DXContainer description.",
+    "sm5_token_semantics": "Only fixture chunk boundaries are pinned at this stage.",
+    "rdef_signature_layouts": "Full field-level layouts not qualified by REA.4.",
+    "sharnou_compiler_dll_link_support": "Unknown; must be independently qualified before REA.6 implementation.",
+    "d3d11_shader_acceptance": "Not tested by REA.4; REA.6/REA.7 must call CreateVertexShader/CreatePixelShader.",
+    "cross_windows_builds": "Out of scope and not claimed.",
+    "complete_original_dependency_closure": "Out of scope and not claimed."
+  },
+  "status": "DESIGN_CANDIDATE_NOT_QUALIFIED"
+}

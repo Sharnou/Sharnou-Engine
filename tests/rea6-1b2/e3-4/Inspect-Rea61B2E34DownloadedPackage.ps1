@@ -373,7 +373,7 @@ function PackageReview([string]$ReviewDir,[string]$TemporaryRoot) {
 try{
  if($env:RUNNER_OS-ne 'Windows'-or $env:RUNNER_ARCH-ne 'X64'-or -not [Environment]::Is64BitProcess-or [Environment]::OSVersion.Version.Build-ne 20348){throw 'E3.4-C requires Windows Server 2022 AMD64 64-bit.'}
  New-Item -ItemType Directory -Path $temp -Force|Out-Null;$dir=Split-Path -Parent $ReviewOutput;if(-not $dir){$dir=$ReviewOutput};New-Item -ItemType Directory -Path $dir -Force|Out-Null;$logs=Join-Path $dir 'logs';New-Item -ItemType Directory -Path $logs -Force|Out-Null
- $suiteRows=[Collections.Generic.List[object]]::new();$overlayLog=[Collections.Generic.List[object]]::new();$replays=[Collections.Generic.List[object]]::new()
+ $suiteRows=[Collections.Generic.List[object]]::new();$overlayRecords=[Collections.Generic.List[object]]::new();$replays=[Collections.Generic.List[object]]::new()
  [byte[]]$outer=[IO.File]::ReadAllBytes($PackageZip);$outerSha=Sha $outer
  Check 'Outer artifact SHA-256 exact' ($outerSha-eq 'b2fb098776e9e7074bc736a59db661c12b494403ab751bf018f1cb43b3ed1e74')
  $outerFiles=ReadZip $outer 'B outer ZIP';Check 'Outer ZIP contains exactly candidate ZIP' ($outerFiles.Count-eq 1-and $outerFiles.ContainsKey('REA6.1B.2-E3.4-B-Candidate.zip'))
@@ -481,7 +481,7 @@ try{
  $diff=[Collections.Generic.List[object]]::new();if($primary.Count-eq $replays.Count){for($i=0;$i-lt 162;$i++){$p=$primary[$i];$r=$replays[$i];$mode=if($r.mode-eq 'exact'){'exact-capacity'}else{$r.mode};$why=[Collections.Generic.List[string]]::new();if($p.case_name-ne $r.caseName){$why.Add('case')};if($p.mode-ne $mode){$why.Add('mode')};if($p.actual_return-ne $r.actualReturn){$why.Add('return')};if($p.expected_return-ne $r.expectedReturn){$why.Add('expected return')};if($p.actual_output_sha256-ne $r.outputSha256){$why.Add('output bytes/hash')};if($p.expected_trace_sha256-ne $r.expectedTraceSha256){$why.Add('expected trace hash')};if([int]$p.external_sentinel-ne [int]$r.sentinel){$why.Add('sentinel')};if(-not $p.passed-or -not $r.passed){$why.Add('pass flag')};if($why.Count){$diff.Add([pscustomobject]@{index=$i;case_name=$r.caseName;mode=$mode;mismatches=$why.ToArray()})}}}else{$diff.Add('primary/reviewer count mismatch')}
  Check 'Primary and independent case/mode returns and output hashes match 162/162' ($diff.Count-eq 0)
  $fa=[object[]]::new(1);$fa[0]=$module;$freed=[bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$fa);$module=[IntPtr]::Zero;Check 'Downloaded native DLL unloads successfully' $freed
- [IO.File]::WriteAllText((Join-Path $dir 'overlay-rebuild.json'),([ordered]@{transitions=$overlayLog.ToArray();unchanged_E3_2=$u32;unchanged_E3_3=$u33;unmodified_E3_4=$u34}|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
+ [IO.File]::WriteAllText((Join-Path $dir 'overlay-rebuild.json'),([ordered]@{transitions=$overlayRecords.ToArray();unchanged_E3_2=$u32;unchanged_E3_3=$u33;unmodified_E3_4=$u34}|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
  [IO.File]::WriteAllText((Join-Path $dir 'reviewer-native-replay.json'),($replays|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
  [IO.File]::WriteAllText((Join-Path $dir 'manifest-review.json'),([ordered]@{outer_sha256=$outerSha;inner_sha256=$innerSha;manifest_rows=$rows.Count;members=$files.Count;rows=$rows.ToArray()}|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
  [IO.File]::WriteAllText((Join-Path $dir 'compiler-suite-results.json'),($suiteRows.ToArray()|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))

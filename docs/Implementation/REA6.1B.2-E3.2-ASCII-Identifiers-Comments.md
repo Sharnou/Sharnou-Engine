@@ -4,6 +4,8 @@
 **Authorization:** SOLE NEXT AUTHORIZED SUBSTAGE after E3.1 ACCEPT.  
 **Implementation scope:** ASCII validation, whitespace/trivia, identifier recognition, and line/block comment scanning only.  
 **Accepted E3.1 head:** `f20592142fdd41b87259a206e4520851196650db`.  
+**Accepted E3.1 specification blob:** `195b18ab3d6d3bfa93c4bcb9ea2d88dc4fa5781e`.  
+**Accepted E3.1 cursor fixture blob:** `7c2baef8a70a3485771bf3037f41e63af8f6f10a`.  
 **Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.  
 **Frozen inputs:** accepted B.2 lexer contract/corpus, E1 response-envelope v1, and the E3.1 source-position contract.
 

@@ -609,7 +609,17 @@ try {
     $unwindInfo=Get-Content -LiteralPath (Join-Path $candidate 'SharnouRea61B2E34PunctuationOperatorsDirectives.dll.unwindinfo.json') -Raw|ConvertFrom-Json
     $unwindBinary=Join-Path $candidate 'SharnouRea61B2E34PunctuationOperatorsDirectives.dll.unwindinfo.bin'
     [byte[]]$unwindBinaryBytes=[IO.File]::ReadAllBytes($unwindBinary)
-    Check 'All ten UNWIND_INFO records have version 1 / flags 0 and match actual .pdata/.xdata' ($unwindAudit.function_records-eq 10 -and $unwindInfo.record_count-eq 10 -and @($unwindInfo.records|Where-Object{[int]$_.version-ne 1 -or [int]$_.flags-ne 0}).Count-eq 0)
+    $invalidUnwindHeaders=[Collections.Generic.List[string]]::new()
+    foreach($record in $unwindInfo.records){
+        $headerHex=[string]$record.unwind_info_hex
+        if([string]::IsNullOrWhiteSpace($headerHex) -or $headerHex.Length-lt 2 -or $headerHex-notmatch '^[0-9a-fA-F]{2}'){
+            $invalidUnwindHeaders.Add([string]$record.symbol)
+        } else {
+            $headerByte=[Convert]::ToInt32($headerHex.Substring(0,2),16)
+            if((($headerByte -band 7)-ne 1) -or (($headerByte -shr 3)-ne 0)){$invalidUnwindHeaders.Add([string]$record.symbol)}
+        }
+    }
+    Check 'All ten UNWIND_INFO headers encode version 1 / flags 0 and match actual .pdata/.xdata' ($unwindAudit.function_records-eq 10 -and $unwindInfo.schema_version-eq 1 -and $unwindInfo.record_count-eq 10 -and $invalidUnwindHeaders.Count-eq 0) ("invalid_headers="+$invalidUnwindHeaders.Count)
     Check 'Unwind payload is exactly 120 bytes and DWORD aligned' ($unwindBinaryBytes.Length-eq 120 -and $unwindInfo.binary_size_bytes-eq 120 -and $unwindInfo.records_dword_aligned -and $linkmap.xdata_section.virtual_size-eq 120)
     Check 'All unwind operation hashes close over the exact linked .xdata bytes' ($unwindAudit.function_records-eq 10 -and $unwindAudit.unwind_binary_sha256-eq (ShaBytes $unwindBinaryBytes))
     [IO.File]::WriteAllText((Join-Path $candidate 'unwind-audit.json'),($unwindAudit|ConvertTo-Json -Depth 20),$utf8)

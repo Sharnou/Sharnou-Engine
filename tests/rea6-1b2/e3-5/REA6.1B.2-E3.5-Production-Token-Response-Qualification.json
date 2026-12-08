@@ -40,7 +40,7 @@
         "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
       }
     },
-    "e35_spec_blob": "8e73b2e1209a7313e9482656f1e9f040ab6965cf"
+    "e35_spec_blob": "09072e0b611f39cd1911bec22d8b4eceb14c5244"
   },
   "response_envelope": {
     "magic_ascii": "SHL1",
@@ -684,5 +684,6 @@
     "b_candidate_package": "REA6.1B.2-E3.5-Candidate.zip",
     "c_independent_package": "REA6.1B.2-E3.5-Independent-Review.zip",
     "d_aggregate_package": "REA6.1B.2-E3.5-Aggregate-Review.zip"
-  }
+  },
+  "tracking_issue": 29
 }

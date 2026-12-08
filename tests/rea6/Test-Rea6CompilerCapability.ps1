@@ -189,8 +189,8 @@ function Get-PeAudit([string]$Path) {
         exportDirectorySize=('0x{0:X8}' -f $exportSize)
     }
 }
-function New-DynamicAssembly([string]$Name) {
-    $assemblyName = New-Object Reflection.AssemblyName($Name)
+function New-DynamicAssembly {
+    param([Reflection.AssemblyName]$Name)
     $method = [Reflection.Emit.AssemblyBuilder].GetMethod(
         'DefineDynamicAssembly',
         [Reflection.BindingFlags]::Public -bor [Reflection.BindingFlags]::Static,
@@ -199,12 +199,13 @@ function New-DynamicAssembly([string]$Name) {
         $null
     )
     if ($null -ne $method) {
-        return $method.Invoke($null,[object[]]@($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run))
+        return $method.Invoke($null,[object[]]@($Name,[Reflection.Emit.AssemblyBuilderAccess]::Run))
     }
-    [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run)
+    return [AppDomain]::CurrentDomain.DefineDynamicAssembly($Name,[Reflection.Emit.AssemblyBuilderAccess]::Run)
 }
 function New-InteropType {
-    $asm = New-DynamicAssembly 'REA6NativeLoader'
+    $assemblyName = New-Object Reflection.AssemblyName('REA6NativeLoader')
+    $asm = New-DynamicAssembly -Name $assemblyName
     $mod = $asm.DefineDynamicModule('REA6NativeLoaderModule')
     $tb = $mod.DefineType('REA6NativeMethods',[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
     $attrs = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
@@ -218,7 +219,8 @@ function New-InteropType {
     $tb.CreateType()
 }
 function New-ExportDelegateType {
-    $asm = New-DynamicAssembly 'REA6ExportDelegate'
+    $assemblyName = New-Object Reflection.AssemblyName('REA6ExportDelegate')
+    $asm = New-DynamicAssembly -Name $assemblyName
     $mod = $asm.DefineDynamicModule('REA6ExportDelegateModule')
     $tb = $mod.DefineType('REA6FourSlotExport',[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Class -bor [Reflection.TypeAttributes]::Sealed,[MulticastDelegate])
     $ctorAttrs = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::HideBySig -bor [Reflection.MethodAttributes]::RTSpecialName

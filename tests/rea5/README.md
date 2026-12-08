@@ -30,3 +30,5 @@ No replacement compiler or DLL is built or invoked in REA.5. Validation output m
 - `milestone_acceptance = false`
 
 A green workflow is a candidate-validation result only. REA.5 acceptance requires separate inspection of the downloaded candidate artifact, its manifest, CRC, exact file hashes and independent review disposition.
+
+The machine-readable `REA5-Traceability.json` maps every accepted REA.4 shader/macro/negative observation and golden DXBC fixture to the proposed compiler subsystem and required REA.6 proof gate. It distinguishes observed Microsoft behavior from the Sharnou-owned contract; it does not require byte-for-byte output or diagnostic compatibility.

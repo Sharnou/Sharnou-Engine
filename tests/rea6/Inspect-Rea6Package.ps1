@@ -135,8 +135,8 @@ try {
             if($rows.ContainsKey($parts[2])){throw ('Duplicate manifest path '+$parts[2])}
             $rows[$parts[2]]=[pscustomobject]@{sha=$parts[0];bytes=[int64]$parts[1]}
         }
-        $actual=Get-ChildItem -LiteralPath $candidate -File -Recurse
-        Check 'manifest is closed over every downloaded candidate file' ($actual.Count -eq $rows.Count)
+        $actual=@(Get-ChildItem -LiteralPath $candidate -File -Recurse | Where-Object {$_.FullName -ne $manifest})
+        Check 'manifest is closed over every downloaded evidence file except its own manifest' ($actual.Count -eq $rows.Count)
         foreach($file in $actual){
             $rel=$file.FullName.Substring($candidate.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
             if(-not $rows.ContainsKey($rel)){Check ('manifest includes '+$rel) $false 'Missing row';continue}

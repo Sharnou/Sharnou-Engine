@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-A — Production Response Implementation and Compile/PE Qualification
 
-**Disposition:** READY FOR IMPLEMENTATION — Compiler pointer-null prerequisite independently ACCEPTED; E3.5-A source/compile/PE gate NOT IMPLEMENTED OR EXECUTED.  
+**Disposition:** IMPLEMENTATION FILES COMMITTED TO THE FEATURE BRANCH — exact-head compile/PE qualification and independent downloaded-artifact review PENDING; E3.5-A NOT ACCEPTED.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Sole next executable E3.5 subgate:** E3.5-A.  
@@ -30,8 +30,10 @@ A must fail closed if any pinned input differs.
 |---|---|
 | Accepted E3.4 implementation anchor | `5eed994db4438884a4b8e33f05e2f1f0539fc526` |
 | Accepted Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
-| E3.5 specification | `9ed57029fff2887046516d862bb0452d6d88f526` |
-| E3.5 qualification matrix | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
+| Current E3.5 parent integration specification (supersedes the original pre-null dependency snapshot) | `7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1` |
+| Current E3.5 parent qualification matrix (supersedes the original pre-null dependency snapshot) | `e504f21a3ace78fa202d8c101455639317ecb8d7` |
+| Historical pre-null E3.5 specification snapshot (not the current build input) | `9ed57029fff2887046516d862bb0452d6d88f526` |
+| Historical pre-null E3.5 matrix snapshot (not the current build input) | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
 | E3.5 derived 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
 | B.2 lexer specification | `9dda2201278926827ca2eb70adc452b47baa0b13` |
 | B.2 token contract | `f337576204d06726cddb3a6cef5f7a3b48c770b2` |
@@ -43,7 +45,7 @@ A must fail closed if any pinned input differs.
 | E3.4 event corpus | `859f15d7aa1a51db3616dd627e903e334f0439ee` |
 | E3.4 production source reference | `cc94978942cbfafafb12200e66ca13df3c3e8283` |
 
-The exact source head for an A execution is the workflow's `GITHUB_SHA`; the runner must record it and verify that it descends from the frozen E3.4 anchor. The compiler checkout must resolve to the exact Compiler pin above. Do not build from a floating branch or an unrecorded local workspace.
+The current E3.5 parent integration specification and qualification matrix above are the authoritative current inputs. The older pre-null identifiers are historical only and must not be used in place of the current parent revisions. The exact source head for an A execution is the workflow's `GITHUB_SHA`; the runner must record it and verify that it descends from the frozen E3.4 anchor. The compiler checkout must resolve to the exact Compiler pin above. Do not build from a floating branch or an unrecorded local workspace.
 
 ## 2A. Qualified prerequisite — pointer-null observability
 
@@ -196,3 +198,8 @@ A does not alter E1 SHL1, B.2 token IDs/record layout, accepted E3.1–E3.4 evid
 No external compiler/toolchain, SDK, C/C++ wrapper, third-party runtime DLL, OS API inside the native scanner, PR, merge, release, default-branch promotion or Compiler-baseline promotion is authorized.
 
 **Next transition:** E3.5-B remains BLOCKED until E3.5-A is ACCEPT on an exact downloaded A evidence artifact. No later E3.5 subgate is advanced by A acceptance alone.
+
+
+## 10. Implementation ABI constraint
+
+The scanner is split into three private two-String pass functions (preflight, diagnostic-only, token emission). This preserves the compiler's four Win64 integer argument-register-slot limit: each String consumes two slots, and adding a third scalar parameter would exceed that limit. The only public export remains the two-String entrypoint above; no additional exported ABI or fifth argument is introduced.

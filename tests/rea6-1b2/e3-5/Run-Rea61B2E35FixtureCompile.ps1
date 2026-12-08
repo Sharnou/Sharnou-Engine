@@ -24,7 +24,7 @@ $suites=[Collections.Generic.List[object]]::new()
 $engineBase='5eed994db4438884a4b8e33f05e2f1f0539fc526'
 $compilerPin='915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
 $compilerSourceBlob='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
-$fixtureBlobExpected='b773169a2012bacdb71c81afae0d0a8e83a587ad'
+$fixtureBlobExpected='15cd95665d56bf35b17e38d06d7364c5cbf179d5'
 New-Item -ItemType Directory -Path $candidate,$logs -Force|Out-Null
 
 function Check([string]$Name,[bool]$Passed,[string]$Detail=''){
@@ -143,11 +143,11 @@ function DecodeUnwindRecord([byte[]]$Image,[int]$Offset,[int]$Rva,[int]$ImageLen
     if($version-ne 1 -or $flags-ne 0){throw "Unsupported UNWIND_INFO version/flags v=$version flags=$flags."}
     if(($Offset+4+2*$slots)-gt $ImageLength){throw 'UNWIND_INFO code array truncated.'}
     $codes=[Collections.Generic.List[object]]::new();$operations=[Collections.Generic.List[object]]::new()
-    $idx=0;$stackBytes=[int64]0;$nonvol=@(3,5,6,7,12,13,14,15)
+    $idx=0;$stackBytes=[int64]0;$nonvol=@(3,5,6,7,12,13,14,15);$sawFrame=$false;$previousCodeOffset=$prolog+1
     while($idx-lt $slots){
         $co=[int]$Image[$Offset+4+2*$idx];$opbyte=[int]$Image[$Offset+5+2*$idx]
         $op=$opbyte-band 15;$info=($opbyte-shr 4)-band 15
-        if($co-gt $prolog){throw "UNWIND_CODE offset exceeds prologue at slot $idx."}
+        if($co-gt $prolog){throw "UNWIND_CODE offset exceeds prologue at slot $idx."};if($codes.Count-gt 0 -and $co-gt $previousCodeOffset){throw 'UNWIND_CODE slots are not in descending prologue-offset order.'};$previousCodeOffset=$co
         $extra=0;$operation=''
         switch($op){
             0 { $operation='UWOP_PUSH_NONVOL';if($info-notin $nonvol){throw 'UWOP_PUSH_NONVOL uses volatile/invalid register.'};$stackBytes+=8 }
@@ -159,7 +159,7 @@ function DecodeUnwindRecord([byte[]]$Image,[int]$Offset,[int]$Rva,[int]$ImageLen
                 if($amount-le 0 -or ($amount%8)-ne 0){throw 'UWOP_ALLOC_LARGE size invalid.'};$stackBytes+=$amount
             }
             2 { $operation='UWOP_ALLOC_SMALL';$amount=[int64]($info*8+8);$stackBytes+=$amount }
-            3 { $operation='UWOP_SET_FPREG';if($info-ne 0 -or $frameReg-eq 0){throw 'UWOP_SET_FPREG frame register metadata invalid.'} }
+            3 { $operation='UWOP_SET_FPREG';if($info-ne 0 -or $frameReg-notin $nonvol -or $sawFrame){throw 'UWOP_SET_FPREG frame register metadata invalid or duplicated.'};$sawFrame=$true }
             4 { $operation='UWOP_SAVE_NONVOL';$extra=1;if($info-notin $nonvol -or ($idx+1)-ge $slots){throw 'UWOP_SAVE_NONVOL invalid.'} }
             5 { $operation='UWOP_SAVE_NONVOL_FAR';$extra=2;if($info-notin $nonvol -or ($idx+2)-ge $slots){throw 'UWOP_SAVE_NONVOL_FAR invalid.'} }
             8 { $operation='UWOP_SAVE_XMM128';$extra=1;if($info-lt 6 -or ($idx+1)-ge $slots){throw 'UWOP_SAVE_XMM128 invalid.'} }
@@ -171,6 +171,7 @@ function DecodeUnwindRecord([byte[]]$Image,[int]$Offset,[int]$Rva,[int]$ImageLen
         $operations.Add([pscustomobject]@{opcode=$operation;op_info=$info;code_offset=$co})
         $idx+=1+$extra
     }
+    if(($frameReg-eq 0 -and $frameOff-ne 0) -or ($frameReg-ne 0 -and -not $sawFrame)){throw 'UNWIND_INFO frame-register/offset metadata is inconsistent with its opcode stream.'}
     $unpadded=4+2*$slots;$size=([int]([Math]::Ceiling($unpadded/4.0)))*4
     if(($Offset+$size)-gt $ImageLength){throw 'Padded UNWIND_INFO exceeds .xdata.'}
     $record=[byte[]]::new($size);[Array]::Copy($Image,$Offset,$record,0,$size)
@@ -215,6 +216,7 @@ function Verify-Unwind([byte[]]$Image,$Pe,[string]$Root,[string]$EngineHead){
         for($j=$sideOffset;$j-lt($sideOffset+$actual.record_size_bytes);$j++){if(-not $coveredXdata.Add($j)){throw 'Overlapping .xdata unwind records.'}}
         $decoded.Add($actual)
     }
+    for($byteIndex=0;$byteIndex-lt $xdata.Length;$byteIndex++){if(-not $coveredXdata.Contains($byteIndex) -and $xdata[$byteIndex]-ne 0){throw "Non-zero unaccounted .xdata byte at offset $byteIndex."}}
     foreach($f in $functions){if($f.unwind_size_bytes-lt 4){throw 'Unwind record unexpectedly small.'}}
     Check 'Every actual .pdata function record has independently decoded .xdata UNWIND_INFO' ($decoded.Count-eq $Pe.runtimeFunctionCount) ("records="+$decoded.Count)
     Check 'Decoded UNWIND_INFO ranges do not overlap and every linked record is represented' ($coveredXdata.Count-gt 0 -and $functions.Count-eq $decoded.Count)
@@ -269,8 +271,9 @@ try{
 
     $enginePins=[ordered]@{
         'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1'
+        'docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md'='9dda2201278926827ca2eb70adc452b47baa0b13'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='e504f21a3ace78fa202d8c101455639317ecb8d7'
-        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='6f951815a38533c91ee7aa0b55b9f119d49cc40b'
+        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='986685db018bcbbdde09c3cbda11bffa39e6008e'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='23770fa5e03593e5488d6d60f67d5531de3e1a8d'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json'='df8936c9ac6c9cff0d479753247c07bc4154202c'
         'docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md'='4ade25b5eb85c73da2054852eb9e110bdb67b305'
@@ -316,9 +319,10 @@ try{
     Check 'Both raw String pointers are observed before either String length or capacity' ($entryStart-ge 0 -and $inputNull-ge 0 -and $outputNull-ge 0 -and $capacity-gt $inputNull -and $capacity-gt $outputNull -and -not $prefix.Contains('sh_span_read_u8_at') -and -not $prefix.Contains('sh_span_write_u8'))
     Check 'Both pointer-null checks are performed exactly once at entry' (([regex]::Matches($src,'sh_string_is_null\(')).Count-eq 2)
     Check 'Null rejection and 36-byte capacity precedence are explicit' ($pointerGuard-gt $outputNull -and $capacityGuard-gt $capacity)
-    Check 'Scanner has dry-preflight, diagnostic-header and token-emission modes' ($src.Contains('ReaE35Scan(input_source, output_response, 0)') -and $src.Contains('ReaE35Scan(input_source, output_response, 2)') -and $src.Contains('ReaE35Scan(input_source, output_response, 1)'))
-    Check 'SHL1 diagnostic translation, source/record/response bounds are explicit' ($src.Contains('shl1_diagnostic = 1') -and $src.Contains('shl1_diagnostic = 2') -and $src.Contains('shl1_diagnostic = 3') -and $src.Contains('shl1_diagnostic = 4') -and $src.Contains('1048576') -and $src.Contains('100000') -and $src.Contains('4194304'))
-    Check 'Production writes 24-byte records at offset 36 and commits success header after the second pass' ($src.Contains('token_offset = 36 + output_offset') -and $src.IndexOf('ReaE35Scan(input_source, output_response, 1)')-lt $src.LastIndexOf('ReaE35WriteU32(output_response, 0, 827082835)'))
+    Check 'Scanner has dry-preflight, diagnostic-header and token-emission modes' ($src.Contains('ReaE35ScanPreflight(input_source, output_response)') -and $src.Contains('ReaE35ScanDiagnostic(input_source, output_response)') -and $src.Contains('ReaE35ScanEmit(input_source, output_response)'))
+    Check 'All three private passes preserve the four-slot two-String Win64 ABI' ($src.Contains('fn ReaE35ScanPreflight(string input, string output)') -and $src.Contains('fn ReaE35ScanDiagnostic(string input, string output)') -and $src.Contains('fn ReaE35ScanEmit(string input, string output)') -and -not $src.Contains('string output, int scan_mode'))
+    Check 'SHL1 magic, diagnostic translation, source/record/response bounds are explicit' ($src.Contains('827082835') -and $src.Contains('shl1_diagnostic = 1') -and $src.Contains('shl1_diagnostic = 2') -and $src.Contains('shl1_diagnostic = 3') -and $src.Contains('shl1_diagnostic = 4') -and $src.Contains('1048576') -and $src.Contains('100000') -and $src.Contains('4194304'))
+    Check 'Production writes 24-byte records at offset 36 and commits success header after the second pass' ($src.Contains('token_offset = 36 + output_offset') -and $src.IndexOf('ReaE35ScanEmit(input_source, output_response)')-lt $src.LastIndexOf('ReaE35WriteU32(output_response, 0, 827082835)'))
     Copy-Item -LiteralPath $fixture -Destination (Join-Path $candidate 'REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou') -Force
     [IO.File]::WriteAllText((Join-Path $candidate 'compiler-pin.json'),(@{repository='Sharnou/Sharnou-Compiler';commit=$compilerPin;source_blob=$compilerSourceBlob}|ConvertTo-Json),$utf8)
     foreach($pair in @(

@@ -21,7 +21,7 @@ $compilerPin='915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
 $compilerSourceBlob='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
 $engineBase='5eed994db4438884a4b8e33f05e2f1f0539fc526'
 $sourceRel='tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou'
-$sourceBlob='b773169a2012bacdb71c81afae0d0a8e83a587ad'
+$sourceBlob='15cd95665d56bf35b17e38d06d7364c5cbf179d5'
 $dllName='SharnouRea61B2LexerResponseV1.dll'
 $exportName='SharnouRea61B2LexerResponseV1'
 $utf8=[Text.UTF8Encoding]::new($false)
@@ -91,6 +91,7 @@ function VerifyZipCrc([string]$ZipPath){
         foreach($entry in $zip.Entries){
             if(-not $directory.ContainsKey($entry.FullName)){throw "ZIP entry missing from central directory: $($entry.FullName)"}
             if($entry.FullName.EndsWith('/')){throw 'Candidate package must contain files only; directory records are not permitted.'}
+            if($entry.FullName.StartsWith('/') -or $entry.FullName.Contains('\\') -or $entry.FullName.Contains(':') -or ($entry.FullName.Split('/') -contains '..') -or ($entry.FullName.Split('/') -contains '.')){throw 'Downloaded ZIP contains an unsafe or traversal path.'}
             $stream=$entry.Open();$ms=[IO.MemoryStream]::new()
             try{$stream.CopyTo($ms);[byte[]]$bytes=$ms.ToArray()}
             finally{$stream.Dispose();$ms.Dispose()}
@@ -161,16 +162,16 @@ function DecodeUnwind([byte[]]$x,[int]$off,[int]$rva){
     $frame=[int]($x[$off+3]-band 15);$frameOff=[int](($x[$off+3]-shr 4)-band 15)
     if($v-ne 1 -or $flags-ne 0){throw "Unsupported downloaded UNWIND_INFO v=$v flags=$flags."}
     if(($off+4+2*$count)-gt $x.Length){throw 'Downloaded .xdata code slots truncated.'}
-    $ops=[Collections.Generic.List[object]]::new();$slot=0;$stack=[int64]0;$nonvol=@(3,5,6,7,12,13,14,15)
+    $ops=[Collections.Generic.List[object]]::new();$slot=0;$stack=[int64]0;$nonvol=@(3,5,6,7,12,13,14,15);$sawFrame=$false;$previousCodeOffset=$pro+1
     while($slot-lt $count){
         $codeOffset=[int]$x[$off+4+2*$slot];$opbyte=[int]$x[$off+5+2*$slot];$op=$opbyte-band 15;$info=($opbyte-shr 4)-band 15
-        if($codeOffset-gt $pro){throw "Downloaded unwind code offset invalid at slot $slot."}
+        if($codeOffset-gt $pro){throw "Downloaded unwind code offset invalid at slot $slot."};if($ops.Count-gt 0 -and $codeOffset-gt $previousCodeOffset){throw 'Downloaded UNWIND_CODE slots are not in descending prologue-offset order.'};$previousCodeOffset=$codeOffset
         $extra=0;$name=''
         switch($op){
             0 {$name='UWOP_PUSH_NONVOL';if($info-notin $nonvol){throw 'Downloaded PUSH_NONVOL volatile register.'};$stack+=8}
             1 {$name='UWOP_ALLOC_LARGE';if($info-eq 0){$extra=1;if(($slot+1)-ge $count){throw 'Downloaded ALLOC_LARGE operand missing.'};$amount=[int64](U16 $x ($off+4+2*($slot+1)))*8}elseif($info-eq 1){$extra=2;if(($slot+2)-ge $count){throw 'Downloaded ALLOC_LARGE far operand missing.'};$amount=[int64](U32 $x ($off+4+2*($slot+1)))}else{throw 'Downloaded ALLOC_LARGE OpInfo invalid.'};if($amount-le 0 -or ($amount%8)-ne 0){throw 'Downloaded ALLOC_LARGE size invalid.'};$stack+=$amount}
             2 {$name='UWOP_ALLOC_SMALL';$stack+=[int64]($info*8+8)}
-            3 {$name='UWOP_SET_FPREG';if($info-ne 0 -or $frame-eq 0){throw 'Downloaded SET_FPREG frame metadata invalid.'}}
+            3 {$name='UWOP_SET_FPREG';if($info-ne 0 -or $frame-notin $nonvol -or $sawFrame){throw 'Downloaded SET_FPREG frame metadata invalid or duplicated.'};$sawFrame=$true}
             4 {$name='UWOP_SAVE_NONVOL';$extra=1;if($info-notin $nonvol -or ($slot+1)-ge $count){throw 'Downloaded SAVE_NONVOL invalid.'}}
             5 {$name='UWOP_SAVE_NONVOL_FAR';$extra=2;if($info-notin $nonvol -or ($slot+2)-ge $count){throw 'Downloaded SAVE_NONVOL_FAR invalid.'}}
             8 {$name='UWOP_SAVE_XMM128';$extra=1;if($info-lt 6 -or ($slot+1)-ge $count){throw 'Downloaded SAVE_XMM128 invalid.'}}
@@ -181,6 +182,7 @@ function DecodeUnwind([byte[]]$x,[int]$off,[int]$rva){
         $ops.Add([pscustomobject]@{opcode=$name;op_info=$info;code_offset=$codeOffset;extra_slots=$extra})
         $slot+=1+$extra
     }
+    if(($frame-eq 0 -and $frameOff-ne 0) -or ($frame-ne 0 -and -not $sawFrame)){throw 'Downloaded UNWIND_INFO frame metadata is inconsistent with opcode stream.'}
     $recordSize=[int]([Math]::Ceiling((4+2*$count)/4.0)*4)
     if(($off+$recordSize)-gt $x.Length){throw 'Downloaded UNWIND_INFO padded record exceeds xdata.'}
     [byte[]]$record=[byte[]]::new($recordSize);[Array]::Copy($x,$off,$record,0,$recordSize)
@@ -217,6 +219,7 @@ function VerifyUnwind([byte[]]$image,$Pe,[string]$Root){
         for($j=$offset;$j-lt($offset+$actual.record_size_bytes);$j++){if(-not $covered.Add($j)){throw 'Downloaded UNWIND_INFO ranges overlap.'}}
         $out.Add($actual)
     }
+    for($byteIndex=0;$byteIndex-lt $xdata.Length;$byteIndex++){if(-not $covered.Contains($byteIndex) -and $xdata[$byteIndex]-ne 0){throw "Downloaded .xdata contains non-zero unaccounted byte at offset $byteIndex."}}
     return [pscustomobject]@{runtime_function_records=$out.Count;decoded_unwind_records=$out.ToArray();pdata_sha256=(ShaBytes $pdata);xdata_sha256=(ShaBytes $xdata);unwind_binary_sha256=(ShaBytes $bin);covered_xdata_bytes=$covered.Count;xdata_bytes=$xdata.Length}
 }
 function MakeReviewPackage([string]$Root){
@@ -284,9 +287,11 @@ try{
     $enginePins=[ordered]@{
         'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='e504f21a3ace78fa202d8c101455639317ecb8d7'
-        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='6f951815a38533c91ee7aa0b55b9f119d49cc40b'
+        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='986685db018bcbbdde09c3cbda11bffa39e6008e'
+        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='23770fa5e03593e5488d6d60f67d5531de3e1a8d'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='23770fa5e03593e5488d6d60f67d5531de3e1a8d'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json'='df8936c9ac6c9cff0d479753247c07bc4154202c'
+        'docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md'='9dda2201278926827ca2eb70adc452b47baa0b13'
         'tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json'='757bcec391ad4409bad00b2b11bb3bd1aec3bc92'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json'='f337576204d06726cddb3a6cef5f7a3b48c770b2'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json'='02a0ee8daa291e560890ebfb3e25865205bb5bec'
@@ -309,10 +314,14 @@ try{
     if($dllHash-ne $primary.dll_sha256 -or $dllBytes-ne [int64]$primary.dll_bytes){throw 'Downloaded DLL byte identity differs from PrimaryReport.'}
     [byte[]]$image=[IO.File]::ReadAllBytes($dll)
     $pe=AuditPe $image
+    if($primary.pe_audit.sha256-ne $pe.sha256 -or $primary.pe_audit.machine-ne $pe.machine -or $primary.pe_audit.optionalHeader-ne $pe.optionalHeader -or $primary.pe_audit.exportFunctionCount-ne 1 -or $primary.pe_audit.runtimeFunctionCount-ne $pe.runtime_function_count -or @($primary.pe_audit.exports).Count-ne 1 -or $primary.pe_audit.exports[0].name-ne $pe.export_name){throw 'Primary PE audit fields differ from independent downloaded-byte PE parse.'}
+    Check 'Independent PE parse reconciles the primary PE audit without using it as parser input' $true $pe.sha256
     Check 'Independently parsed downloaded DLL is exact AMD64 PE32+ and single-export image' ($pe.machine-eq '0x8664' -and $pe.optionalHeader-eq '0x020B' -and $pe.export_name-eq $exportName)
     Check 'Downloaded PE has no normal/delay/CLR imports' ($pe.directories.normal_import.rva-eq 0 -and $pe.directories.normal_import.size-eq 0 -and $pe.directories.delay_import.rva-eq 0 -and $pe.directories.delay_import.size-eq 0 -and $pe.directories.clr.rva-eq 0 -and $pe.directories.clr.size-eq 0)
     Check 'Downloaded PE exception directory and .pdata rows independently enumerated' ($pe.runtime_function_count-eq $pe.runtime_functions.Count) ("records="+$pe.runtime_function_count)
     $unwind=VerifyUnwind $image $pe $temp
+    if($primary.unwind_audit.pdata_sha256-ne $unwind.pdata_sha256 -or $primary.unwind_audit.xdata_sha256-ne $unwind.xdata_sha256 -or $primary.unwind_audit.runtime_function_records-ne $unwind.runtime_function_records){throw 'Primary unwind audit differs from independently decoded downloaded PE unwind bytes.'}
+    Check 'Independent unwind parse reconciles primary .pdata/.xdata audit on exact DLL bytes' $true ("records="+$unwind.runtime_function_records)
     Check 'Every actual downloaded .pdata/.xdata unwind record decoded and reconciled' ($unwind.runtime_function_records-eq $pe.runtime_function_count -and $unwind.decoded_unwind_records.Count-eq $pe.runtime_function_count) ("records="+$unwind.runtime_function_records)
     & (Join-Path $CompilerRoot 'Tools/SharnouPEVerify.ps1') -Path $dll -ImageKind DynamicLibrary *> (Join-Path $reviewCandidate 'downloaded-pe-verifier.log')
     if($LASTEXITCODE-ne 0){throw 'Pinned SharnouPEVerify independently rejected downloaded DLL.'}

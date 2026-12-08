@@ -53,7 +53,8 @@ Use the exact paths already frozen by the E3.5 parent specification:
 |---|---|
 | Production Sharnou-native source | `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou` |
 | A compile/PE runner | `tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1` |
-| A workflow | `.github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml` |
+| A downloaded-artifact inspector | `tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1` |
+| A workflow (primary + independent downloaded-artifact review jobs) | `.github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml` |
 | Emitted DLL | `SharnouRea61B2LexerResponseV1.dll` |
 | Sole public export | `SharnouRea61B2LexerResponseV1` |
 
@@ -128,7 +129,9 @@ The actual PE import table remains the dependency authority. A source-level clai
 
 ## 7. A evidence artifact and failure reporting
 
-The A workflow uploads a closed transport artifact named `REA6.1B.2-E3.5-A-compile-evidence`. It must include the exact emitted DLL, source/compiler identity, compile and PE-verifier logs, PE audit, full unwind audit, Compiler suite results, PrimaryReport and a SHA-256/byte-size manifest that covers every payload file except the manifest itself.
+The A workflow has two separate Windows jobs. The primary job compiles the source, audits the emitted PE and uploads a closed transport artifact named `REA6.1B.2-E3.5-A-compile-evidence`. The independent-review job must download that artifact by the exact current workflow run, not read files from the primary job workspace, and invoke the frozen downloaded-artifact inspector. The reviewer independently checks ZIP CRCs, manifest closed-set coverage, all payload sizes and hashes, the actual DLL PE/export/import/exception/unwind bytes and report consistency. It must not accept the primary report's PE fields as its own oracle; it must parse the downloaded DLL bytes. It emits a separate review record/artifact named `REA6.1B.2-E3.5-A-independent-review`.
+
+The primary artifact must include the exact emitted DLL, source/compiler identity, compile and PE-verifier logs, PE audit, full unwind audit, Compiler suite results, PrimaryReport and a SHA-256/byte-size manifest that covers every payload file except the manifest itself. The independent review artifact must include its review ledger, downloaded-A artifact identity, independently observed DLL hash/size, independently parsed PE/unwind facts and its own closed manifest.
 
 The report must state:
 - exact Engine workflow head and E3.4 ancestry result;
@@ -161,10 +164,11 @@ E3.5-A may be marked **ACCEPT** only after independent inspection establishes al
 9. normal imports, delay imports and CLR directory are absent;
 10. every actual .pdata/.xdata unwind entry is decoded and independently reconciled;
 11. emitted DLL identity is recorded and package manifest is complete;
-12. downloaded A artifact ZIP CRC, manifest path set, sizes and SHA-256 values are independently inspected;
-13. report explicitly confirms that no native execution occurred and does not claim B/E3.5 acceptance.
+12. the separate independent-review job downloads the exact A artifact, validates ZIP CRC, manifest path set, sizes and SHA-256 values, and independently parses the actual DLL PE/unwind data;
+13. primary and reviewer independently report the same DLL SHA-256 and byte length, with zero discrepancies;
+14. report explicitly confirms that no native execution occurred and does not claim B/E3.5 acceptance.
 
-Any failed, missing, stale, contradictory or uninspectable criterion is REVISE or DEFER. A green compile alone is insufficient.
+Any failed, missing, stale, contradictory or uninspectable criterion is REVISE or DEFER. Both the primary job and the independent downloaded-artifact review job must succeed on the same exact workflow SHA. A green compile alone is insufficient.
 
 ## 9. Explicit non-claims and exclusions
 

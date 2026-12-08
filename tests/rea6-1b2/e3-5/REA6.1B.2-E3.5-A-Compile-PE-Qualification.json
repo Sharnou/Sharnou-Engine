@@ -27,7 +27,9 @@
     "compile_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1",
     "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml",
     "emitted_dll": "SharnouRea61B2LexerResponseV1.dll",
-    "actions_artifact_name": "REA6.1B.2-E3.5-A-compile-evidence"
+    "actions_artifact_name": "REA6.1B.2-E3.5-A-compile-evidence",
+    "downloaded_artifact_inspector": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1",
+    "independent_review_artifact_name": "REA6.1B.2-E3.5-A-independent-review"
   },
   "execution_environment": {
     "os": "Windows Server 2022",
@@ -86,7 +88,8 @@
     "unwind-audit.json",
     "suite-results.json",
     "PrimaryReport.json",
-    "manifest.tsv"
+    "manifest.tsv",
+    "independent-review.json"
   ],
   "acceptance_checks": [
     "exact workflow Engine SHA; frozen E3.4 ancestry",
@@ -104,7 +107,11 @@
     "actual DLL SHA-256 and byte length recorded",
     "closed A artifact manifest",
     "downloaded artifact CRC, paths, sizes and SHA-256 independently verified",
-    "native_execution_performed=false"
+    "native_execution_performed=false",
+    "separate Windows reviewer job downloads the exact A artifact from the same run",
+    "reviewer independently validates ZIP CRC and closed manifest",
+    "reviewer independently parses actual downloaded DLL export/import/.pdata/.xdata",
+    "primary and reviewer DLL SHA-256 and size agree"
   ],
   "status_fields": {
     "e3_5_a_compile_pe_qualified": false,
@@ -114,5 +121,11 @@
     "e4_authorized": false
   },
   "acceptance_rule": "ACCEPT only after every A acceptance check is independently evidenced on one exact workflow commit and the downloaded A artifact is revalidated; compile or static source checks alone are insufficient.",
-  "next_gate": "E3.5-B_BLOCKED_UNTIL_E3.5-A_ACCEPT"
+  "next_gate": "E3.5-B_BLOCKED_UNTIL_E3.5-A_ACCEPT",
+  "review_jobs": {
+    "primary": "compile exact workflow SHA, run Compiler 93/93, emit DLL, inspect PE/unwind, upload closed A artifact",
+    "independent": "download exact primary artifact by run ID, independently verify package and parse DLL bytes, upload separate review record",
+    "required_same_workflow_sha": true,
+    "shared_workspace_as_review_input": false
+  }
 }

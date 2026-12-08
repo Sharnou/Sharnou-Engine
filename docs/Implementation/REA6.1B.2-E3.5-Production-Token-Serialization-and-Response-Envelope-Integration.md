@@ -303,7 +303,30 @@ The primary and independent jobs must inspect the actual PE bytes:
 
 Re-run the four pinned Compiler regression suites: 26 + 33 + 11 + 23 = **93/93** in both the primary and independent Windows jobs.
 
-## 10. Ordered E3.5 subgates
+## 10. Frozen implementation and evidence paths
+
+Use these exact names for E3.5 implementation outputs; do not create competing candidate paths:
+
+| Purpose | Frozen path/name |
+|---|---|
+| New native production source | §tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou§ |
+| A compile/PE runner | §tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1§ |
+| B primary native runner | §tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1§ |
+| C independent package reviewer | §tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1§ |
+| D aggregate auditor | §tests/rea6-1b2/e3-5/Audit-Rea61B2E35AggregateAcceptance.ps1§ |
+| A workflow | §.github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml§ |
+| B workflow | §.github/workflows/dg-0-2c1-rea6-1b2-e3-5b-primary.yml§ |
+| C workflow | §.github/workflows/dg-0-2c1-rea6-1b2-e3-5c-independent.yml§ |
+| D workflow | §.github/workflows/dg-0-2c1-rea6-1b2-e3-5d-aggregate.yml§ |
+| Emitted DLL | §SharnouRea61B2LexerResponseV1.dll§ |
+| Export | §SharnouRea61B2LexerResponseV1§ |
+| B candidate package | §REA6.1B.2-E3.5-Candidate.zip§ |
+| C independent review package | §REA6.1B.2-E3.5-Independent-Review.zip§ |
+| D aggregate review package | §REA6.1B.2-E3.5-Aggregate-Review.zip§ |
+
+A/B/C/D run as separate Windows Server 2022 AMD64 qualification lanes. C downloads B's exact immutable artifact; D downloads B and C. No local workspace copy substitutes for the downloaded candidate. Record the exact source head and artifact ID for every run. The E3.5 implementation and runner commits must descend from the exact E3.4 baseline; never float a run to a later branch head.
+
+## 11. Ordered E3.5 subgates
 
 These are sequential subgates of one milestone. None is a separate overall acceptance.
 
@@ -319,7 +342,7 @@ A separate Windows Server 2022 AMD64 job must download the exact B artifact, reh
 ### E3.5-D — Exact-head aggregate acceptance
 Download the immutable E3.5-B candidate and E3.5-C reviewer artifacts. Reconcile all 221 primary rows against all 221 independent rows, 22 corpus vectors, 81 cross-stage rows, 15 boundary tests, all token bytes/digests, diagnostics, header fields, PE/unwind records, imports/exports, Compiler regression totals and closed manifests. E3.5-D alone may set `e3_5_accepted=true`.
 
-## 11. E3.5 ACCEPT criteria
+## 12. E3.5 ACCEPT criteria
 
 E3.5 overall is ACCEPT only when all requirements pass on the same frozen source/build identities:
 
@@ -337,13 +360,13 @@ E3.5 overall is ACCEPT only when all requirements pass on the same frozen source
 
 Any failure is REVISE or DEFER. A plan, source diff, successful compile, green primary job, self-reported digest, local host simulation or uninspected artifact is never acceptance.
 
-## 12. Explicit exclusions
+## 13. Explicit exclusions
 
 E3.5 does **not** implement preprocessing execution, conditional stack, macro expansion, include/path resolution, directive validation, parser, AST, semantic analysis, typed IR, DXBC, SM5, D3D11, renderer or final Engine executable integration. It does not modify the accepted E1 envelope contract, B.2 lexical contract/corpus, accepted E3.4 input sources or Compiler baseline. It does not advance E3 aggregate or E4 automatically.
 
 No PR, merge, release, default-branch promotion, Compiler promotion, third-party toolchain, compiler wrapper, SDK or runtime DLL dependency is authorized. The actual emitted PE import table governs the dependency assessment.
 
-## 13. Downstream progression
+## 14. Downstream progression
 
 - **E3.5:** sole next authorized E3 milestone after E3.4 ACCEPT.
 - **E3 aggregate:** remains NOT ACCEPTED until the complete ordered E3.1–E3.5 qualification record is reviewed.

@@ -8,7 +8,7 @@ on:
       - "docs/Implementation/REA6.1B.2-E3.4-D-Exact-Head-Aggregate-Acceptance-Audit.md"
       - ".github/workflows/dg-0-2c1-rea6-1b2-e3-4d-aggregate.yml"
   workflow_dispatch:
-# Audit source is re-executed on every runner correction commit. ZIP enumeration now preserves member arrays.
+# Audit source is re-executed on every runner correction commit. ZIP enumeration now preserves member arrays. Single-entry ZIP returns are captured as arrays.
 permissions:
   contents: read
   actions: read

@@ -192,38 +192,26 @@ The first E3.3 trial [run 48075963376](https://github.com/Sharnou/Sharnou-Engine
 
 **E3.3 disposition: ACCEPT**, strictly for DecimalInteger, DecimalFloat and `SHN_LEX_INVALID_NUMBER`, plus its accepted E3.1/E3.2 carry-forward behavior. The primary and reviewer reports both explicitly retain `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`. This is not acceptance of the complete B.2 lexer.
 
-### E3.4 — punctuation, operators and opaque preprocessor directives: SOLE NEXT AUTHORIZED SUBSTAGE
+### E3.4 — punctuation, operators and opaque preprocessor directives: ACTIVE; E3.4-A ACCEPT; E3.4-B NEXT
 
-Tracking issue: [#26](https://github.com/Sharnou/Sharnou-Engine/issues/26) — OPEN. Exact starting Engine head and corrected specification blob are frozen in issue #26 after this consistency repair is committed. Do not float the Engine head or any accepted input blob.
-Specification: `docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md`, corrected blob `8fe56c4e2d6577b58f8236b21608ba28cc56ffa6`.
-New E3.4 case corpus: `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `859f15d7aa1a51db3616dd627e903e334f0439ee`.
-E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.
-E3.3 carry-forward numeric corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.
-Accepted E3.3 implementation head: `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`. Accepted Compiler pin: `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+Tracking issue: [#26](https://github.com/Sharnou/Sharnou-Engine) remains OPEN. E3.4 exact starting Engine head is `045944e2f9368126667ea94e4c8cea3512a28c7e`. Corrected E3.4 specification blob `8fe56c4e2d6577b58f8236b21608ba28cc56ffa6`; corrected E3.4 input corpus blob `859f15d7aa1a51db3616dd627e903e334f0439ee`; accepted Compiler pin `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
 
-E3.4 adds only the ten B.2 punctuation categories, the five supported operators, all listed unsupported operator spellings as `UnsupportedOperator`, and preprocessor hash/directive/opaque-body lexical events. Slash comments keep precedence over slash and slash-equals operator recognition. Directive names are not semantically validated; directive bodies remain opaque, with global NUL/non-ASCII prevalidation preserved. Preprocessing execution remains excluded.
+**E3.4-A — ACCEPTED strictly for fixture compilation and structural output.** Exact E3.4-A implementation head `ce5b36fc0cd93b2c5f7133c44d6d5f58f9fca3c2`. Windows Server 2022 AMD64 run [48095219044](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48095219044): primary 33/33, Compiler 93/93; independent downloaded-package reviewer 12/12; manifest 16/16. Actual Sharnou-native E3.4 fixture compiled to AMD64 PE32+ DLL, 27,136 bytes, SHA-256 `d8c619f3701dfea795f3929cd6b18446bca2bb9211376da7669deb6792ad0739`. Exact one-export/two-counted-String boundary; normal/delay/CLR imports absent; ten ordered .pdata RUNTIME_FUNCTION records; ten independently cross-checked UNWIND_INFO records against actual .pdata/.xdata and downloaded sidecars. A-gate report explicitly records `native_execution_performed=false`. This ACCEPT does not qualify token classification.
 
-#### Frozen cross-stage overlay correction
+**E3.4-B — SOLE NEXT ACTIVE SUBGATE.** Frozen subgate document: `docs/Implementation/REA6.1B.2-E3.4-B-Primary-Native-Qualification.md`, blob `89cfb9abb2c9c4bc1497f1c0a4a99e2372780653`. The exact E3.4-B starting Engine head is pinned by issue #26 to the commit containing this document and this synchronized plan. B reruns the accepted Compiler suites 93/93, compiles the E3.4 source at its own exact head, reconstructs the exact nine overlays, and invokes the emitted DLL for all 81 case rows using exact and one-byte-short capacity: **162 primary native calls**. It validates high pointers, fresh allocations, full-record preflight, event bytes, source immutability, guards, PE/import/export/unwind metadata and a closed candidate manifest.
 
-Inspection of all 24 original E3.2 cases found four additional E3.2 OutOfScopeStop inputs whose first unconsumed bytes become owned by E3.4: `out_of_scope_punctuation` (`identifier;`), `out_of_scope_operator` (`identifier+other`), `out_of_scope_directive` (`#if FOO`), and `unclassified_slash` (`a/b`). The previous E3.4 overlay register omitted these four rows and was not executable as written. The corrected E3.4 spec now freezes their exact source-byte checks, original E3.2 stop-golden checks and replacement event streams. The E3.2 raw-byte corpus itself remains unchanged.
+**E3.4-C — BLOCKED until B ACCEPT.** A separate Windows reviewer downloads the primary package, independently reconstructs all nine expected-event transitions, rehashes all manifest rows, independently audits PE/unwind and replays all 162 calls against the downloaded DLL.
 
-Cross-stage expected-event accounting is now exact:
-- E3.2 corpus: the one already accepted E3.2-to-E3.3 numeric ownership transition (`out_of_scope_number`) plus four E3.2-to-E3.4 transitions (semicolon, unsupported plus, directive, non-comment slash); the other 19 E3.2 event streams remain byte-for-byte identical.
-- E3.3 corpus: exactly four E3.3-to-E3.4 transitions (Dot, Minus + DecimalInteger, LeftParen, DecimalInteger + Comma); the other 20 E3.3 event streams remain byte-for-byte identical.
-- E3.4 corpus: all 33 rows remain frozen at 23 complete / 10 diagnostics.
+**E3.4-D — BLOCKED until B and C ACCEPT.** Reconcile 81 named rows and 324 combined primary/independent calls, all nine expected-event transitions, PE/unwind and closed manifests. E3.4 as a whole stays NOT ACCEPTED until D ACCEPT with zero unexplained mismatches.
 
-The combined queue is 81 corpus rows (24 + 24 + 33), with 80 unique raw-byte sequences because the E3.3 `out_of_scope_dot` and E3.4 `bare_dot_punctuation` rows deliberately repeat source `2e`. Both named rows are executed. Each row runs exact and one-byte-short capacity modes: **162 primary native calls and 162 independent downloaded-DLL replays**.
+The combined inputs remain 81 named rows (24 E3.2 + 24 E3.3 + 33 E3.4), 80 unique raw-byte sequences. The overlay register remains one accepted E3.2-to-E3.3 numeric transition, four E3.2-to-E3.4 transitions and four E3.3-to-E3.4 transitions; 19 original E3.2 and 20 original E3.3 golden streams remain unchanged.
 
-E3.4 acceptance requires exact-head Windows Server 2022 AMD64 native DLL execution; exact one-export/two-counted-String ABI; PE export/import/unwind inspection; 93/93 inherited Compiler regressions; all 81 corpus rows after exactly the nine explicitly registered expected-event overlays (one previously accepted E3.2-to-E3.3, four E3.2-to-E3.4, four E3.3-to-E3.4); 162 primary calls; complete preflight/guard/source immutability; closed SHA-256/size manifest; and an independent downloaded-package Windows PE audit plus 156 native replays with independently reconstructed overlays.
-
-**E3.4 native implementation and Windows execution are NOT YET DONE.** The spec and case corpus are expected-input artifacts, not implementation or qualification evidence. E3.5 remains blocked until E3.4 ACCEPT. E3 aggregate remains NOT ACCEPTED, E4 remains blocked, B.3–B.6 and REA6.2 remain downstream-blocked, and B.2 aggregate remains NOT ACCEPTED.
-
-- **E3.2:** ACCEPT.
-- **E3.3:** ACCEPT.
-- **E3.4:** SOLE NEXT AUTHORIZED SUBSTAGE; consistency-corrected baseline must be pinned before implementation.
-- **E3.5:** BLOCKED until E3.4 ACCEPT; production 24-byte token serialization and frozen E1 response-envelope integration.
-
-Each substage requires exact-head Windows native DLL execution, the accepted Compiler pin, 93/93 inherited regressions, source/PE/import/unwind inspection, a closed SHA-256/size manifest, and independent downloaded-package replay before the next substage is authorized. No preprocessing execution is allowed.
+- **E3.4-A:** ACCEPT (compile/PE/unwind only; no lexical inputs executed).
+- **E3.4-B:** SOLE NEXT ACTIVE SUBGATE; exact-head primary native 162-call qualification pending.
+- **E3.4-C/D:** BLOCKED behind prior gates.
+- **E3.4 overall:** NOT ACCEPTED.
+- **E3.5:** BLOCKED until E3.4 ACCEPT.
+- E3 aggregate remains NOT ACCEPTED; E4, B.3–B.6 and REA6.2 remain blocked/downstream-not-authorized.
 
 ## E4 — integrated B.2 native lexer qualification (BLOCKED until E3 ACCEPT)
 

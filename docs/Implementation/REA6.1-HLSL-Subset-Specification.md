@@ -176,7 +176,7 @@ Constructor signatures used by V1:
 - `float4(float3, float) -> float4`.
 - `float4(float, float, float, float) -> float4`.
 
-Permitted member selections are closed: `float3.x -> float`, `float3.rgb -> float3`, and `float4.a -> float`. Other swizzles or out-of-range components are rejected. `*` is defined only for the two vector-times-scalar forms present in the frozen expressions: `float3 * float -> float3` and `float4 * float -> float4`; scalar-times-vector is not admitted. `>` accepts two scalar floats and yields the conditional boolean. `=` requires an assignable lvalue and exact compatible type. `*=` is admitted only for a `float4` lvalue and `float4` RHS. Unary `-` applies to numeric scalar literals/expressions used in the vector constructor.
+Permitted member selections are closed to the three selectors used by the Engine pixel shader: `float4.x -> float`, `float4.rgb -> float3`, and `float4.a -> float`. Other swizzles or out-of-range components are rejected. `*` is defined only for `float3 * float -> float3`, the vector-times-scalar expression present in the frozen Engine pixel shader; no other multiplication operand pairing is admitted. `>` accepts two scalar floats and yields the conditional boolean. `=` requires an assignable lvalue and exact compatible type. `*=` is admitted only for a `float4` lvalue and `float4` RHS. Unary `-` applies to numeric scalar literals/expressions used in the vector constructor.
 
 No other intrinsic, constructor, conversion, overload, operator, swizzle, resource method, or implicit cast is accepted. In particular `cross`, `saturate`, `lerp`, `pow`, `sin`, `cos`, `SampleLevel`, and general texture/resource operations are unsupported.
 

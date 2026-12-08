@@ -51,7 +51,11 @@ try{
  foreach($d in $c.diagnostic_mapping){Check ("Diagnostic mapping "+$d.code) ($map.ContainsKey([string]$d.code) -and $map[[string]$d.code]-eq $d.kind -and @($lex.diagnostics|Where-Object{$_.code-eq $d.code}).Count-eq 1)}
  Check 'All four lexical diagnostics mapped once' (@($c.diagnostic_mapping).Count-eq 4 -and @($lex.diagnostics).Count-eq 4)
  foreach($case in @($corpus.cases|Where-Object{$_.class-eq 'lexical_rejection'})){ $code=[string]$case.expected.diagnostic;Check ("Corpus diagnostic mapping "+$case.id) ($mapping.ContainsKey($code) -and $case.expected.byte_offset-ge 0 -and $case.expected.byte_length-gt 0 -and $case.expected.line-ge 1 -and $case.expected.column-ge 1) }
- foreach($case in @($corpus.cases|Where-Object{$_.class-eq 'token_success'})){ Check ("Positive token golden structure "+$case.id) ($case.expected.token_count_including_eof-ge 1 -and $case.expected.token_count_including_eof-le 100000 -and $case.expected.eof_once -and $case.expected.token_record_sha256 -match '^[0-9a-f]{64}
+  foreach($case in @($corpus.cases|Where-Object{$_.class-eq 'token_success'})){
+   $hashOk=([string]$case.expected.token_record_sha256) -match '^[0-9a-f]{64}$'
+   $countOk=($case.expected.token_count_including_eof -ge 1 -and $case.expected.token_count_including_eof -le 100000)
+   Check ("Positive token golden structure "+$case.id) ($countOk -and $case.expected.eof_once -and $hashOk)
+  }
  Check 'Four exact 36-byte golden headers' (@($c.golden_header_vectors).Count-eq 4)
  foreach($v in $c.golden_header_vectors){$hex=HeaderHex $v;Check ("Golden byte recomputation "+$v.name) ($v.byte_count-eq 36 -and $v.bytes_hex-eq $hex -and $hex.Length-eq 72)}
  $vm=@{};foreach($v in $c.golden_header_vectors){$vm[$v.name]=$v}

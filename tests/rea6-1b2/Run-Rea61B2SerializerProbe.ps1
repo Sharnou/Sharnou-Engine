@@ -54,8 +54,8 @@ try{
  'tests/rea4/macro_probe.hlsl'='778cbdb5e91ea18b4f92c50c772e7059941b3508';
  'tests/rea4/.gitattributes'='9cece8e905c0ce40f820a276edeee47879ad29d9';
  'docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md'='9dda2201278926827ca2eb70adc452b47baa0b13';
- 'docs/Implementation/REA6.1B.2-Lexer-Implementation-Plan.md'='6191b6f352713e5f82b140a0220130018f749de8';
- 'docs/Implementation/REA6.1B.2-LE-Serializer-Phase0.md'='fadcacbcd13626f47fb855d81a96aa157626b473';
+ 'docs/Implementation/REA6.1B.2-Lexer-Implementation-Plan.md'='b66398c794a29d4a1b664a359c71d19beab02034';
+ 'docs/Implementation/REA6.1B.2-LE-Serializer-Phase0.md'='b89061ae999b59f04021af85a6d1c3e8454d5620';
  'tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json'='f337576204d06726cddb3a6cef5f7a3b48c770b2';
  'tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json'='02a0ee8daa291e560890ebfb3e25865205bb5bec';
  'tests/rea6-1b2/REA6.1B.2-LE-U32-Serializer-Probe.sharnou'='36672928a349943dea29587c2361e27430f6ac37'

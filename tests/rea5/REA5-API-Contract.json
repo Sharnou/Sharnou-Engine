@@ -1,0 +1,361 @@
+{
+  "schema": "sharnou-dg-0.2c1-rea5-api-contract/1",
+  "status": "DESIGN_CANDIDATE_NOT_QUALIFIED",
+  "platform": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "calling_convention": "WINAPI / Microsoft x64 ABI",
+    "pointer_bytes": 8,
+    "size_t_bytes": 8
+  },
+  "library": {
+    "dll_name": "SharnouShaderCompiler.dll",
+    "not_a_system_dll": true,
+    "no_side_loading": true,
+    "exports": [
+      "ShnCompileHlslV1",
+      "ShnGetShaderCompilerCapabilitiesV1"
+    ],
+    "forbidden_exports": [
+      "D3DCompile",
+      "D3DCompile2",
+      "D3DCompileFromFile"
+    ]
+  },
+  "compile_function": {
+    "export": "ShnCompileHlslV1",
+    "return_type": "HRESULT",
+    "parameters": [
+      {
+        "ordinal": 1,
+        "name": "pSrcData",
+        "type": "const void*",
+        "register": "RCX",
+        "required": true
+      },
+      {
+        "ordinal": 2,
+        "name": "SrcDataSize",
+        "type": "SIZE_T",
+        "register": "RDX",
+        "required": true
+      },
+      {
+        "ordinal": 3,
+        "name": "pSourceName",
+        "type": "const char*",
+        "register": "R8",
+        "required": false,
+        "semantics": "diagnostic label only; no file access"
+      },
+      {
+        "ordinal": 4,
+        "name": "pDefines",
+        "type": "const SHN_SHADER_MACRO_V1*",
+        "register": "R9",
+        "required": false,
+        "semantics": "NULL or bounded all-null-terminated array"
+      },
+      {
+        "ordinal": 5,
+        "name": "pInclude",
+        "type": "const void*",
+        "stack_offset": "0x20",
+        "required": false,
+        "semantics": "must be NULL for V1"
+      },
+      {
+        "ordinal": 6,
+        "name": "pEntrypoint",
+        "type": "const char*",
+        "stack_offset": "0x28",
+        "required": true
+      },
+      {
+        "ordinal": 7,
+        "name": "pTarget",
+        "type": "const char*",
+        "stack_offset": "0x30",
+        "required": true
+      },
+      {
+        "ordinal": 8,
+        "name": "Flags1",
+        "type": "UINT32",
+        "stack_offset": "0x38",
+        "required": true
+      },
+      {
+        "ordinal": 9,
+        "name": "Flags2",
+        "type": "UINT32",
+        "stack_offset": "0x40",
+        "required": true
+      },
+      {
+        "ordinal": 10,
+        "name": "ppCode",
+        "type": "ID3DBlob**",
+        "stack_offset": "0x48",
+        "required": true,
+        "semantics": "output-slot address; initialize interface pointer to NULL"
+      },
+      {
+        "ordinal": 11,
+        "name": "ppDiagnostics",
+        "type": "ID3DBlob**",
+        "stack_offset": "0x50",
+        "required": false,
+        "semantics": "optional output-slot address; initialize interface pointer to NULL when slot address is supplied"
+      }
+    ],
+    "stack_contract": {
+      "shadow_space_bytes": 32,
+      "raw_stack_argument_start": "0x20",
+      "outgoing_stack_bytes_after_first_four": 56,
+      "source": "accepted REA.3 ABI cross-check; same 11-parameter AMD64 order"
+    },
+    "input_policy": {
+      "source_max_bytes": 1048576,
+      "source_name_max_bytes": 1024,
+      "entrypoint_max_bytes": 128,
+      "target_max_bytes": 32,
+      "macro_count_max": 32,
+      "macro_name_max_bytes": 256,
+      "macro_definition_max_bytes": 1024,
+      "macro_terminator": {
+        "Name": null,
+        "Definition": null,
+        "required": true
+      },
+      "include": "NULL only",
+      "Flags1": 0,
+      "Flags2": 0,
+      "targets": [
+        "vs_5_0",
+        "ps_5_0"
+      ]
+    },
+    "outputs": {
+      "success": {
+        "hresult": "S_OK",
+        "code_blob": "non-null",
+        "diagnostics_blob": "NULL unless a separately qualified warning path exists"
+      },
+      "invalid_argument": {
+        "hresult": "E_INVALIDARG",
+        "code_blob": "NULL",
+        "diagnostics": "Sharnou-owned diagnostic blob when possible"
+      },
+      "unsupported_feature": {
+        "hresult": "E_NOTIMPL",
+        "code_blob": "NULL",
+        "diagnostics": "Sharnou-owned diagnostic blob when possible"
+      },
+      "compile_failure": {
+        "hresult": "E_FAIL by default for V1",
+        "code_blob": "NULL",
+        "diagnostics": "Sharnou-owned diagnostic blob"
+      },
+      "allocation_failure": {
+        "hresult": "E_OUTOFMEMORY",
+        "code_blob": "NULL"
+      }
+    }
+  },
+  "macro_structure": {
+    "name": "SHN_SHADER_MACRO_V1",
+    "size_bytes_amd64": 16,
+    "alignment_bytes": 8,
+    "fields": [
+      {
+        "name": "Name",
+        "type": "const char*",
+        "offset": 0
+      },
+      {
+        "name": "Definition",
+        "type": "const char*",
+        "offset": 8
+      }
+    ]
+  },
+  "blob_interface": {
+    "interface_name": "ID3DBlob alias of ID3D10Blob",
+    "iid": "8BA5FB08-5195-40E2-AC58-0D989C3A0102",
+    "activation_or_registration": false,
+    "vtable": [
+      {
+        "slot": 0,
+        "name": "QueryInterface",
+        "return": "HRESULT",
+        "parameters": [
+          "REFIID",
+          "void**"
+        ]
+      },
+      {
+        "slot": 1,
+        "name": "AddRef",
+        "return": "ULONG",
+        "parameters": []
+      },
+      {
+        "slot": 2,
+        "name": "Release",
+        "return": "ULONG",
+        "parameters": []
+      },
+      {
+        "slot": 3,
+        "name": "GetBufferPointer",
+        "return": "LPVOID",
+        "parameters": []
+      },
+      {
+        "slot": 4,
+        "name": "GetBufferSize",
+        "return": "SIZE_T",
+        "parameters": []
+      }
+    ],
+    "ownership": {
+      "initial_reference_count": 1,
+      "allocation_owner": "SharnouShaderCompiler.dll",
+      "final_release_frees_storage": true,
+      "buffer_borrow_valid_while_reference_held": true,
+      "immutable_after_return": true,
+      "allocator_crossing_dll_boundary": false
+    },
+    "query_interface_support": [
+      "IID_IUnknown",
+      "IID_ID3D10Blob/ID3DBlob"
+    ]
+  },
+  "capabilities": {
+    "export": "ShnGetShaderCompilerCapabilitiesV1",
+    "structure": "SHN_SHADER_COMPILER_CAPABILITIES_V1",
+    "size_bytes": 112,
+    "alignment_bytes": 4,
+    "fields": [
+      {
+        "name": "StructSize",
+        "offset": 0,
+        "type": "uint32"
+      },
+      {
+        "name": "AbiMajor",
+        "offset": 4,
+        "type": "uint32"
+      },
+      {
+        "name": "AbiMinor",
+        "offset": 8,
+        "type": "uint32"
+      },
+      {
+        "name": "CompilerMajor",
+        "offset": 12,
+        "type": "uint32"
+      },
+      {
+        "name": "CompilerMinor",
+        "offset": 16,
+        "type": "uint32"
+      },
+      {
+        "name": "CompilerPatch",
+        "offset": 20,
+        "type": "uint32"
+      },
+      {
+        "name": "StageMask",
+        "offset": 24,
+        "type": "uint32"
+      },
+      {
+        "name": "TargetMask",
+        "offset": 28,
+        "type": "uint32"
+      },
+      {
+        "name": "FeatureMask",
+        "offset": 32,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxSourceBytes",
+        "offset": 36,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxMacroCount",
+        "offset": 40,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxMacroNameBytes",
+        "offset": 44,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxMacroDefinitionBytes",
+        "offset": 48,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxOutputBytes",
+        "offset": 52,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxNestingDepth",
+        "offset": 56,
+        "type": "uint32"
+      },
+      {
+        "name": "MaxTokenCount",
+        "offset": 60,
+        "type": "uint32"
+      },
+      {
+        "name": "Reserved",
+        "offset": 64,
+        "type": "uint32[4]"
+      },
+      {
+        "name": "BuildId",
+        "offset": 80,
+        "type": "char[32]"
+      }
+    ],
+    "candidate_limits": {
+      "MaxSourceBytes": 1048576,
+      "MaxMacroCount": 32,
+      "MaxMacroNameBytes": 256,
+      "MaxMacroDefinitionBytes": 1024,
+      "MaxOutputBytes": 4194304,
+      "MaxNestingDepth": 32,
+      "MaxTokenCount": 100000
+    },
+    "behavior": "StructSize must be at least 112; reserved fields are zero; a null or undersized pointer returns E_INVALIDARG."
+  },
+  "independence": {
+    "no_d3dcompiler_import_or_delay_import": true,
+    "no_d3dcompiler_loadlibrary_or_getprocaddress": true,
+    "no_d3dcompiler_delegation": true,
+    "no_d3dcompiler_source_or_binary_copy": true,
+    "windows_runtime_dependencies_retained": true,
+    "os_independence_not_required": true
+  },
+  "non_goals": [
+    "other shader profiles",
+    "other shader stages",
+    "includes/callbacks",
+    "effect framework",
+    "nonzero compiler flags",
+    "DXIL/Shader Model 6",
+    "cross-Windows-version support",
+    "final Engine import-table qualification"
+  ]
+}

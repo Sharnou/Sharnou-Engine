@@ -203,7 +203,7 @@
       "source_hex": "",
       "source_bytes": 0,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -238,7 +238,7 @@
       "source_hex": "20090b0c0d0a",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -273,7 +273,7 @@
       "source_hex": "2009200d0a0a",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -308,7 +308,7 @@
       "source_hex": "416c706861205f6e616d65206e616d6539205f5a5f30",
       "source_bytes": 22,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -343,7 +343,7 @@
       "source_hex": "666c6f617420696620656c73652072657475726e207265676973746572",
       "source_bytes": 29,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -378,7 +378,7 @@
       "source_hex": "2f2f20636f6d6d656e7420746578740a6964656e746966696572",
       "source_bytes": 26,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -413,7 +413,7 @@
       "source_hex": "2f2f20636f6d6d656e7420617420454f46",
       "source_bytes": 17,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -448,7 +448,7 @@
       "source_hex": "2f2a20636f6d6d656e74202a2f6964656e746966696572",
       "source_bytes": 23,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -483,7 +483,7 @@
       "source_hex": "2f2a2066697273740d0a7365636f6e640a7468697264202a2f5f6e616d65",
       "source_bytes": 30,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -518,7 +518,7 @@
       "source_hex": "2f2a206f75746572202f2a20696e6e6572202a2f207461696c",
       "source_bytes": 25,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -553,7 +553,7 @@
       "source_hex": "69642f2a206e6576657220636c6f736564",
       "source_bytes": 17,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 3,
       "expected_header_fields": [
@@ -587,7 +587,7 @@
       "source_hex": "4180",
       "source_bytes": 2,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 2,
       "expected_header_fields": [
@@ -621,7 +621,7 @@
       "source_hex": "efbbbf666c6f6174",
       "source_bytes": 8,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 2,
       "expected_header_fields": [
@@ -655,7 +655,7 @@
       "source_hex": "410042",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -689,7 +689,7 @@
       "source_hex": "2f2f410042",
       "source_bytes": 5,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -723,7 +723,7 @@
       "source_hex": "2f2a41802a2f",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 2,
       "expected_header_fields": [
@@ -757,7 +757,7 @@
       "source_hex": "410142",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -791,7 +791,7 @@
       "source_hex": "6964656e746966696572203137",
       "source_bytes": 13,
       "overlay_applied": "E3_2:out_of_scope_number",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -826,7 +826,7 @@
       "source_hex": "6964656e7469666965723b",
       "source_bytes": 11,
       "overlay_applied": "E3_2:out_of_scope_punctuation",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -861,7 +861,7 @@
       "source_hex": "6964656e7469666965722b6f74686572",
       "source_bytes": 16,
       "overlay_applied": "E3_2:out_of_scope_operator",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -896,7 +896,7 @@
       "source_hex": "23696620464f4f",
       "source_bytes": 7,
       "overlay_applied": "E3_2:out_of_scope_directive",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -931,7 +931,7 @@
       "source_hex": "612f62",
       "source_bytes": 3,
       "overlay_applied": "E3_2:unclassified_slash",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -966,7 +966,7 @@
       "source_hex": "417f42",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -1000,7 +1000,7 @@
       "source_hex": "2f2a41002a2f",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -1034,7 +1034,7 @@
       "source_hex": "30",
       "source_bytes": 1,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1069,7 +1069,7 @@
       "source_hex": "313233343536",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1104,7 +1104,7 @@
       "source_hex": "3030303432",
       "source_bytes": 5,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1139,7 +1139,7 @@
       "source_hex": "2e35",
       "source_bytes": 2,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1174,7 +1174,7 @@
       "source_hex": "312e",
       "source_bytes": 2,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1209,7 +1209,7 @@
       "source_hex": "31322e333435",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1244,7 +1244,7 @@
       "source_hex": "30302e3530",
       "source_bytes": 5,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1279,7 +1279,7 @@
       "source_hex": "2034320d0a37",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1314,7 +1314,7 @@
       "source_hex": "3120322e20332e35",
       "source_bytes": 8,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1349,7 +1349,7 @@
       "source_hex": "2f2f6e0a2e3735",
       "source_bytes": 7,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1384,7 +1384,7 @@
       "source_hex": "2f2a6e2a2f392e39",
       "source_bytes": 8,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1419,7 +1419,7 @@
       "source_hex": "34320d0a2e313235",
       "source_bytes": 8,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1454,7 +1454,7 @@
       "source_hex": "3166",
       "source_bytes": 2,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1488,7 +1488,7 @@
       "source_hex": "316533",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1522,7 +1522,7 @@
       "source_hex": "30783130",
       "source_bytes": 4,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1556,7 +1556,7 @@
       "source_hex": "313776616c7565",
       "source_bytes": 7,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1590,7 +1590,7 @@
       "source_hex": "325f6e616d65",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1624,7 +1624,7 @@
       "source_hex": "312e3566",
       "source_bytes": 4,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1658,7 +1658,7 @@
       "source_hex": "2e323568",
       "source_bytes": 4,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1692,7 +1692,7 @@
       "source_hex": "332e304538",
       "source_bytes": 5,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 4,
       "expected_header_fields": [
@@ -1726,7 +1726,7 @@
       "source_hex": "2e",
       "source_bytes": 1,
       "overlay_applied": "E3_3:out_of_scope_dot",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1761,7 +1761,7 @@
       "source_hex": "2d37",
       "source_bytes": 2,
       "overlay_applied": "E3_3:out_of_scope_unary_minus",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1796,7 +1796,7 @@
       "source_hex": "28",
       "source_bytes": 1,
       "overlay_applied": "E3_3:out_of_scope_left_paren",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1831,7 +1831,7 @@
       "source_hex": "312c",
       "source_bytes": 2,
       "overlay_applied": "E3_3:out_of_scope_comma_after_integer",
-      "accepted_event_status": "out_of_scope_stop",
+      "source_corpus_status": "out_of_scope_stop",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1866,7 +1866,7 @@
       "source_hex": "28297b7d5b5d2c3a3b2e",
       "source_bytes": 10,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1901,7 +1901,7 @@
       "source_hex": "287b5b785d7d29",
       "source_bytes": 7,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1936,7 +1936,7 @@
       "source_hex": "613d622a3d632a643e652d66",
       "source_bytes": 12,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -1971,7 +1971,7 @@
       "source_hex": "612b62202f2063202520642021206520262066207c2067205e2068207e2069203c206a",
       "source_bytes": 35,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2006,7 +2006,7 @@
       "source_hex": "613d3d622061213d6220613c3d6220613e3d6220632b2b20642d2d207826267920787c7c79",
       "source_bytes": 37,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2041,7 +2041,7 @@
       "source_hex": "612b3d6220612d3d6220612f3d622061253d6220613c3c6220613e3e62",
       "source_bytes": 29,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2076,7 +2076,7 @@
       "source_hex": "2a2a202a3d203e3d203e203d3d203d202d2d202d202b3d202b203e3e3d",
       "source_bytes": 29,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2111,7 +2111,7 @@
       "source_hex": "2f2f636f6d6d656e740a78202f2079",
       "source_bytes": 15,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2146,7 +2146,7 @@
       "source_hex": "2f2a632a2f612f3d62",
       "source_bytes": 9,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2181,7 +2181,7 @@
       "source_hex": "23696e636c756465202265787465726e616c2e686c736c69220a666c6f617420783b",
       "source_bytes": 34,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2216,7 +2216,7 @@
       "source_hex": "236572726f7220746578742022756e7465726d696e61746564202f2f202f2a20626f64790a",
       "source_bytes": 37,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2251,7 +2251,7 @@
       "source_hex": "23656e6469660a",
       "source_bytes": 7,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2286,7 +2286,7 @@
       "source_hex": "202020236966205820213d20370a78",
       "source_bytes": 15,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2321,7 +2321,7 @@
       "source_hex": "232009646566696e6520464f4f20310a",
       "source_bytes": 16,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2356,7 +2356,7 @@
       "source_hex": "2369666e64656620464f4f0a23656c73650a23656e6469660a",
       "source_bytes": 25,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2391,7 +2391,7 @@
       "source_hex": "23696e636c7564652022612f2f622f2a632a2f2e68220a",
       "source_bytes": 23,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2426,7 +2426,7 @@
       "source_hex": "092376657273696f6e20350a",
       "source_bytes": 12,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2461,7 +2461,7 @@
       "source_hex": "78202369662058",
       "source_bytes": 7,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2495,7 +2495,7 @@
       "source_hex": "23696e636c75646520410a237761726e696e672042",
       "source_bytes": 21,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2530,7 +2530,7 @@
       "source_hex": "2f2a632a2f202369662058",
       "source_bytes": 11,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2564,7 +2564,7 @@
       "source_hex": "782040",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2598,7 +2598,7 @@
       "source_hex": "782001",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2632,7 +2632,7 @@
       "source_hex": "312e3b202e352c202e2032",
       "source_bytes": 11,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2667,7 +2667,7 @@
       "source_hex": "612f2f630a622f2a642a2f63",
       "source_bytes": 12,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2702,7 +2702,7 @@
       "source_hex": "2e",
       "source_bytes": 1,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2737,7 +2737,7 @@
       "source_hex": "2320313233",
       "source_bytes": 5,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2771,7 +2771,7 @@
       "source_hex": "23696620580d0a666c6f617420783b",
       "source_bytes": 15,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2806,7 +2806,7 @@
       "source_hex": "236572726f7220610162",
       "source_bytes": 10,
       "overlay_applied": null,
-      "accepted_event_status": "complete",
+      "source_corpus_status": "complete",
       "projected_response_status": "SUCCESS",
       "evidence_diagnostic_id": 0,
       "expected_header_fields": [
@@ -2841,7 +2841,7 @@
       "source_hex": "236572726f7220610042",
       "source_bytes": 10,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2875,7 +2875,7 @@
       "source_hex": "236572726f7220c3a9",
       "source_bytes": 9,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 2,
       "expected_header_fields": [
@@ -2909,7 +2909,7 @@
       "source_hex": "23",
       "source_bytes": 1,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2943,7 +2943,7 @@
       "source_hex": "232009",
       "source_bytes": 3,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [
@@ -2977,7 +2977,7 @@
       "source_hex": "230b6e616d65",
       "source_bytes": 6,
       "overlay_applied": null,
-      "accepted_event_status": "diagnostic",
+      "source_corpus_status": "diagnostic",
       "projected_response_status": "LEXICAL_DIAGNOSTIC",
       "evidence_diagnostic_id": 1,
       "expected_header_fields": [

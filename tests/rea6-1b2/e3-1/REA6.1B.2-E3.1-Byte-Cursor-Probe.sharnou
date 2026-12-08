@@ -1,0 +1,283 @@
+fn ReaE31Peek(string span, int offset, int length) {
+    if (offset < length) {
+        return sh_span_read_u8_at(span, offset);
+    } else {
+        return -1;
+    }
+}
+
+fn ReaE31WriteU32(string output, int byte_offset, int value) {
+    let status_0 = 0;
+    let status_1 = 0;
+    let status_2 = 0;
+    let status_3 = 0;
+    if (value < 0) {
+        status_0 = sh_span_write_u8(output, byte_offset, 255);
+        status_1 = sh_span_write_u8(output, byte_offset + 1, 255);
+        status_2 = sh_span_write_u8(output, byte_offset + 2, 255);
+        status_3 = sh_span_write_u8(output, byte_offset + 3, 255);
+    } else {
+        let quotient_1 = value / 256;
+        let byte_0 = value - quotient_1 * 256;
+        let quotient_2 = quotient_1 / 256;
+        let byte_1 = quotient_1 - quotient_2 * 256;
+        let quotient_3 = quotient_2 / 256;
+        let byte_2 = quotient_2 - quotient_3 * 256;
+        let byte_3 = quotient_3;
+        status_0 = sh_span_write_u8(output, byte_offset, byte_0);
+        status_1 = sh_span_write_u8(output, byte_offset + 1, byte_1);
+        status_2 = sh_span_write_u8(output, byte_offset + 2, byte_2);
+        status_3 = sh_span_write_u8(output, byte_offset + 3, byte_3);
+    }
+    if (status_0 + status_1 + status_2 + status_3 == 4) {
+        return 1;
+    } else {
+        return -1;
+    }
+}
+
+export fn SharnouRea61B2E31ByteCursor(string input, string output) {
+    let source_length = sh_string_length(input);
+    let output_length = sh_string_length(output);
+    let cursor_offset = 0;
+    let line = 1;
+    let column = 1;
+    let output_offset = 0;
+    let result = 1;
+    let trace_all = 0;
+    let next_checkpoint = 0;
+    let sampled = 0;
+    let peek_value = 0;
+    let repeated_value = 0;
+    let advance_value = 0;
+    let write_a = 0;
+    let write_b = 0;
+    let write_c = 0;
+    let write_d = 0;
+
+    if (source_length <= 128) {
+        trace_all = 1;
+    }
+
+    while (cursor_offset < source_length) {
+        sampled = 0;
+        if (trace_all == 1) {
+            sampled = 1;
+        } else {
+            if (cursor_offset == next_checkpoint) {
+                sampled = 1;
+            }
+        }
+
+        if (sampled == 1) {
+            peek_value = ReaE31Peek(input, cursor_offset, source_length);
+            if (peek_value < 0) {
+                result = -3;
+                cursor_offset = source_length;
+            } else {
+                
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, peek_value);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+                if (result == 1) {
+                    repeated_value = ReaE31Peek(input, cursor_offset, source_length);
+                    if (repeated_value != peek_value) {
+                        result = -3;
+                        cursor_offset = source_length;
+                    } else {
+                        
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, repeated_value);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+                    }
+                }
+            }
+        }
+
+        if (result == 1) {
+            advance_value = ReaE31Peek(input, cursor_offset, source_length);
+            if (advance_value < 0) {
+                result = -3;
+                cursor_offset = source_length;
+            } else {
+                if (sampled == 1) {
+                    if (advance_value != peek_value) {
+                        result = -3;
+                        cursor_offset = source_length;
+                    }
+                }
+                if (result == 1) {
+                    cursor_offset = cursor_offset + 1;
+                    if (advance_value == 10) {
+                        line = line + 1;
+                        column = 1;
+                    } else {
+                        column = column + 1;
+                    }
+                    if (sampled == 1) {
+                        
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, advance_value);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+                    }
+                    if (result == 1) {
+                        if (trace_all == 0) {
+                            if (sampled == 1) {
+                                next_checkpoint = next_checkpoint + 65536;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (result == 1) {
+        peek_value = ReaE31Peek(input, cursor_offset, source_length);
+        if (peek_value != -1) {
+            result = -3;
+        } else {
+            
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, -1);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+        }
+    }
+    if (result == 1) {
+        repeated_value = ReaE31Peek(input, cursor_offset, source_length);
+        if (repeated_value != -1) {
+            result = -3;
+        } else {
+            
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, -1);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+        }
+    }
+    if (result == 1) {
+        advance_value = ReaE31Peek(input, cursor_offset, source_length);
+        if (advance_value != -1) {
+            result = -3;
+        } else {
+            
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, -1);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+        }
+    }
+    if (result == 1) {
+        advance_value = ReaE31Peek(input, cursor_offset, source_length);
+        if (advance_value != -1) {
+            result = -3;
+        } else {
+            
+        if (result == 1) {
+            if (output_offset + 16 > output_length) {
+                result = -2;
+                cursor_offset = source_length;
+            } else {
+                write_a = ReaE31WriteU32(output, output_offset, -1);
+                write_b = ReaE31WriteU32(output, output_offset + 4, cursor_offset);
+                write_c = ReaE31WriteU32(output, output_offset + 8, line);
+                write_d = ReaE31WriteU32(output, output_offset + 12, column);
+                if (write_a + write_b + write_c + write_d == 4) {
+                    output_offset = output_offset + 16;
+                } else {
+                    result = -3;
+                    cursor_offset = source_length;
+                }
+            }
+        }
+        }
+    }
+
+    if (result == 1) {
+        return output_offset;
+    } else {
+        return result;
+    }
+}

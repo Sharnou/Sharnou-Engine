@@ -28,6 +28,14 @@ try {
  $baselinePath=Join-Path $RepositoryRoot 'tests/rea5/REA5-Evidence-Baseline.json'
  $design=Get-Content -LiteralPath $designPath -Raw -Encoding UTF8
  $baseline=Read-Json $baselinePath
+ $apiPath=Join-Path $RepositoryRoot 'tests/rea5/REA5-API-Contract.json'
+ $api=Read-Json $apiPath
+ Add-Check 'api_contract_json_present' (Test-Path -LiteralPath $apiPath -PathType Leaf) 'Versioned API contract JSON missing.'
+ Add-Check 'api_contract_has_eleven_parameters' ($api.compile_function.parameters.Count -eq 11 -and $api.compile_function.parameters[0].register -eq 'RCX' -and $api.compile_function.parameters[3].register -eq 'R9' -and $api.compile_function.parameters[4].stack_offset -eq '0x20' -and $api.compile_function.parameters[10].stack_offset -eq '0x50') 'Versioned compile API does not match the accepted AMD64 eleven-argument order.'
+ Add-Check 'api_macro_and_blob_layouts_pinned' ($api.macro_structure.size_bytes_amd64 -eq 16 -and $api.macro_structure.alignment_bytes -eq 8 -and $api.blob_interface.vtable.Count -eq 5 -and $api.blob_interface.vtable[2].name -eq 'Release' -and $api.blob_interface.vtable[4].name -eq 'GetBufferSize') 'Macro or blob layout does not match accepted REA.3 ABI evidence.'
+ Add-Check 'capabilities_layout_112_bytes' ($api.capabilities.size_bytes -eq 112 -and $api.capabilities.fields[17].offset -eq 64 -and $api.capabilities.fields[18].offset -eq 80 -and $api.capabilities.fields[18].name -eq 'BuildId') 'Capabilities structure offsets/size are inconsistent.'
+ Add-Check 'api_exports_are_distinct' ($api.library.dll_name -eq 'SharnouShaderCompiler.dll' -and $api.library.exports -contains 'ShnCompileHlslV1' -and $api.library.forbidden_exports -contains 'D3DCompile') 'API contract does not establish distinct Sharnou DLL/export identity.'
+ Add-Check 'api_runtime_boundary_preserved' ($api.independence.no_d3dcompiler_import_or_delay_import -eq $true -and $api.independence.no_d3dcompiler_loadlibrary_or_getprocaddress -eq $true -and $api.independence.windows_runtime_dependencies_retained -eq $true -and $api.independence.os_independence_not_required -eq $true) 'API contract weakens the independence or Windows runtime boundary.'
  Add-Check 'design_document_present' (Test-Path -LiteralPath $designPath -PathType Leaf) 'Design document missing.'
  Add-Check 'baseline_json_present' (Test-Path -LiteralPath $baselinePath -PathType Leaf) 'Pinned REA.4 baseline missing.'
  Add-Check 'expected_exact_head' ($ExpectedHead -match '^[0-9a-f]{40}$') 'Workflow source head is not a full Git commit SHA.'

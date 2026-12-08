@@ -194,7 +194,8 @@
     "cross_windows_builds": "Out of scope and not claimed.",
     "complete_original_dependency_closure": "Out of scope and not claimed.",
     "sharnou_compiler_shader_implementation": "Not established by the synthetic PE32+ DLL evidence; HLSL front-end, typed IR, DXBC/SM5 code generation, checksum, D3D11 acceptance and rendering remain unimplemented/unqualified.",
-    "sharnou_compiler_exact_head_requalification": "The DLL/export result exists only on the cited historical branch/head; requalify the selected exact compiler head and prove all codegen operations needed by the new DLL before REA.6 accepts its build path."
+    "sharnou_compiler_exact_head_requalification": "The DLL/export result exists only on the cited historical branch/head; requalify the selected exact compiler head and prove all codegen operations needed by the new DLL before REA.6 accepts its build path.",
+    "sharnou_compiler_workspace_strategy": "Not qualified on the selected exact compiler head; REA.6 must demonstrate bounded per-call arena or caller-buffer workspace with cleanup, memory caps and concurrent-call isolation."
   },
   "status": "DESIGN_CANDIDATE_NOT_QUALIFIED",
   "existing_sharnou_compiler_dll_capability": {

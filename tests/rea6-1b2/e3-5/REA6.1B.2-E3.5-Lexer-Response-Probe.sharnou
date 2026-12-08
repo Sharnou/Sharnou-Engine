@@ -2462,18 +2462,14 @@ fn ReaE35ScanEmit(string input, string output) {
 
 
 // Export boundary: both String pointer slots are observed before either length is read.
+// Export boundary: both String pointer slots are observed before either length is read.
 export fn SharnouRea61B2LexerResponseV1(string input_source, string output_response) {
     let input_is_null = sh_string_is_null(input_source);
     let output_is_null = sh_string_is_null(output_response);
     let pointer_is_null = 0;
-    if (input_is_null == 1) { pointer_is_null = 1; }
-    if (output_is_null == 1) { pointer_is_null = 1; }
-    if (pointer_is_null == 1) { return -1; }
-
-    let output_capacity = sh_string_length(output_response);
-    if (output_capacity < 36) { return -2; }
-    let source_length = sh_string_length(input_source);
-
+    let result = -3;
+    let output_capacity = 0;
+    let source_length = 0;
     let write_a = 0;
     let write_b = 0;
     let write_c = 0;
@@ -2483,65 +2479,94 @@ export fn SharnouRea61B2LexerResponseV1(string input_source, string output_respo
     let write_g = 0;
     let write_h = 0;
     let write_i = 0;
-
-    // A bounded source above the immutable 1 MiB limit is a resource response.
-    if (source_length > 1048576) {
-        write_a = ReaE35WriteU32(output_response, 0, 827082835);
-        write_b = ReaE35WriteU32(output_response, 4, 36);
-        write_c = ReaE35WriteU32(output_response, 8, 2);
-        write_d = ReaE35WriteU32(output_response, 12, 0);
-        write_e = ReaE35WriteU32(output_response, 16, 0);
-        write_f = ReaE35WriteU32(output_response, 20, 0);
-        write_g = ReaE35WriteU32(output_response, 24, 0);
-        write_h = ReaE35WriteU32(output_response, 28, 0);
-        write_i = ReaE35WriteU32(output_response, 32, 0);
-        if (write_a + write_b + write_c + write_d + write_e + write_f + write_g + write_h + write_i == 9) { return 0; }
-        return -3;
-    }
-
-    // Pass 1: dry lexical preflight. It emits only a byte count, never output bytes.
-    let preflight_bytes = ReaE35ScanPreflight(input_source, output_response);
-    if (preflight_bytes == -4) { return ReaE35ScanDiagnostic(input_source, output_response); }
-    if (preflight_bytes < 0) { return -3; }
-
-    let token_count = preflight_bytes / 24;
-    let full_response_bytes = 36 + preflight_bytes;
+    let preflight_bytes = -3;
+    let token_count = 0;
+    let full_response_bytes = 0;
     let resource_rejected = 0;
-    if (token_count > 100000) { resource_rejected = 1; }
-    if (token_count * 24 == preflight_bytes) {
-        // The record byte count is an exact multiple of 24.
-    } else {
-        resource_rejected = 1;
-    }
-    if (full_response_bytes > 4194304) { resource_rejected = 1; }
-    if (output_capacity < full_response_bytes) { resource_rejected = 1; }
-    if (resource_rejected == 1) {
-        write_a = ReaE35WriteU32(output_response, 0, 827082835);
-        write_b = ReaE35WriteU32(output_response, 4, 36);
-        write_c = ReaE35WriteU32(output_response, 8, 2);
-        write_d = ReaE35WriteU32(output_response, 12, 0);
-        write_e = ReaE35WriteU32(output_response, 16, 0);
-        write_f = ReaE35WriteU32(output_response, 20, 0);
-        write_g = ReaE35WriteU32(output_response, 24, 0);
-        write_h = ReaE35WriteU32(output_response, 28, 0);
-        write_i = ReaE35WriteU32(output_response, 32, 0);
-        if (write_a + write_b + write_c + write_d + write_e + write_f + write_g + write_h + write_i == 9) { return 0; }
-        return -3;
-    }
+    let emitted_bytes = -3;
 
-    // Pass 2: write complete token records. The SHL1 header is committed last.
-    let emitted_bytes = ReaE35ScanEmit(input_source, output_response);
-    if (emitted_bytes == preflight_bytes) {
-        write_a = ReaE35WriteU32(output_response, 0, 827082835);
-        write_b = ReaE35WriteU32(output_response, 4, 36);
-        write_c = ReaE35WriteU32(output_response, 8, 0);
-        write_d = ReaE35WriteU32(output_response, 12, token_count);
-        write_e = ReaE35WriteU32(output_response, 16, 0);
-        write_f = ReaE35WriteU32(output_response, 20, 0);
-        write_g = ReaE35WriteU32(output_response, 24, 0);
-        write_h = ReaE35WriteU32(output_response, 28, 0);
-        write_i = ReaE35WriteU32(output_response, 32, 0);
-        if (write_a + write_b + write_c + write_d + write_e + write_f + write_g + write_h + write_i == 9) { return 0; }
+    if (input_is_null == 1) { pointer_is_null = 1; }
+    if (output_is_null == 1) { pointer_is_null = 1; }
+    if (pointer_is_null == 1) {
+        result = -1;
+    } else {
+        output_capacity = sh_string_length(output_response);
+        if (output_capacity < 36) {
+            result = -2;
+        } else {
+            source_length = sh_string_length(input_source);
+            if (source_length > 1048576) {
+                write_a = ReaE35WriteU32(output_response, 0, 827082835);
+                write_b = ReaE35WriteU32(output_response, 4, 36);
+                write_c = ReaE35WriteU32(output_response, 8, 2);
+                write_d = ReaE35WriteU32(output_response, 12, 0);
+                write_e = ReaE35WriteU32(output_response, 16, 0);
+                write_f = ReaE35WriteU32(output_response, 20, 0);
+                write_g = ReaE35WriteU32(output_response, 24, 0);
+                write_h = ReaE35WriteU32(output_response, 28, 0);
+                write_i = ReaE35WriteU32(output_response, 32, 0);
+                if (write_a + write_b + write_c + write_d + write_e + write_f + write_g + write_h + write_i == 9) {
+                    result = 0;
+                } else {
+                    result = -3;
+                }
+            } else {
+                // Pass 1: bounded lexical preflight; no output bytes are touched.
+                preflight_bytes = ReaE35ScanPreflight(input_source, output_response);
+                if (preflight_bytes == -4) {
+                    result = ReaE35ScanDiagnostic(input_source, output_response);
+                } else {
+                    if (preflight_bytes < 0) {
+                        result = -3;
+                    } else {
+                        token_count = preflight_bytes / 24;
+                        full_response_bytes = 36 + preflight_bytes;
+                        resource_rejected = 0;
+                        if (token_count > 100000) { resource_rejected = 1; }
+                        if (token_count * 24 != preflight_bytes) { resource_rejected = 1; }
+                        if (full_response_bytes > 4194304) { resource_rejected = 1; }
+                        if (output_capacity < full_response_bytes) { resource_rejected = 1; }
+                        if (resource_rejected == 1) {
+                            write_a = ReaE35WriteU32(output_response, 0, 827082835);
+                            write_b = ReaE35WriteU32(output_response, 4, 36);
+                            write_c = ReaE35WriteU32(output_response, 8, 2);
+                            write_d = ReaE35WriteU32(output_response, 12, 0);
+                            write_e = ReaE35WriteU32(output_response, 16, 0);
+                            write_f = ReaE35WriteU32(output_response, 20, 0);
+                            write_g = ReaE35WriteU32(output_response, 24, 0);
+                            write_h = ReaE35WriteU32(output_response, 28, 0);
+                            write_i = ReaE35WriteU32(output_response, 32, 0);
+                            if (write_a + write_b + write_c + write_d + write_e + write_f + write_g + write_h + write_i == 9) {
+                                result = 0;
+                            } else {
+                                result = -3;
+                            }
+                        } else {
+                            // Pass 2 writes complete token records; commit SHL1 success header last.
+                            emitted_bytes = ReaE35ScanEmit(input_source, output_response);
+                            if (emitted_bytes == preflight_bytes) {
+                                write_a = ReaE35WriteU32(output_response, 0, 827082835);
+                                write_b = ReaE35WriteU32(output_response, 4, 36);
+                                write_c = ReaE35WriteU32(output_response, 8, 0);
+                                write_d = ReaE35WriteU32(output_response, 12, token_count);
+                                write_e = ReaE35WriteU32(output_response, 16, 0);
+                                write_f = ReaE35WriteU32(output_response, 20, 0);
+                                write_g = ReaE35WriteU32(output_response, 24, 0);
+                                write_h = ReaE35WriteU32(output_response, 28, 0);
+                                write_i = ReaE35WriteU32(output_response, 32, 0);
+                                if (write_a + write_b + write_c + write_d + write_e + write_f + write_g + write_h + write_i == 9) {
+                                    result = 0;
+                                } else {
+                                    result = -3;
+                                }
+                            } else {
+                                result = -3;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
-    return -3;
+    return result;
 }

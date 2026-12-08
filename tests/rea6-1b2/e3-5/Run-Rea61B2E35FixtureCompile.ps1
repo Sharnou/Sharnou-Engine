@@ -24,7 +24,7 @@ $suites=[Collections.Generic.List[object]]::new()
 $engineBase='5eed994db4438884a4b8e33f05e2f1f0539fc526'
 $compilerPin='915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
 $compilerSourceBlob='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
-$fixtureBlobExpected='15cd95665d56bf35b17e38d06d7364c5cbf179d5'
+$fixtureBlobExpected='e378cfb55afb80235c96c005eb5993a8992a658c'
 New-Item -ItemType Directory -Path $candidate,$logs -Force|Out-Null
 
 function Check([string]$Name,[bool]$Passed,[string]$Detail=''){

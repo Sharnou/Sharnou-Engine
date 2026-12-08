@@ -1,0 +1,671 @@
+{
+  "schema": "sharnou-rea61b2-e35-production-token-response-qualification/1",
+  "disposition": "FROZEN_QUALIFICATION_MATRIX_NOT_IMPLEMENTATION",
+  "milestone": "REA6.1B.2-E3.5",
+  "accepted_e34_baseline": {
+    "exact_engine_head": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+    "workflow_run_id": 48154964389,
+    "workflow_conclusion": "success",
+    "artifact_id": 16212461451,
+    "outer_artifact_sha256": "1f88958c056bdc29eb47815363be720faf97a16a30f26b282630b3f800636bec",
+    "inner_review_package_sha256": "fe22ce3374b2920c41ff1e409c0877845d702aa550928f8b26bb06105dba61c2",
+    "recorded_checks": 192,
+    "recorded_failures": 0,
+    "native_invocations": 324,
+    "pairwise_mismatches": 0,
+    "e34_accepted": true
+  },
+  "pins": {
+    "compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+    "lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
+    "lexer_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
+    "lexer_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "response_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
+    "response_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92",
+    "response_envelope_workflow_run_id": 48032523273,
+    "e34_case_corpus_blobs": {
+      "e32": "cc3582e27c454570530cf370e472b001343bc017",
+      "e33": "8d6351773aeee31c3b46d8fecc97785fce149d46",
+      "e34": "859f15d7aa1a51db3616dd627e903e334f0439ee"
+    },
+    "full_source_bindings": {
+      "engine_shader_hlsl": {
+        "path": "tests/rea4/engine_shader.hlsl",
+        "bytes": 603,
+        "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1"
+      },
+      "macro_probe_hlsl": {
+        "path": "tests/rea4/macro_probe.hlsl",
+        "bytes": 357,
+        "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
+      }
+    }
+  },
+  "response_envelope": {
+    "magic_ascii": "SHL1",
+    "magic_u32": 827082835,
+    "magic_hex": "0x314C4853",
+    "header_bytes": 36,
+    "header_fields": [
+      {
+        "offset": 0,
+        "name": "magic",
+        "type": "u32le",
+        "value": 827082835
+      },
+      {
+        "offset": 4,
+        "name": "header_size_bytes",
+        "type": "u32le",
+        "value": 36
+      },
+      {
+        "offset": 8,
+        "name": "status",
+        "type": "u32le",
+        "values": {
+          "success": 0,
+          "lexical_diagnostic": 1,
+          "resource_or_capacity_failure": 2
+        }
+      },
+      {
+        "offset": 12,
+        "name": "token_count",
+        "type": "u32le",
+        "meaning": "includes exactly one final EOF on status 0; zero on status 1/2"
+      },
+      {
+        "offset": 16,
+        "name": "diagnostic_kind",
+        "type": "u32le",
+        "values": {
+          "none": 0,
+          "invalid_character": 1,
+          "invalid_number": 2,
+          "unterminated_comment": 3,
+          "non_ascii_source": 4
+        }
+      },
+      {
+        "offset": 20,
+        "name": "diagnostic_byte_offset",
+        "type": "u32le"
+      },
+      {
+        "offset": 24,
+        "name": "diagnostic_byte_length",
+        "type": "u32le"
+      },
+      {
+        "offset": 28,
+        "name": "diagnostic_line",
+        "type": "u32le"
+      },
+      {
+        "offset": 32,
+        "name": "diagnostic_column",
+        "type": "u32le"
+      }
+    ],
+    "transport_returns": {
+      "success_committed": 0,
+      "null_input_or_output_pointer": -1,
+      "output_capacity_below_header": -2,
+      "unexpected_bounded_write_failure": -3
+    },
+    "native_signature": "int32 Lexer(String input_source, String output_response)",
+    "argument_slots": [
+      "input_pointer",
+      "input_byte_length",
+      "output_pointer",
+      "output_capacity"
+    ],
+    "pointer_precedence": "validate both pointers before output capacity; only then read source",
+    "empty_input": "non-null input pointer with length 0; success has one EOF at offset 0,line 1,column 1"
+  },
+  "limits": {
+    "source_bytes_max": 1048576,
+    "records_max_including_eof": 100000,
+    "token_record_bytes": 24,
+    "max_token_payload_bytes": 2400000,
+    "max_response_payload_bytes": 4194304,
+    "success_response_length": "checked 36 + token_count * 24",
+    "response_sha256": "SHA-256 over 24-byte token records only; excludes 36-byte header"
+  },
+  "token_record": {
+    "size_bytes": 24,
+    "fields": [
+      "kind",
+      "flags",
+      "source_byte_offset",
+      "source_byte_length",
+      "line",
+      "column"
+    ],
+    "field_type": "u32 little-endian",
+    "flags": 0,
+    "spans": "zero-based byte offsets; one-based line and byte-column; ordered and non-overlapping",
+    "eof": {
+      "kind": 0,
+      "length": 0,
+      "offset": "exact counted source length",
+      "count": 1,
+      "final_record": true
+    }
+  },
+  "token_kinds": [
+    {
+      "id": 0,
+      "name": "EOF"
+    },
+    {
+      "id": 1,
+      "name": "Identifier"
+    },
+    {
+      "id": 2,
+      "name": "DecimalInteger"
+    },
+    {
+      "id": 3,
+      "name": "DecimalFloat"
+    },
+    {
+      "id": 4,
+      "name": "LeftParen"
+    },
+    {
+      "id": 5,
+      "name": "RightParen"
+    },
+    {
+      "id": 6,
+      "name": "LeftBrace"
+    },
+    {
+      "id": 7,
+      "name": "RightBrace"
+    },
+    {
+      "id": 8,
+      "name": "LeftBracket"
+    },
+    {
+      "id": 9,
+      "name": "RightBracket"
+    },
+    {
+      "id": 10,
+      "name": "Comma"
+    },
+    {
+      "id": 11,
+      "name": "Colon"
+    },
+    {
+      "id": 12,
+      "name": "Semicolon"
+    },
+    {
+      "id": 13,
+      "name": "Dot"
+    },
+    {
+      "id": 14,
+      "name": "Assign"
+    },
+    {
+      "id": 15,
+      "name": "MultiplyAssign"
+    },
+    {
+      "id": 16,
+      "name": "Multiply"
+    },
+    {
+      "id": 17,
+      "name": "Greater"
+    },
+    {
+      "id": 18,
+      "name": "Minus"
+    },
+    {
+      "id": 19,
+      "name": "UnsupportedOperator"
+    },
+    {
+      "id": 20,
+      "name": "PreprocessorHash"
+    },
+    {
+      "id": 21,
+      "name": "PreprocessorDirective"
+    },
+    {
+      "id": 22,
+      "name": "PreprocessorBody"
+    }
+  ],
+  "e34_event_projection": {
+    "evidence_event_to_token": [
+      {
+        "event_kind": 1,
+        "event_name": "Identifier",
+        "token_kind": 1
+      },
+      {
+        "event_kind": 2,
+        "event_name": "WhitespaceRun",
+        "action": "skip"
+      },
+      {
+        "event_kind": 3,
+        "event_name": "LineComment",
+        "action": "skip"
+      },
+      {
+        "event_kind": 4,
+        "event_name": "BlockComment",
+        "action": "skip"
+      },
+      {
+        "event_kind": 5,
+        "event_name": "EOF",
+        "token_kind": 0
+      },
+      {
+        "event_kind": 6,
+        "event_name": "OutOfScopeStop",
+        "action": "prohibited_after_accepted_e34_overlays"
+      },
+      {
+        "event_kind": 7,
+        "event_name": "Diagnostic",
+        "action": "status_1_header_only"
+      },
+      {
+        "event_kind": 10,
+        "event_name": "E3.4 event kind 10",
+        "token_kind": 4
+      },
+      {
+        "event_kind": 11,
+        "event_name": "E3.4 event kind 11",
+        "token_kind": 5
+      },
+      {
+        "event_kind": 12,
+        "event_name": "E3.4 event kind 12",
+        "token_kind": 6
+      },
+      {
+        "event_kind": 13,
+        "event_name": "E3.4 event kind 13",
+        "token_kind": 7
+      },
+      {
+        "event_kind": 14,
+        "event_name": "E3.4 event kind 14",
+        "token_kind": 8
+      },
+      {
+        "event_kind": 15,
+        "event_name": "E3.4 event kind 15",
+        "token_kind": 9
+      },
+      {
+        "event_kind": 16,
+        "event_name": "E3.4 event kind 16",
+        "token_kind": 10
+      },
+      {
+        "event_kind": 17,
+        "event_name": "E3.4 event kind 17",
+        "token_kind": 11
+      },
+      {
+        "event_kind": 18,
+        "event_name": "E3.4 event kind 18",
+        "token_kind": 12
+      },
+      {
+        "event_kind": 19,
+        "event_name": "E3.4 event kind 19",
+        "token_kind": 13
+      },
+      {
+        "event_kind": 20,
+        "event_name": "E3.4 event kind 20",
+        "token_kind": 14
+      },
+      {
+        "event_kind": 21,
+        "event_name": "E3.4 event kind 21",
+        "token_kind": 15
+      },
+      {
+        "event_kind": 22,
+        "event_name": "E3.4 event kind 22",
+        "token_kind": 16
+      },
+      {
+        "event_kind": 23,
+        "event_name": "E3.4 event kind 23",
+        "token_kind": 17
+      },
+      {
+        "event_kind": 24,
+        "event_name": "E3.4 event kind 24",
+        "token_kind": 18
+      },
+      {
+        "event_kind": 25,
+        "event_name": "E3.4 event kind 25",
+        "token_kind": 19
+      },
+      {
+        "event_kind": 26,
+        "event_name": "E3.4 event kind 26",
+        "token_kind": 20
+      },
+      {
+        "event_kind": 27,
+        "event_name": "E3.4 event kind 27",
+        "token_kind": 21
+      },
+      {
+        "event_kind": 28,
+        "event_name": "E3.4 event kind 28",
+        "token_kind": 22
+      }
+    ],
+    "diagnostic_id_mapping": [
+      {
+        "e34_event_diagnostic_id": 1,
+        "symbol": "SHN_LEX_INVALID_CHARACTER",
+        "shl1_diagnostic_kind": 1
+      },
+      {
+        "e34_event_diagnostic_id": 2,
+        "symbol": "SHN_LEX_NON_ASCII_SOURCE",
+        "shl1_diagnostic_kind": 4
+      },
+      {
+        "e34_event_diagnostic_id": 3,
+        "symbol": "SHN_LEX_UNTERMINATED_COMMENT",
+        "shl1_diagnostic_kind": 3
+      },
+      {
+        "e34_event_diagnostic_id": 4,
+        "symbol": "SHN_LEX_INVALID_NUMBER",
+        "shl1_diagnostic_kind": 2
+      }
+    ],
+    "e34_transition_counts": {
+      "accepted_e32_to_e33": 1,
+      "new_e32_to_e34": 4,
+      "new_e33_to_e34": 4,
+      "total": 9
+    },
+    "unchanged_goldens": {
+      "e32": 19,
+      "e33": 20,
+      "e34": 33
+    },
+    "named_rows": 81,
+    "unique_raw_inputs": 80
+  },
+  "normative_b2_corpus": {
+    "path": "tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json",
+    "blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "total_cases": 22,
+    "token_success_cases": 10,
+    "lexical_rejection_cases": 12,
+    "success_ids": [
+      "L001_ENGINE_HLSL",
+      "L002_MACRO_HLSL",
+      "L003_COMMENT_PREFIX",
+      "L004_NUMERIC_FORMS",
+      "L005_OPERATOR_LONGEST_MATCH",
+      "L006_DIRECTIVE_OPAQUE_BODY",
+      "L007_ARRAY_BRACKETS",
+      "L008_LINE_COMMENT_EOF",
+      "L009_MULTILINE_BLOCK_COMMENT",
+      "L010_DIRECTIVE_INDENTED"
+    ],
+    "rejection_ids": [
+      "E001_UNTERMINATED_BLOCK_COMMENT",
+      "E002_NON_ASCII_SOURCE",
+      "E003_UTF8_BOM",
+      "E004_EMBEDDED_NUL",
+      "E005_CONTROL_BYTE",
+      "E006_NUMERIC_SUFFIX",
+      "E007_EXPONENT_NOTATION",
+      "E008_HEXADECIMAL_NOTATION",
+      "E009_NUMERIC_IDENTIFIER_CONTINUATION",
+      "E010_HASH_NOT_AT_DIRECTIVE_POSITION",
+      "E011_STRING_LITERAL_IN_HLSL",
+      "E012_UNKNOWN_CHARACTER"
+    ],
+    "output_modes": [
+      "exact_complete_response_capacity",
+      "one_byte_short_of_complete_response"
+    ],
+    "exact_response_rule": "success: exact 36+24*token_count bytes; diagnostic: exact 36-byte header",
+    "short_response_rule": "success with capacity >=36: return 0/status 2/header-only; diagnostic at 35-byte capacity: return -2/no writes"
+  },
+  "cross_stage_projection": {
+    "corpora": [
+      {
+        "path": "tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json",
+        "blob": "cc3582e27c454570530cf370e472b001343bc017",
+        "rows": 24
+      },
+      {
+        "path": "tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json",
+        "blob": "8d6351773aeee31c3b46d8fecc97785fce149d46",
+        "rows": 24
+      },
+      {
+        "path": "tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json",
+        "blob": "859f15d7aa1a51db3616dd627e903e334f0439ee",
+        "rows": 33
+      }
+    ],
+    "rows": 81,
+    "unique_raw_inputs": 80,
+    "output_modes": [
+      "exact_complete_response_capacity",
+      "one_byte_short_of_complete_response"
+    ],
+    "required_behavior": "independently reconstruct original events and exact accepted nine overlays; project complete events into production token records or first diagnostic into status 1; compare actual response bytes"
+  },
+  "boundary_tests": [
+    {
+      "id": "T01_NULL_INPUT",
+      "expected_return": -1,
+      "output_writes": false
+    },
+    {
+      "id": "T02_NULL_OUTPUT",
+      "expected_return": -1,
+      "output_writes": false
+    },
+    {
+      "id": "T03_BOTH_POINTERS_NULL",
+      "expected_return": -1,
+      "output_writes": false,
+      "precedence": "null first"
+    },
+    {
+      "id": "T04_OUTPUT_CAPACITY_ZERO",
+      "expected_return": -2,
+      "output_writes": false
+    },
+    {
+      "id": "T05_OUTPUT_CAPACITY_35",
+      "expected_return": -2,
+      "output_writes": false
+    },
+    {
+      "id": "T06_EMPTY_SOURCE",
+      "expected_return": 0,
+      "status": 0,
+      "token_count": 1,
+      "response_bytes": 60,
+      "eof": {
+        "offset": 0,
+        "length": 0,
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "T07_VALID_SOURCE_CAPACITY_36",
+      "expected_return": 0,
+      "status": 2,
+      "token_count": 0,
+      "response_bytes": 36
+    },
+    {
+      "id": "T08_VALID_SOURCE_EXACT_CAPACITY",
+      "expected_return": 0,
+      "status": 0,
+      "expected": "exact complete records and EOF"
+    },
+    {
+      "id": "T09_VALID_SOURCE_ONE_BYTE_SHORT",
+      "expected_return": 0,
+      "status": 2,
+      "token_count": 0,
+      "response_bytes": 36,
+      "tail_untouched": true
+    },
+    {
+      "id": "T10_LEXICAL_DIAGNOSTIC_CAPACITY_36",
+      "expected_return": 0,
+      "status": 1,
+      "token_count": 0,
+      "response_bytes": 36
+    },
+    {
+      "id": "T11_LEXICAL_DIAGNOSTIC_CAPACITY_35",
+      "expected_return": -2,
+      "output_writes": false
+    },
+    {
+      "id": "T12_SOURCE_LIMIT_EXACT_1MIB_WHITESPACE",
+      "expected_return": 0,
+      "status": 0,
+      "source_bytes": 1048576,
+      "token_count": 1
+    },
+    {
+      "id": "T13_SOURCE_LIMIT_PLUS_ONE",
+      "expected_return": 0,
+      "status": 2,
+      "source_bytes": 1048577,
+      "token_count": 0
+    },
+    {
+      "id": "T14_RECORD_LIMIT_EXACT",
+      "expected_return": 0,
+      "status": 0,
+      "identifier_count": 99999,
+      "token_count_including_eof": 100000
+    },
+    {
+      "id": "T15_RECORD_LIMIT_PLUS_ONE",
+      "expected_return": 0,
+      "status": 2,
+      "identifier_count": 100000,
+      "token_count_including_eof": 100001
+    }
+  ],
+  "expected_invocations": {
+    "per_lane": {
+      "normative_b2_vectors": 44,
+      "cross_stage_projection": 162,
+      "transport_resource_boundary": 15,
+      "total": 221
+    },
+    "primary_lane": 221,
+    "independent_downloaded_dll_lane": 221,
+    "aggregate_total": 442
+  },
+  "runtime_invariants": {
+    "fresh_allocations_per_valid_call": true,
+    "input_pointer_above_4gib": true,
+    "output_pointer_above_4gib": true,
+    "all_input_and_output_addresses_pairwise_disjoint_within_lane": true,
+    "source_immutable": true,
+    "external_sentinel_byte": 165,
+    "output_tail_untouched": true,
+    "no_partial_24_byte_record": true,
+    "status_2_header_only": true,
+    "status_1_header_only": true,
+    "status_0_header_written_last": true,
+    "no_os_api_dependency": true,
+    "no_arrays_general_heap_recursion_bitwise_or_shift_operations": true
+  },
+  "pe_qualification": {
+    "architecture": "AMD64 PE32+ DLL",
+    "export_name": "SharnouRea61B2LexerResponseV1",
+    "export_count": 1,
+    "signature": "int32 Lexer(String input_source, String output_response)",
+    "normal_imports_absent": true,
+    "delay_imports_absent": true,
+    "clr_directory_absent": true,
+    "audit_actual_pdata_xdata_unwind_records": true,
+    "do_not_assume_previous_e34_dll_hash_or_unwind_record_count": true,
+    "reviewer_must_inspect_same_downloaded_dll_bytes": true
+  },
+  "compiler_regressions": {
+    "suites": {
+      "pe-dll-exports": 26,
+      "pe-dll-host-invocation": 33,
+      "string-pointer-length-abi": 11,
+      "stage7a": 23
+    },
+    "primary_required": "93/93",
+    "independent_required": "93/93"
+  },
+  "ordered_subgates": [
+    {
+      "id": "E3.5-A",
+      "name": "Production response implementation and compile boundary",
+      "acceptance": "source, compiler emission and PE/import/export/unwind only; no runtime acceptance"
+    },
+    {
+      "id": "E3.5-B",
+      "name": "Primary exact-head native qualification",
+      "acceptance": "221/221 calls, 93/93 compiler and closed candidate manifest"
+    },
+    {
+      "id": "E3.5-C",
+      "name": "Independent downloaded-package qualification",
+      "acceptance": "download exact candidate, rehash manifest and replay all 221 calls"
+    },
+    {
+      "id": "E3.5-D",
+      "name": "Exact-head aggregate acceptance",
+      "acceptance": "442 reconciled invocations; zero mismatches; downloaded aggregate package revalidated"
+    }
+  ],
+  "exclusions": [
+    "preprocessor execution or conditional evaluation",
+    "macro expansion or include/path resolution",
+    "parser, AST, semantic analysis or typed IR",
+    "DXBC, SM5, D3D11, renderer or final Engine executable integration",
+    "modification of frozen E1 envelope or B.2 lexer specification/corpus",
+    "Compiler language extensions or Compiler baseline promotion",
+    "PR, merge, release or default-branch promotion"
+  ],
+  "acceptance_flags": {
+    "e3_5_accepted": false,
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false
+  }
+}

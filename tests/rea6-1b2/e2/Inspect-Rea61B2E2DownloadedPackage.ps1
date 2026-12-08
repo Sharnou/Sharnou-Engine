@@ -313,7 +313,7 @@ try {
         'tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json'='02a0ee8daa291e560890ebfb3e25865205bb5bec'
         'tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json'='757bcec391ad4409bad00b2b11bb3bd1aec3bc92'
         'docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md'='4ade25b5eb85c73da2054852eb9e110bdb67b305'
-                'tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'='3aaeb0cad147857b6a0791b106daf2dbfef116e9'
+                'tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'='5e50bf924993736ffb0988b87c3db43412f7369c'
     }
     foreach($p in $enginePins.Keys){
         $actual=Git $EngineRoot @('rev-parse',('HEAD:'+$p))

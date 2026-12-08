@@ -518,16 +518,17 @@
           "diagnostic_id": 0
         },
         {
-          "kind": 6,
+          "kind": 7,
           "source_byte_offset": 1,
-          "source_byte_length": 0,
+          "source_byte_length": 1,
           "line": 1,
           "column": 2,
-          "diagnostic_id": 0
+          "diagnostic_id": 1
         }
       ],
-      "status": "out_of_scope_stop",
-      "stop_offset": 1
+      "status": "diagnostic",
+      "stop_offset": 1,
+      "diagnostic": "SHN_LEX_INVALID_CHARACTER"
     },
     {
       "id": "out_of_scope_number",
@@ -648,6 +649,46 @@
       ],
       "status": "out_of_scope_stop",
       "stop_offset": 1
+    },
+    {
+      "id": "del_control_outside_comment",
+      "source_hex": "417f42",
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_INVALID_CHARACTER",
+      "events": [
+        {
+          "kind": 1,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 7,
+          "source_byte_offset": 1,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 1
+        }
+      ]
+    },
+    {
+      "id": "nul_inside_block_comment",
+      "source_hex": "2f2a41002a2f",
+      "status": "diagnostic",
+      "diagnostic": "SHN_LEX_INVALID_CHARACTER",
+      "events": [
+        {
+          "kind": 7,
+          "source_byte_offset": 3,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 4,
+          "diagnostic_id": 1
+        }
+      ]
     }
   ]
 }

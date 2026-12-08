@@ -212,11 +212,23 @@ function Invoke-Case([string]$Name,[byte[]]$bytes,[bool]$complete) {
     if($complete){
         $actual=[byte[]]::new(66);[Runtime.InteropServices.Marshal]::Copy($op,$actual,0,66);$sentinel=[int][Runtime.InteropServices.Marshal]::ReadByte($op,66)
         $expectedReturn=1+[int]$expected[55]+3+[int]$expected[59]
-        if($actualReturn-ne $expectedReturn -or [BitConverter]::ToString($actual)-ne [BitConverter]::ToString($expected) -or $sentinel-ne 0xA5){throw "$Name exact-capacity replay mismatch."}
+        $actualHex=[BitConverter]::ToString($actual);$expectedHex=[BitConverter]::ToString($expected)
+        $returnOk=($actualReturn-eq $expectedReturn);$bytesOk=($actualHex-eq $expectedHex);$sentinelOk=($sentinel-eq 0xA5)
+        if(-not($returnOk -and $bytesOk -and $sentinelOk)){
+            $firstDiff=-1
+            for($di=0;$di-lt 66;$di++){if($actual[$di]-ne $expected[$di]){$firstDiff=$di;break}}
+            throw "$Name exact-capacity replay mismatch: return=$actualReturn expectedReturn=$expectedReturn returnOk=$returnOk; sentinel=$sentinel expectedSentinel=165 sentinelOk=$sentinelOk; bytesOk=$bytesOk firstDiff=$firstDiff; actual=$actualHex; expected=$expectedHex."
+        }
     }else{
         $actual=[byte[]]::new(65);[Runtime.InteropServices.Marshal]::Copy($op,$actual,0,65);$sentinel=[int][Runtime.InteropServices.Marshal]::ReadByte($op,65)
         $prefix=[byte[]]$expected[0..64];$expectedReturn=-1+[int]$expected[55]+3+[int]$expected[59]
-        if($actualReturn-ne $expectedReturn -or [BitConverter]::ToString($actual)-ne [BitConverter]::ToString($prefix) -or $sentinel-ne 0xA5){throw "$Name one-byte-short replay mismatch."}
+        $actualHex=[BitConverter]::ToString($actual);$expectedHex=[BitConverter]::ToString($prefix)
+        $returnOk=($actualReturn-eq $expectedReturn);$bytesOk=($actualHex-eq $expectedHex);$sentinelOk=($sentinel-eq 0xA5)
+        if(-not($returnOk -and $bytesOk -and $sentinelOk)){
+            $firstDiff=-1
+            for($di=0;$di-lt 65;$di++){if($actual[$di]-ne $prefix[$di]){$firstDiff=$di;break}}
+            throw "$Name one-byte-short replay mismatch: return=$actualReturn expectedReturn=$expectedReturn returnOk=$returnOk; sentinel=$sentinel expectedSentinel=165 sentinelOk=$sentinelOk; bytesOk=$bytesOk firstDiff=$firstDiff; actual=$actualHex; expected=$expectedHex."
+        }
     }
     return [pscustomobject]@{
         name=$Name;input=([BitConverter]::ToString($bytes))

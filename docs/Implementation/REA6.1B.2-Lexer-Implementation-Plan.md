@@ -162,6 +162,10 @@ Exact E3.3 starting Engine head is pinned in issue #25 to `092a0157a6b2c360beaee
 
 E3.3 adds only `[0-9]+` DecimalInteger, `\.[0-9]+` and `[0-9]+\.[0-9]*` DecimalFloat, and terminal `SHN_LEX_INVALID_NUMBER` diagnostics when a numeric spelling is immediately followed by a maximal identifier-continuation run. Dot punctuation and unary Minus remain E3.4 scope. It replays all 24 accepted E3.2 regression cases plus 24 new numeric cases in exact/one-byte-short mode: **96 primary native calls and 96 independent downloaded-DLL calls**.
 
+**Carry-forward scope transition:** the E3.2 input case `out_of_scope_number` (`identifier 17`) was intentionally an `OutOfScopeStop` at offset 11 in E3.2. E3.3 now owns the numeric suffix, so its expected stream becomes Identifier, WhitespaceRun, DecimalInteger, EOF at offsets `0/10/11/13`. The raw-byte case remains unchanged; all other 23 E3.2 event goldens remain unchanged. Both primary and independent reviewers must implement this one explicit overlay and verify the exact original bytes before replay.
+
+**First exact-head execution outcome:** run [48075963376](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48075963376) compiled and linked a native E3.3 AMD64 DLL but did not qualify E3.3. The first mismatch was the inherited `out_of_scope_number` expectation: the native E3.3 scanner correctly advanced beyond the E3.2 stop and required a DecimalInteger plus EOF, while the runner still supplied E3.2's former OOS trace. This exposed a specification/test-transition omission. The E3.2 implementation remains accepted; the correction is to the E3.3 expected-event overlay, not to E3.2 behavior. The run is REVISE, not ACCEPT.
+
 **E3.3 implementation and Windows execution are NOT YET DONE.** Its specification/corpus generation is not implementation or qualification evidence. E3.4 and E3.5 remain blocked pending immediate predecessor acceptance. E3 aggregate, E4, B.3–B.6 and REA6.2 remain blocked/downstream. B.2 aggregate remains NOT ACCEPTED.
 
 #### E3.3 implementation candidate and Windows qualification harness — NATIVE EXECUTION PENDING
@@ -175,7 +179,7 @@ The first E3.3 Sharnou-native classifier extension and its primary/independent W
 
 The harness replays all 24 accepted E3.2 cases plus all 24 E3.3 numeric cases, in exact and one-byte-short capacity modes: 96 primary native calls and 96 independent calls against the downloaded DLL. It also reruns the 93/93 accepted Compiler regressions, inspects actual AMD64 PE32+ export/import/unwind structures, validates source/Compiler/corpus pins and closes a SHA-256/size manifest.
 
-**Current E3.3 qualification status:** source fixture and harness prepared; Windows native execution and independent downloaded-package replay are pending. E3.3 remains the sole next authorized substage. No E3.3 ACCEPT is inferred from code, tests, or a workflow being present.
+**Current E3.3 qualification status:** native DLL emission succeeded in run 48075963376, but primary checks failed at the known E3.2-to-E3.3 numeric ownership transition and independent downloaded-DLL replay was not qualified. The normative clarification above and matching primary/reviewer overlay are required before the next exact-head run. E3.3 remains the sole next authorized substage; no ACCEPT is inferred.
 
 - **E3.2:** ACCEPT.
 - **E3.3:** SOLE NEXT AUTHORIZED SUBSTAGE; exact-head native implementation and independent replay pending.

@@ -105,7 +105,13 @@ The new E3.3 case file is `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Ca
 - 8 invalid-number diagnostics covering suffix, lower/upper exponent letters, hexadecimal prefix, identifier continuation, digit separator, integer suffix and float suffix forms;
 - 4 out-of-scope stops covering a bare dot, unary minus, left parenthesis and punctuation immediately after a valid number.
 
-The accepted E3.2 corpus `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` (blob `cc3582e27c454570530cf370e472b001343bc017`) must also be rerun unchanged as a carry-forward regression set. The native qualification therefore covers 48 distinct raw-byte cases: 24 E3.2 regression cases plus 24 E3.3 numeric cases. For each case, run exact-capacity and one-byte-short output modes: 96 native calls in the primary job and 96 calls in the independent downloaded-DLL reviewer.
+The accepted E3.2 corpus `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` (blob `cc3582e27c454570530cf370e472b001343bc017`) remains byte-for-byte immutable and all 24 of its raw-byte inputs must be rerun as a carry-forward regression set. One expected-event transition is required because E3.3 now owns decimal numbers that E3.2 deliberately stopped before classifying:
+
+- The E3.2 case `out_of_scope_number` has source bytes for `identifier 17` (`6964656e746966696572203137`). E3.2 correctly stopped at byte offset 11 with `OutOfScopeStop`.
+- Under E3.3, the same input must instead produce exactly four events: Identifier `(offset=0,length=10,line=1,column=1)`; WhitespaceRun `(10,1,1,11)`; DecimalInteger `(11,2,1,12)`; EOF `(13,0,1,14)`.
+- The source bytes and E3.2 corpus file remain unchanged. The E3.3 primary runner and independent reviewer must apply this one explicitly named expected-event overlay only; the other 23 E3.2 expected streams remain byte-for-byte identical to their accepted E3.2 goldens. No other E3.2 OutOfScopeStop expectation may be changed.
+
+This is a deliberate ownership transition from an E3.2 out-of-scope byte to an E3.3 DecimalInteger, not a retroactive defect in accepted E3.2 behavior. The native qualification therefore covers 48 raw-byte cases: 24 original E3.2 inputs (23 unchanged expected streams plus the one specified E3.3 transition) and 24 E3.3 numeric cases. Run exact-capacity and one-byte-short output modes for every case: 96 primary native calls and 96 independent downloaded-DLL replays.
 
 The E3.3 corpus status is inputs/expected events only; it is not evidence of native implementation.
 
@@ -116,7 +122,7 @@ E3.3 ACCEPT requires:
 2. actual Sharnou Compiler-emitted AMD64 PE32+ DLL, exact one-export/two-counted-String ABI, executable-backed non-forwarded export and independently decoded unwind metadata;
 3. complete normal-import, delay-import and CLR directory inspection;
 4. inherited Compiler regressions exactly 93/93;
-5. exact event bytes, event spans, diagnostic IDs, returns and positions for all 24 E3.2 regression cases and all 24 E3.3 cases;
+5. exact event bytes, spans, diagnostics, returns and positions for all 24 E3.2 raw-byte cases with exactly the one specified numeric-scope transition, all 23 remaining E3.2 golden streams unchanged, and all 24 E3.3 cases;
 6. exact-capacity, one-byte-short, final-record preflight, source immutability and external guard-sentinel evidence;
 7. all 96 primary native calls pass with fresh >4-GiB input/output pointers;
 8. closed SHA-256/size candidate manifest;

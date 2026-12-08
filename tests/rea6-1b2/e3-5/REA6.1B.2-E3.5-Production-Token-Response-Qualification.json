@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35-production-token-response-qualification/1",
-  "disposition": "FROZEN_QUALIFICATION_MATRIX_NOT_IMPLEMENTATION",
+  "disposition": "E3_5_A_ACCEPTED_COMPILE_PE_ONLY_B_READY_NOT_EXECUTED",
   "milestone": "REA6.1B.2-E3.5",
   "accepted_e34_baseline": {
     "exact_engine_head": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
@@ -40,7 +40,7 @@
         "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
       }
     },
-    "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
+    "e35_spec_blob": "f0280c70910cfb200bf0f26d72c9c7a2690e8e92",
     "e35_response_case_corpus_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
     "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
     "compiler_pointer_null_observation": {
@@ -65,6 +65,14 @@
       "string_pointer_length_abi_changed": false,
       "os_imports_added": false,
       "status": "ACCEPT_CAPABILITY_SCOPE_ONLY"
+    },
+    "e35_current_subgate_specs": {
+      "b_spec_blob": "5e8bed9ac78b070f15732f254c4992bf4631344a",
+      "b_matrix_blob": "bd027d7e0803274bc15683dde5b5a4522a99867d",
+      "c_spec_blob": "83fdafb723270e9299ec32dce63221b8b9a0b266",
+      "c_matrix_blob": "d7fb8b5dc7f5a2f157fac62882a11b932553bef5",
+      "d_spec_blob": "3d72ec7e368d9c5a183ad22d30f01734ce9edf85",
+      "d_matrix_blob": "92299120b583ab3096171328342550524fc6a54e"
     }
   },
   "response_envelope": {
@@ -780,5 +788,44 @@
     "b2_contract_changed": false,
     "accepted_e31_to_e34_inputs_changed": false,
     "new_compiler_commit_pinned_for_e35_only": true
-  }
+  },
+  "e35_execution_status": {
+    "accepted_a": {
+      "disposition": "ACCEPT_COMPILE_PE_SOURCE_SHAPE_ONLY",
+      "engine_head": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
+      "workflow_run_id": 48180206156,
+      "workflow_conclusion": "success",
+      "primary_artifact_id": 16224564982,
+      "primary_outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
+      "reviewer_artifact_id": 16225383362,
+      "reviewer_outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+      "production_source_blob": "e378cfb55afb80235c96c005eb5993a8992a658c",
+      "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "dll_bytes": 73216,
+      "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+      "primary_compile_checks": "44/44",
+      "compiler_regressions": "93/93",
+      "native_lexical_response_invocations": 0,
+      "native_execution_performed": false
+    },
+    "b_primary": {
+      "disposition": "READY_FOR_IMPLEMENTATION_NOT_STARTED",
+      "required_calls": 221,
+      "completed_calls": 0,
+      "accepted": false
+    },
+    "c_independent": {
+      "disposition": "BLOCKED_UNTIL_B_ACCEPT",
+      "required_calls": 221,
+      "completed_calls": 0,
+      "accepted": false
+    },
+    "d_aggregate": {
+      "disposition": "BLOCKED_UNTIL_B_AND_C_ACCEPT",
+      "required_comparison_rows": 442,
+      "completed_comparison_rows": 0,
+      "accepted": false
+    }
+  },
+  "next_authorized_subgate": "E3.5-B"
 }

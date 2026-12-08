@@ -38,7 +38,7 @@ function ShaBytes([byte[]]$Bytes){
 }
 function ShaFile([string]$Path){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function GitValue([string]$Root,[string[]]$GitArguments){
-    $v=& git -C $Root @Args
+    $v=& git -C $Root @GitArguments
     if($LASTEXITCODE-ne 0){throw "git failed: $($GitArguments -join ' ')"}
     return ([string]$v).Trim()
 }

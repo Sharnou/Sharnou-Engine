@@ -37,7 +37,7 @@ function ShaBytes([byte[]]$b){
 }
 function ShaFile([string]$p){return (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
 function GitValue([string]$Root,[string[]]$GitArguments){
-    $v=& git -C $Root @Args
+    $v=& git -C $Root @GitArguments
     if($LASTEXITCODE-ne 0){throw "git failed: $($GitArguments -join ' ')"}
     return ([string]$v).Trim()
 }
@@ -54,16 +54,18 @@ function MapRva([uint64]$r,[uint64]$n,$Sections,[int]$length){
     throw ('Reviewer RVA 0x{0:X8} is not backed by a section.' -f $r)
 }
 function Crc32([byte[]]$Bytes){
-    [uint32]$crc=0xFFFFFFFF
+    [uint64]$crc=4294967295
+    [uint64]$mask=4294967295
+    [uint64]$poly=3988292384
     foreach($v in $Bytes){
-        [uint32]$idx=($crc -bxor [uint32]$v)-band [uint32]255
+        $crc=$crc-bxor [uint64]$v
         for($k=0;$k-lt 8;$k++){
-            if($idx-band 1){$idx=([uint32]($idx-shr 1))-bxor [uint32]0xEDB88320}
-            else{$idx=[uint32]($idx-shr 1)}
+            if(($crc-band 1)-ne 0){$crc=($crc-shr 1)-bxor $poly}
+            else{$crc=$crc-shr 1}
+            $crc=$crc-band $mask
         }
-        $crc=([uint32]($crc-shr 8))-bxor $idx
     }
-    return [uint32]($crc-bxor [uint32]0xFFFFFFFF)
+    return [uint64](($crc-bxor $mask)-band $mask)
 }
 function VerifyZipCrc([string]$ZipPath){
     [byte[]]$raw=[IO.File]::ReadAllBytes($ZipPath)

@@ -152,51 +152,69 @@ The same exact Engine head was also reconfirmed for accepted prerequisites:
 
 **E3.2 disposition: ACCEPT — only the bounded ASCII/source validation, whitespace/trivia, identifier and line/block comment behavior described by its frozen specification.** The candidate report explicitly records `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`. This acceptance does not establish numeric scanning, punctuation/operators/directives, production token records, the integrated 22-vector lexer, E3 aggregate, E4, or B.2 aggregate acceptance.
 
-### E3.3 — decimal integer/float recognition and invalid-number diagnostics: SOLE NEXT AUTHORIZED SUBSTAGE
+### E3.3 — decimal integer/float recognition and invalid-number diagnostics: ACCEPT
 
-Tracking issue: [#25](https://github.com/Sharnou/Sharnou-Engine/issues/25) — OPEN; exact baseline and immutable input hashes are pinned there.  
-Specification: `docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md`.  
-New numeric case corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
+Tracking issue: [#25](https://github.com/Sharnou/Sharnou-Engine/issues/25) — CLOSED / ACCEPT.  
+Exact implementation Engine head: `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`.  
+E3.3 starting Engine head: `8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229`.  
+Frozen specification: `docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md`, blob `b3736064e13582309e2f45ab8514767ddade16b3`.  
+Frozen numeric case corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
+Accepted Compiler pin: `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+
+#### E3.3 exact-head acceptance evidence
+
+Windows Server 2022 AMD64 workflow [run 48078060532](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48078060532) completed the exact-head primary and independent downloaded-package jobs successfully:
+- Primary Windows checks: **40/40 PASS**.
+- Independent downloaded-package checks: **39/39 PASS**.
+- Inherited Compiler regression suites: **93/93 PASS**.
+- Primary native calls: **96/96 PASS**.
+- Independent downloaded-DLL replays: **96/96 PASS**.
+- Closed candidate manifest: **19/19 payload rows** independently rehashed and size-verified.
+
+The 48 raw-byte inputs were the 24 E3.2 carry-forward cases plus 24 E3.3 numeric cases. The E3.2 input file remained byte-for-byte unchanged. Exactly one E3.2 expected-event migration was made under the E3.3 numeric ownership rule (`out_of_scope_number`, raw bytes `6964656e746966696572203137`); the other 23 E3.2 expected streams remained byte-for-byte unchanged. Both exact and one-byte-short output capacities passed, with 96 fresh high-address input/output allocation pairs in each job. Source immutability, full-record preflight, trailing-buffer preservation and external `0xA5` guards were verified.
+
+Actual native DLL:
+- `SharnouRea61B2E33DecimalNumbers.dll`, AMD64 PE32+, **21,504 bytes**.
+- SHA-256: `6bb270516232c7cab9349ca972917dd12d2b71c35e351d95882cd4f046d2063e`.
+- Exactly one executable-backed, non-forwarded named export.
+- Normal-import, delay-import and CLR import directories empty.
+- Seven independently decoded AMD64 runtime-function entries.
+- Exported-frame unwind allocation: **18,632 bytes**.
+
+Artifact integrity:
+- Candidate inner ZIP SHA-256: `9a91c8ab1c8a02e028552e69dac25567b475a9dd1fe2a5ab615561453e506438`.
+- Uploaded primary Actions artifact digest: `721889bbfdee94c657dbd9a662cf529251caf784e8686a94e8b31a91fd7aa146`.
+- Independent review artifact digest: `ed1693c9bb8693d3bd7be26dc34bd893a141b5144eff9a60a5cfe0b29106f2e5`.
+
+The downloaded independent review record was separately inspected and returned `PASS_INDEPENDENT_DOWNLOADED_E33_REPLAY`, 39/39 checks, 96/96 native replays and zero failures. The downloaded candidate ZIP passed CRC validation; all 19 manifest rows matched the SHA-256 and byte size of each payload member. The independent report verified all 96 downloaded-DLL replays against the primary return values, output hashes and sentinels.
+
+The first E3.3 trial [run 48075963376](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48075963376) was correctly classified REVISE because the E3.2 numeric OutOfScopeStop expectation had not yet been migrated. The E3.3 specification and both independent harness models were corrected to apply exactly one numeric ownership overlay, then the corrected exact-head run above passed.
+
+**E3.3 disposition: ACCEPT**, strictly for DecimalInteger, DecimalFloat and `SHN_LEX_INVALID_NUMBER`, plus its accepted E3.1/E3.2 carry-forward behavior. The primary and reviewer reports both explicitly retain `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`. This is not acceptance of the complete B.2 lexer.
+
+### E3.4 — punctuation, operators and opaque preprocessor directives: SOLE NEXT AUTHORIZED SUBSTAGE
+
+Tracking issue: [#26](https://github.com/Sharnou/Sharnou-Engine/issues/26) — to be created after the frozen E3.4 specification, case corpus and synchronized plan are committed.  
+Specification: `docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md`, blob `3afe978230d92ee453e21e2ad75fa08f2525d27d`.  
+New E3.4 case corpus: `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `f23764fbca19908f88c1d4eb4274e6a1b736023d`.  
 E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.  
-Exact E3.3 starting Engine head is pinned in issue #25 to `8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229`, the commit containing the clarified E3.3 specification and numeric case corpus. The earlier proposed head `092a0157a6b2c360beaee1a96fafd5f5dd6e3645` is superseded because the expected-event scope transition needed to be frozen explicitly.
+E3.3 carry-forward numeric corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
+Accepted Engine head: `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`. The exact E3.4 implementation starting Engine head will be pinned in issue #26 to the commit that contains this plan and the frozen E3.4 specification/corpus. Do not float it.
 
-E3.3 adds only `[0-9]+` DecimalInteger, `\.[0-9]+` and `[0-9]+\.[0-9]*` DecimalFloat, and terminal `SHN_LEX_INVALID_NUMBER` diagnostics when a numeric spelling is immediately followed by a maximal identifier-continuation run. Dot punctuation and unary Minus remain E3.4 scope. It replays all 24 accepted E3.2 regression cases plus 24 new numeric cases in exact/one-byte-short mode: **96 primary native calls and 96 independent downloaded-DLL calls**.
+E3.4 adds only the ten B.2 punctuation categories, the five supported operators, all listed unsupported operator spellings as `UnsupportedOperator`, and the preprocessor hash/directive/opaque-body lexical events. Slash comments keep precedence over slash-operator recognition. Directive names are classified as identifiers but are not semantically validated; directive bodies remain opaque, with global NUL/non-ASCII checks preserved. Preprocessing execution remains excluded.
 
-**Carry-forward scope transition:** the E3.2 input case `out_of_scope_number` (`identifier 17`) was intentionally an `OutOfScopeStop` at offset 11 in E3.2. E3.3 now owns the numeric suffix, so its expected stream becomes Identifier, WhitespaceRun, DecimalInteger, EOF at offsets `0/10/11/13`. The raw-byte case remains unchanged; all other 23 E3.2 event goldens remain unchanged. Both primary and independent reviewers must implement this one explicit overlay and verify the exact original bytes before replay.
+The 30 new E3.4 raw-byte cases contain **23 complete scans and 7 diagnostics**. E3.4 also reruns all 24 accepted E3.2 raw-byte inputs and all 24 accepted E3.3 numeric inputs, preserving the E3.2-to-E3.3 numeric ownership overlay and adding exactly four E3.3-to-E3.4 expected-event overlays (`.` -> Dot; `-7` -> Minus + DecimalInteger; `(` -> LeftParen; `1,` -> DecimalInteger + Comma). The other 20 E3.3 expected streams remain unchanged. Total: **78 distinct raw-byte cases, 156 primary native calls and 156 independent downloaded-DLL replays**.
 
-**First exact-head execution outcome:** run [48075963376](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48075963376) compiled and linked a native E3.3 AMD64 DLL but did not qualify E3.3. The first mismatch was the inherited `out_of_scope_number` expectation: the native E3.3 scanner correctly advanced beyond the E3.2 stop and required a DecimalInteger plus EOF, while the runner still supplied E3.2's former OOS trace. This exposed a specification/test-transition omission. The E3.2 implementation remains accepted; the correction is to the E3.3 expected-event overlay, not to E3.2 behavior. The run is REVISE, not ACCEPT.
+E3.4 acceptance requires the exact-head Windows Server 2022 AMD64 native DLL, exact one-export/two-counted-String ABI, PE import/export/unwind inspection, 93/93 inherited Compiler regressions, all 78 expected event streams after only the five total cross-stage ownership transitions, exact/one-byte-short output preflight and guard evidence, closed manifest, and an independent downloaded-package PE audit plus 156 native replays.
 
-**E3.3 implementation and Windows execution are NOT YET DONE.** Its specification/corpus generation is not implementation or qualification evidence. E3.4 and E3.5 remain blocked pending immediate predecessor acceptance. E3 aggregate, E4, B.3–B.6 and REA6.2 remain blocked/downstream. B.2 aggregate remains NOT ACCEPTED.
-
-#### E3.3 implementation candidate and Windows qualification harness — NATIVE EXECUTION PENDING
-
-The first E3.3 Sharnou-native classifier extension and its primary/independent Windows qualification harness are assembled against the pinned specification, input corpora and Compiler identity. These files are candidate implementation assets only; no native compilation, PE qualification or DLL replay is accepted until the Windows workflow completes.
-
-- Sharnou-native numeric fixture: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Probe.sharnou` (blob `ce2dd6fe1f3916a230b5946febdfa154f2b728c7`).
-- Primary Windows runner: `tests/rea6-1b2/e3-3/Run-Rea61B2E33DecimalNumbers.ps1`.
-- Independent downloaded-package reviewer: `tests/rea6-1b2/e3-3/Inspect-Rea61B2E33DownloadedPackage.ps1`.
-- Windows workflow: `.github/workflows/dg-0-2c1-rea6-1b2-e3-3-decimal-numbers.yml`.
-
-The harness replays all 24 accepted E3.2 cases plus all 24 E3.3 numeric cases, in exact and one-byte-short capacity modes: 96 primary native calls and 96 independent calls against the downloaded DLL. It also reruns the 93/93 accepted Compiler regressions, inspects actual AMD64 PE32+ export/import/unwind structures, validates source/Compiler/corpus pins and closes a SHA-256/size manifest.
-
-**Current E3.3 qualification status:** the first native attempt [run 48075963376](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48075963376) emitted and linked an AMD64 PE32+ DLL but failed because the E3.2 `out_of_scope_number` expected stream was not migrated to the E3.3 numeric owner; independent downloaded-DLL replay was therefore not qualified. The E3.3 specification now freezes exactly one transition while leaving the E3.2 source corpus bytes and the other 23 E3.2 expected streams unchanged.
-
-The primary runner and independent reviewer now each verify the original E3.2 OutOfScopeStop golden and exact source hex before applying their own four-record Identifier/WhitespaceRun/DecimalInteger/EOF overlay. Both recompute the 48-case queue after that migration and require 23 unchanged E3.2 goldens plus exactly one scope transition. The primary report records those counts and still sets `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
-
-- Updated E3.3 starting-head pin: `8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229`.
-- Clarified E3.3 specification blob: `b3736064e13582309e2f45ab8514767ddade16b3`.
-- E3.3 native source fixture blob: `ce2dd6fe1f3916a230b5946febdfa154f2b728c7`.
-- Primary runner with the numeric ownership overlay: blob `5c40980ca5f37f0244aaf6b7da58999d7f0ab7eb`.
-- Independent reviewer with the same independently computed overlay: blob `944b8caf95e4d3483b60263941dde05583d6fe3a`.
-
-**The corrected exact-head Windows run and downloaded-package review are still pending.** The earlier failure remains REVISE, not ACCEPT. E3.3 remains the sole next authorized substage; E3.4/E3.5/E3 aggregate/E4/B.2 remain blocked or not accepted.
+**E3.4 implementation and Windows execution are NOT YET DONE.** The specification and input corpus are frozen candidates only; they are not qualification evidence. E3.5 remains blocked until E3.4 ACCEPT. E3 aggregate, E4, B.3–B.6 and REA6.2 remain blocked/downstream. B.2 aggregate remains NOT ACCEPTED.
 
 - **E3.2:** ACCEPT.
-- **E3.3:** SOLE NEXT AUTHORIZED SUBSTAGE; exact-head native implementation and independent replay pending.
-- **E3.4:** BLOCKED until E3.3 ACCEPT; punctuation, longest-match operators and opaque preprocessor directive/body tokens.
+- **E3.3:** ACCEPT.
+- **E3.4:** SOLE NEXT AUTHORIZED SUBSTAGE; native implementation and independent downloaded-package replay pending.
 - **E3.5:** BLOCKED until E3.4 ACCEPT; production 24-byte token serialization and frozen E1 response-envelope integration.
 
-Each substage requires exact-head Windows native DLL execution, the accepted Compiler pin, 93/93 inherited regressions, source/PE/import/unwind inspection, closed candidate manifest, and independent downloaded-package replay before the next substage is authorized. No preprocessing execution is allowed.
+Each substage requires exact-head Windows native DLL execution, the accepted Compiler pin, 93/93 inherited regressions, source/PE/import/unwind inspection, a closed SHA-256/size manifest, and independent downloaded-package replay before the next substage is authorized. No preprocessing execution is allowed.
 
 ## E4 — integrated B.2 native lexer qualification (BLOCKED until E3 ACCEPT)
 

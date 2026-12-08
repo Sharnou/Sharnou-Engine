@@ -20,7 +20,7 @@ jobs:
       - name: Checkout exact E3.4-C reviewer source head
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Checkout accepted Sharnou Compiler pin
@@ -34,7 +34,7 @@ jobs:
       - name: Download immutable E3.4-B Actions artifact archive
         shell: powershell
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $out = Join-Path $env:GITHUB_WORKSPACE 'review-input/E3.4B-outer-artifact.zip'

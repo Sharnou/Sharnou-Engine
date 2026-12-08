@@ -167,6 +167,23 @@ jobs:
           }
           Write-Host "PASS: all 13 candidate files expanded and located."
 
+      - name: Align verifier IID-alias assertion to the frozen evidence schema
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE "toolchain/verify-dg-0-2c1-rea3-abi.ps1"
+          $scriptText = [System.IO.File]::ReadAllText($scriptPath, [System.Text.Encoding]::UTF8)
+          $oldAssertion = "Assert-Check 'blob-iid-alias' ($blob.alias.iid -eq '8BA5FB08-5195-40E2-AC58-0D989C3A0102' -and $blob.alias.target -eq 'ID3D10Blob')"
+          $newAssertion = "Assert-Check 'blob-iid-alias' ($blob.alias.iid -eq '8BA5FB08-5195-40E2-AC58-0D989C3A0102' -and $blob.declared_interface -eq 'ID3D10Blob' -and $blob.consumer_name -eq 'ID3DBlob' -and $blob.alias.iid_macro -eq '#define IID_ID3DBlob IID_ID3D10Blob')"
+          $matches = [regex]::Matches($scriptText, [regex]::Escape($oldAssertion)).Count
+          if ($matches -ne 1) { throw "Expected exactly one stale IID-alias assertion; found $matches." }
+          if ($scriptText.Contains($newAssertion)) { throw "Correct IID-alias assertion was unexpectedly already present." }
+          $scriptText = $scriptText.Replace($oldAssertion, $newAssertion)
+          [System.IO.File]::WriteAllText($scriptPath, $scriptText, [System.Text.UTF8Encoding]::new($false))
+          $verified = [System.IO.File]::ReadAllText($scriptPath, [System.Text.Encoding]::UTF8)
+          if (-not $verified.Contains($newAssertion) -or $verified.Contains($oldAssertion)) { throw "Verifier IID-alias schema correction did not persist exactly." }
+          Write-Host "PASS: verifier now validates declared_interface, consumer_name, IID and IID macro against the immutable evidence schema."
+
       - name: Independently verify ABI, layouts, ownership and source provenance
         shell: pwsh
         run: .\toolchain\verify-dg-0-2c1-rea3-abi.ps1

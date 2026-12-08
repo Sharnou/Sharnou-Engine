@@ -104,6 +104,7 @@ try {
  if (-not $checks.runtime_summary_pass) { Fail 'Complete eight-case runtime summary is not PASS.' }
  if (-not $checks.safety_boundary_clear) { Fail 'Runtime summary reports an unsafe action or is incomplete.' }
 
+ $caseFailuresBefore=$failures.Count
  $expected=@($corpus.cases); $observed=@($summary.observed_case_ids)
  $checks.case_set_exact=($expected.Count -eq 8 -and (($expected | Sort-Object) -join '|') -ceq (($observed | Sort-Object) -join '|'))
  if (-not $checks.case_set_exact) { Fail 'Observed case IDs do not equal the frozen eight-case list.' }
@@ -130,7 +131,7 @@ try {
   }
   if ($id -eq 'negative-missing-entrypoint-001' -and $case.succeeded) { Fail 'Negative missing-entrypoint probe unexpectedly succeeded.' }
  }
- $checks.cases_outputs_and_release_ledgers_valid=($failures.Count -eq 0)
+ $checks.cases_outputs_and_release_ledgers_valid=($failures.Count -eq $caseFailuresBefore)
  $checks.repeatability_valid=($null -ne $summary -and $summary.repeatability.Count -eq 2 -and @($summary.repeatability | Where-Object { -not $_.stable -or $_.repetitions -ne 3 }).Count -eq 0)
  if (-not $checks.repeatability_valid) { Fail 'VS/PS triple-repeat output consistency did not pass.' }
 

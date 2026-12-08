@@ -91,7 +91,7 @@ function VerifyZipCrc([string]$ZipPath){
         foreach($entry in $zip.Entries){
             if(-not $directory.ContainsKey($entry.FullName)){throw "ZIP entry missing from central directory: $($entry.FullName)"}
             if($entry.FullName.EndsWith('/')){throw 'Candidate package must contain files only; directory records are not permitted.'}
-            if($entry.FullName.StartsWith('/') -or $entry.FullName.Contains('\\') -or $entry.FullName.Contains(':') -or ($entry.FullName.Split('/') -contains '..') -or ($entry.FullName.Split('/') -contains '.')){throw 'Downloaded ZIP contains an unsafe or traversal path.'}
+            if($entry.FullName.StartsWith('/') -or $entry.FullName.StartsWith([string][char]92) -or $entry.FullName.Contains([char]92) -or $entry.FullName.Contains(':') -or ($entry.FullName.Split('/') -contains '..') -or ($entry.FullName.Split('/') -contains '.')){throw 'Downloaded ZIP contains an unsafe or traversal path.'}
             $stream=$entry.Open();$ms=[IO.MemoryStream]::new()
             try{$stream.CopyTo($ms);[byte[]]$bytes=$ms.ToArray()}
             finally{$stream.Dispose();$ms.Dispose()}
@@ -241,8 +241,7 @@ try{
     if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw 'Downloaded primary candidate package not found.'}
     $crc=VerifyZipCrc $PackageZip
     Check 'Downloaded candidate ZIP CRC-32 independently verified for every entry' ($crc.entries-gt 0) ("entries="+$crc.entries)
-    $zip=[IO.Compression.ZipFile]::OpenRead($PackageZip)
-    try{$zip.ExtractToDirectory($temp)}finally{$zip.Dispose()}
+    [IO.Compression.ZipFile]::ExtractToDirectory($PackageZip,$temp)
     $manifestPath=Join-Path $temp 'evidence-manifest.tsv'
     if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){throw 'Downloaded candidate evidence manifest missing.'}
     $manifestPaths=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -269,6 +268,10 @@ try{
     if(-not(Test-Path -LiteralPath $reportPath -PathType Leaf) -or -not(Test-Path -LiteralPath $suitePath -PathType Leaf)){throw 'Primary report or suite results missing.'}
     $primary=Get-Content -LiteralPath $reportPath -Raw|ConvertFrom-Json
     if($primary.disposition-ne 'PASS_E3_5A_PRODUCTION_COMPILE_PE' -or $primary.native_execution_performed-ne $false -or $primary.e3_5_a_compile_pe_qualified-ne $true -or $primary.e3_5_accepted-ne $false -or $primary.e3_aggregate_accepted-ne $false -or $primary.e4_authorized-ne $false){throw 'Primary report does not state the frozen compile-only boundary.'}
+    $primaryChecks=@($primary.checks)
+    $primaryFailed=@($primaryChecks|Where-Object{-not $_.passed}).Count
+    if($primary.check_count-ne $primaryChecks.Count -or $primary.passed-ne $primaryChecks.Count -or $primary.failed-ne 0 -or $primaryFailed-ne 0){throw 'Primary report check accounting is inconsistent or contains failed checks.'}
+    Check 'Primary report accounts for every check as passed with zero failures' $true ("checks="+$primaryChecks.Count)
     Check 'Primary report confirms compile/PE only and denies E3.5/E3/E4 acceptance' $true $primary.disposition
     $suites=@(Get-Content -LiteralPath $suitePath -Raw|ConvertFrom-Json);$total=0
     foreach($suite in $suites){$total+=[int]$suite.passed;if(-not $suite.passedAll -or $suite.failed-ne 0){throw "Primary suite did not pass: $($suite.name)"}}
@@ -284,6 +287,13 @@ try{
     $sourceGitBlob=GitValue $EngineRoot @('rev-parse',('HEAD:'+$sourceRel))
     if($sourceGitBlob-ne $sourceBlob -or (ShaFile $sourcePath)-ne $primary.source_sha256 -or (ShaFile $sourceCopy)-ne $primary.source_sha256){throw 'Production source identity does not agree across exact checkout, downloaded copy and PrimaryReport.'}
     Check 'Downloaded production source bytes and git blob match exact source pin' $true $sourceGitBlob
+    foreach($pair in @(
+        @('REA6.1B.2-E3.5-A-Specification.md','docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'),
+        @('REA6.1B.2-E3.5-A-Matrix.json','tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json')
+    )){
+        if((ShaFile (Join-Path $temp $pair[0]))-ne (ShaFile (Join-Path $EngineRoot $pair[1]))){throw "Downloaded candidate copy does not match exact checkout: $($pair[1])"}
+    }
+    Check 'Downloaded A specification and matrix copies match exact pinned Engine checkout' $true '2/2'
     $enginePins=[ordered]@{
         'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='e504f21a3ace78fa202d8c101455639317ecb8d7'

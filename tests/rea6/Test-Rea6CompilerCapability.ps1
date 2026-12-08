@@ -344,12 +344,20 @@ try {
     $load = $interop.GetMethod('LoadLibraryW')
     $get = $interop.GetMethod('GetProcAddress')
     $free = $interop.GetMethod('FreeLibrary')
-    $module = [IntPtr]$load.Invoke($null,[object[]]@($runtimeDll))
+    $loadArgs = [object[]]::new(1)
+    $loadArgs[0] = [string]$runtimeDll
+    $module = [IntPtr]$load.Invoke([object]$null,$loadArgs)
     if ($module -eq [IntPtr]::Zero) { throw 'LoadLibraryW failed for the emitted DLL.' }
     $runtime.loaded = $true
     $delegateType = New-ExportDelegateType
-    $compileAddress = [IntPtr]$get.Invoke($null,[object[]]@($module,'ShnCompileHlslV1'))
-    $capAddress = [IntPtr]$get.Invoke($null,[object[]]@($module,'ShnGetShaderCompilerCapabilitiesV1'))
+    $compileArgs = [object[]]::new(2)
+    $compileArgs[0] = [IntPtr]$module
+    $compileArgs[1] = [string]'ShnCompileHlslV1'
+    $capArgs = [object[]]::new(2)
+    $capArgs[0] = [IntPtr]$module
+    $capArgs[1] = [string]'ShnGetShaderCompilerCapabilitiesV1'
+    $compileAddress = [IntPtr]$get.Invoke([object]$null,$compileArgs)
+    $capAddress = [IntPtr]$get.Invoke([object]$null,$capArgs)
     if ($compileAddress -eq [IntPtr]::Zero -or $capAddress -eq [IntPtr]::Zero) { throw 'GetProcAddress failed for one or both exact exports.' }
     $runtime.compileExportResolved = $true
     $runtime.capabilitiesExportResolved = $true
@@ -384,12 +392,14 @@ try {
             if ($p -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($p) }
         }
     }
-    if (-not [bool]$free.Invoke($null,[object[]]@($module))) { throw 'FreeLibrary failed.' }
+$freeArgs = [object[]]::new(1)
+    $freeArgs[0] = [IntPtr]$module
+    if (-not [bool]$free.Invoke([object]$null,$freeArgs)) { throw 'FreeLibrary failed.' }
     $runtime.freed = $true
 } catch {
     $errors.Add("Fresh DLL capability probe failed: " + $_.Exception.Message)
     if ($module -and $module -ne [IntPtr]::Zero -and -not $runtime.freed) {
-        try { [void]$free.Invoke($null,[object[]]@($module)); $runtime.freed = $true } catch { }
+        try { $freeArgs = [object[]]::new(1); $freeArgs[0] = [IntPtr]$module; [void]$free.Invoke([object]$null,$freeArgs); $runtime.freed = $true } catch { }
     }
 }
 $sourceHashes = New-Object 'System.Collections.Generic.List[object]'

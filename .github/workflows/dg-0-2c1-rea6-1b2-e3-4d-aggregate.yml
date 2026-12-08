@@ -78,3 +78,5 @@ jobs:
           Write-Host 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE'
 
 # Re-run audit after dynamic PE directory property fix and error-stack instrumentation.
+
+# Re-run after isolated UNWIND_INFO reconciliation probes were added.

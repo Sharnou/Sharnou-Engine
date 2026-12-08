@@ -112,7 +112,17 @@ export fn SharnouB1ConditionalStack32(string input, string output) {
  return result;
 }
 export fn SharnouB1WritePastCapacity(string input, string output) { return sh_span_write_u8(output, 32, 33); }
-export fn SharnouB1CheckedAddOverflow(string input, string output) { return 2147483647 + 1; }
+export fn SharnouB1CheckedAddOverflow(string input, string output) {
+ let maxValue = 0;
+ let step = 0;
+ while (step < 31) {
+  maxValue = maxValue * 2;
+  maxValue = maxValue + 1;
+  step = step + 1;
+ }
+ let one = 1;
+ return maxValue + one;
+}
 '@
  [IO.File]::WriteAllText($fixturePath,$fixture+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
  & (Join-Path $CompilerRoot 'Stage0/SharnouCompiler.ps1') -Source $fixturePath -Output $dllPath -OutputKind DynamicLibrary

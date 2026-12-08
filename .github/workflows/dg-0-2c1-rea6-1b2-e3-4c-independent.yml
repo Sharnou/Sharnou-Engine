@@ -58,7 +58,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REA6.1B.2-E3.4-C-independent-review
-          path: Build/Evidence/REA6.1B.2-E3.4-C-Review/
+          path: Build/Evidence/REA6.1B.2-E3.4-C-Review/REA6.1B.2-E3.4-C-Independent-Review.zip
           if-no-files-found: error
           retention-days: 90
       - name: Require independent E3.4-C pass

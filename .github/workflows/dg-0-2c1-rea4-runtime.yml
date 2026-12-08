@@ -108,6 +108,7 @@ jobs:
             Build/Evidence/DG-0.2C.1/REA.4/**
             tests/rea4/**
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 90
 
   independent-package-review:

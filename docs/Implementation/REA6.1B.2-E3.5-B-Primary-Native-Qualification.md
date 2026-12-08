@@ -5,7 +5,7 @@
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Prerequisite:** E3.5-A ACCEPT, including independent inspection of its downloaded compile-evidence artifact.  
 **Accepted E3.4 implementation anchor:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
-**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
 
 ## 1. Purpose and gate ordering
 
@@ -13,14 +13,14 @@ E3.5-B is the primary Windows Server 2022 AMD64 runtime qualification for the pr
 
 B must test the **actual A-qualified DLL bytes**, not a host-side simulation, event fixture, substitute implementation or unverified rebuild. B is a primary lane only: it cannot accept E3.5 overall, cannot replace independent C replay and cannot set E3.5 aggregate acceptance.
 
-B remains blocked until an exact E3.5-A run has passed and its downloaded artifact has been independently revalidated. The A run ID and exact Engine `head_sha` are mandatory B inputs. B must fail closed if the artifact/run/head/DLL identity cannot be established.
+B remains blocked until an exact E3.5-A run has passed and its downloaded artifact has been independently revalidated. The earlier Compiler pointer-null capability blocker is now resolved by the separately accepted Compiler qualification, but this does not waive E3.5-A. The A run ID and exact Engine `head_sha` are mandatory B inputs. B must fail closed if the artifact/run/head/DLL identity cannot be established.
 
 ## 2. Frozen inputs and run identity
 
 | Input | Frozen identity |
 |---|---|
 | E3.4 accepted implementation anchor | `5eed994db4438884a4b8e33f05e2f1f0539fc526` |
-| Accepted Compiler | `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794` |
+| Accepted Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
 | E3.5 specification | `9ed57029fff2887046516d862bb0452d6d88f526` |
 | E3.5 qualification matrix | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
 | E3.5 derived 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
@@ -33,13 +33,13 @@ B remains blocked until an exact E3.5-A run has passed and its downloaded artifa
 The B workflow must:
 - run on Windows Server 2022 AMD64 (build 20348) in a 64-bit process;
 - check out the exact Engine workflow SHA and verify the E3.4 anchor ancestry;
-- check out the exact pinned Compiler commit;
+- check out the exact pinned Compiler commit and verify `sh_string_is_null` source blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`;
 - require the explicitly supplied E3.5-A workflow run ID;
 - fetch that exact A run's artifact by run ID and fixed artifact name `REA6.1B.2-E3.5-A-compile-evidence`;
 - verify that the A run succeeded, its source `head_sha` equals the B workflow `GITHUB_SHA`, and its Engine repository/branch identity matches;
 - verify every A artifact manifest row, byte size and SHA-256, then extract the actual DLL;
 - verify the downloaded DLL SHA-256 equals the A report and the actual PE/export/import/unwind evidence;
-- invoke that downloaded DLL without rebuilding or replacing it.
+- invoke that downloaded DLL without rebuilding or replacing it. The tested E3.5-A source must apply `sh_string_is_null` to both String pointers before capacity validation; the builtin's nullness is based on pointer value only, never on byte length.
 
 No "latest successful run" or floating artifact selection is allowed.
 

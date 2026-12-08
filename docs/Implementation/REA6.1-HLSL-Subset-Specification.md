@@ -112,9 +112,11 @@ comparison-expression = multiplicative-expression,
 multiplicative-expression
                       = unary-expression, { "*", unary-expression } ;
 unary-expression      = [ "-" ], postfix-expression ;
-postfix-expression    = primary-expression, { member-selection | sample-invocation } ;
+postfix-expression    = primary-expression, { sample-invocation | member-selection } ;
 member-selection      = ".", identifier ;
 sample-invocation     = ".", "Sample", "(", expression, ",", expression, ")" ;
+
+The specific `.Sample(...)` form is recognized before the generic member-selection form.
 primary-expression    = numeric-literal
                       | identifier, [ "(", [ argument-list ], ")" ]
                       | "(", expression, ")" ;

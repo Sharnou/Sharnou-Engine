@@ -1,0 +1,93 @@
+name: C.1-REA.3 D3DCompile ABI and Blob Contract Qualification
+
+on:
+  push:
+    branches:
+      - "evidence/dg-0.2c.1-rea3-abi-20261208"
+    paths:
+      - "C.1-REA.3-CandidateBundle.zip"
+      - ".github/workflows/dg-0-2c1-rea3-abi.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  qualify-rea3:
+    name: Verify pinned Microsoft D3DCompile ABI and blob interface evidence
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Verify pinned Windows AMD64 runner
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          if ($os.BuildNumber -ne "20348" -or $env:RUNNER_ARCH -ne "X64") { throw "Expected Windows Server 2022 AMD64 build 20348." }
+          if ($env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1") { throw "Unexpected runner image: $env:ImageOS $env:ImageVersion." }
+          Write-Host "OS: $($os.Caption) build $($os.BuildNumber); arch=$env:RUNNER_ARCH; image=$env:ImageOS $env:ImageVersion"
+          Write-Host "Exact source SHA: $env:GITHUB_SHA"
+
+      - name: Download and hash immutable accepted predecessor archives
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+          New-Item -ItemType Directory -Path "Predecessors" -Force | Out-Null
+          $items = @(
+            @{ Id = 16065459632; Name = "DG-0.2A-Microsoft-Declaration-Pin.zip"; Hash = "189c528cd8e867823d533db9bf4caaa771f65702c880485302be3272de19a68e" },
+            @{ Id = 16073760561; Name = "DG-0.2B.1-Primitive-Layout.zip"; Hash = "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" },
+            @{ Id = 16076343609; Name = "DG-0.2B.2-Call-Frame-ABI.zip"; Hash = "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" },
+            @{ Id = 16083880212; Name = "DG-0.2B.4-IUnknown-Blob.zip"; Hash = "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" }
+          )
+          foreach ($item in $items) {
+            $out = "Predecessors/$($item.Name)"
+            Invoke-WebRequest -Uri "https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/$($item.Id)/zip" -Headers $headers -OutFile $out
+            $actual = (Get-FileHash $out -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $item.Hash) { throw "Predecessor digest mismatch: $($item.Name), $actual" }
+            Write-Host "PASS predecessor $($item.Id): $actual"
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $b1 = Join-Path $env:RUNNER_TEMP "rea3-b1"
+          $b4 = Join-Path $env:RUNNER_TEMP "rea3-b4"
+          [System.IO.Compression.ZipFile]::ExtractToDirectory("Predecessors/DG-0.2B.1-Primitive-Layout.zip", $b1)
+          [System.IO.Compression.ZipFile]::ExtractToDirectory("Predecessors/DG-0.2B.4-IUnknown-Blob.zip", $b4)
+          New-Item -ItemType Directory -Path "Headers/10.0.26100.0/um","Headers/10.0.26100.0/shared","Docs/MicrosoftLearn" -Force | Out-Null
+          Copy-Item "$b1/Headers/um/d3dcompiler.h","$b1/Headers/um/d3dcommon.h","$b1/Headers/um/Unknwnbase.h" -Destination "Headers/10.0.26100.0/um" -Force
+          Copy-Item "$b1/Headers/shared/minwindef.h","$b1/Headers/shared/basetsd.h","$b1/Headers/shared/windef.h" -Destination "Headers/10.0.26100.0/shared" -Force
+          foreach ($doc in @("D3DCompile-Outputs.html","COM-Reference-Counting.html","COM-Managing-Lifetime.html","IUnknown-AddRef.html","IUnknown-Release.html","ID3D10Blob-Interface.html","ID3D10Blob-GetBufferPointer.html","ID3D10Blob-GetBufferSize.html")) {
+            Copy-Item "$b4/Docs/Microsoft-Learn/$doc" "Docs/MicrosoftLearn/$doc" -Force
+          }
+          Write-Host "PASS: accepted predecessor bytes restored to the source-provenance paths."
+
+      - name: Restore exact REA.3 evidence and verifier bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundle = Join-Path $env:GITHUB_WORKSPACE "C.1-REA.3-CandidateBundle.zip"
+          if (-not (Test-Path -LiteralPath $bundle -PathType Leaf)) { throw "REA.3 candidate bundle missing: $bundle" }
+          $bundleHash = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Candidate bundle SHA-256: $bundleHash"
+          Expand-Archive -LiteralPath $bundle -DestinationPath $env:GITHUB_WORKSPACE -Force
+          Write-Host "PASS: evidence and independent verifier restored from the committed candidate bundle."
+
+      - name: Independently verify ABI, layouts, ownership and source provenance
+        shell: pwsh
+        run: .\toolchain\verify-dg-0-2c1-rea3-abi.ps1
+
+      - name: Upload exact-head verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: C.1-REA.3-Windows-AMD64-Qualification
+          path: |
+            Build/Evidence/DG-0.2C.1/DG-0.2C.1-REA.3-WindowsQualification.json
+            Build/Evidence/DG-0.2C.1/DG-0.2C.1-REA.3-WindowsRun.log
+            C.1-REA.3-CandidateBundle.zip
+            Predecessors/*.zip
+          if-no-files-found: warn
+          retention-days: 90

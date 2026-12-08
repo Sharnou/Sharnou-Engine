@@ -76,24 +76,3 @@ try{
  [IO.File]::WriteAllText($ReviewOutput,($bad|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
  throw
 }
-) }
- Check 'Four exact 36-byte golden headers' (@($c.golden_header_vectors).Count-eq 4)
- foreach($v in $c.golden_header_vectors){$hex=HeaderHex $v;Check ("Golden byte recomputation "+$v.name) ($v.byte_count-eq 36 -and $v.bytes_hex-eq $hex -and $hex.Length-eq 72)}
- $vm=@{};foreach($v in $c.golden_header_vectors){$vm[$v.name]=$v}
- Check 'Success golden has exactly one EOF' ($vm['success-one-EOF'].fields[2]-eq 0 -and $vm['success-one-EOF'].fields[3]-eq 1 -and ($vm['success-one-EOF'].fields[4..8] -join ',')-eq '0,0,0,0,0')
- Check 'Lexical failure golden has zero tokens and exact diagnostic tuple' ($vm['lexical-invalid-character-at-byte-zero'].fields[2]-eq 1 -and $vm['lexical-invalid-character-at-byte-zero'].fields[3]-eq 0 -and ($vm['lexical-invalid-character-at-byte-zero'].fields[4..8] -join ',')-eq '1,0,1,1,1')
- Check 'Resource goldens have zero token and diagnostic fields' (($vm['resource-source-too-large'].fields[2..8] -join ',')-eq '2,0,0,0,0,0,0' -and ($vm['resource-output-capacity-short-for-records'].fields[2..8] -join ',')-eq '2,0,0,0,0,0,0')
- Check 'Phase 0 evidence references unchanged' ($prov.run_id-eq 47986973844 -and $prov.engine_head-eq 'b73fb0dd9705ab3a2d8505644d4693c2d9e26028' -and $prov.compiler_head-eq '2ab1ff8b90d4329e3b784ea023d3b3f8179e4794' -and $prov.candidate_artifact_sha256-eq '1c2b57cec660f66eeec51cac9f89eb273677aeac50e6f612e06f7ec495681780' -and $prov.independent_review_artifact_sha256-eq '2ceb4f74c3e4397a7d1413868b0a555ba10d4e7182ce9b317c3f198959997a3c')
- Check 'Frozen engine source bytes match expected hash/size' ((Sha ([byte[]]$entries['engine_shader.hlsl']))-eq 'fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1' -and $entries['engine_shader.hlsl'].Length-eq 603)
- Check 'Frozen macro source bytes match expected hash/size' ((Sha ([byte[]]$entries['macro_probe.hlsl']))-eq '4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f' -and $entries['macro_probe.hlsl'].Length-eq 357)
- foreach($p in $report.accepted_blobs){Check ("Accepted source blob "+$p.path) ((GitValue $EngineRoot @('rev-parse',('HEAD:'+$p.path))) -eq $p.blob)}
- $result=[ordered]@{schema='rea61b2-response-envelope-independent-review/1';disposition='PASS_INDEPENDENT_DOWNLOADED_RESPONSE_CONTRACT_REVIEW';checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0;response_contract_frozen_candidate=$true;native_lexer_implemented=$false;lexical_vectors_executed=$false}
- New-Item -ItemType Directory -Path (Split-Path -Parent $ReviewOutput) -Force|Out-Null
- [IO.File]::WriteAllText($ReviewOutput,($result|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
- Write-Host ("Independent E1 response-envelope review {0}/{0}" -f $checks.Count)
-}catch{
- New-Item -ItemType Directory -Path (Split-Path -Parent $ReviewOutput) -Force|Out-Null
- $bad=[ordered]@{schema='rea61b2-response-envelope-independent-review/1';disposition='REVISE_INDEPENDENT_RESPONSE_CONTRACT_REVIEW_FAILED';checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1;error=[string]$_.Exception.Message;response_contract_frozen_candidate=$false;native_lexer_implemented=$false}
- [IO.File]::WriteAllText($ReviewOutput,($bad|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
- throw
-}

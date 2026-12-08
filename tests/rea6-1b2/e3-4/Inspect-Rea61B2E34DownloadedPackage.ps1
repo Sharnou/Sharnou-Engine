@@ -324,6 +324,19 @@ function RunReviewSuite([string]$name,[string]$rel,[int]$expected,[string]$root,
 
 
 
+
+function Add-OriginalEvidence([object[]]$Cases,[string]$CorpusJson) {
+    $document=$CorpusJson|ConvertFrom-Json
+    foreach($case in $Cases){
+        $rows=@($document.cases|Where-Object{[string]$_.id -eq [string]$case.name})
+        if($rows.Count-ne 1){throw "Could not uniquely bind frozen original source bytes for $($case.name)."}
+        $case|Add-Member -NotePropertyName sourceHex -NotePropertyValue ([string]$rows[0].source_hex).ToLowerInvariant() -Force
+        [byte[]]$original=[byte[]]::new([int]$case.expected.Length)
+        if($original.Length-gt 0){[Array]::Copy([byte[]]$case.expected,$original,$original.Length)}
+        $case|Add-Member -NotePropertyName originalExpected -NotePropertyValue $original -Force
+    }
+}
+
 function PackageReview([string]$ReviewDir,[string]$TemporaryRoot) {
     $manifest=Join-Path $ReviewDir 'evidence-manifest.tsv'
     if(Test-Path -LiteralPath $manifest){Remove-Item -LiteralPath $manifest -Force}

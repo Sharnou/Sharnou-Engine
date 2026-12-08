@@ -503,7 +503,12 @@ try {
     $fixtureText=[IO.File]::ReadAllText($fixture)
     Check 'E3.4 fixture has one exact two-counted-String native export' (([regex]::Matches($fixtureText,'(?m)^\s*export\s+fn\s+')).Count-eq 1 -and $fixtureText.Contains('export fn SharnouRea61B2E34PunctuationOperatorsDirectives(string input, string output)'))
     Check 'E3.4 fixture retains borrowed counted-byte span helpers' ($fixtureText.Contains('sh_span_read_u8_at') -and $fixtureText.Contains('sh_span_write_u8') -and $fixtureText.Contains('sh_string_length'))
-    Check 'E3.4 fixture includes punctuation, unsupported operator and preprocessor event classes' ($fixtureText.Contains('event_kind = 25') -and $fixtureText.Contains('event_kind = 26') -and $fixtureText.Contains('event_kind = 27') -and $fixtureText.Contains('event_kind = 28'))
+    Check 'Punctuation helper enumerates all ten punctuation token categories' (@('kind = 10;','kind = 11;','kind = 12;','kind = 13;','kind = 14;','kind = 15;','kind = 16;','kind = 17;','kind = 18;','kind = 19;')|Where-Object{$fixtureText.Contains($_)}).Count-eq 10
+    Check 'Operator helper covers supported and unsupported longest-match prefixes' ($fixtureText.Contains('fn ReaE34OperatorCode') -and $fixtureText.Contains('if (second == 62)') -and $fixtureText.Contains('event_kind = operator_code / 10'))
+    Check 'Preprocessor hash/directive/body state machine exists' ($fixtureText.Contains('preprocessor_mode = 1') -and $fixtureText.Contains('preprocessor_mode = 2') -and $fixtureText.Contains('event_kind = 26') -and $fixtureText.Contains('event_kind = 27') -and $fixtureText.Contains('event_kind = 28'))
+    Check 'Logical-line directive entry state is tracked and reset on LF' ($fixtureText.Contains('line_has_non_whitespace = 0') -and $fixtureText.Contains('line_has_non_whitespace = 1'))
+    Check 'No legacy E3.2/E3.3 OutOfScopeStop scanner path remains in E3.4 fixture' (-not $fixtureText.Contains('event_kind = 6') -and -not $fixtureText.Contains('ReaE33'))
+    Check 'Fixture retains bounded raw-byte read/write and counted-string length APIs' ($fixtureText.Contains('sh_span_read_u8_at') -and $fixtureText.Contains('sh_span_write_u8') -and $fixtureText.Contains('sh_string_length'))
 
     Copy-Item -LiteralPath $e32CaseFile -Destination (Join-Path $candidate 'REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json') -Force
     Copy-Item -LiteralPath $e33CaseFile -Destination (Join-Path $candidate 'REA6.1B.2-E3.3-Decimal-Numbers-Cases.json') -Force

@@ -23,7 +23,7 @@ $engineBase='b30542c00bb6e99b0fbaa4968b69ec352d47837b'
 $compilerPin='2ab1ff8b90d4329e3b784ea023d3b3f8179e4794'
 function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
     $checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail})
-    if(-not $Passed){throw "Independent E3.3 review failed: $Name $Detail"}
+    if(-not $Passed){throw "Independent E3.4-C review failed: $Name $Detail"}
 }
 function Sha([byte[]]$Bytes) {
     $h=[Security.Cryptography.SHA256]::Create()
@@ -370,6 +370,32 @@ function PackageReview([string]$ReviewDir,[string]$TemporaryRoot) {
     return [pscustomobject]@{path=$finalZip;sha256=(Sha ([IO.File]::ReadAllBytes($finalZip)));bytes=(Get-Item -LiteralPath $finalZip).Length;manifest_rows=$seen.Count}
 }
 
+
+function Get-UnwindSavedNonVolBytes([byte[]]$Record) {
+    if($Record.Length-ne 12){throw 'RUNTIME_FUNCTION unwind record must be exactly 12 bytes.'}
+    $slots=[int]$Record[2]
+    $slot=0
+    $saved=0
+    while($slot-lt $slots){
+        $opByte=[int]$Record[5+(2*$slot)]
+        $op=$opByte-band 15
+        $info=($opByte-shr 4)-band 15
+        switch($op){
+            0 {$saved+=8;$slot+=1}
+            1 {if($info-eq 0){$slot+=2}elseif($info-eq 1){$slot+=3}else{throw 'UWOP_ALLOC_LARGE has reserved OpInfo.'}}
+            2 {$slot+=1}
+            3 {$slot+=1}
+            4 {$slot+=2}
+            5 {$slot+=3}
+            8 {$slot+=2}
+            9 {$slot+=3}
+            default {throw "Unsupported unwind opcode $op while separating saved nonvolatile bytes."}
+        }
+    }
+    if($slot-ne $slots){throw 'UNWIND_CODE slot traversal did not close exactly.'}
+    return [int]$saved
+}
+
 try{
  if($env:RUNNER_OS-ne 'Windows'-or $env:RUNNER_ARCH-ne 'X64'-or -not [Environment]::Is64BitProcess-or [Environment]::OSVersion.Version.Build-ne 20348){throw 'E3.4-C requires Windows Server 2022 AMD64 64-bit.'}
  New-Item -ItemType Directory -Path $temp -Force|Out-Null;$dir=Split-Path -Parent $ReviewOutput;if(-not $dir){$dir=$ReviewOutput};New-Item -ItemType Directory -Path $dir -Force|Out-Null;$logs=Join-Path $dir 'logs';New-Item -ItemType Directory -Path $logs -Force|Out-Null
@@ -464,10 +490,12 @@ try{
   if([int]$lf.runtime_function_index-ne $i-or [uint64]$pf.beginRva-ne [uint64]$lf.begin_rva-or [uint64]$pf.endRva-ne [uint64]$lf.end_rva-or [uint64]$pf.unwindRva-ne [uint64]$lf.unwind_rva-or [int]$lf.unwind_sidecar_offset-ne 12*$i){throw "PE and unwind sidecars disagree at function $i."}
   $off=MapRva ([uint64]$pf.unwindRva) 12 $pe.sections $dll.Length;[byte[]]$rec=[byte[]]::new(12);[Array]::Copy($dll,$off,$rec,0,12);$h=[int]$rec[0];$fr=[int]$rec[3];$start=[int]$lf.unwind_sidecar_offset;[byte[]]$side=[byte[]]::new(12);[Array]::Copy($xdata,$start,$side,0,12)
   if(($h-band 7)-ne 1-or ($h-shr 3)-ne 0-or [int]$rec[1]-ne [int]$uf.prologue_size-or [int]$rec[2]-ne [int]$uf.count_of_codes-or ($fr-band 15)-ne [int]$uf.frame_register-or ($fr-shr 4)-ne [int]$uf.frame_offset-or (([BitConverter]::ToString($rec)).Replace('-','').ToLowerInvariant())-cne ([string]$uf.unwind_info_hex).ToLowerInvariant()-or (Sha $rec)-cne [string]$uf.unwind_info_sha256-or (Sha $rec)-cne [string]$lf.unwind_sha256-or -not(EqBytes $rec $side)-or $pf.version-ne 1-or $pf.flags-ne 0){throw "Actual UNWIND_INFO record $i differs from sidecars."}
-  $pfRows.Add([pscustomobject]@{index=$i;symbol=$lf.symbol;begin_rva=$pf.beginRva;end_rva=$pf.endRva;unwind_rva=$pf.unwindRva;version=1;flags=0;header_hex=('{0:X2}' -f $h);prologue_size=$rec[1];code_slots=$rec[2];frame_register=($fr-band 15);frame_offset=($fr-shr 4);sha256=(Sha $rec);stack_allocation_bytes=$pf.stackAllocationBytes})
+  $savedNonVolBytes=Get-UnwindSavedNonVolBytes $rec
+  $allocationWithoutSavedNonVol=[int]$pf.stackAllocationBytes-[int]$savedNonVolBytes
+  $pfRows.Add([pscustomobject]@{index=$i;symbol=$lf.symbol;begin_rva=$pf.beginRva;end_rva=$pf.endRva;unwind_rva=$pf.unwindRva;version=1;flags=0;header_hex=('{0:X2}' -f $h);prologue_size=$rec[1];code_slots=$rec[2];frame_register=($fr-band 15);frame_offset=($fr-shr 4);sha256=(Sha $rec);stack_allocation_bytes_including_pushes=$pf.stackAllocationBytes;saved_nonvolatile_push_bytes=$savedNonVolBytes;stack_allocation_excluding_pushes=$allocationWithoutSavedNonVol})
  }
- $frame=@($pe.runtimeFunctions|Where-Object{$_.beginRva-eq [uint64]$pe.exports[0].rva})
- Check 'Ten actual .pdata rows bind to exact .xdata UNWIND_INFO and export frame' ($pfRows.Count-eq 10-and $frame.Count-eq 1-and $frame[0].stackAllocationBytes-eq 21872)
+ $exportFrameRows=@($pfRows|Where-Object{$_.begin_rva-eq [uint64]$pe.exports[0].rva})
+ Check 'Ten actual .pdata rows bind to exact .xdata; exported frame decodes to 21,872 allocation bytes plus one saved nonvolatile register' ($pfRows.Count-eq 10-and $exportFrameRows.Count-eq 1-and $exportFrameRows[0].saved_nonvolatile_push_bytes-eq 8-and $exportFrameRows[0].stack_allocation_bytes_including_pushes-eq 21880-and $exportFrameRows[0].stack_allocation_excluding_pushes-eq 21872-and $unwindAudit.exported_frame_stack_allocation_bytes-eq $exportFrameRows[0].stack_allocation_excluding_pushes)
  [IO.File]::WriteAllText((Join-Path $dir 'pe-unwind-review.json'),([ordered]@{dll_sha256=$dllSha;dll_bytes=$dll.Length;exports=$pe.exports;directories=$pe.directories;functions=$pfRows.ToArray();pdata_sha256=(Sha $pdata);xdata_sha256=(Sha $xdata);text_sha256=(Sha $textBytes)}|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
  $dllpath=Join-Path $temp 'downloaded-e34.dll';[IO.File]::WriteAllBytes($dllpath,$dll);$interop=New-InteropType;$dt=New-DelegateType;$la=[object[]]::new(1);$la[0]=$dllpath
  $module=[IntPtr]$interop.GetMethod('LoadLibraryW').Invoke([object]$null,$la);Check 'Independent LoadLibraryW loads the downloaded DLL' ($module-ne [IntPtr]::Zero)

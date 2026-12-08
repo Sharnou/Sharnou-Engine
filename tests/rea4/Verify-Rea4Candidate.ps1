@@ -47,7 +47,7 @@ try {
  foreach ($rootName in @('tests/rea4','Build/Evidence/DG-0.2C.1/REA.4')) {
   $rootPath=Join-Path $RepositorySnapshotRoot $rootName
   if (Test-Path -LiteralPath $rootPath) {
-   foreach ($f in (Get-ChildItem -LiteralPath $rootPath -File -Recurse)) {
+   foreach ($f in (Get-ChildItem -LiteralPath $rootPath -Force -File -Recurse)) {
     $rel=$f.FullName.Substring($RepositorySnapshotRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
     if ($rel -ne 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv') { $actual += $rel }
    }

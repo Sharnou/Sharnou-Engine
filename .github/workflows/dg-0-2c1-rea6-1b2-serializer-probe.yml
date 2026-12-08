@@ -120,7 +120,7 @@ jobs:
           retention-days: 90
 
       - name: Require independent review success
-        if: steps.candidate.outcome != 'success' || steps.review.outcome != 'success'
+        if: always() && (steps.candidate.outcome != 'success' || steps.review.outcome != 'success')
         shell: powershell
         run: |
           Write-Error 'B.2 Phase 0 independent downloaded-package review did not pass.'

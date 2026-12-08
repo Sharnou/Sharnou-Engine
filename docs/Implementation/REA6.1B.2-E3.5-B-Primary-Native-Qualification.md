@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-B — Primary Exact-Head Native Qualification
 
-**Disposition:** SPECIFICATION GENERATED; BLOCKED PENDING E3.5-A ACCEPT; NOT EXECUTED.  
+**Disposition:** E3.5-A ACCEPTED for compile/PE scope; E3.5-B READY FOR IMPLEMENTATION, NOT EXECUTED. The 221-call B runtime matrix remains unqualified.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Prerequisite:** E3.5-A ACCEPT, including independent inspection of its downloaded compile-evidence artifact.  
@@ -13,7 +13,9 @@ E3.5-B is the primary Windows Server 2022 AMD64 runtime qualification for the pr
 
 B must test the **actual A-qualified DLL bytes**, not a host-side simulation, event fixture, substitute implementation or unverified rebuild. B is a primary lane only: it cannot accept E3.5 overall, cannot replace independent C replay and cannot set E3.5 aggregate acceptance.
 
-B remains blocked until an exact E3.5-A run has passed and its downloaded artifact has been independently revalidated. The earlier Compiler pointer-null capability blocker is now resolved by the separately accepted Compiler qualification, but this does not waive E3.5-A. The A run ID and exact Engine `head_sha` are mandatory B inputs. B must fail closed if the artifact/run/head/DLL identity cannot be established.
+B is now the sole next executable E3.5 subgate. E3.5-A has passed only its compile/PE/source-shape gate; it performed zero native lexical response invocations. Therefore none of the 221-call B primary matrix, the independent 221-call C replay, or the 442-call B/C aggregate comparison is qualified. B must invoke the exact downloaded A DLL bytes and must not compile, rebuild, substitute or relink that DLL.
+
+The A run is an immutable earlier commit. B implementation necessarily adds the B runner/workflow after A, so equality between A `head_sha` and B `GITHUB_SHA` is impossible and is not a valid acceptance condition. The correct identity rule is: A `head_sha` must be an ancestor of B `GITHUB_SHA`; the frozen production source, compiler pin, contracts and source/event corpora must remain byte-identical at B head to their pinned blob identities. B must fail closed if ancestry, any frozen blob identity, either A artifact, or the actual DLL identity fails.
 
 ## 2. Frozen inputs and run identity
 
@@ -21,8 +23,12 @@ B remains blocked until an exact E3.5-A run has passed and its downloaded artifa
 |---|---|
 | E3.4 accepted implementation anchor | `5eed994db4438884a4b8e33f05e2f1f0539fc526` |
 | Accepted Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
-| E3.5 specification | `9ed57029fff2887046516d862bb0452d6d88f526` |
-| E3.5 qualification matrix | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
+| Current E3.5 specification | `7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1` |
+| Current E3.5 qualification matrix | `e504f21a3ace78fa202d8c101455639317ecb8d7` |
+| E3.2 event corpus | `cc3582e27c454570530cf370e472b001343bc017` |
+| E3.3 event corpus | `8d6351773aeee31c3b46d8fecc97785fce149d46` |
+| E3.4 event corpus | `859f15d7aa1a51db3616dd627e903e334f0439ee` |
+| E3.4 production source reference | `cc94978942cbfafafb12200e66ca13df3c3e8283` |
 | E3.5 derived 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
 | B.2 lexer specification | `9dda2201278926827ca2eb70adc452b47baa0b13` |
 | B.2 token contract | `f337576204d06726cddb3a6cef5f7a3b48c770b2` |
@@ -30,16 +36,35 @@ B remains blocked until an exact E3.5-A run has passed and its downloaded artifa
 | E1 response-envelope specification | `4ade25b5eb85c73da2054852eb9e110bdb67b305` |
 | E1 response-envelope JSON | `757bcec391ad4409bad00b2b11bb3bd1aec3bc92` |
 
+The exact accepted A qualification inputs are frozen as follows:
+
+| A evidence item | Exact accepted identity |
+|---|---|
+| A Actions run | `48180206156`, conclusion `success`, run attempt `1` |
+| A Engine head / branch | `d51f4caba705b58b19e27a4b9002cabc32c5b4dd` / `implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208` |
+| A primary artifact | `16224564982`, `REA6.1B.2-E3.5-A-compile-evidence`, outer ZIP 96,762 bytes, SHA-256 `076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18` |
+| A inner candidate package | `REA6.1B.2-E3.5-A-Candidate.zip`, 101,414 bytes, SHA-256 `3922a88b83637807a739b4ee80aca1dc43d649b41a2e6260ec17b41ad6b90923`; inner manifest 19/19 payloads |
+| A independent-review artifact | `16225383362`, `REA6.1B.2-E3.5-A-independent-review`, outer ZIP 4,459 bytes, SHA-256 `e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2` |
+| A inner independent-review package | `REA6.1B.2-E3.5-A-independent-review.zip`, 4,549 bytes, SHA-256 `0752f94a2ff1b2aab323428661ea75d9e1942c78fbabc1e51990aee91f21abdd`; review manifest 2/2 payloads |
+| Production source | `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou`, blob `e378cfb55afb80235c96c005eb5993a8992a658c`, SHA-256 `7af321afac465b0813e9e51da450effc219209fa953afc2c13d18038cf622dbc` |
+| Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; source blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` |
+| Actual production DLL | `SharnouRea61B2LexerResponseV1.dll`, 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`; one executable-backed, non-forwarded export `SharnouRea61B2LexerResponseV1` |
+| A primary qualification result | 44/44 checks; Compiler regressions 93/93; `native_execution_performed=false` |
+
+The A primary outer ZIP and nested candidate ZIP both pass CRC checks; the 19/19 manifest rows match the exact inner payload path set, sizes and SHA-256 values. The A reviewer outer ZIP and nested reviewer ZIP pass CRC checks; its 2/2 manifest rows match the exact inner payload path set, sizes and hashes. The downloaded DLL bytes match the recorded A DLL identity. Both A reports preserve `native_execution_performed=false`, `e3_5_accepted=false`, `e3_aggregate_accepted=false`, `e4_authorized=false`.
+
 The B workflow must:
 - run on Windows Server 2022 AMD64 (build 20348) in a 64-bit process;
-- check out the exact Engine workflow SHA and verify the E3.4 anchor ancestry;
+- check out and record the exact B Engine workflow SHA (`GITHUB_SHA`), proving the accepted E3.4 anchor and the exact A head above are ancestors of it;
 - check out the exact pinned Compiler commit and verify `sh_string_is_null` source blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`;
-- require the explicitly supplied E3.5-A workflow run ID;
-- fetch that exact A run's artifact by run ID and fixed artifact name `REA6.1B.2-E3.5-A-compile-evidence`;
-- verify that the A run succeeded, its source `head_sha` equals the B workflow `GITHUB_SHA`, and its Engine repository/branch identity matches;
-- verify every A artifact manifest row, byte size and SHA-256, then extract the actual DLL;
-- verify the downloaded DLL SHA-256 equals the A report and the actual PE/export/import/unwind evidence;
-- invoke that downloaded DLL without rebuilding or replacing it. The tested E3.5-A source must apply `sh_string_is_null` to both String pointers before capacity validation; the builtin's nullness is based on pointer value only, never on byte length.
+- fetch only A run `48180206156`, requiring primary artifact ID `16224564982` and independent-review artifact ID `16225383362` and their exact artifact names/digests above;
+- validate the exact A run/repository/branch/conclusion/head, primary and reviewer artifact outer digests, nested ZIP CRCs, closed manifests, all path/size/hash entries, and reviewer-to-primary DLL identity agreement;
+- verify all frozen source/contract/corpus/compiler blob identities in the B checkout, including production source blob `e378cfb55afb80235c96c005eb5993a8992a658c` and current E3.5 spec/matrix blobs above;
+- verify with Git ancestry and a frozen-path diff that no pinned production source, compiler source, E1/B.2 contract, golden corpus, or accepted E3.2–E3.4 source/event corpus changed between A head and B head;
+- extract the DLL from the downloaded A artifact, verify its SHA-256 and size against both A reports, and invoke those exact bytes without rebuilding, relinking or replacing them;
+- apply the exact `sh_string_is_null` pointer-only precedence in the tested production source; never infer nullness from String byte length.
+
+A must not be selected by `latest` and no floating artifact fallback is allowed. Artifact IDs, names and expected digests are immutable inputs.
 
 No "latest successful run" or floating artifact selection is allowed.
 
@@ -180,22 +205,23 @@ The package must not contain unmanifested or duplicate paths, path traversal, mi
 
 E3.5-B may be marked **ACCEPT** only when independently inspectable evidence establishes all of the following on one exact Engine workflow SHA and one exact A DLL identity:
 
-1. exact prerequisite A run and both A artifact IDs are verified;
-2. A primary and independent-review jobs both succeeded;
-3. A `head_sha` equals B `GITHUB_SHA`;
-4. A primary artifact and independent-review artifact manifests and payload hashes/sizes pass;
-5. the independently reviewed A DLL SHA/size matches the downloaded A bytes;
-6. Windows Server 2022 AMD64 build 20348 and 64-bit process are proven;
-7. 22 normative vectors pass in both modes (44/44);
-8. 81 cross-stage projection rows pass in both modes (162/162);
-9. all 15 named transport/resource tests pass (15/15);
-10. total required native calls are exactly 221/221, with every response byte independently compared;
-11. all 81 rows are reconstructed from original source/event corpora and the nine accepted overlays; zero unexplained mismatches;
-12. all calls preserve required pointer, source, sentinel and output-tail invariants;
-13. Compiler regressions pass exactly 93/93;
-14. exact DLL PE/import/export/unwind identity is carried forward from A and verified;
-15. B candidate package is closed, hash-bound, CRC-checked and reproducible from its manifest;
-16. report explicitly says `e3_5_accepted=false`, `e3_aggregate_accepted=false` and `e4_authorized=false`.
+1. exact prerequisite A run `48180206156` and both exact A artifact IDs (`16224564982`, `16225383362`) are verified;
+2. A primary and independent-review jobs both succeeded on A head `d51f4caba705b58b19e27a4b9002cabc32c5b4dd`;
+3. A head is an ancestor of the exact B `GITHUB_SHA`; B head also descends from accepted E3.4 anchor `5eed994db4438884a4b8e33f05e2f1f0539fc526`;
+4. the frozen production source, compiler, contracts and corpora retain all pinned blob identities at B head, with zero modifications between A head and B head;
+5. A primary artifact and independent-review artifact outer digests, nested ZIP CRCs, closed manifests, payload sizes and hashes pass;
+6. the independently reviewed A DLL SHA/size matches the downloaded A bytes;
+7. Windows Server 2022 AMD64 build 20348 and 64-bit process are proven;
+8. 22 normative vectors pass in both modes (44/44);
+9. 81 cross-stage projection rows pass in both modes (162/162);
+10. all 15 named transport/resource tests pass (15/15);
+11. total required native calls are exactly 221/221, with every response byte independently compared;
+12. all 81 rows are reconstructed from original source/event corpora and the nine accepted overlays; zero unexplained mismatches;
+13. all calls preserve required pointer, source, sentinel and output-tail invariants;
+14. Compiler regressions pass exactly 93/93;
+15. exact DLL PE/import/export/unwind identity is carried forward from A and verified;
+16. B candidate package is closed, hash-bound, CRC-checked and reproducible from its manifest;
+17. report explicitly says `e3_5_accepted=false`, `e3_aggregate_accepted=false` and `e4_authorized=false`.
 
 Any skipped invocation, unexplained mismatch, invalid pointer, source mutation, changed sentinel, partial status-0 response, incorrect status-1/2 header, capacity error, resource-boundary failure, compiler regression failure or evidence gap is REVISE/DEFER. Do not mark ACCEPT from a green workflow label alone.
 

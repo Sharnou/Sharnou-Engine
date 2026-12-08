@@ -527,7 +527,6 @@
         }
       ],
       "status": "diagnostic",
-      "stop_offset": 1,
       "diagnostic": "SHN_LEX_INVALID_CHARACTER"
     },
     {

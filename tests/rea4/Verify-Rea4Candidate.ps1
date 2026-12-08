@@ -72,7 +72,13 @@ try {
   $_.file_size_bytes -ne 4575232 -or $_.pe.machine -ne '0x8664' -or $_.pe.optional_header_magic -ne '0x020B'
  }).Count -eq 0)
  if (-not $checks.all_three_specimen_gates_passed) { Fail 'One or more exact specimen identity gates failed or are missing.' }
- $checks.parent_child_passed=($null -ne $parent -and $parent.status -eq 'PASS_CHILD_EXITED_ZERO' -and -not $parent.child_timed_out -and $parent.child_exit_code -eq 0)
+ $checks.parent_child_passed=($null -ne $parent -and $parent.status -eq 'PASS_CHILD_EXITED_ZERO' -and -not $parent.child_timed_out -and $parent.child_exit_code -eq 0 -and $parent.captured_case_log_lines -eq 8)
+ $runnerLogPath=Join-Path $EvidenceRoot 'runner.log'
+ $runnerLogText=if (Test-Path -LiteralPath $runnerLogPath -PathType Leaf) { Get-Content -LiteralPath $runnerLogPath -Raw -Encoding UTF8 } else { '' }
+ $runnerLogIds=@([regex]::Matches($runnerLogText,'REA4_CASE id=([a-z0-9-]+)') | ForEach-Object { $_.Groups[1].Value })
+ $parentLogIds=if ($null -ne $parent) { @([regex]::Matches([string]$parent.child_stdout,'REA4_CASE id=([a-z0-9-]+)') | ForEach-Object { $_.Groups[1].Value }) } else { @() }
+ $checks.runner_log_complete=($runnerLogIds.Count -eq 8 -and $parentLogIds.Count -eq 8 -and (($runnerLogIds | Sort-Object) -join '|') -ceq (($parentLogIds | Sort-Object) -join '|'))
+ if (-not $checks.runner_log_complete) { Fail 'Runner log does not contain the exact eight per-case lines mirrored by parent supervision.' }
  $checks.child_completion_passed=($null -ne $done -and $done.status -eq 'PASS_CHILD_COMPLETED' -and $done.target_library_freed -eq $true)
  $checks.loaded_module_binding_passed=($null -ne $runtime -and $runtime.specimen.sha256 -eq 'e37a92636c21318c95894fa24d779db124f8923f4e77b2f35714275cf81a32f7' -and
   [string]::Equals($runtime.loaded_module_path,'C:\Windows\System32\D3DCompiler_47.dll',[StringComparison]::OrdinalIgnoreCase) -and

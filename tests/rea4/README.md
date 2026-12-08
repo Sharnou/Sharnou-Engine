@@ -15,3 +15,5 @@ All behavior outside the frozen tests remains UNKNOWN/DEFERRED/EXCLUDED. No cros
 The HLSL files are hashed as canonical LF byte sequences. The adjacent `.gitattributes` file applies `*.hlsl -text` so Windows checkout must preserve those exact bytes instead of converting LF to CRLF. The runtime harness rechecks both lengths and SHA-256 values before the first D3DCompile call.
 
 The exact consumer output arguments are two non-null output-slot addresses: the Engine passes `&v, &e` for the vertex compile and `&p, &e` for the pixel compile. The initial issue wording that called the diagnostic-output pointer NULL was reconciled against the accepted pinned source and corrected; `pSourceName`, `pDefines`, and `pInclude` remain NULL.
+
+The exact-head Windows evidence package includes `runner.log` (captured parent/child invocation output) in addition to per-case JSON, binary output blobs, runtime/environment records, and the SHA-256 inventory.

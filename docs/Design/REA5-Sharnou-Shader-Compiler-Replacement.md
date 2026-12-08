@@ -99,7 +99,7 @@ The Engine integration will call ShnCompileHlslV1 by its Sharnou-owned symbol. T
 
 Candidate C declaration:
 
-    HRESULT WINAPI ShnCompileHlslV1(
+    int32_t WINAPI ShnCompileHlslV1(
         const void* requestData,
         uint32_t requestBytes,
         void* responseData,
@@ -178,7 +178,7 @@ The API never returns a DLL-owned blob, interface pointer, memory pointer, alloc
 
 The second export uses the same tested four-slot request/response shape:
 
-    HRESULT WINAPI ShnGetShaderCompilerCapabilitiesV1(
+    int32_t WINAPI ShnGetShaderCompilerCapabilitiesV1(
         const void* requestData,
         uint32_t requestBytes,
         void* responseData,

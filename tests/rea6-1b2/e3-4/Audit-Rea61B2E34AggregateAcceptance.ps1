@@ -77,14 +77,14 @@ function ZipEntries([string]$path){
   $pos=$off+$nl+$el+$cl
  }
  if($pos-ne ([int]$start+[int]$size)){throw 'ZIP central directory size mismatch'}
- return ,$list.ToArray()
+ return $list.ToArray()
 }
 function ExpandZip([string]$zipPath,[string]$root){
  if(Test-Path $root){Remove-Item $root -Recurse -Force};New-Item -ItemType Directory -Path $root -Force|Out-Null
  $cd=@(ZipEntries $zipPath);$central=@{};foreach($r in $cd){$k=$r.name.ToLowerInvariant();if($central.ContainsKey($k)){throw "ZIP duplicate path $($r.name)"};$central[$k]=$r}
  $z=[IO.Compression.ZipFile]::OpenRead($zipPath);$seen=@{};$obs=[Collections.Generic.List[object]]::new()
  try{
-  if($z.Entries.Count-ne $cd.Count){throw 'ZIP entry-count mismatch'}
+  if($z.Entries.Count-ne $cd.Count){throw "ZIP entry-count mismatch path=$zipPath managed=$($z.Entries.Count) central=$($cd.Count)"}
   $base=[IO.Path]::GetFullPath($root).TrimEnd('\')+'\'
   foreach($en in $z.Entries){
    $name=Norm $en.FullName;$dir=$name.EndsWith('/');$key=$name.TrimEnd('/').ToLowerInvariant()
@@ -100,7 +100,7 @@ function ExpandZip([string]$zipPath,[string]$root){
    [IO.File]::WriteAllBytes($target,$data);$obs.Add([pscustomobject]@{path=$name;bytes=$data.Length;crc32=$crc;sha256=(HashBytes $data)})
   }
  }finally{$z.Dispose()}
- return ,$obs.ToArray()
+ return $obs.ToArray()
 }
 function Rel([string]$root,[string]$file){$r=[IO.Path]::GetFullPath($root).TrimEnd('\')+'\';$f=[IO.Path]::GetFullPath($file);if(-not $f.StartsWith($r,[StringComparison]::OrdinalIgnoreCase)){throw 'Manifest file outside root'};return $f.Substring($r.Length).Replace('\','/')}
 function Manifest([string]$root,[int]$expected=-1){

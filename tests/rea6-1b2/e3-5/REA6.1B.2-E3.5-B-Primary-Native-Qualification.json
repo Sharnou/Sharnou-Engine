@@ -1,0 +1,210 @@
+{
+  "schema": "sharnou-rea61b2-e35b-primary-native-qualification/1",
+  "disposition": "FROZEN_SUBGATE_PLAN_BLOCKED_PENDING_E35A",
+  "milestone": "REA6.1B.2-E3.5-B",
+  "parent_issue": 29,
+  "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+  "compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+  "prerequisite": {
+    "milestone": "REA6.1B.2-E3.5-A",
+    "required_disposition": "ACCEPT",
+    "required_actions_artifact": "REA6.1B.2-E3.5-A-compile-evidence",
+    "require_exact_a_run_id": true,
+    "require_a_head_sha_equals_b_github_sha": true,
+    "require_a_artifact_manifest_and_payload_hashes": true,
+    "no_latest_successful_artifact_fallback": true,
+    "no_rebuild_or_substitute_dll": true
+  },
+  "frozen_inputs": {
+    "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
+    "e35_matrix_blob": "0d384fe5ebea5640a11637592d0056052b3bbe7a",
+    "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
+    "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
+    "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
+    "b2_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "e1_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
+    "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92"
+  },
+  "implementation": {
+    "primary_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1",
+    "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5b-primary.yml",
+    "actual_dll": "SharnouRea61B2LexerResponseV1.dll",
+    "export": "SharnouRea61B2LexerResponseV1",
+    "candidate_package": "REA6.1B.2-E3.5-Candidate.zip"
+  },
+  "execution_environment": {
+    "os": "Windows Server 2022",
+    "os_build": 20348,
+    "architecture": "AMD64",
+    "process_bits": 64,
+    "exact_engine_workflow_sha": true,
+    "e34_anchor_must_be_ancestor": true
+  },
+  "required_invocations": {
+    "normative_b2_vectors": {
+      "cases": 22,
+      "modes_per_case": 2,
+      "calls": 44,
+      "success_cases": 10,
+      "lexical_rejection_cases": 12
+    },
+    "e31_to_e34_projection": {
+      "named_rows": 81,
+      "modes_per_row": 2,
+      "calls": 162,
+      "unique_raw_inputs": 80,
+      "success_rows": 54,
+      "diagnostic_rows": 27,
+      "success_records_including_eof": 267,
+      "accepted_overlays": 9
+    },
+    "transport_resource_boundaries": {
+      "named_tests": 15,
+      "calls": 15
+    },
+    "required_total_calls_per_lane": 221
+  },
+  "exact_capacity_semantics": {
+    "success_exact_capacity": "return 0/status 0; exact full token response",
+    "success_one_byte_short": "return 0/status 2; 36-byte header only; no records; tail unchanged",
+    "diagnostic_exact_capacity": "return 0/status 1; exact 36-byte diagnostic header",
+    "diagnostic_one_byte_short": "capacity 35; return -2; no output writes"
+  },
+  "boundary_tests": [
+    {
+      "id": "T01",
+      "condition": "null input pointer; valid output",
+      "expected": "return -1; no writes"
+    },
+    {
+      "id": "T02",
+      "condition": "valid input; null output",
+      "expected": "return -1"
+    },
+    {
+      "id": "T03",
+      "condition": "both pointers null",
+      "expected": "return -1; null precedence"
+    },
+    {
+      "id": "T04",
+      "condition": "non-null pointers; capacity 0",
+      "expected": "return -2; no writes"
+    },
+    {
+      "id": "T05",
+      "condition": "non-null pointers; capacity 35",
+      "expected": "return -2; no writes"
+    },
+    {
+      "id": "T06",
+      "condition": "empty input; non-null input; capacity 60",
+      "expected": "status 0; one EOF at offset 0/line 1/column 1"
+    },
+    {
+      "id": "T07",
+      "condition": "valid input; capacity 36",
+      "expected": "status 2; header only"
+    },
+    {
+      "id": "T08",
+      "condition": "valid input; exact complete response capacity",
+      "expected": "status 0; exact response"
+    },
+    {
+      "id": "T09",
+      "condition": "valid input; one byte below full response capacity",
+      "expected": "status 2; header only; tail unchanged"
+    },
+    {
+      "id": "T10",
+      "condition": "diagnostic input; capacity 36",
+      "expected": "status 1; exact diagnostic header"
+    },
+    {
+      "id": "T11",
+      "condition": "diagnostic input; capacity 35",
+      "expected": "return -2; no writes"
+    },
+    {
+      "id": "T12",
+      "condition": "1,048,576 ASCII whitespace bytes",
+      "expected": "status 0; one EOF; exact source limit accepted"
+    },
+    {
+      "id": "T13",
+      "condition": "1,048,577 whitespace bytes",
+      "expected": "status 2; no token records"
+    },
+    {
+      "id": "T14",
+      "condition": "99,999 one-byte identifiers separated by spaces",
+      "expected": "100,000 records including EOF; status 0"
+    },
+    {
+      "id": "T15",
+      "condition": "100,000 one-byte identifiers separated by spaces",
+      "expected": "100,001 records including EOF; status 2"
+    }
+  ],
+  "memory_invariants": {
+    "every_valid_call_uses_fresh_input_and_output": true,
+    "every_non_null_pointer_above_0xFFFFFFFF": true,
+    "input_output_ranges_mutually_disjoint": true,
+    "source_bytes_immutable": true,
+    "external_guards_unchanged": true,
+    "unused_output_tail_unchanged": true,
+    "status_1_and_2_write_exactly_36_bytes": true,
+    "returns_minus_1_and_minus_2_write_nothing": true
+  },
+  "compiler_regressions": {
+    "pe_dll_exports": 26,
+    "pe_dll_host_invocation": 33,
+    "string_pointer_length_abi": 11,
+    "stage7a": 23,
+    "total": 93,
+    "required": "93/93"
+  },
+  "evidence_package": {
+    "package_name": "REA6.1B.2-E3.5-Candidate.zip",
+    "must_be_closed_manifest": true,
+    "required_payloads": [
+      "actual downloaded A DLL",
+      "A run identity and A qualification report",
+      "Engine/Compiler/source/corpus identities",
+      "221-row native invocation ledger",
+      "raw response bytes or lossless response payloads",
+      "independently reconstructed 81-row expected response results",
+      "22-vector comparison results",
+      "15 boundary-test results",
+      "pointer/source/guard/sentinel evidence",
+      "PE/export/import/unwind audit",
+      "Compiler suite results",
+      "complete pass/fail ledger",
+      "SHA-256 and byte-size manifest"
+    ]
+  },
+  "acceptance": {
+    "exact_a_run_and_artifact_validated": true,
+    "a_head_equals_b_github_sha": true,
+    "exact_dll_identity_matches_a": true,
+    "normative_calls_passed": 44,
+    "projection_calls_passed": 162,
+    "boundary_calls_passed": 15,
+    "required_native_calls_passed": 221,
+    "compiler_regressions": "93/93",
+    "pairwise_primary_independent_comparison": "DEFERRED_TO_E3_5_D",
+    "overall_e35_acceptance": false,
+    "e3_aggregate_acceptance": false,
+    "e4_authorization": false
+  },
+  "status_fields": {
+    "e3_5_b_primary_qualified": false,
+    "native_execution_performed": false,
+    "e3_5_accepted": false,
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false
+  },
+  "acceptance_rule": "ACCEPT only when the exact A artifact is validated and all 221 primary native calls, Compiler 93/93, memory invariants and closed B package pass on one exact workflow SHA.",
+  "next_gate": "E3.5-C_BLOCKED_UNTIL_E3.5-B_ACCEPT"
+}

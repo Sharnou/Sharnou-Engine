@@ -6,7 +6,7 @@ $EngineRoot=[IO.Path]::GetFullPath($EngineRoot);$EvidenceRoot=[IO.Path]::GetFull
 $root=Join-Path $EvidenceRoot 'candidate';New-Item -ItemType Directory -Path $root -Force|Out-Null
 $checks=[Collections.Generic.List[object]]::new()
 function Check([string]$Name,[bool]$Passed,[string]$Detail=''){$checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail});if(-not $Passed){throw "E1 validation failed: $Name $Detail"}}
-function GitValue([string]$Repo,[string[]]$Args){$v=& git -C $Repo @Args;if($LASTEXITCODE-ne 0){throw ('git failed: '+($Args -join ' '))};return ([string]$v).Trim()}
+function GitValue([string]$Repo,[string[]]$GitArgs){$v=& git -C $Repo @GitArgs;if($LASTEXITCODE-ne 0){throw ('git failed: '+($GitArgs -join ' '))};return ([string]$v).Trim()}
 function HashFile([string]$Path){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function U32Hex([long]$Value){
  if($Value-lt 0 -or $Value-gt 2147483647){throw "u32 field outside supported nonnegative int32 range: $Value"}

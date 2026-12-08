@@ -6,7 +6,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $checks=[Collections.Generic.List[object]]::new()
 function Check([string]$Name,[bool]$Passed,[string]$Detail=''){$checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail});if(-not $Passed){throw "Independent E1 review failed: $Name $Detail"}}
 function Sha([byte[]]$Bytes){$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}
-function GitValue([string]$Repo,[string[]]$Args){$v=& git -C $Repo @Args;if($LASTEXITCODE-ne 0){throw ('git failed: '+($Args -join ' '))};return ([string]$v).Trim()}
+function GitValue([string]$Repo,[string[]]$GitArgs){$v=& git -C $Repo @GitArgs;if($LASTEXITCODE-ne 0){throw ('git failed: '+($GitArgs -join ' '))};return ([string]$v).Trim()}
 function U32Hex([long]$Value){
  if($Value-lt 0 -or $Value-gt 2147483647){throw 'Golden field outside nonnegative int32 range'}
  [uint64]$v=$Value;[byte[]]$b=[byte[]]::new(4)

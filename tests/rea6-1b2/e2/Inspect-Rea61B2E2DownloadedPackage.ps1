@@ -30,7 +30,7 @@ function Sha([byte[]]$Bytes) {
     try{return ([BitConverter]::ToString($h.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}
     finally{$h.Dispose()}
 }
-function Git([string]$Root,[string[]]$GitArguments) {
+function GitValue([string]$Root,[string[]]$GitArguments) {
     $v=& git -C $Root @GitArguments
     if($LASTEXITCODE-ne 0){throw "git command failed: $($GitArguments -join ' ')"}
     return ([string]$v).Trim()
@@ -289,7 +289,7 @@ try {
     $nativePrimary=[Text.Encoding]::UTF8.GetString([byte[]]$members['native-replay.json'])|ConvertFrom-Json
     $profile=[Text.Encoding]::UTF8.GetString([byte[]]$members['capability-profile.json'])|ConvertFrom-Json
     Check 'Primary disposition is a complete native E2 candidate only' ($report.disposition-eq 'PASS_PRIMARY_NATIVE_E2_CANDIDATE' -and $report.failed-eq 0 -and $report.lexer_implemented-eq $false -and $report.lexical_vectors_executed_by_lexer-eq 0 -and $report.scanner_implementation_authorized-eq $false -and $report.b2_aggregate_accepted-eq $false)
-    $engineHead=Git $EngineRoot @('rev-parse','HEAD');$compilerHead=Git $CompilerRoot @('rev-parse','HEAD')
+    $engineHead=GitValue $EngineRoot @('rev-parse','HEAD');$compilerHead=GitValue $CompilerRoot @('rev-parse','HEAD')
     Check 'Exact downloaded-review Engine source head' ($engineHead-eq $report.engine_head -and $engineHead-eq $identities.engine_head)
     Check 'Accepted E2 starting head is an ancestor' ($report.engine_start_head-eq $engineBase -and $identities.engine_start_head-eq $engineBase -and $engineHead-eq $env:GITHUB_SHA) $engineHead
     & git -C $EngineRoot merge-base --is-ancestor $engineBase $engineHead
@@ -304,7 +304,7 @@ try {
         'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
     }
     foreach($p in $compilerPins.Keys){
-        $actual=Git $CompilerRoot @('rev-parse',('HEAD:'+$p))
+        $actual=GitValue $CompilerRoot @('rev-parse',('HEAD:'+$p))
         if($actual-ne $compilerPins[$p]){throw "Compiler source pin mismatch in downloaded review: $p"}
     }
     Check 'All six pinned Compiler implementation/regression blobs independently matched' $true
@@ -316,7 +316,7 @@ try {
                 'tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'='5e50bf924993736ffb0988b87c3db43412f7369c'
     }
     foreach($p in $enginePins.Keys){
-        $actual=Git $EngineRoot @('rev-parse',('HEAD:'+$p))
+        $actual=GitValue $EngineRoot @('rev-parse',('HEAD:'+$p))
         if($actual-ne $enginePins[$p]){throw "Accepted Engine input or E2 fixture changed: $p"}
     }
     Check 'Frozen contract, corpus, plan and E2 fixture blobs independently pinned' $true
@@ -400,7 +400,10 @@ try {
 }catch{
     $failure=[ordered]@{
         schema='rea61b2-e2-independent-review/1';disposition='REVISE_INDEPENDENT_REVIEW_FAILED'
-        error=[string]$_.Exception.Message;checks=$checks.ToArray();check_count=$checks.Count
+        error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName
+        script_stack=[string]$_.ScriptStackTrace;script_line=[int]$_.InvocationInfo.ScriptLineNumber
+        script_name=[string]$_.InvocationInfo.ScriptName
+        checks=$checks.ToArray();check_count=$checks.Count
         passed=@($checks|Where-Object{$_.passed}).Count;failed=1
         lexer_implemented=$false;lexical_vectors_executed_by_lexer=0;b2_aggregate_accepted=$false
     }

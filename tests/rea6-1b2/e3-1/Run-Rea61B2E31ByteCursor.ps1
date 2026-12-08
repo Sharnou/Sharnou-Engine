@@ -425,7 +425,7 @@ try {
     Check 'Every native input/output pointer exceeded 4 GiB' (@($nativeCases|Where-Object{-not $_.inputPointerAbove4GiB -or -not $_.outputPointerAbove4GiB}).Count-eq 0)
     Check 'Every source span remained unchanged and every output sentinel remained intact' (@($nativeCases|Where-Object{-not $_.sourcePreserved -or $_.sentinel-ne 0xA5}).Count-eq 0)
     Check 'All 10 cases used independent native allocations for exact and short calls' (@($nativeCases.inputPointer|Select-Object -Unique).Count-eq 20 -and @($nativeCases.outputPointer|Select-Object -Unique).Count-eq 20)
-    $largeCase=@($nativeCases|Where-Object{$_.caseName-eq 'maximum_1mib_position_mix' -and $_.mode-eq 'exact'})[0]
+    $largeCase=@($nativeCases|Where-Object{$_.caseName-eq 'maximum_1mib_position_mix-exact' -and $_.mode-eq 'exact'})[0]
     Check 'Maximum 1 MiB input final offset/line/column' ($largeCase.final_offset-eq 1048576 -and $largeCase.final_line-eq 257 -and $largeCase.final_column-eq 1) ("offset=$($largeCase.final_offset);line=$($largeCase.final_line);column=$($largeCase.final_column)")
     $fa=[object[]]::new(1);$fa[0]=[IntPtr]$module
     if(-not [bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$fa)){throw 'FreeLibrary failed for the E3.1 DLL.'}

@@ -40,7 +40,8 @@
         "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
       }
     },
-    "e35_spec_blob": "09072e0b611f39cd1911bec22d8b4eceb14c5244"
+    "e35_spec_blob": "13ce81259da9c79a1aaef7772aa354583766eaf8",
+    "e35_response_case_corpus_blob": "0f539e1c334e6f3c6096961962706bed1e12f1e5"
   },
   "response_envelope": {
     "magic_ascii": "SHL1",
@@ -259,17 +260,17 @@
       {
         "event_kind": 2,
         "event_name": "WhitespaceRun",
-        "action": "skip"
+        "action": "omit"
       },
       {
         "event_kind": 3,
         "event_name": "LineComment",
-        "action": "skip"
+        "action": "omit"
       },
       {
         "event_kind": 4,
         "event_name": "BlockComment",
-        "action": "skip"
+        "action": "omit"
       },
       {
         "event_kind": 5,
@@ -279,106 +280,116 @@
       {
         "event_kind": 6,
         "event_name": "OutOfScopeStop",
-        "action": "prohibited_after_accepted_e34_overlays"
+        "action": "forbidden_after_accepted_e34_overlays"
       },
       {
         "event_kind": 7,
         "event_name": "Diagnostic",
-        "action": "status_1_header_only"
+        "action": "SHL1_status_1_header_only"
+      },
+      {
+        "event_kind": 8,
+        "event_name": "DecimalInteger",
+        "token_kind": 2
+      },
+      {
+        "event_kind": 9,
+        "event_name": "DecimalFloat",
+        "token_kind": 3
       },
       {
         "event_kind": 10,
-        "event_name": "E3.4 event kind 10",
+        "event_name": "LeftParen",
         "token_kind": 4
       },
       {
         "event_kind": 11,
-        "event_name": "E3.4 event kind 11",
+        "event_name": "RightParen",
         "token_kind": 5
       },
       {
         "event_kind": 12,
-        "event_name": "E3.4 event kind 12",
+        "event_name": "LeftBrace",
         "token_kind": 6
       },
       {
         "event_kind": 13,
-        "event_name": "E3.4 event kind 13",
+        "event_name": "RightBrace",
         "token_kind": 7
       },
       {
         "event_kind": 14,
-        "event_name": "E3.4 event kind 14",
+        "event_name": "LeftBracket",
         "token_kind": 8
       },
       {
         "event_kind": 15,
-        "event_name": "E3.4 event kind 15",
+        "event_name": "RightBracket",
         "token_kind": 9
       },
       {
         "event_kind": 16,
-        "event_name": "E3.4 event kind 16",
+        "event_name": "Comma",
         "token_kind": 10
       },
       {
         "event_kind": 17,
-        "event_name": "E3.4 event kind 17",
+        "event_name": "Colon",
         "token_kind": 11
       },
       {
         "event_kind": 18,
-        "event_name": "E3.4 event kind 18",
+        "event_name": "Semicolon",
         "token_kind": 12
       },
       {
         "event_kind": 19,
-        "event_name": "E3.4 event kind 19",
+        "event_name": "Dot",
         "token_kind": 13
       },
       {
         "event_kind": 20,
-        "event_name": "E3.4 event kind 20",
+        "event_name": "Assign",
         "token_kind": 14
       },
       {
         "event_kind": 21,
-        "event_name": "E3.4 event kind 21",
+        "event_name": "MultiplyAssign",
         "token_kind": 15
       },
       {
         "event_kind": 22,
-        "event_name": "E3.4 event kind 22",
+        "event_name": "Multiply",
         "token_kind": 16
       },
       {
         "event_kind": 23,
-        "event_name": "E3.4 event kind 23",
+        "event_name": "Greater",
         "token_kind": 17
       },
       {
         "event_kind": 24,
-        "event_name": "E3.4 event kind 24",
+        "event_name": "Minus",
         "token_kind": 18
       },
       {
         "event_kind": 25,
-        "event_name": "E3.4 event kind 25",
+        "event_name": "UnsupportedOperator",
         "token_kind": 19
       },
       {
         "event_kind": 26,
-        "event_name": "E3.4 event kind 26",
+        "event_name": "PreprocessorHash",
         "token_kind": 20
       },
       {
         "event_kind": 27,
-        "event_name": "E3.4 event kind 27",
+        "event_name": "PreprocessorDirective",
         "token_kind": 21
       },
       {
         "event_kind": 28,
-        "event_name": "E3.4 event kind 28",
+        "event_name": "PreprocessorBody",
         "token_kind": 22
       }
     ],
@@ -685,5 +696,32 @@
     "c_independent_package": "REA6.1B.2-E3.5-Independent-Review.zip",
     "d_aggregate_package": "REA6.1B.2-E3.5-Aggregate-Review.zip"
   },
-  "tracking_issue": 29
+  "tracking_issue": 29,
+  "response_case_corpus": {
+    "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json",
+    "blob": "0f539e1c334e6f3c6096961962706bed1e12f1e5",
+    "schema": "sharnou-rea61b2-e35-production-response-corpus/1",
+    "status": "DERIVED_GOLDENS_FROM_ACCEPTED_E3_EVENT_CORPORA; NOT IMPLEMENTATION EVIDENCE",
+    "rows": 81,
+    "unique_raw_inputs": 80,
+    "partitions": {
+      "E3_2": 24,
+      "E3_3": 24,
+      "E3_4": 33
+    },
+    "expected_status_counts": {
+      "SUCCESS": 54,
+      "LEXICAL_DIAGNOSTIC": 27
+    },
+    "token_records_in_success_cases_including_eof": 267,
+    "independent_reconstruction_required": true,
+    "requirements": [
+      "Verify each row source_hex and source_bytes against the frozen E3.2/E3.3/E3.4 row with the same partition and case_id.",
+      "Rebuild each accepted event sequence from original expected events and exactly nine authorized overlays.",
+      "Independently apply event-to-token and event-diagnostic-to-SHL1 mappings.",
+      "Compare independently derived header bytes, token bytes, token hash and full-response hash against this golden fixture.",
+      "Compare actual native response bytes to independently reconstructed output; a report flag or DLL-provided digest alone is insufficient.",
+      "Verify one-byte-short outputs: success -> return 0/status 2/header only; diagnostics at capacity 35 -> return -2/no writes."
+    ]
+  }
 }

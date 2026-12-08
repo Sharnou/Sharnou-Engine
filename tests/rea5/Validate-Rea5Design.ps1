@@ -30,6 +30,11 @@ try {
  $baseline=Read-Json $baselinePath
  $apiPath=Join-Path $RepositoryRoot 'tests/rea5/REA5-API-Contract.json'
  $api=Read-Json $apiPath
+ $tracePath=Join-Path $RepositoryRoot 'tests/rea5/REA5-Traceability.json'
+ $trace=Read-Json $tracePath
+ Add-Check 'traceability_json_present' (Test-Path -LiteralPath $tracePath -PathType Leaf) 'REA.4-to-REA.5 traceability JSON missing.'
+ Add-Check 'traceability_all_required_inputs' ($trace.predecessor.issue -eq 15 -and $trace.source_inputs.Count -eq 3 -and $trace.dxbc_golden_fixtures.Count -eq 3 -and $trace.required_rea6_exit_evidence.Count -ge 8 -and $trace.status -eq 'DESIGN_CANDIDATE_NOT_QUALIFIED') 'Traceability record is incomplete or incorrectly pre-qualified.'
+ Add-Check 'traceability_pins_expected_golden_outputs' ($trace.dxbc_golden_fixtures[0].sha256 -eq '7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0' -and $trace.dxbc_golden_fixtures[1].sha256 -eq '7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2' -and $trace.dxbc_golden_fixtures[2].sha256 -eq 'e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa') 'Traceability does not pin the three accepted REA.4 output hashes.'
  Add-Check 'api_contract_json_present' (Test-Path -LiteralPath $apiPath -PathType Leaf) 'Versioned API contract JSON missing.'
  Add-Check 'api_contract_schema_v2' ($api.schema -eq 'sharnou-dg-0.2c1-rea5-api-contract/2') 'Machine-readable API contract is not the revised four-slot schema version.'
  Add-Check 'api_contract_four_slot_abi' ($api.shared_export_abi.parameters.Count -eq 4 -and $api.shared_export_abi.parameters[0].register -eq 'RCX' -and $api.shared_export_abi.parameters[1].register -eq 'EDX' -and $api.shared_export_abi.parameters[2].register -eq 'R8' -and $api.shared_export_abi.parameters[3].register -eq 'R9D' -and $api.shared_export_abi.stack.stack_passed_arguments -eq 0 -and $api.shared_export_abi.source_language_signature -match 'two Sharnou string') 'API contract does not fit the evidenced two-string/four-GP-slot Sharnou DLL ABI.'

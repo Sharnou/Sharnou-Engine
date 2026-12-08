@@ -110,10 +110,12 @@ Windows Server 2022 AMD64 workflow [run 48060298756](https://github.com/Sharnou/
 
 The 1 MiB maximum case produced an 832-byte bounded trace and independently matched final state `offset=1,048,576; line=257; column=1`. All native calls used fresh pointers above 4 GiB, preserved source bytes and `0xA5` sentinels, and primary/reviewer traces matched exactly.
 
+After the E3.1 acceptance documentation and final specification blob were pinned, a further exact-head consistency run [48062004876](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48062004876) passed on `8352d08d56091f43c0dfce242fa0c796fd77dd8c`: primary 31/31, independent review 34/34, inherited Compiler regressions 93/93. Candidate artifact SHA-256 `b9291d26d8c57679dc77a1878dffcb0b56ae48f7aae1c502d0a8d0370bbfbd5b`; independent review artifact SHA-256 `78fb53ace6f0c77005d50dc1d69534bb33f55cbd2a5da844a8ec44128382a81a`.
+
 **Boundary:** E3.1 accepts only raw byte Peek/Advance and source-position progression. It does not implement ASCII validation, whitespace/comment handling, identifiers, numbers, punctuation/operators, directives, production token records, or any of the 22 lexical vectors. Both evidence reports record `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
 
 ### E3.2 — ASCII validation, trivia, identifiers and comments: SOLE NEXT
-Tracking issue: [#24](https://github.com/Sharnou/Sharnou-Engine/issues/24). Exact E3.2 starting Engine head: `dc282715e46cc2b68d0b5d229011ecaa8b93a5e8`.  
+Tracking issue: [#24](https://github.com/Sharnou/Sharnou-Engine/issues/24). Exact E3.2 starting Engine head: `9ff475024af89ca9bf3d72fe453a4944ed83feaa`.  
 Specification: `docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md`. Case file: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` (24 cases: 10 complete scans, 9 diagnostics, 5 out-of-scope stops).
 
 E3.2 qualifies ASCII/NUL validation, the six accepted whitespace bytes, maximal ASCII identifiers, line comments, non-nested block comments, diagnostic spans and position accounting. It must stop without classifying E3.3/E3.4 bytes. Its evidence record is a separate six-u32 trace format, not a production B.2 token.

@@ -322,7 +322,7 @@ The digest and token backend risks are genuine implementation feasibility gates.
 
 REA.5 can be accepted only after:
 - the design package is pinned to the accepted REA.4 artifact and exact case/source hashes;
-- the API/export/structure and ownership contracts are internally consistent and separately reviewed;
+- the API/export/structure and ownership contracts are internally consistent and separately reviewed; the machine-readable ABI is pinned in tests/rea5/REA5-API-Contract.json;
 - the compiler scope is fail-closed and tied to the real Engine shader and macro test;
 - the DXBC format/checksum/token risks and resolution plan are explicit;
 - the Windows dependency policy and toolchain constraints are preserved;

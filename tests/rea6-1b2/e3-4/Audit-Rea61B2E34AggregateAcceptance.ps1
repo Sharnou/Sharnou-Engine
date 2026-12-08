@@ -233,12 +233,12 @@ try{
  $bz=Join-Path $tmpRoot 'B.zip';$cz=Join-Path $tmpRoot 'C.zip';Download $P.bArt $bz;Download $P.cArt $cz
  $bh=HashFile $bz;$ch=HashFile $cz
  Check 'B immutable outer archive SHA256' ($bh-eq $P.bOuter) $bh;Check 'C immutable outer archive SHA256' ($ch-eq $P.cOuter) $ch
- $bo=Join-Path $tmpRoot 'bo';$co=Join-Path $tmpRoot 'co';$be=ExpandZip $bz $bo;$ce=ExpandZip $cz $co
+ $bo=Join-Path $tmpRoot 'bo';$co=Join-Path $tmpRoot 'co';$be=@(ExpandZip $bz $bo);$ce=@(ExpandZip $cz $co)
  Check 'B outer archive exact nested ZIP' ($be.Count-eq 1 -and $be[0].path-eq 'REA6.1B.2-E3.4-B-Candidate.zip') 'B outer single member'
  Check 'C outer archive exact nested ZIP' ($ce.Count-eq 1 -and $ce[0].path-eq 'REA6.1B.2-E3.4-C-Independent-Review.zip') 'C outer single member'
  $bi=Join-Path $bo 'REA6.1B.2-E3.4-B-Candidate.zip';$ci=Join-Path $co 'REA6.1B.2-E3.4-C-Independent-Review.zip'
  $bih=HashFile $bi;$cih=HashFile $ci;Check 'B inner candidate SHA256' ($bih-eq $P.bInner) $bih;Check 'C inner reviewer SHA256' ($cih-eq $P.cInner) $cih
- $bd=Join-Path $tmpRoot 'B';$cd=Join-Path $tmpRoot 'C';$bmembers=ExpandZip $bi $bd;$cmembers=ExpandZip $ci $cd
+ $bd=Join-Path $tmpRoot 'B';$cd=Join-Path $tmpRoot 'C';$bmembers=@(ExpandZip $bi $bd);$cmembers=@(ExpandZip $ci $cd)
  Check 'B nested archive is 26 members' ($bmembers.Count-eq 26) "$($bmembers.Count)";Check 'C nested archive is 12 members' ($cmembers.Count-eq 12) "$($cmembers.Count)"
  $bm=Manifest $bd 25;$cm=Manifest $cd 11
  Check 'B candidate closed manifest 25/25' ($bm.closed -and $bm.payload_files-eq 25) 'all hashes/sizes/paths'

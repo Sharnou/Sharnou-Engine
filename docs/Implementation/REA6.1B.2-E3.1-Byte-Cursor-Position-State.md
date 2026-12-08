@@ -54,9 +54,15 @@ The evidence-only cursor trace uses fixed 16-byte records consisting of four con
 3. one-based line;
 4. one-based byte column.
 
-This trace is evidence only; it is not the B.2 token-record ABI and does not create a new production token format. Reuse the accepted native LE-u32 serializer capability; do not introduce a CLR/PowerShell serializer, a new Compiler language feature, or an external toolchain.
+Trace event semantics are fixed:
+- A **Peek** event records the returned byte and the cursor state at the time of the call. Peek does not mutate the cursor.
+- An **Advance** event records the byte observed at the current offset and the cursor state after the operation. For a byte, this is the post-consumption state; for EOF, the state is unchanged.
+- Records are emitted in the exact native call order. Repeated peeks and repeated EOF attempts produce repeated identical rows when their observed value and cursor state are identical; those rows must not be deduplicated.
+- The test driver owns the call sequence, so the event order plus the stated semantics determine whether each record is a Peek or Advance result without extending the four-field evidence record.
 
-Every trace write must be capacity-preflighted. Exact-capacity output must succeed; one-byte-short output must fail without reporting success or overwriting the sentinel. Source bytes must remain unchanged.
+This trace is evidence only; it is not the B.2 token-record ABI and does not create a new production token format. Reuse the accepted native LE-u32 serializer capability. Serialize each u32 field as four little-endian byte stores through the bounded `sh_span_write_u8` intrinsic. Do not use CLR/PowerShell serialization, raw unbounded writes, a new Compiler language feature, or an external toolchain.
+
+Before the first byte of each record is written, preflight the complete 16-byte record against the output capacity with checked arithmetic. Exact-capacity output must succeed; one-byte-short output must fail without reporting success or overwriting the sentinel. Source bytes must remain unchanged. The 1 MiB maximum-input case records bounded checkpoints/final state rather than emitting a 16-byte record for every source byte, so its evidence output itself remains bounded.
 
 ## 4. Required cursor cases
 

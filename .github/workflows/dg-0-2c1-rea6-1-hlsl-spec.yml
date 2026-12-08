@@ -1,0 +1,103 @@
+name: DG-0.2C.1 REA6.1 Bounded HLSL Front-End Specification
+
+on:
+  push:
+    branches:
+      - "specification/dg-0.2c1-rea6-1-hlsl-front-end-20261208"
+    paths:
+      - "docs/Implementation/REA6.1-HLSL-Subset-Specification.md"
+      - "tests/rea6-1/**"
+      - ".github/workflows/dg-0-2c1-rea6-1-hlsl-spec.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rea6-1-spec-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  exact-head-specification:
+    name: Exact-head input, grammar and corpus validation
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact REA6.1 specification head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Validate frozen inputs and materialize deterministic corpus vectors
+        id: spec
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (& git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Engine checkout mismatch: $head != $env:GITHUB_SHA" }
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1/Validate-Rea61Specification.ps1" -RepositoryRoot $env:GITHUB_WORKSPACE -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1" -EngineHead $env:GITHUB_SHA
+      - name: Upload specification, materialized corpus and validation record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1-specification-candidate
+          path: Build/Evidence/REA6.1/**
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+      - name: Fail when specification validation did not pass
+        if: steps.spec.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'REA6.1 exact-head specification validation failed.'
+          exit 1
+
+  independent-package-review:
+    name: Independent downloaded specification package review
+    needs: [exact-head-specification]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact workflow head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download validation candidate
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1-specification-candidate
+          path: review-input/candidate
+      - name: Inspect downloaded package independently
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1/Inspect-Rea61Package.ps1" -CandidateRoot "$env:GITHUB_WORKSPACE/review-input/candidate" -EngineHead $env:GITHUB_SHA -ReviewOutput "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1/IndependentReview.json"
+      - name: Record DEFER when no candidate artifact is available
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $path = 'Build/Evidence/REA6.1/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+          [ordered]@{schema='sharnou-rea6.1-independent-review/1';disposition='DEFER_NO_CANDIDATE_ARTIFACT';checks=@();check_count=0;passed=0;failed=1;failures=@('Candidate artifact unavailable.');milestone_acceptance=$false;parser_implementation_qualified=$false} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $path -Encoding UTF8
+      - name: Upload separate independent-review record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1-independent-package-review
+          path: Build/Evidence/REA6.1/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Fail if downloaded package review did not pass
+        if: steps.candidate.outcome != 'success' || steps.review.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'REA6.1 independent package review did not pass.'
+          exit 1

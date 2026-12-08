@@ -827,10 +827,9 @@
       "accepted": false
     },
     "current_control_spec_blob": "f0280c70910cfb200bf0f26d72c9c7a2690e8e92",
-    "current_control_matrix_blob": "7f2dd9f95a39b548dd97c31c39bd250a45f78bf2",
     "subgate_specs": {
       "b_spec_blob": "5e8bed9ac78b070f15732f254c4992bf4631344a",
-      "b_matrix_blob": "bd027d7e0803274bc15683dde5b5a4522a99867d",
+      "b_matrix_blob": "ec7afb82551e387ded867a5f5258052232d0856d",
       "c_spec_blob": "89182d766825c1f7493241a27b3c72444394062d",
       "c_matrix_blob": "704a56a3de7d3644402a6584f424f53bbe74dc76",
       "d_spec_blob": "3edc5fad6f5020dc7b738902fa52629fbc5c533e",

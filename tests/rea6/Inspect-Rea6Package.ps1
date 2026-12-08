@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$CandidateRoot,
     [Parameter(Mandatory=$true)][string]$CompilerRoot,
+    [Parameter(Mandatory=$true)][string]$EngineHead,
     [Parameter(Mandatory=$true)][string]$ReviewOutput
 )
 Set-StrictMode -Version Latest
@@ -143,7 +144,105 @@ try {
         }
         $r=Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
         Check 'REA6.0 exact compiler source head in report' ($r.compiler_source_head -eq '3e7d0217ab40f48404d91a00fcd04c31c10c0e01')
-        Check 'Engine exact head bound in report' ($r.engine_source_head -match '^[0-9a-f]{40}$')
+        Check 'Engine exact head matches independent review checkout' ($r.engine_source_head -eq $EngineHead -and $EngineHead -match '^[0-9a-f]{40}
+        Check 'reported Windows AMD64 runner' ($r.runner.os -eq 'Windows' -and $r.runner.architecture -eq 'X64' -and $r.runner.windows_build -eq 20348 -and $r.runner.is64BitProcess)
+        $expectedSuites=@{'pe-dll-exports'=26;'pe-dll-host-invocation'=33;'string-pointer-length-abi'=11;'stage7a'=23}
+        foreach($suite in $r.inherited_suites){$want=$expectedSuites[[string]$suite.name];Check ('inherited suite '+$suite.name) ($null -ne $want -and $suite.succeeded -and $suite.passed -eq $want -and $suite.failed -eq 0 -and $suite.exitCode -eq 0) "passed=$($suite.passed) failed=$($suite.failed) exit=$($suite.exitCode)"}
+        Check 'four inherited suites are present' ($r.inherited_suites.Count -eq 4)
+        Check 'report status is exact-head pass' ($r.status -eq 'PASS_REA6_0_EXACT_HEAD_COMPILER_AND_EXPORT_ABI')
+        Check 'actual PE hash/size matches report' ((Hash $dll) -eq $r.compiler_probe.output_sha256 -and [int64](Get-Item $dll).Length -eq [int64]$r.compiler_probe.output_bytes)
+        Check 'fixture hash matches report' ((Hash $fixture) -eq $r.compiler_probe.fixture_sha256)
+        Check 'fresh PE has no original compiler import or forwarder' ($r.compiler_probe.forbidden_original_compiler_dependency -eq $false)
+        Check 'caller-owned output and signed return were observed' ($r.compiler_probe.runtime.compileResult -eq -31 -and $r.compiler_probe.runtime.capabilitiesResult -eq 57 -and $r.compiler_probe.runtime.outputByteAfterWrite -eq 90 -and $r.compiler_probe.runtime.outputByteAfterZeroCapacity -eq 17 -and $r.compiler_probe.runtime.freed)
+        $pe=IndependentPeReview $dll
+        Check 'independent raw-byte PE identity' ($pe.machine -eq '0x8664' -and $pe.optionalHeader -eq '0x020B' -and $pe.isDll -and $pe.exportFunctionCount -eq 2 -and $pe.exportNameCount -eq 2)
+        $rawForbiddenImports=@($pe.normalImports + $pe.delayImports | Where-Object {$_ -match '(?i)d3dcompiler'})
+        Check 'independent raw-byte normal and delay imports exclude original compiler' ($rawForbiddenImports.Count -eq 0) ('normal='+($pe.normalImports -join ',')+'; delay='+($pe.delayImports -join ','))
+        $names=@($pe.exports | ForEach-Object {$_.name} | Sort-Object)
+        Check 'independent exact export names' (($names -join '|') -eq 'ShnCompileHlslV1|ShnGetShaderCompilerCapabilitiesV1')
+        Check 'export ordinals and RVAs independently recorded' (@($pe.exports | Where-Object {$_.ordinal -gt 0 -and $_.rva -match '^0x[0-9A-F]{8}
+        $compilerHead=(& git -C $compiler rev-parse HEAD).Trim()
+        Check 'independent review checks exact Compiler checkout' ($compilerHead -eq '3e7d0217ab40f48404d91a00fcd04c31c10c0e01')
+        $expectedBlobs=[ordered]@{
+            'Stage0/SharnouCompiler.ps1'='9e3e4ccf97fced2c93ce43a46db767ca624882ce'
+            'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
+            'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff'
+            'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198'
+            'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae'
+            'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
+            'Tests/Test-Stage7A.ps1'='80d8df1c9a6da7c8fb6f2b414c2929f07ba44804'
+        }
+        foreach($p in $expectedBlobs.Keys){$actualBlob=(& git -C $compiler rev-parse ('HEAD:'+ $p)).Trim();Check ('source blob '+$p) ($actualBlob -eq $expectedBlobs[$p]) $actualBlob}
+        $verifier=Join-Path $compiler 'Tools/SharnouPEVerify.ps1'
+        & $verifier -Path $dll -ImageKind DynamicLibrary | Out-Null
+        Check 'separate Sharnou PE verifier accepts the downloaded DLL' ($? -eq $true)
+        $forbidden=Select-String -Path $fixture -Pattern 'D3DCompile|D3DCompiler_47\.dll|LoadLibrary|GetProcAddress' -AllMatches
+        Check 'fixture contains no original DLL delegation/dynamic loader tokens' ($null -eq $forbidden)
+        $candidateBinaries=@(Get-ChildItem -LiteralPath $candidate -Recurse -File | Where-Object {$_.Extension -in @('.dll','.exe')})
+        Check 'artifact contains only the newly named DLL binary' ($candidateBinaries.Count -eq 1 -and $candidateBinaries[0].Name -eq 'SharnouShaderCompiler.dll')
+    }
+} catch {
+    $failures.Add('Independent review exception: ' + $_.Exception.Message)
+}
+$disposition=if($failures.Count -eq 0){'PASS_STRUCTURAL_AND_RUNTIME_PACKAGE_REVIEW_PENDING_FINAL_DISPOSITION'}else{'FAIL_INDEPENDENT_PACKAGE_REVIEW'}
+$review=[ordered]@{
+    schema='sharnou-rea6-independent-package-review/1'
+    review_disposition=$disposition
+    checks=@($checks)
+    check_count=$checks.Count
+    passed=@($checks|Where-Object {$_.passed}).Count
+    failed=$failures.Count
+    failures=@($failures)
+    milestone_acceptance=$false
+    implementation_qualified=$false
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+[IO.File]::WriteAllText($out,($review|ConvertTo-Json -Depth 25)+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
+Write-Host ("REA6.0 independent package review: " + $disposition + " checks=" + $checks.Count + " failures=" + $failures.Count)
+if($failures.Count -ne 0){exit 1}
+}).Count -eq 2)
+        $forbiddenImports=@($pe.normalImports + $pe.delayImports | Where-Object {$_ -match '(?i)d3dcompiler'})
+        Check 'independent raw PE normal/delay import tables exclude D3DCompiler' ($forbiddenImports.Count -eq 0) ('normal='+($pe.normalImports -join ',')+'; delay='+($pe.delayImports -join ','))
+        $compilerHead=(& git -C $compiler rev-parse HEAD).Trim()
+        Check 'independent review checks exact Compiler checkout' ($compilerHead -eq '3e7d0217ab40f48404d91a00fcd04c31c10c0e01')
+        $expectedBlobs=[ordered]@{
+            'Stage0/SharnouCompiler.ps1'='9e3e4ccf97fced2c93ce43a46db767ca624882ce'
+            'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
+            'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff'
+            'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198'
+            'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae'
+            'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
+            'Tests/Test-Stage7A.ps1'='80d8df1c9a6da7c8fb6f2b414c2929f07ba44804'
+        }
+        foreach($p in $expectedBlobs.Keys){$actualBlob=(& git -C $compiler rev-parse ('HEAD:'+ $p)).Trim();Check ('source blob '+$p) ($actualBlob -eq $expectedBlobs[$p]) $actualBlob}
+        $verifier=Join-Path $compiler 'Tools/SharnouPEVerify.ps1'
+        & $verifier -Path $dll -ImageKind DynamicLibrary | Out-Null
+        Check 'separate Sharnou PE verifier accepts the downloaded DLL' ($? -eq $true)
+        $forbidden=Select-String -Path $fixture -Pattern 'D3DCompile|D3DCompiler_47\.dll|LoadLibrary|GetProcAddress' -AllMatches
+        Check 'fixture contains no original DLL delegation/dynamic loader tokens' ($null -eq $forbidden)
+        $candidateBinaries=@(Get-ChildItem -LiteralPath $candidate -Recurse -File | Where-Object {$_.Extension -in @('.dll','.exe')})
+        Check 'artifact contains only the newly named DLL binary' ($candidateBinaries.Count -eq 1 -and $candidateBinaries[0].Name -eq 'SharnouShaderCompiler.dll')
+    }
+} catch {
+    $failures.Add('Independent review exception: ' + $_.Exception.Message)
+}
+$disposition=if($failures.Count -eq 0){'PASS_STRUCTURAL_AND_RUNTIME_PACKAGE_REVIEW_PENDING_FINAL_DISPOSITION'}else{'FAIL_INDEPENDENT_PACKAGE_REVIEW'}
+$review=[ordered]@{
+    schema='sharnou-rea6-independent-package-review/1'
+    review_disposition=$disposition
+    checks=@($checks)
+    check_count=$checks.Count
+    passed=@($checks|Where-Object {$_.passed}).Count
+    failed=$failures.Count
+    failures=@($failures)
+    milestone_acceptance=$false
+    implementation_qualified=$false
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+[IO.File]::WriteAllText($out,($review|ConvertTo-Json -Depth 25)+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
+Write-Host ("REA6.0 independent package review: " + $disposition + " checks=" + $checks.Count + " failures=" + $failures.Count)
+if($failures.Count -ne 0){exit 1}
+)
         Check 'reported Windows AMD64 runner' ($r.runner.os -eq 'Windows' -and $r.runner.architecture -eq 'X64' -and $r.runner.windows_build -eq 20348 -and $r.runner.is64BitProcess)
         $expectedSuites=@{'pe-dll-exports'=26;'pe-dll-host-invocation'=33;'string-pointer-length-abi'=11;'stage7a'=23}
         foreach($suite in $r.inherited_suites){$want=$expectedSuites[[string]$suite.name];Check ('inherited suite '+$suite.name) ($null -ne $want -and $suite.succeeded -and $suite.passed -eq $want -and $suite.failed -eq 0 -and $suite.exitCode -eq 0) "passed=$($suite.passed) failed=$($suite.failed) exit=$($suite.exitCode)"}

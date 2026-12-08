@@ -1,48 +1,60 @@
 # REA6.1B.2-I — Sharnou-Native Byte Lexer Implementation Plan
 
-**State:** B.2 IN PROGRESS; Phase 0 serializer feasibility ACCEPTED; native lexer not implemented.
-**Accepted Compiler:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+**Overall B.2 state:** IN PROGRESS — NOT ACCEPTED.
+**Accepted prerequisites:** B.2 lexer specification/corpus; Phase 0 native serializer feasibility; E1 response-envelope contract freeze.
+**Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
 
-## 1. Completed prerequisite — Phase 0 serializer feasibility
+## Completed prerequisite gates
 
-Windows Server 2022 AMD64 run [47986973844](https://github.com/Sharnou/Sharnou-Engine/actions/runs/47986973844) passed exact-head primary and independent downloaded-package jobs. Inherited Compiler suites passed 93/93; independent reviewer passed 83/83. The 7,680-byte native probe DLL SHA-256 is `2678de31d2cd9e8e9033bf9a04fb7b01f6c084ca354140c42affa6ae6b7d82e7`. It proved the four-slot two-String ABI, >4-GiB pointers, LE-u32 serialization, exact 40-byte output and one-byte-short sentinel boundary.
+### Phase 0 — native LE-u32 serializer feasibility: ACCEPT
 
-This is serializer feasibility only. It did not freeze the response contract or implement a scanner.
+Windows Server 2022 AMD64 run [47986973844](https://github.com/Sharnou/Sharnou-Engine/actions/runs/47986973844) passed primary and independent downloaded-package jobs. Inherited Compiler suites passed 93/93; independent review passed 83/83. The 7,680-byte native probe DLL SHA-256 was `2678de31d2cd9e8e9033bf9a04fb7b01f6c084ca354140c42affa6ae6b7d82e7`. The native test proved the two-counted-String four-slot ABI, >4-GiB input/output pointers, four-byte LE stores, exact 40-byte vector and one-byte-short capacity sentinel.
 
-## 2. E1 — response-envelope contract freeze (sole next gate)
+### E1 — native response-envelope v1: ACCEPT / FROZEN
 
-Freeze `REA6.1B.2-Native-Response-Envelope-v1.md` and `tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json` through exact-head validation and an independent Windows downloaded-package review.
+Windows Server 2022 AMD64 run [48032523273](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48032523273) passed both jobs. The primary validator passed 59/59 checks. The independent Windows downloaded-package reviewer passed 96/96 checks. Candidate outer artifact SHA-256: `2582a4850829c816e8866dcc6f11558bf81fea10a5578877d6613df153f439ab`. Inner candidate ZIP SHA-256: `a003b16317d9bfacab90f7b1160fc9cc158dec0c7729e616e0892d459faba3c5`; its 12/12 closed-manifest rows were independently verified. Independent review artifact SHA-256: `efa4b6a91207aa83cd8f7db8cbae77ed98556925227060c1d102aea3c6e08335`.
 
-Required content: the two-counted-String/four-slot ABI; transport returns -1/-2/-3 and no-write semantics; valid response return 0 with header status 0/1/2; nine u32 LE header fields; diagnostic mapping/span semantics; zero token_count on all non-success responses; exact response lengths; 1 MiB, 100,000-record and 4 MiB bounds; checked arithmetic; two-pass scanning, complete capacity preflight and status-0 header committed last.
+The frozen 36-byte SHL1 header and transport contract is in `REA6.1B.2-Native-Response-Envelope-v1.md` and `REA6.1B.2-Response-Envelope-v1.json`. It fixes the two-String/four-slot ABI, transport returns -1/-2/-3, status 0/1/2, diagnostic mapping, 24-byte token record placement, resource ceilings, two-pass scan, full-capacity preflight and header-last success commit.
 
-E1 ACCEPT requires four recomputed 36-byte wire goldens, exact accepted lexical contract/corpus and source/blob pins, Phase 0 provenance, a closed manifest, exact-head Windows validation and a separate downloaded-package reviewer. Any mismatch is REVISE; incomplete evidence is DEFER.
+These acceptances do not establish a lexer. No lexical vector has been executed by a Sharnou lexer.
 
-Scanner source must not start before E1 is ACCEPTED.
+## E2 — bounded scanner capability feasibility (SOLE NEXT AUTHORIZED MILESTONE)
 
-## 3. E2 — source-backed lexer implementation feasibility (after E1)
+Objective: prove that the exact accepted Compiler supports the scalar-state/control-flow/helper-call profile required by a bounded native scanner, without arrays, general allocation, recursion or language extensions.
 
-Inspect and test only further Sharnou capabilities required by a bounded scanner. Do not assume arrays, mutable aggregate state, bitwise/remainder operations, recursion, arbitrary control flow or general heap unless exact Compiler source and native execution prove them. If a capability is missing, separately qualify the minimal Compiler prerequisite.
+Required exact-head native probe coverage:
+1. Mutable integer locals and fixed-type String locals/assignments.
+2. At least 48 independent scalar local slots, with deterministic value propagation and stack-frame validation.
+3. `if/else`, nested lexical blocks, `while`, loop-counter updates and all six integer comparisons (`<`, `>`, `<=`, `>=`, `==`, `!=`).
+4. Checked signed integer add/subtract/multiply/divide within valid range; division by zero and overflow remain fail-closed.
+5. `sh_string_length`, `sh_span_read_u8_at`, and `sh_span_write_u8` on caller-owned spans.
+6. Helper calls using `String + Integer` and `String + Integer + Integer` argument shapes, including nested helper calls. The latter consumes exactly four Win64 GP argument slots.
+7. Export remains exactly two counted String parameters; no fifth argument.
+8. Runtime execution against the actual emitted AMD64 PE32+ DLL, with source/output pointers above 4 GiB, exact output bytes, one-short bounded-write behavior, sentinels and return-value checks.
+9. Inherited Compiler suites remain 93/93; the downloaded DLL and candidate manifest are independently inspected and replayed.
 
-## 4. E3 — staged native scanner components (after E1/E2)
+Capability exclusions must be explicit: no arrays, no general heap, no recursion, no modulo, no bitwise operations, no shifts, no compound assignment, no break/continue and no nested-function return. The scanner design must use supported scalar-state patterns only; if any required capability fails, E2 is REVISE/DEFER and the smallest necessary Compiler prerequisite is separately gated.
 
-1. Byte cursor and line/column transitions for LF, CR, HT, VT, FF and SP.
-2. ASCII validation, identifiers, whitespace and line/block comments.
-3. Decimal integer/float grammar, invalid suffixes and exact diagnostic spans.
-4. Punctuation and longest-match supported/unsupported operators.
-5. Opaque preprocessor hash/directive/body grouping without preprocessing execution.
-6. Exact 24-byte token-record serialization and digest.
-7. Two-pass full-capacity preflight and failure-header commit behavior.
+E2 ACCEPT does not implement scanning or execute the 22 lexical corpus. It only qualifies the bounded language/runtime profile needed for E3.
 
-Keep these as independently testable subcomponents; do not implement an unreviewed monolithic scanner.
+## E3 — staged scanner implementation (BLOCKED until E2 ACCEPT)
 
-## 5. E4 — integrated B.2 native lexer qualification
+- E3.1 byte cursor, counted source access and line/byte-column state.
+- E3.2 ASCII validation, whitespace, identifiers and comment handling.
+- E3.3 decimal integer/float scanning and exact malformed-number diagnostics.
+- E3.4 punctuation, longest-match operators and opaque preprocessor directive/body tokens.
+- E3.5 exact 24-byte token serialization and the E1 frozen response header.
 
-All 10 positive vectors must match exact token counts and record SHA-256; all 12 negative vectors must match exact diagnostic code, offset, length, line and column. Add empty input, 1 MiB/1 MiB+1, token ceiling/ceiling+1, exact/short capacity, null pointers, >4-GiB pointers, checked-arithmetic limits and no-partial-success tests.
+Each substage must have exact small input/output fixtures and native runtime evidence before the next substage proceeds. No preprocessor execution is allowed.
 
-Acceptance requires exact-head Windows Server 2022 AMD64, accepted Engine/Compiler pins, inherited suites 93/93, actual AMD64 PE32+ DLL inspection, native invocation, closed SHA-256 manifest and a separate Windows reviewer that downloads, reparses and replays every vector against the downloaded DLL.
+## E4 — integrated B.2 native lexer qualification (BLOCKED until E3 ACCEPT)
 
-## 6. Scope and blockers
+Match all 10 positive token counts and SHA-256 digests and all 12 negative diagnostic tuples. Add empty input, max source and max+1, token count ceiling and ceiling+1, exact and one-byte-short output capacity, null pointers, >4-GiB pointers, checked arithmetic, CR/LF/TAB edges, comments, and no-partial-success failure behavior.
 
-No preprocessing execution, parser, AST, type checker, typed IR, DXBC, SM5, D3D11, rendering, Engine executable or import-table work. Preserve accepted REA6.1/REA.4 inputs and `SharnouRbxAbi.dll` unchanged. No D3DCompiler_47.dll delegation, external toolchain, C++ wrapper, PR, merge or release.
+Acceptance requires exact-head Windows Server 2022 AMD64, accepted Engine/Compiler pins, inherited Compiler suites 93/93, actual emitted PE32+ DLL inspection, native invocation, closed SHA-256 manifest and a separate Windows reviewer that downloads the artifact, recomputes every manifest row and replays all 22 vectors against the downloaded DLL.
 
-B.3 remains blocked until integrated B.2 lexer ACCEPT; B.4 waits for B.3; B.5 waits for B.4; B.6 waits for B.5; REA6.2 waits for B.6.
+## Scope and downstream blockers
+
+No preprocessing execution, grammar parser, AST, semantic analysis, typed IR, DXBC, SM5, D3D11, rendering, Engine executable or final import-table work. Keep accepted REA6.1 and original HLSL bytes unchanged. Keep `SharnouRbxAbi.dll` unchanged. No D3DCompiler_47.dll delegation or external toolchain.
+
+B.3 remains blocked until complete B.2 lexer ACCEPT; B.4 waits for B.3; B.5 waits for B.4; B.6 waits for B.5; REA6.2 waits for B.6.

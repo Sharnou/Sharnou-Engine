@@ -38,7 +38,8 @@ try{
  $head=GitValue $EngineRoot @('rev-parse','HEAD')
  Check 'Exact Engine head matches candidate report' ($head-eq $report.engine_head)
  Check 'Accepted Compiler pin matches v1 contract' ($report.accepted_compiler_pin-eq '2ab1ff8b90d4329e3b784ea023d3b3f8179e4794' -and $c.accepted_compiler_commit-eq $report.accepted_compiler_pin)
- Check 'Primary report does not claim a frozen contract or lexer' ($report.disposition-eq 'PASS_RESPONSE_ENVELOPE_SPECIFICATION_CANDIDATE' -and -not $report.response_contract_frozen -and -not $report.native_lexer_implemented -and -not $report.lexical_vectors_executed)
+ Check 'Response contract disposition and E1 acceptance evidence' ($c.disposition-eq 'FROZEN_ACCEPTED' -and $c.acceptance_evidence.workflow_run_id-eq 48032523273 -and $c.acceptance_evidence.primary_checks-eq 59 -and $c.acceptance_evidence.independent_review_checks-eq 96 -and $c.acceptance_evidence.independent_review_failures-eq 0)
+ Check 'Primary report identifies frozen response contract without lexer overclaim' ($report.disposition-eq 'PASS_FROZEN_RESPONSE_ENVELOPE_SPECIFICATION' -and $report.response_contract_frozen -and -not $report.native_lexer_implemented -and -not $report.lexical_vectors_executed)
  Check 'Accepted lexical contract and corpus identity' ($lex.schema-eq $c.accepted_lexer_contract_schema -and $corpus.schema-eq $c.accepted_lexer_corpus_schema)
  Check 'Accepted corpus remains 22 vectors, 10 positive / 12 negative' (@($corpus.cases).Count-eq 22 -and @($corpus.cases|Where-Object{$_.class-eq 'token_success'}).Count-eq 10 -and @($corpus.cases|Where-Object{$_.class-eq 'lexical_rejection'}).Count-eq 12)
  Check 'Header layout is 36 bytes / nine u32 LE fields' ($c.header.size_bytes-eq 36 -and $c.header.fields.Count-eq 9 -and $c.header.field_width_bits-eq 32 -and $c.header.byte_order-eq 'little-endian' -and $c.header.magic_u32-eq 827082835)
@@ -66,7 +67,7 @@ try{
  Check 'Frozen engine source bytes match expected hash/size' ((Sha ([byte[]]$entries['engine_shader.hlsl']))-eq 'fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1' -and $entries['engine_shader.hlsl'].Length-eq 603)
  Check 'Frozen macro source bytes match expected hash/size' ((Sha ([byte[]]$entries['macro_probe.hlsl']))-eq '4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f' -and $entries['macro_probe.hlsl'].Length-eq 357)
  foreach($p in $report.accepted_blobs){Check ("Accepted source blob "+$p.path) ((GitValue $EngineRoot @('rev-parse',('HEAD:'+$p.path))) -eq $p.blob)}
- $result=[ordered]@{schema='rea61b2-response-envelope-independent-review/1';disposition='PASS_INDEPENDENT_DOWNLOADED_RESPONSE_CONTRACT_REVIEW';checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0;response_contract_frozen_candidate=$true;native_lexer_implemented=$false;lexical_vectors_executed=$false}
+ $result=[ordered]@{schema='rea61b2-response-envelope-independent-review/1';disposition='PASS_INDEPENDENT_DOWNLOADED_RESPONSE_CONTRACT_REVIEW';checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0;response_contract_frozen=$true;native_lexer_implemented=$false;lexical_vectors_executed=$false}
  New-Item -ItemType Directory -Path (Split-Path -Parent $ReviewOutput) -Force|Out-Null
  [IO.File]::WriteAllText($ReviewOutput,($result|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
  Write-Host ("Independent E1 response-envelope review {0}/{0}" -f $checks.Count)

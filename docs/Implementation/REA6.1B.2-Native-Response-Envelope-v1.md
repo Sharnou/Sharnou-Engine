@@ -2,11 +2,15 @@
 
 ## Disposition and scope
 
+**E1 ACCEPTED / FROZEN — response-envelope specification only.** The accepted version-1 contract is pinned in the accompanying JSON and the `acceptance_evidence` record. No lexer implementation is included.
+
 This document defines the transport envelope between the host and the B.2 Sharnou-native byte lexer. It does not change accepted lexical rules, token IDs, token field order, source positions or the 22-vector corpus.
 
 The preceding Phase 0 serializer feasibility gate is ACCEPTED at Windows Server 2022 AMD64 workflow run 47986973844. The actual native DLL proved the two-counted-String four-slot ABI, >4-GiB pointers, LE-u32 serialization, exact 40-byte writes and one-byte-short bounded-write behavior; its independent downloaded-package reviewer passed 83/83 checks. This is serializer evidence only; it did not implement a lexer.
 
-**This v1 contract remains a candidate until exact-head validation and a separate downloaded-package review both pass. Scanner implementation is blocked until then.**
+**E1 DISPOSITION: ACCEPTED / FROZEN.** Exact-head Windows validation and separate downloaded-package review passed at workflow run [48032523273](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48032523273). The primary validator passed 59/59 checks; the independent reviewer passed 96/96 checks. The downloaded candidate outer artifact SHA-256 is `2582a4850829c816e8866dcc6f11558bf81fea10a5578877d6613df153f439ab`; the inner candidate ZIP SHA-256 is `a003b16317d9bfacab90f7b1160fc9cc158dec0c7729e616e0892d459faba3c5`; all 12 closed-manifest rows were independently recomputed and matched. The independent review artifact SHA-256 is `efa4b6a91207aa83cd8f7db8cbae77ed98556925227060c1d102aea3c6e08335`.
+
+This ACCEPT freezes only the native response transport contract. Scanner implementation remains blocked until the next source-backed scanner capability feasibility gate passes.
 
 ## 1. Native call ABI
 

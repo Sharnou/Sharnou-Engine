@@ -1,0 +1,177 @@
+# REA6.1B.2-E3.5-A — Production Response Implementation and Compile/PE Qualification
+
+**Disposition:** SPECIFICATION GENERATED; READY FOR IMPLEMENTATION; NOT IMPLEMENTED OR EXECUTED.  
+**Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
+**Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
+**Sole next executable E3.5 subgate:** E3.5-A.  
+**E3.4 accepted implementation anchor:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
+**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.  
+**Specification-generation source head:** `96b188217f2c119b3cb09e1f7c3032cb897bf186` (the live branch head when this subgate was generated; not a substitute for the E3.4 ancestry anchor).
+
+## 1. Purpose and strict boundary
+
+E3.5-A implements the production native response export and qualifies its compilation and actual emitted PE boundary. It joins the already-accepted E3.4 lexical semantics to the immutable E1 SHL1 transport and B.2 token-record schema.
+
+A qualifies only:
+1. exact source and dependency identity;
+2. the Sharnou-native production source and public ABI shape;
+3. successful compilation by the pinned Sharnou Compiler;
+4. actual AMD64 PE32+ DLL structure, export, imports, exception directory and complete unwind data;
+5. the pinned Compiler regression suite, 93/93;
+6. a closed, hash-bound A evidence artifact.
+
+**A does not execute the DLL against source vectors and does not qualify lexical/runtime behavior.** A successful compile, static source inspection, PE audit or green A workflow is not evidence that E3.5-B's 221 native calls pass.
+
+## 2. Immutable contract and input pins
+
+A must fail closed if any pinned input differs.
+
+| Input | Frozen identity |
+|---|---|
+| Accepted E3.4 implementation anchor | `5eed994db4438884a4b8e33f05e2f1f0539fc526` |
+| Accepted Compiler | `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794` |
+| E3.5 specification | `9ed57029fff2887046516d862bb0452d6d88f526` |
+| E3.5 qualification matrix | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
+| E3.5 derived 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
+| B.2 lexer specification | `9dda2201278926827ca2eb70adc452b47baa0b13` |
+| B.2 token contract | `f337576204d06726cddb3a6cef5f7a3b48c770b2` |
+| B.2 22-vector corpus | `02a0ee8daa291e560890ebfb3e25865205bb5bec` |
+| E1 response-envelope specification | `4ade25b5eb85c73da2054852eb9e110bdb67b305` |
+| E1 response-envelope JSON | `757bcec391ad4409bad00b2b11bb3bd1aec3bc92` |
+| E3.2 event corpus | `cc3582e27c454570530cf370e472b001343bc017` |
+| E3.3 event corpus | `8d6351773aeee31c3b46d8fecc97785fce149d46` |
+| E3.4 event corpus | `859f15d7aa1a51db3616dd627e903e334f0439ee` |
+| E3.4 production source reference | `cc94978942cbfafafb12200e66ca13df3c3e8283` |
+
+The exact source head for an A execution is the workflow's `GITHUB_SHA`; the runner must record it and verify that it descends from the frozen E3.4 anchor. The compiler checkout must resolve to the exact Compiler pin above. Do not build from a floating branch or an unrecorded local workspace.
+
+## 3. Frozen implementation outputs
+
+Use the exact paths already frozen by the E3.5 parent specification:
+
+| Purpose | Exact path/name |
+|---|---|
+| Production Sharnou-native source | `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou` |
+| A compile/PE runner | `tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1` |
+| A workflow | `.github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml` |
+| Emitted DLL | `SharnouRea61B2LexerResponseV1.dll` |
+| Sole public export | `SharnouRea61B2LexerResponseV1` |
+
+Do not introduce a second production source, alternate DLL name, wrapper DLL, second export, or competing implementation directory. The A workflow may upload a transport-only Actions artifact named `REA6.1B.2-E3.5-A-compile-evidence`; that artifact is not the B candidate package and is not an E3.5 acceptance package.
+
+## 4. Native source and ABI requirements
+
+The sole public native export is:
+
+`int32 SharnouRea61B2LexerResponseV1(String input_source, String output_response)`
+
+The two counted Strings consume all four Win64 integer argument slots in this exact order:
+1. input pointer;
+2. input byte length;
+3. output pointer;
+4. output capacity.
+
+The source must not read beyond either counted span, append or require a NUL terminator, retain caller pointers, allocate caller-independent storage, invoke operating-system APIs, or add a fifth parameter. The empty-input case is represented by a non-null input pointer and a zero byte length.
+
+Use the already-qualified Sharnou byte-span primitives and Compiler capability. The production source must implement the frozen lexical behavior and the normative event-to-token projection; it must not serialize E3.4 evidence events as production tokens merely because both formats are 24 bytes.
+
+The A static source audit must identify exactly one exported function and validate the public signature and required source structure. These source checks are only implementation-shape checks; they do not replace B's runtime tests.
+
+## 5. Required production algorithm
+
+Implement the immutable E1 two-pass response contract:
+
+1. Validate both pointers. If either is null, return `-1` and write nothing.
+2. Validate output capacity of at least 36 bytes. If smaller, return `-2` and write nothing. Pointer precedence is mandatory.
+3. Validate the counted source and the 1,048,576-byte source limit without writing output.
+4. Reuse E3.4's accepted byte-lexical semantics and the accepted nine ownership transitions. Determine the first lexical diagnostic, or preflight the complete production token count including EOF.
+5. Enforce the 100,000-record limit including EOF, 24-byte record size, checked multiplication/addition and the frozen 4 MiB response bound.
+6. For lexical failure, write only the exact 36-byte SHL1 status-1 header and no token records.
+7. For resource or insufficient full-response capacity (when capacity is at least 36), write only the exact 36-byte status-2 header with all diagnostic fields zero.
+8. For success, write all complete 24-byte token records and commit the exact 36-byte status-0 header last.
+
+The exact SHL1 header is nine u32 little-endian fields: magic `0x314C4853`, header size 36, status, token count, diagnostic kind, diagnostic byte offset, diagnostic byte length, diagnostic line and diagnostic byte-column.
+
+Each successful token record is six u32 little-endian fields: `kind, flags, source_byte_offset, source_byte_length, line, column`. Flags are zero. Offsets are zero-based raw source-byte offsets; line and byte-column are one-based. Whitespace and comments are omitted. Successful responses contain exactly one final EOF record at the exact counted input length, with zero length and the final cursor position.
+
+The E1 transport returns are immutable:
+- `0`: a complete response is committed; caller reads header status;
+- `-1`: null pointer; no writes;
+- `-2`: output capacity below 36; no writes;
+- `-3`: unexpected bounded-store failure; caller discards the entire output span.
+
+A must preserve the exact diagnostic remapping by symbolic diagnostic: invalid character→1, invalid number→2, unterminated comment→3, non-ASCII source→4. Do not reuse E3.4 evidence diagnostic integers as SHL1 header values without symbolic remapping.
+
+## 6. A compile and PE qualification
+
+Run only on Windows Server 2022 AMD64 (build 20348), using the exact workflow commit and pinned Sharnou Compiler. The runner must:
+
+- verify the Engine `HEAD` equals `GITHUB_SHA` and has the frozen E3.4 anchor as an ancestor;
+- verify the pinned E3.5 specification, matrix, golden corpus, E1/B.2 contracts and accepted E3.2–E3.4 corpus/source blobs;
+- verify the Compiler checkout and required Compiler source/test blobs against the pinned Compiler commit;
+- run the four inherited Compiler regression suites and require exactly 93/93;
+- compile the frozen production source using the pinned Sharnou Compiler as a DynamicLibrary;
+- run the Sharnou PE verifier and independently inspect the emitted DLL bytes;
+- save machine-readable source identity, compiler identity, PE audit, unwind audit, suite results, complete check ledger and hashes in the A artifact.
+
+The actual emitted PE must satisfy all of the following:
+- AMD64 machine (`0x8664`), PE32+ optional header (`0x020B`), DLL image;
+- exactly one named, executable-backed, non-forwarded export: `SharnouRea61B2LexerResponseV1`;
+- no normal import directory, no delay-import directory and no CLR directory;
+- independently decoded PE section ranges and export directory;
+- independently decoded exception directory and every .pdata RUNTIME_FUNCTION entry;
+- every referenced .xdata UNWIND_INFO record decoded and reconciled to the actual .pdata/.xdata bytes and linked sidecars;
+- valid ordered/non-overlapping runtime-function ranges, valid unwind RVAs, legal unwind opcodes/slots/prolog offsets/frame register/stack operations, and no unaccounted unwind record;
+- no assumed E3.4 runtime-function count, stack allocation, DLL hash or unwind-record count.
+
+The actual PE import table remains the dependency authority. A source-level claim of independence is not sufficient. Any import, delay import or CLR directory is a qualification failure under this frozen contract.
+
+## 7. A evidence artifact and failure reporting
+
+The A workflow uploads a closed transport artifact named `REA6.1B.2-E3.5-A-compile-evidence`. It must include the exact emitted DLL, source/compiler identity, compile and PE-verifier logs, PE audit, full unwind audit, Compiler suite results, PrimaryReport and a SHA-256/byte-size manifest that covers every payload file except the manifest itself.
+
+The report must state:
+- exact Engine workflow head and E3.4 ancestry result;
+- exact Compiler head;
+- production source blob and SHA-256;
+- actual DLL byte length and SHA-256;
+- PE machine/optional-header/image characteristics;
+- complete export/import/exception-directory facts;
+- total runtime-function and decoded unwind-record counts discovered from this DLL;
+- Compiler suites 93/93;
+- check counts and failed-check count;
+- `native_execution_performed=false`;
+- `e3_5_a_compile_pe_qualified=true` only when every A criterion passes;
+- `e3_5_accepted=false`, `e3_aggregate_accepted=false`, `e4_authorized=false`.
+
+Failure runs must preserve failure evidence where possible and fail the workflow. Missing or incomplete artifacts are not a pass. The manifest is a closed set: unmanifested payloads, missing payloads, duplicate paths, traversal paths, wrong sizes or hash mismatches fail.
+
+## 8. A acceptance criteria
+
+E3.5-A may be marked **ACCEPT** only after independent inspection establishes all of these on one exact workflow commit:
+
+1. exact Engine SHA and accepted E3.4 ancestry pass;
+2. all frozen contract/corpus/compiler blob identities pass;
+3. exactly one production source and one public export exist at the frozen path/name;
+4. source and ABI structure checks pass;
+5. pinned Sharnou Compiler compilation succeeds;
+6. Compiler regression suites are exactly 93/93;
+7. actual output is AMD64 PE32+ DLL;
+8. exact single export is executable-backed and non-forwarded;
+9. normal imports, delay imports and CLR directory are absent;
+10. every actual .pdata/.xdata unwind entry is decoded and independently reconciled;
+11. emitted DLL identity is recorded and package manifest is complete;
+12. downloaded A artifact ZIP CRC, manifest path set, sizes and SHA-256 values are independently inspected;
+13. report explicitly confirms that no native execution occurred and does not claim B/E3.5 acceptance.
+
+Any failed, missing, stale, contradictory or uninspectable criterion is REVISE or DEFER. A green compile alone is insufficient.
+
+## 9. Explicit non-claims and exclusions
+
+A does not qualify any of the 22 normative vectors, 81 cross-stage response rows or 15 boundary tests. It does not establish response-byte correctness, token digests, pointer isolation, source immutability, sentinel preservation or resource-boundary runtime behavior. Those belong to E3.5-B/C/D.
+
+A does not alter E1 SHL1, B.2 token IDs/record layout, accepted E3.1–E3.4 evidence inputs, Compiler baseline or historic implementation-plan snapshot. It does not implement preprocessing, macro expansion, include resolution, parsing, AST, semantic analysis, IR, DXBC, SM5, D3D11, rendering or final Engine integration.
+
+No external compiler/toolchain, SDK, C/C++ wrapper, third-party runtime DLL, OS API inside the native scanner, PR, merge, release, default-branch promotion or Compiler-baseline promotion is authorized.
+
+**Next transition:** E3.5-B remains BLOCKED until E3.5-A is ACCEPT on an exact downloaded A evidence artifact. No later E3.5 subgate is advanced by A acceptance alone.

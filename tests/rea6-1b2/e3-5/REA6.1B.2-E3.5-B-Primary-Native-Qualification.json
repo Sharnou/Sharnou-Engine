@@ -4,7 +4,7 @@
   "milestone": "REA6.1B.2-E3.5-B",
   "parent_issue": 29,
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
-  "compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+  "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
   "prerequisite": {
     "milestone": "REA6.1B.2-E3.5-A",
     "required_disposition": "ACCEPT",
@@ -16,7 +16,18 @@
     "no_rebuild_or_substitute_dll": true,
     "require_independent_review_artifact": true,
     "independent_review_artifact": "REA6.1B.2-E3.5-A-independent-review",
-    "require_primary_and_independent_jobs_success": true
+    "require_primary_and_independent_jobs_success": true,
+    "compiler_pointer_null_capability": {
+      "builtin": "sh_string_is_null",
+      "required_compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+      "compiler_issue": 221,
+      "qualification_workflow_run_id": 48169405496,
+      "qualification_workflow_conclusion": "success",
+      "primary_vectors": "11/11",
+      "independent_downloaded_dll_replay": "11/11",
+      "status": "ACCEPT_CAPABILITY_SCOPE_ONLY"
+    }
   },
   "frozen_inputs": {
     "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
@@ -26,7 +37,8 @@
     "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
     "b2_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
     "e1_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
-    "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92"
+    "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92",
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469"
   },
   "implementation": {
     "primary_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1",
@@ -158,7 +170,8 @@
     "external_guards_unchanged": true,
     "unused_output_tail_unchanged": true,
     "status_1_and_2_write_exactly_36_bytes": true,
-    "returns_minus_1_and_minus_2_write_nothing": true
+    "returns_minus_1_and_minus_2_write_nothing": true,
+    "null_detection": "Call sh_string_is_null for input and output pointer slots before output-capacity validation; never infer nullness from String byte length."
   },
   "compiler_regressions": {
     "pe_dll_exports": 26,
@@ -202,7 +215,8 @@
     "e4_authorization": false,
     "a_primary_and_independent_jobs_success": true,
     "a_independent_review_artifact_validated": true,
-    "a_reviewed_dll_sha_size_matches_primary_artifact": true
+    "a_reviewed_dll_sha_size_matches_primary_artifact": true,
+    "compiler_pointer_null_builtin_verified": true
   },
   "status_fields": {
     "e3_5_b_primary_qualified": false,

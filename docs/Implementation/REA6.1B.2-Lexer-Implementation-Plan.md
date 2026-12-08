@@ -154,15 +154,28 @@ The same exact Engine head was also reconfirmed for accepted prerequisites:
 
 ### E3.3 — decimal integer/float recognition and invalid-number diagnostics: SOLE NEXT AUTHORIZED SUBSTAGE
 
-Tracking issue: [#25](https://github.com/Sharnou/Sharnou-Engine/issues/25) (to be created after this frozen document set is committed).  
+Tracking issue: [#25](https://github.com/Sharnou/Sharnou-Engine/issues/25) — OPEN; exact baseline and immutable input hashes are pinned there.  
 Specification: `docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md`.  
 New numeric case corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
 E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.  
-Exact E3.3 starting Engine head will be pinned in issue #25 to the commit that contains this plan, E3.3 specification and E3.3 case corpus.
+Exact E3.3 starting Engine head is pinned in issue #25 to `092a0157a6b2c360beaee1a96fafd5f5dd6e3645`, the commit containing this plan, the frozen E3.3 specification and the numeric case corpus.
 
 E3.3 adds only `[0-9]+` DecimalInteger, `\.[0-9]+` and `[0-9]+\.[0-9]*` DecimalFloat, and terminal `SHN_LEX_INVALID_NUMBER` diagnostics when a numeric spelling is immediately followed by a maximal identifier-continuation run. Dot punctuation and unary Minus remain E3.4 scope. It replays all 24 accepted E3.2 regression cases plus 24 new numeric cases in exact/one-byte-short mode: **96 primary native calls and 96 independent downloaded-DLL calls**.
 
 **E3.3 implementation and Windows execution are NOT YET DONE.** Its specification/corpus generation is not implementation or qualification evidence. E3.4 and E3.5 remain blocked pending immediate predecessor acceptance. E3 aggregate, E4, B.3–B.6 and REA6.2 remain blocked/downstream. B.2 aggregate remains NOT ACCEPTED.
+
+#### E3.3 implementation candidate and Windows qualification harness — NATIVE EXECUTION PENDING
+
+The first E3.3 Sharnou-native classifier extension and its primary/independent Windows qualification harness are assembled against the pinned specification, input corpora and Compiler identity. These files are candidate implementation assets only; no native compilation, PE qualification or DLL replay is accepted until the Windows workflow completes.
+
+- Sharnou-native numeric fixture: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Probe.sharnou` (blob `ce2dd6fe1f3916a230b5946febdfa154f2b728c7`).
+- Primary Windows runner: `tests/rea6-1b2/e3-3/Run-Rea61B2E33DecimalNumbers.ps1`.
+- Independent downloaded-package reviewer: `tests/rea6-1b2/e3-3/Inspect-Rea61B2E33DownloadedPackage.ps1`.
+- Windows workflow: `.github/workflows/dg-0-2c1-rea6-1b2-e3-3-decimal-numbers.yml`.
+
+The harness replays all 24 accepted E3.2 cases plus all 24 E3.3 numeric cases, in exact and one-byte-short capacity modes: 96 primary native calls and 96 independent calls against the downloaded DLL. It also reruns the 93/93 accepted Compiler regressions, inspects actual AMD64 PE32+ export/import/unwind structures, validates source/Compiler/corpus pins and closes a SHA-256/size manifest.
+
+**Current E3.3 qualification status:** source fixture and harness prepared; Windows native execution and independent downloaded-package replay are pending. E3.3 remains the sole next authorized substage. No E3.3 ACCEPT is inferred from code, tests, or a workflow being present.
 
 - **E3.2:** ACCEPT.
 - **E3.3:** SOLE NEXT AUTHORIZED SUBSTAGE; exact-head native implementation and independent replay pending.

@@ -1,0 +1,154 @@
+name: REA6.1B.2 E3.3 Decimal Integer/Float Scanning and Invalid-Number Diagnostics Qualification
+
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
+    paths:
+      - "tests/rea6-1b2/e3-2/**"
+      - "tests/rea6-1b2/e3-3/**"
+      - "docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md"
+      - "docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md"
+      - "docs/Implementation/REA6.1B.2-Lexer-Implementation-Plan.md"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-3-decimal-numbers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  primary:
+    name: Exact-head Windows AMD64 native E3.3 decimal-number classification probe
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Engine milestone head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout accepted Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Execute inherited Compiler regressions and native E3.3 decimal-number classification probe
+        id: e33
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'E3.3 requires Windows AMD64.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw 'E3.3 requires Windows Server 2022 build 20348.' }
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-3/Run-Rea61B2E33DecimalNumbers.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1B.2-E3.3"
+
+      - name: Upload primary E3.3 candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.3-candidate
+          path: Build/Evidence/REA6.1B.2-E3.3/REA6.1B.2-E3.3-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Require primary native decimal-number qualification success
+        if: always()
+        shell: powershell
+        env:
+          E33_OUTCOME: ${{ steps.e33.outcome }}
+        run: |
+          if ($env:E33_OUTCOME -ne 'success') {
+            Write-Error 'E3.3 primary native decimal-number probe did not pass.'
+            exit 1
+          }
+
+  independent-review:
+    name: Independent downloaded-package PE inspection and decimal-number replay
+    needs: [primary]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout accepted Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download primary E3.3 candidate package
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.3-candidate
+          path: review-input
+
+      - name: Independently inspect downloaded package and replay decimal-number DLL
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'review-input/REA6.1B.2-E3.3-Candidate.zip'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/REA6.1B.2-E3.3-Review/IndependentReview.json'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-3/Inspect-Rea61B2E33DownloadedPackage.ps1" -PackageZip $zip -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -ReviewOutput $out
+
+      - name: Record DEFER when no primary candidate was downloadable
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $out = 'Build/Evidence/REA6.1B.2-E3.3-Review/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          [ordered]@{
+            schema='rea61b2-e33-independent-review/1'
+            disposition='DEFER_NO_PRIMARY_CANDIDATE'
+            checks=@()
+            check_count=0
+            passed=0
+            failed=1
+            e3_2_classification_implemented=$false
+            e3_3_numeric_classification_implemented=$false
+            lexer_implemented=$false
+            lexical_vectors_executed_by_lexer=0
+            b2_aggregate_accepted=$false
+          } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $out -Encoding UTF8
+
+      - name: Upload independent E3.3 review record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.3-independent-review
+          path: Build/Evidence/REA6.1B.2-E3.3-Review/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Require primary and independent E3.3 success
+        if: always()
+        shell: powershell
+        env:
+          PRIMARY_JOB_OUTCOME: ${{ needs.primary.result }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+        run: |
+          if ($env:PRIMARY_JOB_OUTCOME -ne 'success' -or $env:CANDIDATE_OUTCOME -ne 'success' -or $env:REVIEW_OUTCOME -ne 'success') {
+            Write-Error "E3.3 cannot be qualified: primary=$env:PRIMARY_JOB_OUTCOME candidate=$env:CANDIDATE_OUTCOME review=$env:REVIEW_OUTCOME"
+            exit 1
+          }

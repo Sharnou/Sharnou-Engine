@@ -1,0 +1,649 @@
+fn ReaE33Peek(string span, int offset, int length) {
+    let observed = -1;
+    if (offset < length) {
+        observed = sh_span_read_u8_at(span, offset);
+    }
+    return observed;
+}
+
+fn ReaE33WriteU32(string output, int byte_offset, int value) {
+    let status_0 = 0;
+    let status_1 = 0;
+    let status_2 = 0;
+    let status_3 = 0;
+    if (value < 0) {
+        status_0 = sh_span_write_u8(output, byte_offset, 255);
+        status_1 = sh_span_write_u8(output, byte_offset + 1, 255);
+        status_2 = sh_span_write_u8(output, byte_offset + 2, 255);
+        status_3 = sh_span_write_u8(output, byte_offset + 3, 255);
+    } else {
+        let quotient_1 = value / 256;
+        let byte_0 = value - quotient_1 * 256;
+        let quotient_2 = quotient_1 / 256;
+        let byte_1 = quotient_1 - quotient_2 * 256;
+        let quotient_3 = quotient_2 / 256;
+        let byte_2 = quotient_2 - quotient_3 * 256;
+        let byte_3 = quotient_3;
+        status_0 = sh_span_write_u8(output, byte_offset, byte_0);
+        status_1 = sh_span_write_u8(output, byte_offset + 1, byte_1);
+        status_2 = sh_span_write_u8(output, byte_offset + 2, byte_2);
+        status_3 = sh_span_write_u8(output, byte_offset + 3, byte_3);
+    }
+    let write_result = -1;
+    if (status_0 + status_1 + status_2 + status_3 == 4) {
+        write_result = 1;
+    }
+    return write_result;
+}
+
+fn ReaE33IsWhitespace(int value) {
+    let matched = 0;
+    if (value == 32) {
+        matched = 1;
+    }
+    if (value == 9) {
+        matched = 1;
+    }
+    if (value == 11) {
+        matched = 1;
+    }
+    if (value == 12) {
+        matched = 1;
+    }
+    if (value == 13) {
+        matched = 1;
+    }
+    if (value == 10) {
+        matched = 1;
+    }
+    return matched;
+}
+
+fn ReaE33IsIdentifierStart(int value) {
+    let matched = 0;
+    if (value == 95) {
+        matched = 1;
+    }
+    if (value >= 65) {
+        if (value <= 90) {
+            matched = 1;
+        }
+    }
+    if (value >= 97) {
+        if (value <= 122) {
+            matched = 1;
+        }
+    }
+    return matched;
+}
+
+fn ReaE33IsDigit(int value) {
+    let matched = 0;
+    if (value >= 48) {
+        if (value <= 57) {
+            matched = 1;
+        }
+    }
+    return matched;
+}
+
+fn ReaE33IsIdentifierContinue(int value) {
+    let matched = ReaE33IsIdentifierStart(value);
+    if (value >= 48) {
+        if (value <= 57) {
+            matched = 1;
+        }
+    }
+    return matched;
+}
+
+export fn SharnouRea61B2E33DecimalNumbers(string input, string output) {
+    let source_length = sh_string_length(input);
+    let output_length = sh_string_length(output);
+    let cursor = 0;
+    let line = 1;
+    let column = 1;
+    let output_offset = 0;
+    let result = 1;
+    let scan_complete = 1;
+    let terminal_seen = 0;
+    let validation_cursor = 0;
+    let validation_line = 1;
+    let validation_column = 1;
+    let validation_error = 0;
+    let validation_offset = 0;
+    let validation_line_at_error = 1;
+    let validation_column_at_error = 1;
+
+    let current = 0;
+    let next_value = 0;
+    let event_kind = 0;
+    let event_offset = 0;
+    let event_length = 0;
+    let event_line = 1;
+    let event_column = 1;
+    let event_diagnostic = 0;
+    let event_terminal = 0;
+
+    let is_space = 0;
+    let is_identifier_start = 0;
+    let is_identifier_continue = 0;
+    let is_digit = 0;
+    let numeric_float = 0;
+    let scan_active = 0;
+    let comment_found = 0;
+
+    let token_start = 0;
+    let token_line = 1;
+    let token_column = 1;
+    let write_a = 0;
+    let write_b = 0;
+    let write_c = 0;
+    let write_d = 0;
+    let write_e = 0;
+    let write_f = 0;
+
+    while (validation_cursor < source_length) {
+        current = ReaE33Peek(input, validation_cursor, source_length);
+        if (current == 0) {
+            validation_error = 1;
+            validation_offset = validation_cursor;
+            validation_line_at_error = validation_line;
+            validation_column_at_error = validation_column;
+            validation_cursor = source_length;
+        } else {
+            if (current > 127) {
+                validation_error = 2;
+                validation_offset = validation_cursor;
+                validation_line_at_error = validation_line;
+                validation_column_at_error = validation_column;
+                validation_cursor = source_length;
+            } else {
+                if (current == 10) {
+                    validation_line = validation_line + 1;
+                    validation_column = 1;
+                } else {
+                    validation_column = validation_column + 1;
+                }
+                validation_cursor = validation_cursor + 1;
+            }
+        }
+    }
+
+    if (validation_error > 0) {
+        event_kind = 7;
+        event_offset = validation_offset;
+        event_length = 1;
+        event_line = validation_line_at_error;
+        event_column = validation_column_at_error;
+        event_diagnostic = validation_error;
+        event_terminal = 1;
+        terminal_seen = 1;
+        scan_complete = 0;
+        if (output_offset + 24 > output_length) {
+            result = -2;
+        } else {
+            write_a = ReaE33WriteU32(output, output_offset, event_kind);
+            write_b = ReaE33WriteU32(output, output_offset + 4, event_offset);
+            write_c = ReaE33WriteU32(output, output_offset + 8, event_length);
+            write_d = ReaE33WriteU32(output, output_offset + 12, event_line);
+            write_e = ReaE33WriteU32(output, output_offset + 16, event_column);
+            write_f = ReaE33WriteU32(output, output_offset + 20, event_diagnostic);
+            if (write_a + write_b + write_c + write_d + write_e + write_f == 6) {
+                output_offset = output_offset + 24;
+            } else {
+                result = -3;
+            }
+        }
+    }
+
+    while (scan_complete == 1) {
+        if (cursor < source_length) {
+            current = ReaE33Peek(input, cursor, source_length);
+            event_kind = 0;
+            event_terminal = 0;
+            event_diagnostic = 0;
+
+            if (current == 0) {
+                event_kind = 7;
+                event_offset = cursor;
+                event_length = 1;
+                event_line = line;
+                event_column = column;
+                event_diagnostic = 1;
+                event_terminal = 1;
+            } else {
+                if (current > 127) {
+                    event_kind = 7;
+                    event_offset = cursor;
+                    event_length = 1;
+                    event_line = line;
+                    event_column = column;
+                    event_diagnostic = 2;
+                    event_terminal = 1;
+                } else {
+                    is_space = ReaE33IsWhitespace(current);
+                    if (is_space == 1) {
+                        token_start = cursor;
+                        token_line = line;
+                        token_column = column;
+                        scan_active = 1;
+                        while (scan_active == 1) {
+                            if (cursor < source_length) {
+                                current = ReaE33Peek(input, cursor, source_length);
+                                is_space = ReaE33IsWhitespace(current);
+                                if (is_space == 1) {
+                                    cursor = cursor + 1;
+                                    if (current == 10) {
+                                        line = line + 1;
+                                        column = 1;
+                                    } else {
+                                        column = column + 1;
+                                    }
+                                } else {
+                                    scan_active = 0;
+                                }
+                            } else {
+                                scan_active = 0;
+                            }
+                        }
+                        event_kind = 2;
+                        event_offset = token_start;
+                        event_length = cursor - token_start;
+                        event_line = token_line;
+                        event_column = token_column;
+                    } else {
+                        is_identifier_start = ReaE33IsIdentifierStart(current);
+                        if (is_identifier_start == 1) {
+                            token_start = cursor;
+                            token_line = line;
+                            token_column = column;
+                            scan_active = 1;
+                            while (scan_active == 1) {
+                                if (cursor < source_length) {
+                                    current = ReaE33Peek(input, cursor, source_length);
+                                    is_identifier_continue = ReaE33IsIdentifierContinue(current);
+                                    if (is_identifier_continue == 1) {
+                                        cursor = cursor + 1;
+                                        column = column + 1;
+                                    } else {
+                                        scan_active = 0;
+                                    }
+                                } else {
+                                    scan_active = 0;
+                                }
+                            }
+                            event_kind = 1;
+                            event_offset = token_start;
+                            event_length = cursor - token_start;
+                            event_line = token_line;
+                            event_column = token_column;
+                        } else {
+                            is_digit = ReaE33IsDigit(current);
+                            numeric_float = 0;
+                            if (current == 46) {
+                                if (cursor + 1 < source_length) {
+                                    next_value = ReaE33Peek(input, cursor + 1, source_length);
+                                    is_digit = ReaE33IsDigit(next_value);
+                                } else {
+                                    is_digit = 0;
+                                }
+                            }
+                            if (is_digit == 1) {
+                                token_start = cursor;
+                                token_line = line;
+                                token_column = column;
+                                if (current == 46) {
+                                    numeric_float = 1;
+                                    cursor = cursor + 1;
+                                    column = column + 1;
+                                    scan_active = 1;
+                                    while (scan_active == 1) {
+                                        if (cursor < source_length) {
+                                            current = ReaE33Peek(input, cursor, source_length);
+                                            is_digit = ReaE33IsDigit(current);
+                                            if (is_digit == 1) {
+                                                cursor = cursor + 1;
+                                                column = column + 1;
+                                            } else {
+                                                scan_active = 0;
+                                            }
+                                        } else {
+                                            scan_active = 0;
+                                        }
+                                    }
+                                } else {
+                                    scan_active = 1;
+                                    while (scan_active == 1) {
+                                        if (cursor < source_length) {
+                                            current = ReaE33Peek(input, cursor, source_length);
+                                            is_digit = ReaE33IsDigit(current);
+                                            if (is_digit == 1) {
+                                                cursor = cursor + 1;
+                                                column = column + 1;
+                                            } else {
+                                                scan_active = 0;
+                                            }
+                                        } else {
+                                            scan_active = 0;
+                                        }
+                                    }
+                                    if (cursor < source_length) {
+                                        current = ReaE33Peek(input, cursor, source_length);
+                                        if (current == 46) {
+                                            numeric_float = 1;
+                                            cursor = cursor + 1;
+                                            column = column + 1;
+                                            scan_active = 1;
+                                            while (scan_active == 1) {
+                                                if (cursor < source_length) {
+                                                    current = ReaE33Peek(input, cursor, source_length);
+                                                    is_digit = ReaE33IsDigit(current);
+                                                    if (is_digit == 1) {
+                                                        cursor = cursor + 1;
+                                                        column = column + 1;
+                                                    } else {
+                                                        scan_active = 0;
+                                                    }
+                                                } else {
+                                                    scan_active = 0;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (cursor < source_length) {
+                                    current = ReaE33Peek(input, cursor, source_length);
+                                    is_identifier_continue = ReaE33IsIdentifierContinue(current);
+                                    if (is_identifier_continue == 1) {
+                                        scan_active = 1;
+                                        while (scan_active == 1) {
+                                            if (cursor < source_length) {
+                                                current = ReaE33Peek(input, cursor, source_length);
+                                                is_identifier_continue = ReaE33IsIdentifierContinue(current);
+                                                if (is_identifier_continue == 1) {
+                                                    cursor = cursor + 1;
+                                                    column = column + 1;
+                                                } else {
+                                                    scan_active = 0;
+                                                }
+                                            } else {
+                                                scan_active = 0;
+                                            }
+                                        }
+                                        event_kind = 7;
+                                        event_offset = token_start;
+                                        event_length = cursor - token_start;
+                                        event_line = token_line;
+                                        event_column = token_column;
+                                        event_diagnostic = 4;
+                                        event_terminal = 1;
+                                    } else {
+                                        if (numeric_float == 1) {
+                                            event_kind = 9;
+                                        } else {
+                                            event_kind = 8;
+                                        }
+                                        event_offset = token_start;
+                                        event_length = cursor - token_start;
+                                        event_line = token_line;
+                                        event_column = token_column;
+                                    }
+                                } else {
+                                    if (numeric_float == 1) {
+                                        event_kind = 9;
+                                    } else {
+                                        event_kind = 8;
+                                    }
+                                    event_offset = token_start;
+                                    event_length = cursor - token_start;
+                                    event_line = token_line;
+                                    event_column = token_column;
+                                }
+                            } else {
+                                if (current == 47) {
+                                token_start = cursor;
+                                token_line = line;
+                                token_column = column;
+                                if (cursor + 1 < source_length) {
+                                    next_value = ReaE33Peek(input, cursor + 1, source_length);
+                                    if (next_value == 47) {
+                                        cursor = cursor + 2;
+                                        column = column + 2;
+                                        scan_active = 1;
+                                        while (scan_active == 1) {
+                                            if (cursor < source_length) {
+                                                current = ReaE33Peek(input, cursor, source_length);
+                                                if (current == 10) {
+                                                    scan_active = 0;
+                                                } else {
+                                                    if (current == 0) {
+                                                        event_kind = 7;
+                                                        event_offset = cursor;
+                                                        event_length = 1;
+                                                        event_line = line;
+                                                        event_column = column;
+                                                        event_diagnostic = 1;
+                                                        event_terminal = 1;
+                                                        scan_active = 0;
+                                                    } else {
+                                                        if (current > 127) {
+                                                            event_kind = 7;
+                                                            event_offset = cursor;
+                                                            event_length = 1;
+                                                            event_line = line;
+                                                            event_column = column;
+                                                            event_diagnostic = 2;
+                                                            event_terminal = 1;
+                                                            scan_active = 0;
+                                                        } else {
+                                                            cursor = cursor + 1;
+                                                            column = column + 1;
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                scan_active = 0;
+                                            }
+                                        }
+                                        if (event_kind == 0) {
+                                            event_kind = 3;
+                                            event_offset = token_start;
+                                            event_length = cursor - token_start;
+                                            event_line = token_line;
+                                            event_column = token_column;
+                                        }
+                                    } else {
+                                        if (next_value == 42) {
+                                            cursor = cursor + 2;
+                                            column = column + 2;
+                                            scan_active = 1;
+                                            comment_found = 0;
+                                            while (scan_active == 1) {
+                                                if (cursor < source_length) {
+                                                    current = ReaE33Peek(input, cursor, source_length);
+                                                    if (current == 0) {
+                                                        event_kind = 7;
+                                                        event_offset = cursor;
+                                                        event_length = 1;
+                                                        event_line = line;
+                                                        event_column = column;
+                                                        event_diagnostic = 1;
+                                                        event_terminal = 1;
+                                                        scan_active = 0;
+                                                    } else {
+                                                        if (current > 127) {
+                                                            event_kind = 7;
+                                                            event_offset = cursor;
+                                                            event_length = 1;
+                                                            event_line = line;
+                                                            event_column = column;
+                                                            event_diagnostic = 2;
+                                                            event_terminal = 1;
+                                                            scan_active = 0;
+                                                        } else {
+                                                            if (current == 42) {
+                                                                if (cursor + 1 < source_length) {
+                                                                    next_value = ReaE33Peek(input, cursor + 1, source_length);
+                                                                    if (next_value == 47) {
+                                                                        cursor = cursor + 2;
+                                                                        column = column + 2;
+                                                                        comment_found = 1;
+                                                                        scan_active = 0;
+                                                                    } else {
+                                                                        cursor = cursor + 1;
+                                                                        column = column + 1;
+                                                                    }
+                                                                } else {
+                                                                    cursor = cursor + 1;
+                                                                    column = column + 1;
+                                                                }
+                                                            } else {
+                                                                if (current == 10) {
+                                                                    cursor = cursor + 1;
+                                                                    line = line + 1;
+                                                                    column = 1;
+                                                                } else {
+                                                                    cursor = cursor + 1;
+                                                                    column = column + 1;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    scan_active = 0;
+                                                }
+                                            }
+                                            if (event_kind == 0) {
+                                                if (comment_found == 1) {
+                                                    event_kind = 4;
+                                                    event_offset = token_start;
+                                                    event_length = cursor - token_start;
+                                                    event_line = token_line;
+                                                    event_column = token_column;
+                                                } else {
+                                                    event_kind = 7;
+                                                    event_offset = token_start;
+                                                    event_length = source_length - token_start;
+                                                    event_line = token_line;
+                                                    event_column = token_column;
+                                                    event_diagnostic = 3;
+                                                    event_terminal = 1;
+                                                }
+                                            }
+                                        } else {
+                                            event_kind = 6;
+                                            event_offset = cursor;
+                                            event_length = 0;
+                                            event_line = line;
+                                            event_column = column;
+                                            event_terminal = 1;
+                                        }
+                                    }
+                                } else {
+                                    event_kind = 6;
+                                    event_offset = cursor;
+                                    event_length = 0;
+                                    event_line = line;
+                                    event_column = column;
+                                    event_terminal = 1;
+                                }
+                            } else {
+                                if (current < 32) {
+                                    event_kind = 7;
+                                    event_offset = cursor;
+                                    event_length = 1;
+                                    event_line = line;
+                                    event_column = column;
+                                    event_diagnostic = 1;
+                                    event_terminal = 1;
+                                } else {
+                                    if (current == 127) {
+                                        event_kind = 7;
+                                        event_offset = cursor;
+                                        event_length = 1;
+                                        event_line = line;
+                                        event_column = column;
+                                        event_diagnostic = 1;
+                                        event_terminal = 1;
+                                    } else {
+                                        event_kind = 6;
+                                        event_offset = cursor;
+                                        event_length = 0;
+                                        event_line = line;
+                                        event_column = column;
+                                        event_terminal = 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            }
+
+            if (event_kind > 0) {
+                if (output_offset + 24 > output_length) {
+                    result = -2;
+                    scan_complete = 0;
+                } else {
+                    write_a = ReaE33WriteU32(output, output_offset, event_kind);
+                    write_b = ReaE33WriteU32(output, output_offset + 4, event_offset);
+                    write_c = ReaE33WriteU32(output, output_offset + 8, event_length);
+                    write_d = ReaE33WriteU32(output, output_offset + 12, event_line);
+                    write_e = ReaE33WriteU32(output, output_offset + 16, event_column);
+                    write_f = ReaE33WriteU32(output, output_offset + 20, event_diagnostic);
+                    if (write_a + write_b + write_c + write_d + write_e + write_f == 6) {
+                        output_offset = output_offset + 24;
+                        if (event_terminal == 1) {
+                            terminal_seen = 1;
+                            scan_complete = 0;
+                        }
+                    } else {
+                        result = -3;
+                        scan_complete = 0;
+                    }
+                }
+            } else {
+                result = -3;
+                scan_complete = 0;
+            }
+        } else {
+            scan_complete = 0;
+        }
+    }
+
+    if (result == 1) {
+        if (terminal_seen == 0) {
+            event_kind = 5;
+            event_offset = source_length;
+            event_length = 0;
+            event_line = line;
+            event_column = column;
+            event_diagnostic = 0;
+            if (output_offset + 24 > output_length) {
+                result = -2;
+            } else {
+                write_a = ReaE33WriteU32(output, output_offset, event_kind);
+                write_b = ReaE33WriteU32(output, output_offset + 4, event_offset);
+                write_c = ReaE33WriteU32(output, output_offset + 8, event_length);
+                write_d = ReaE33WriteU32(output, output_offset + 12, event_line);
+                write_e = ReaE33WriteU32(output, output_offset + 16, event_column);
+                write_f = ReaE33WriteU32(output, output_offset + 20, event_diagnostic);
+                if (write_a + write_b + write_c + write_d + write_e + write_f == 6) {
+                    output_offset = output_offset + 24;
+                } else {
+                    result = -3;
+                }
+            }
+        }
+    }
+
+    let final_result = result;
+    if (result == 1) {
+        final_result = output_offset;
+    }
+    return final_result;
+}

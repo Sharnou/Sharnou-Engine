@@ -5,10 +5,11 @@ on:
     branches:
       - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
     paths:
-      - "tests/rea6-1b2/e3-4/**"
+      - "tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Probe.sharnou"
+      - "tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json"
+      - "tests/rea6-1b2/e3-4/Run-Rea61B2E34FixtureCompile.ps1"
+      - "tests/rea6-1b2/e3-4/Inspect-Rea61B2E34DownloadedFixture.ps1"
       - "docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md"
-      - "docs/Implementation/REA6.1B.2-Lexer-Implementation-Plan.md"
-      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-4a-native-fixture.yml"
   workflow_dispatch:
 
 permissions:

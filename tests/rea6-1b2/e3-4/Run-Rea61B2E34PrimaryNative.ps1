@@ -35,7 +35,7 @@ New-Item -ItemType Directory -Path $candidate,$logs -Force | Out-Null
 
 function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
     $checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail})
-    if(-not $Passed){throw "E3.4-A check failed: $Name $Detail"}
+    if(-not $Passed){throw "E3.4-B check failed: $Name $Detail"}
 }
 function ShaBytes([byte[]]$Bytes) {
     $sha=[Security.Cryptography.SHA256]::Create()
@@ -126,7 +126,7 @@ function PeAudit([byte[]]$b) {
     foreach($n in @('normal_import','delay_import','clr')){
         $d=$directories[$n]
         if(($d.rva-eq 0)-ne($d.size-eq 0)){throw "$n directory RVA/size inconsistency."}
-        if($d.rva-ne 0){throw "E3.4-A fixture has a non-empty $n directory."}
+        if($d.rva-ne 0){throw "E3.4-B fixture has a non-empty $n directory."}
     }
     $exception=$directories.exception
     if($exception.rva-eq 0 -or $exception.size-lt 12 -or ($exception.size%12)-ne 0){throw 'AMD64 exception directory missing/malformed.'}
@@ -338,7 +338,7 @@ function Build-Corpus([string]$Path,[string]$Schema,[string]$Status,[int]$Expect
         })
     }
     if($items.Count-ne $ExpectedCount -or $complete-ne $ExpectedComplete -or $diagnostic-ne $ExpectedDiagnostic -or $outOfScope-ne $ExpectedOutOfScope){
-        throw "Frozen corpus partition mismatch for $Path: total=$($items.Count), complete=$complete, diagnostic=$diagnostic, out-of-scope=$outOfScope."
+        throw "Frozen corpus partition mismatch for $($Path): total=$($items.Count), complete=$complete, diagnostic=$diagnostic, out-of-scope=$outOfScope."
     }
     return ,($items.ToArray())
 }

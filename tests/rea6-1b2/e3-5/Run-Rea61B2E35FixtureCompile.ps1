@@ -178,7 +178,7 @@ function DecodeUnwindRecord([byte[]]$Image,[int]$Offset,[int]$Rva,[int]$ImageLen
     return [pscustomobject]@{rva=$Rva;offset=$Offset;version=$version;flags=$flags;prologue_size=$prolog;count_of_codes=$slots;frame_register=$frameReg;frame_offset=$frameOff;operations=$operations.ToArray();slots=$codes.ToArray();stack_effect_bytes=$stackBytes;record_size_bytes=$size;bytes_hex=([BitConverter]::ToString($record)).Replace('-','').ToLowerInvariant();sha256=(ShaBytes $record)}
 }
 function Verify-Unwind([byte[]]$Image,$Pe,[string]$Root,[string]$EngineHead){
-    $stem=[IO.Path]::GetFileNameWithoutExtension($dllName)
+    $stem=$dllName
     $linkPath=Join-Path $Root ($stem+'.unwind-linkmap.json')
     $infoPath=Join-Path $Root ($stem+'.unwindinfo.json')
     $binPath=Join-Path $Root ($stem+'.unwindinfo.bin')

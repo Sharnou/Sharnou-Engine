@@ -34,6 +34,57 @@ function MapRva([uint64]$r,[uint64]$n,$s,[int]$length){
     foreach($x in $s){if($r-ge $x.rva -and ($r+$n)-le ($x.rva+$x.rawSize)){$p=[uint64]$x.rawPointer+($r-$x.rva);if(($p+$n)-gt [uint64]$length){throw 'Reviewer RVA exceeds file.'};return [int]$p}}
     throw 'Reviewer RVA is not section-backed.'
 }
+function HashBytes([byte[]]$Bytes){
+    $h=[Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($h.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}
+    finally{$h.Dispose()}
+}
+function Verify-DownloadedUnwind([byte[]]$Image,$Pe,[string]$Root,[string]$EngineHead){
+    $stem='SharnouRea61B2E34PunctuationOperatorsDirectives.dll'
+    $link=Get-Content -LiteralPath (Join-Path $Root ($stem+'.unwind-linkmap.json')) -Raw|ConvertFrom-Json
+    $info=Get-Content -LiteralPath (Join-Path $Root ($stem+'.unwindinfo.json')) -Raw|ConvertFrom-Json
+    [byte[]]$bin=[IO.File]::ReadAllBytes((Join-Path $Root ($stem+'.unwindinfo.bin')))
+    $dllHash=HashBytes $Image
+    Check 'Downloaded unwind linkmap binds exact DLL hash and Engine source head' ($link.pe_sha256-eq $dllHash -and $link.source_commit-eq $EngineHead)
+    Check 'Downloaded unwind sidecar digest/profile matches its binary file' ($info.encoder_profile-eq 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO' -and $info.binary_size_bytes-eq $bin.Length -and $info.binary_sha256-eq (HashBytes $bin) -and $info.records_dword_aligned)
+    Check 'Downloaded PE exception directory agrees with unwind-linkmap' ($link.machine-eq 'AMD64' -and $link.exception_directory.rva-eq $Pe.imports.exception_rva -and $link.exception_directory.size-eq $Pe.imports.exception_size -and $link.exception_directory.record_count-eq $Pe.runtimeFunctionCount)
+    $pd=$link.pdata_section;$xd=$link.xdata_section
+    if($pd.rva-ne $Pe.imports.exception_rva -or $pd.virtual_size-ne $Pe.imports.exception_size){throw 'Downloaded .pdata section does not match PE exception directory.'}
+    $po=MapRva ([uint64]$pd.rva) ([uint64]$pd.virtual_size) $Pe.sections $Image.Length
+    $xo=MapRva ([uint64]$xd.rva) ([uint64]$xd.virtual_size) $Pe.sections $Image.Length
+    [byte[]]$pdata=[byte[]]::new([int]$pd.virtual_size)
+    [byte[]]$xdata=[byte[]]::new([int]$xd.virtual_size)
+    [Array]::Copy($Image,$po,$pdata,0,$pdata.Length)
+    [Array]::Copy($Image,$xo,$xdata,0,$xdata.Length)
+    Check 'Downloaded .pdata table independently matches linkmap hashes' ((HashBytes $pdata)-eq $pd.sha256 -and (HashBytes $pdata)-eq $link.runtime_function_table_sha256)
+    Check 'Downloaded .xdata independently matches linked unwind payload and sidecar hashes' ((HashBytes $xdata)-eq $xd.sha256 -and (HashBytes $xdata)-eq $link.unwind_payload_sha256 -and (HashBytes $xdata)-eq (HashBytes $bin))
+    $functions=@($link.functions);$records=@($info.records)
+    if($functions.Count-ne $Pe.runtimeFunctionCount -or $records.Count-ne $Pe.runtimeFunctionCount -or $info.record_count-ne $Pe.runtimeFunctionCount){throw 'Downloaded .pdata/.xdata and unwind sidecar record counts differ.'}
+    for($i=0;$i-lt $functions.Count;$i++){
+        $f=$functions[$i];$u=$records[$i];$t=$po+12*$i
+        $begin=[uint64](U32 $Image $t);$end=[uint64](U32 $Image ($t+4));$urva=[uint64](U32 $Image ($t+8))
+        if($f.runtime_function_index-ne $i -or $f.begin_rva-ne $begin -or $f.end_rva-ne $end -or $f.unwind_rva-ne $urva){throw "Downloaded PE RUNTIME_FUNCTION row $i disagrees with linkmap."}
+        if($f.unwind_size_bytes-ne 12 -or $u.record_size_bytes-ne 12 -or $f.symbol-ne $u.symbol){throw "Downloaded UNWIND_INFO row $i has wrong symbol/record size."}
+        $sideOffset=[int]$f.unwind_sidecar_offset
+        if($sideOffset-lt 0 -or ($sideOffset+12)-gt $xdata.Length){throw "Downloaded .xdata record offset invalid at row $i."}
+        [byte[]]$recordBytes=[byte[]]::new(12);[Array]::Copy($xdata,$sideOffset,$recordBytes,0,12)
+        $hash=HashBytes $recordBytes
+        if($hash-ne $f.unwind_sha256 -or $hash-ne $u.unwind_info_sha256){throw "Downloaded per-function UNWIND_INFO digest mismatch at row $i."}
+        $hex=([BitConverter]::ToString($recordBytes)).Replace('-','').ToLowerInvariant()
+        if($hex-ne $u.unwind_info_hex){throw "Downloaded UNWIND_INFO decoded hex mismatch at row $i."}
+        $ver=[int]($recordBytes[0]-band 7);$flags=[int]($recordBytes[0]-shr 3)
+        $prologue=[int]$recordBytes[1];$slotCount=[int]$recordBytes[2]
+        $frameRegister=[int]($recordBytes[3]-band 15);$frameOffset=[int](($recordBytes[3]-shr 4)-band 15)
+        if($ver-ne 1 -or $flags-ne 0 -or $prologue-ne $u.prologue_size -or $slotCount-ne $u.count_of_codes -or $frameRegister-ne $u.frame_register -or $frameOffset-ne $u.frame_offset){throw "Downloaded UNWIND_INFO header invalid at row $i."}
+        $ops=@($u.operation_records|ForEach-Object{$_.opcode})
+        if($ops.Count-ne 3 -or -not($ops -contains 'UWOP_PUSH_NONVOL') -or -not($ops -contains 'UWOP_ALLOC_LARGE') -or -not($ops -contains 'UWOP_SET_FPREG')){throw "Downloaded unwind operations incomplete at row $i."}
+        $alloc=@($u.operation_records|Where-Object{$_.opcode-eq 'UWOP_ALLOC_LARGE'})
+        $push=@($u.operation_records|Where-Object{$_.opcode-eq 'UWOP_PUSH_NONVOL'})
+        if($alloc.Count-ne 1 -or [int64]$alloc[0].stack_offset-le 0 -or $push.Count-ne 1 -or $push[0].register-ne 5){throw "Downloaded unwind stack metadata invalid at row $i."}
+    }
+    return [pscustomobject]@{function_records=$functions.Count;pdata_sha256=(HashBytes $pdata);xdata_sha256=(HashBytes $xdata);unwind_binary_sha256=(HashBytes $bin);leaf_ranges_omitted=@($info.leaf_ranges_omitted).Count}
+}
+
 function ReviewPe([byte[]]$b){
     if($b.Length-lt 512 -or $b[0]-ne 0x4D -or $b[1]-ne 0x5A){throw 'Reviewer MZ invalid.'}
     $pe=[int](U32 $b 0x3C)
@@ -87,7 +138,7 @@ function ReviewPe([byte[]]$b){
     }
     if($machine-ne 0x8664 -or $optsize-lt 240 -or -not($chars-band 0x2000)){throw 'Reviewer PE AMD64/DLL identity invalid.'}
     if($fc-ne 1 -or $nc-ne 1 -or $names.Count-ne 1 -or $names[0]-ne 'SharnouRea61B2E34PunctuationOperatorsDirectives'){throw 'Reviewer exact one-export identity mismatch.'}
-    return [pscustomobject]@{bytes=$b.Length;machine=('0x{0:X4}' -f $machine);optionalHeader=('0x{0:X4}' -f (U16 $b $opt));exportFunctionCount=$fc;exportNameCount=$nc;exports=$names;imports=$imports;runtimeFunctionCount=$runtime}
+    return [pscustomobject]@{bytes=$b.Length;machine=('0x{0:X4}' -f $machine);optionalHeader=('0x{0:X4}' -f (U16 $b $opt));exportFunctionCount=$fc;exportNameCount=$nc;exports=$names;sections=$sections;imports=$imports;runtimeFunctionCount=$runtime}
 }
 try{
     if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw 'Downloaded primary package is missing.'}
@@ -154,6 +205,10 @@ try{
     Check 'Independent downloaded PE is AMD64 PE32+ DLL with exact one executable-backed export' ($pe.machine-eq '0x8664' -and $pe.optionalHeader-eq '0x020B' -and $pe.exportFunctionCount-eq 1 -and $pe.exportNameCount-eq 1)
     Check 'Independent downloaded PE has empty normal/delay/CLR import directories' ($pe.imports.normal_rva-eq 0 -and $pe.imports.normal_size-eq 0 -and $pe.imports.delay_rva-eq 0 -and $pe.imports.delay_size-eq 0 -and $pe.imports.clr_rva-eq 0 -and $pe.imports.clr_size-eq 0)
     Check 'Independent downloaded PE has valid AMD64 runtime-function directory' ($pe.runtimeFunctionCount-ge 1) ([string]$pe.runtimeFunctionCount)
+    [byte[]]$downloadedBytes=[IO.File]::ReadAllBytes($dll)
+    $unwindAudit=Verify-DownloadedUnwind $downloadedBytes $pe $temp $engineHead
+    Check 'Downloaded AMD64 UNWIND_INFO records independently decoded and cross-bound to .pdata/.xdata' ($unwindAudit.function_records-eq 10 -and $unwindAudit.leaf_ranges_omitted-eq 2)
+
     & (Join-Path $CompilerRoot 'Tools/SharnouPEVerify.ps1') -Path $dll -ImageKind DynamicLibrary *> (Join-Path $temp 'review-pe-verifier.log')
     if($LASTEXITCODE-ne 0){throw 'Independent SharnouPEVerify failed on downloaded candidate DLL.'}
     Check 'Pinned SharnouPEVerify independently accepts the downloaded DLL' $true 'PASS'
@@ -163,7 +218,7 @@ try{
         engine_head=$engineHead;compiler_head=$compilerHead
         package_sha256=(ShaFile $PackageZip);primary_dll_sha256=$primary.dll_sha256
         manifest_rows=$entries.Count;downloaded_dll_bytes=(Get-Item -LiteralPath $dll).Length
-        pe_audit=$pe;checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0
+        pe_audit=$pe;unwind_audit=$unwindAudit;checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0
         native_execution_performed=$false;e3_4_accepted=$false;e3_5_authorized=$false;b2_aggregate_accepted=$false
     }
     [IO.File]::WriteAllText($ReviewOutput,($review|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))

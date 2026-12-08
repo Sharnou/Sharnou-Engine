@@ -146,6 +146,76 @@ function PeAudit([byte[]]$b) {
         directories=$directories;runtimeFunctionCount=$runtimeCount
     }
 }
+function Verify-UnwindLinkmap([byte[]]$Image,$Pe,[string]$Candidate,[string]$EngineHead,[string]$DllPath) {
+    $stem='SharnouRea61B2E34PunctuationOperatorsDirectives.dll'
+    $linkPath=Join-Path $Candidate ($stem+'.unwind-linkmap.json')
+    $infoPath=Join-Path $Candidate ($stem+'.unwindinfo.json')
+    $binPath=Join-Path $Candidate ($stem+'.unwindinfo.bin')
+    foreach($p in @($linkPath,$infoPath,$binPath)){
+        if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw "Required unwind evidence sidecar is missing: $p"}
+    }
+    $link=Get-Content -LiteralPath $linkPath -Raw|ConvertFrom-Json
+    $info=Get-Content -LiteralPath $infoPath -Raw|ConvertFrom-Json
+    [byte[]]$unwindBin=[IO.File]::ReadAllBytes($binPath)
+    $dllHash=ShaBytes $Image
+    Check 'Unwind linkmap binds the exact emitted DLL bytes and Engine head' ($link.pe_sha256-eq $dllHash -and $link.source_commit-eq $EngineHead)
+    Check 'Unwind sidecar encoder profile and binary digest are exact' ($info.encoder_profile-eq 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO' -and $info.binary_size_bytes-eq $unwindBin.Length -and $info.binary_sha256-eq (ShaBytes $unwindBin) -and $info.records_dword_aligned)
+    Check 'Unwind linkmap describes the same AMD64 PE exception directory' ($link.machine-eq 'AMD64' -and $link.exception_directory.rva-eq $Pe.directories.exception.rva -and $link.exception_directory.size-eq $Pe.directories.exception.size -and $link.exception_directory.record_count-eq $Pe.runtimeFunctionCount)
+    $pdataSection=$link.pdata_section
+    $xdataSection=$link.xdata_section
+    if($pdataSection.rva-ne $Pe.directories.exception.rva -or $pdataSection.virtual_size-ne $Pe.directories.exception.size){throw 'Linked .pdata section does not match the PE exception directory.'}
+    $pdataOffset=RvaOffset ([uint64]$pdataSection.rva) ([uint64]$pdataSection.virtual_size) $Pe.sections $Image.Length
+    $xdataOffset=RvaOffset ([uint64]$xdataSection.rva) ([uint64]$xdataSection.virtual_size) $Pe.sections $Image.Length
+    [byte[]]$pdataBytes=[byte[]]::new([int]$pdataSection.virtual_size)
+    [byte[]]$xdataBytes=[byte[]]::new([int]$xdataSection.virtual_size)
+    [Array]::Copy($Image,$pdataOffset,$pdataBytes,0,$pdataBytes.Length)
+    [Array]::Copy($Image,$xdataOffset,$xdataBytes,0,$xdataBytes.Length)
+    Check 'PE .pdata bytes match the independently closed runtime-function table hash' ((ShaBytes $pdataBytes)-eq $link.pdata_section.sha256 -and (ShaBytes $pdataBytes)-eq $link.runtime_function_table_sha256)
+    Check 'PE .xdata bytes match the emitted unwind payload and binary sidecar hashes' ((ShaBytes $xdataBytes)-eq $link.xdata_section.sha256 -and (ShaBytes $xdataBytes)-eq $link.unwind_payload_sha256 -and (ShaBytes $xdataBytes)-eq (ShaBytes $unwindBin))
+    $functions=@($link.functions)
+    $records=@($info.records)
+    Check 'All ten nonleaf functions have one linked .pdata/.xdata record each' ($functions.Count-eq $Pe.runtimeFunctionCount -and $records.Count-eq $Pe.runtimeFunctionCount -and $info.record_count-eq $Pe.runtimeFunctionCount)
+    if($functions.Count-ne $Pe.runtimeFunctionCount -or $records.Count-ne $Pe.runtimeFunctionCount){throw 'Unwind linkmap, sidecar and PE runtime-function counts diverge.'}
+    for($i=0;$i-lt $functions.Count;$i++){
+        $f=$functions[$i]
+        $u=$records[$i]
+        $tableOffset=$pdataOffset+12*$i
+        $begin=[uint64](U32 $Image $tableOffset)
+        $end=[uint64](U32 $Image ($tableOffset+4))
+        $unwindRva=[uint64](U32 $Image ($tableOffset+8))
+        if($f.runtime_function_index-ne $i -or $f.begin_rva-ne $begin -or $f.end_rva-ne $end -or $f.unwind_rva-ne $unwindRva){throw "Linkmap .pdata row $i does not match the actual PE RUNTIME_FUNCTION record."}
+        if($f.unwind_size_bytes-ne 12 -or $u.record_size_bytes-ne 12 -or $f.symbol-ne $u.symbol){throw "Unwind record shape/symbol mismatch at row $i."}
+        $sidecarOffset=[int]$f.unwind_sidecar_offset
+        if($sidecarOffset-lt 0 -or ($sidecarOffset+12)-gt $xdataBytes.Length){throw "Unwind sidecar offset outside .xdata at row $i."}
+        [byte[]]$recordBytes=[byte[]]::new(12)
+        [Array]::Copy($xdataBytes,$sidecarOffset,$recordBytes,0,12)
+        $recordHash=ShaBytes $recordBytes
+        if($recordHash-ne $f.unwind_sha256 -or $recordHash-ne $u.unwind_info_sha256){throw "Per-function UNWIND_INFO SHA-256 mismatch at row $i."}
+        $hex=([BitConverter]::ToString($recordBytes)).Replace('-','').ToLowerInvariant()
+        if($hex-ne $u.unwind_info_hex){throw "Per-function UNWIND_INFO bytes do not match the decoded sidecar at row $i."}
+        $version=[int]($recordBytes[0]-band 7)
+        $flags=[int]($recordBytes[0]-shr 3)
+        $prologue=[int]$recordBytes[1]
+        $slotCount=[int]$recordBytes[2]
+        $frameRegister=[int]($recordBytes[3]-band 15)
+        $frameOffset=[int](($recordBytes[3]-shr 4)-band 15)
+        if($version-ne 1 -or $flags-ne 0 -or $prologue-ne $u.prologue_size -or $slotCount-ne $u.count_of_codes -or $frameRegister-ne $u.frame_register -or $frameOffset-ne $u.frame_offset){throw "AMD64 UNWIND_INFO header mismatch at row $i."}
+        $ops=@($u.operation_records|ForEach-Object{$_.opcode})
+        if($ops.Count-ne 3 -or -not($ops -contains 'UWOP_PUSH_NONVOL') -or -not($ops -contains 'UWOP_ALLOC_LARGE') -or -not($ops -contains 'UWOP_SET_FPREG')){throw "Required AMD64 unwind operations missing at row $i."}
+        $alloc=@($u.operation_records|Where-Object{$_.opcode-eq 'UWOP_ALLOC_LARGE'})
+        $push=@($u.operation_records|Where-Object{$_.opcode-eq 'UWOP_PUSH_NONVOL'})
+        if($alloc.Count-ne 1 -or [int64]$alloc[0].stack_offset-le 0 -or $push.Count-ne 1 -or $push[0].register-ne 5){throw "Unexpected stack allocation/nonvolatile save in unwind row $i."}
+    }
+    return [pscustomobject]@{
+        function_records=$functions.Count
+        pdata_sha256=(ShaBytes $pdataBytes)
+        xdata_sha256=(ShaBytes $xdataBytes)
+        unwind_binary_sha256=(ShaBytes $unwindBin)
+        leaf_ranges_omitted=@($info.leaf_ranges_omitted).Count
+        exported_frame_stack_allocation_bytes=[int64](@($info.records|Where-Object{$_.symbol-eq 'SharnouRea61B2E34PunctuationOperatorsDirectives'})[0].operation_records|Where-Object{$_.opcode-eq 'UWOP_ALLOC_LARGE'}|Select-Object -First 1 -ExpandProperty stack_offset)
+    }
+}
+
 function Run-Suite([string]$name,[string]$relative,[int]$expected) {
     $path=Join-Path $CompilerRoot ($relative.Replace('/',[IO.Path]::DirectorySeparatorChar))
     $log=Join-Path $logs ($name+'.log')
@@ -246,6 +316,10 @@ try {
     Check 'Exact executable-backed non-forwarded E3.4 single export' ($pe.exports.Count-eq 1 -and $pe.exportFunctionCount-eq 1 -and $pe.exportNameCount-eq 1 -and $pe.exports[0].name-eq 'SharnouRea61B2E34PunctuationOperatorsDirectives')
     Check 'Normal, delay and CLR import-directory entries are fully absent' ($pe.directories.normal_import.rva-eq 0 -and $pe.directories.normal_import.size-eq 0 -and $pe.directories.delay_import.rva-eq 0 -and $pe.directories.delay_import.size-eq 0 -and $pe.directories.clr.rva-eq 0 -and $pe.directories.clr.size-eq 0)
     Check 'AMD64 exception directory contains ordered runtime-function records' ($pe.runtimeFunctionCount-ge 1) ([string]$pe.runtimeFunctionCount)
+
+    $unwindAudit=Verify-UnwindLinkmap $dllBytes $pe $candidate $engineHead $dllPath
+    Check 'Linked AMD64 UNWIND_INFO records are decoded and hash-bound to .pdata/.xdata' ($unwindAudit.function_records-eq 10 -and $unwindAudit.leaf_ranges_omitted-eq 2 -and $unwindAudit.exported_frame_stack_allocation_bytes-gt 0)
+    [IO.File]::WriteAllText((Join-Path $candidate 'unwind-audit.json'),($unwindAudit|ConvertTo-Json -Depth 12),$utf8)
     [IO.File]::WriteAllText((Join-Path $candidate 'pe-audit.json'),($pe|ConvertTo-Json -Depth 16),$utf8)
     [IO.File]::WriteAllText((Join-Path $candidate 'suite-results.json'),($suites.ToArray()|ConvertTo-Json -Depth 12),$utf8)
     $report=[ordered]@{

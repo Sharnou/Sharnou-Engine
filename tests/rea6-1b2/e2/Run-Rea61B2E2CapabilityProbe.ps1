@@ -302,7 +302,7 @@ try {
 
     if(-not(Test-Path -LiteralPath $fixture -PathType Leaf)){throw 'Committed E2 Sharnou source fixture missing.'}
     $fixtureHash=ShaFile $fixture
-    Check 'E2 fixture matches accepted source blob' ((Get-GitValue $EngineRoot @('rev-parse','HEAD:tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'))-eq '3aaeb0cad147857b6a0791b106daf2dbfef116e9') $fixtureHash
+    Check 'E2 fixture matches accepted source blob' ((GitValue $EngineRoot @('rev-parse','HEAD:tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'))-eq '3aaeb0cad147857b6a0791b106daf2dbfef116e9') $fixtureHash
     Copy-Item -LiteralPath $fixture -Destination (Join-Path $candidate 'REA6.1B.2-E2-Capability-Probe.sharnou') -Force
     & (Join-Path $CompilerRoot 'Stage0/SharnouCompiler.ps1') -Source $fixture -Output $dllPath -OutputKind DynamicLibrary
     if(-not(Test-Path -LiteralPath $dllPath -PathType Leaf)){throw 'Pinned Sharnou Compiler did not emit the native E2 DLL.'}

@@ -364,7 +364,7 @@ try {
         'docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md'='4ade25b5eb85c73da2054852eb9e110bdb67b305'
         'tests/rea6-1b2/e2/REA6.1B.2-E2-Capability-Probe.sharnou'='5e50bf924993736ffb0988b87c3db43412f7369c'
         'docs/Implementation/REA6.1B.2-E3.1-Byte-Cursor-Position-State.md'='29c6e5e580b10f46b6b5e9063beb30a00bc26531'
-        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Byte-Cursor-Probe.sharnou'='390b2c693bc4a13fe3a89935d48c12ba2472f435'
+        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Byte-Cursor-Probe.sharnou'='7c2baef8a70a3485771bf3037f41e63af8f6f10a'
         'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Cursor-Cases.json'='339397ed86a82fa150e17c4a8c0e96920b765f12'
     }
     foreach($p in $enginePins.Keys){$actual=GitValue $EngineRoot @('rev-parse',('HEAD:'+$p));if($actual-ne $enginePins[$p]){throw "Accepted/frozen Engine blob mismatch: $p"}}

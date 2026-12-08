@@ -347,9 +347,9 @@ try {
         'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae'
         'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
     }
-    $fixtureBlobExpected='390b2c693bc4a13fe3a89935d48c12ba2472f435'
+    $fixtureBlobExpected='7c2baef8a70a3485771bf3037f41e63af8f6f10a'
     $enginePins=[ordered]@{
-        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Byte-Cursor-Probe.sharnou'='390b2c693bc4a13fe3a89935d48c12ba2472f435'
+        'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Byte-Cursor-Probe.sharnou'='7c2baef8a70a3485771bf3037f41e63af8f6f10a'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json'='f337576204d06726cddb3a6cef5f7a3b48c770b2'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json'='02a0ee8daa291e560890ebfb3e25865205bb5bec'
         'tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json'='757bcec391ad4409bad00b2b11bb3bd1aec3bc92'

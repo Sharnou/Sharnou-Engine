@@ -433,7 +433,7 @@ try{
  Overlay $c33 'out_of_scope_left_paren' '28' @((Evt 6 0 0 1 1)) @((Evt 10 0 1 1 1),(Evt 5 1 0 1 2)) 'new_E3.3_to_E3.4_left_paren' $overlayRecords
  Overlay $c33 'out_of_scope_comma_after_integer' '312c' @((Evt 8 0 1 1 1),(Evt 6 1 0 1 2)) @((Evt 8 0 1 1 1),(Evt 16 1 1 1 2),(Evt 5 2 0 1 3)) 'new_E3.3_to_E3.4_integer_then_comma' $overlayRecords
  $changed32=@('out_of_scope_number','out_of_scope_punctuation','out_of_scope_operator','out_of_scope_directive','unclassified_slash');$changed33=@('out_of_scope_dot','out_of_scope_unary_minus','out_of_scope_left_paren','out_of_scope_comma_after_integer')
- $u32=@($c32|Where-Object{$changed32-notcontains $_.name-and (BytesEqual $_.originalExpected $_.expected)}).Count;$u33=@($c33|Where-Object{$changed33-notcontains $_.name-and (BytesEqual $_.originalExpected $_.expected)}).Count;$u34=@($c34|Where-Object{BytesEqual $_.originalExpected $_.expected}).Count
+ $u32=@($c32|Where-Object{$changed32-notcontains $_.name-and (EqBytes $_.originalExpected $_.expected)}).Count;$u33=@($c33|Where-Object{$changed33-notcontains $_.name-and (EqBytes $_.originalExpected $_.expected)}).Count;$u34=@($c34|Where-Object{EqBytes $_.originalExpected $_.expected}).Count
  Check 'Nine overlays reconstructed as exactly one accepted + four + four' ($overlayRecords.Count-eq 9)
  Check 'Exactly 19 original E3.2 streams are unchanged' ($u32-eq 19)
  Check 'Exactly 20 original E3.3 streams are unchanged' ($u33-eq 20)

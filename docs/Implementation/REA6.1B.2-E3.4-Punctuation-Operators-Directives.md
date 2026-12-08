@@ -8,7 +8,7 @@
 **Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.  
 **Accepted E3.3 specification blob:** `b3736064e13582309e2f45ab8514767ddade16b3`.  
 **Accepted E3.3 numeric corpus blob:** `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
-**New E3.4 input corpus:** `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `f23764fbca19908f88c1d4eb4274e6a1b736023d`.  
+**New E3.4 input corpus:** `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `859f15d7aa1a51db3616dd627e903e334f0439ee`.  
 **Exact E3.4 implementation starting Engine head:** pinned in tracking issue #26 to the commit containing this document, E3.4 input corpus and the synchronized implementation plan. Do not float the Engine head or any accepted input blob.
 
 ## 1. Objective and strict boundary
@@ -144,7 +144,7 @@ This remains an evidence-only event ABI, not the production B.2 token ABI. It do
 E3.4 qualification covers:
 - all 24 E3.2 raw-byte case rows, including the one E3.2-to-E3.3 numeric ownership transition already accepted by E3.3 and four additional E3.2-to-E3.4 transitions specified below;
 - all 24 E3.3 numeric case rows, including exactly four E3.3-to-E3.4 transitions specified below;
-- all 30 new E3.4 raw-byte case rows (23 complete scans and 7 diagnostics).
+- all 33 new E3.4 raw-byte case rows (23 complete scans and 10 diagnostics).
 
 The E3.2 source corpus, E3.3 numeric corpus, and E3.4 new case corpus are immutable inputs for this qualification. Before applying any transition, both the primary runner and the independent reviewer must verify the exact case identifier, original raw bytes, original expected event bytes, and original status from the frozen source corpus. Do not mutate any source corpus file.
 
@@ -182,17 +182,17 @@ The other 20 E3.3 event streams remain byte-for-byte identical to the accepted E
 
 ### 6.4 Combined corpus and execution counts
 
-The qualification queue contains 78 corpus case rows: 24 E3.2 + 24 E3.3 + 30 E3.4. There are 77 unique raw-byte sequences because the E3.3 case `out_of_scope_dot` and the E3.4 case `bare_dot_punctuation` intentionally use the same one-byte input `2e`; both named rows remain and are independently executed. This duplicate is explicit and does not reduce the row count.
+The qualification queue contains 81 corpus case rows: 24 E3.2 + 24 E3.3 + 33 E3.4. There are 80 unique raw-byte sequences because the E3.3 case `out_of_scope_dot` and the E3.4 case `bare_dot_punctuation` intentionally use the same one-byte input `2e`; both named rows remain and are independently executed. This duplicate is explicit and does not reduce the row count.
 
 The expected-event overlay accounting is exact:
 - E3.2 corpus: one previously accepted E3.2-to-E3.3 transition + four new E3.2-to-E3.4 transitions; 19 original E3.2 streams unchanged.
 - E3.3 corpus: four E3.3-to-E3.4 transitions; 20 original E3.3 streams unchanged.
 - E3.4 corpus: all 30 new expected-event streams used exactly as frozen.
 
-Each of the 78 rows runs in exact-capacity and one-byte-short modes: **156 primary native calls and 156 independent downloaded-DLL replays**. Every call must use fresh input/output allocations and preserve the previously qualified high-address, source immutability, full-record preflight, and sentinel requirements.
+Each of the 81 rows runs in exact-capacity and one-byte-short modes: **162 primary native calls and 162 independent downloaded-DLL replays**. Every call must use fresh input/output allocations and preserve the previously qualified high-address, source immutability, full-record preflight, and sentinel requirements.
 ## 7. New E3.4 case coverage
 
-The 30 new cases cover:
+The 33 new cases cover:
 - every punctuation kind, including bare Dot distinct from decimal floats;
 - every supported operator and the special `*=` longest-match token;
 - every one-byte unsupported operator;
@@ -205,11 +205,11 @@ The 30 new cases cover:
 - opaque include/error bodies containing quotes, paths, comment-looking bytes, operator spellings and an opaque ASCII control byte;
 - hash outside directive-entry position;
 - hash after a comment on the same line;
-- a directive marker without an identifier;
+- a directive marker without an identifier, including marker-only EOF and EOF after an optional SP/HT gap;\n- non-horizontal VT immediately after `#`, which is not part of the optional SP/HT prefix;\n- `>>=` maximal match as UnsupportedOperator `>>` followed by Assign `=`;
 - unknown ASCII character and invalid C0 control outside an opaque body;
 - NUL and non-ASCII rejection inside a directive body through the inherited global prevalidation.
 
-The frozen new corpus has 23 complete scans and 7 diagnostic cases. Corpus status is raw inputs plus expected events only; it is not implementation or native qualification evidence.
+The frozen new corpus has 23 complete scans and 10 diagnostic cases. Corpus status is raw inputs plus expected events only; it is not implementation or native qualification evidence.
 
 ## 8. E3.4 acceptance requirements
 

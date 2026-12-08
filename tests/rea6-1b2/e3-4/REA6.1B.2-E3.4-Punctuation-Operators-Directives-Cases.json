@@ -50,7 +50,9 @@
     "After a directive #, optional horizontal whitespace is exactly SP and HT; it is still recorded as WhitespaceRun evidence. The following ASCII identifier is one PreprocessorDirective event.",
     "PreprocessorBody begins immediately after the directive identifier and continues through the byte before LF. It is emitted when empty. Body bytes are opaque: quote/comment-looking/operator/unknown ASCII bytes are not further classified.",
     "Global NUL/non-ASCII validation still applies inside a directive body. Other ASCII control bytes are carried as opaque body bytes.",
-    "A # not at the first non-whitespace raw position maps to SHN_LEX_INVALID_CHARACTER. If a directive marker has no following ASCII identifier after optional SP/HT, the first byte at the directive-name position is SHN_LEX_INVALID_CHARACTER; if EOF follows the marker/gap, the # itself is the diagnostic span."
+    "A # not at the first non-whitespace raw position maps to SHN_LEX_INVALID_CHARACTER. If a directive marker has no following ASCII identifier after optional SP/HT, the first byte at the directive-name position is SHN_LEX_INVALID_CHARACTER; if EOF follows the marker/gap, the # itself is the diagnostic span.",
+    "A directive marker at EOF, with or without a consumed SP/HT gap, is malformed; emit SHN_LEX_INVALID_CHARACTER referring to the # marker. VT/FF/CR/LF are not part of the optional horizontal SP/HT gap; a VT immediately after # is a non-horizontal invalid name byte.",
+    "The maximal-match fixture includes >>= and requires UnsupportedOperator >> followed by Assign =."
   ],
   "cases": [
     {
@@ -1065,7 +1067,7 @@
     },
     {
       "id": "operator_longest_match",
-      "source_hex": "2a2a202a3d203e3d203e203d3d203d202d2d202d202b3d202b",
+      "source_hex": "2a2a202a3d203e3d203e203d3d203d202d2d202d202b3d202b203e3e3d",
       "events": [
         {
           "kind": 22,
@@ -1228,11 +1230,35 @@
           "diagnostic_id": 0
         },
         {
-          "kind": 5,
+          "kind": 2,
           "source_byte_offset": 25,
-          "source_byte_length": 0,
+          "source_byte_length": 1,
           "line": 1,
           "column": 26,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 25,
+          "source_byte_offset": 26,
+          "source_byte_length": 2,
+          "line": 1,
+          "column": 27,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 20,
+          "source_byte_offset": 28,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 29,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 5,
+          "source_byte_offset": 29,
+          "source_byte_length": 0,
+          "line": 1,
+          "column": 30,
           "diagnostic_id": 0
         }
       ],
@@ -2408,10 +2434,87 @@
       ],
       "status": "diagnostic",
       "diagnostic": "SHN_LEX_NON_ASCII_SOURCE"
+    },
+    {
+      "id": "directive_marker_eof",
+      "source_hex": "23",
+      "status": "diagnostic",
+      "events": [
+        {
+          "kind": 26,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 7,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 1
+        }
+      ]
+    },
+    {
+      "id": "directive_horizontal_gap_eof",
+      "source_hex": "232009",
+      "status": "diagnostic",
+      "events": [
+        {
+          "kind": 26,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 2,
+          "source_byte_offset": 1,
+          "source_byte_length": 2,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 7,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 1
+        }
+      ]
+    },
+    {
+      "id": "directive_nonhorizontal_gap_vtab",
+      "source_hex": "230b6e616d65",
+      "status": "diagnostic",
+      "events": [
+        {
+          "kind": 26,
+          "source_byte_offset": 0,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 1,
+          "diagnostic_id": 0
+        },
+        {
+          "kind": 7,
+          "source_byte_offset": 1,
+          "source_byte_length": 1,
+          "line": 1,
+          "column": 2,
+          "diagnostic_id": 1
+        }
+      ]
     }
   ],
   "partition": {
     "complete": 23,
-    "diagnostic": 7
+    "diagnostic": 10
   }
 }

@@ -195,8 +195,8 @@ The first E3.3 trial [run 48075963376](https://github.com/Sharnou/Sharnou-Engine
 ### E3.4 — punctuation, operators and opaque preprocessor directives: SOLE NEXT AUTHORIZED SUBSTAGE
 
 Tracking issue: [#26](https://github.com/Sharnou/Sharnou-Engine/issues/26) — OPEN. Exact starting Engine head and corrected specification blob are frozen in issue #26 after this consistency repair is committed. Do not float the Engine head or any accepted input blob.
-Specification: `docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md`, corrected blob `8f35cb1637cbcd3221ba3b2df46196074cc170dc`.
-New E3.4 case corpus: `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `f23764fbca19908f88c1d4eb4274e6a1b736023d`.
+Specification: `docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md`, corrected blob `8fe56c4e2d6577b58f8236b21608ba28cc56ffa6`.
+New E3.4 case corpus: `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json`, blob `859f15d7aa1a51db3616dd627e903e334f0439ee`.
 E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.
 E3.3 carry-forward numeric corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.
 Accepted E3.3 implementation head: `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`. Accepted Compiler pin: `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
@@ -210,11 +210,11 @@ Inspection of all 24 original E3.2 cases found four additional E3.2 OutOfScopeSt
 Cross-stage expected-event accounting is now exact:
 - E3.2 corpus: the one already accepted E3.2-to-E3.3 numeric ownership transition (`out_of_scope_number`) plus four E3.2-to-E3.4 transitions (semicolon, unsupported plus, directive, non-comment slash); the other 19 E3.2 event streams remain byte-for-byte identical.
 - E3.3 corpus: exactly four E3.3-to-E3.4 transitions (Dot, Minus + DecimalInteger, LeftParen, DecimalInteger + Comma); the other 20 E3.3 event streams remain byte-for-byte identical.
-- E3.4 corpus: all 30 rows remain frozen at 23 complete / 7 diagnostics.
+- E3.4 corpus: all 33 rows remain frozen at 23 complete / 10 diagnostics.
 
-The combined queue is 78 corpus rows (24 + 24 + 30), with 77 unique raw-byte sequences because the E3.3 `out_of_scope_dot` and E3.4 `bare_dot_punctuation` rows deliberately repeat source `2e`. Both named rows are executed. Each row runs exact and one-byte-short capacity modes: **156 primary native calls and 156 independent downloaded-DLL replays**.
+The combined queue is 81 corpus rows (24 + 24 + 33), with 80 unique raw-byte sequences because the E3.3 `out_of_scope_dot` and E3.4 `bare_dot_punctuation` rows deliberately repeat source `2e`. Both named rows are executed. Each row runs exact and one-byte-short capacity modes: **162 primary native calls and 162 independent downloaded-DLL replays**.
 
-E3.4 acceptance requires exact-head Windows Server 2022 AMD64 native DLL execution; exact one-export/two-counted-String ABI; PE export/import/unwind inspection; 93/93 inherited Compiler regressions; all 78 corpus rows after exactly the nine explicitly registered expected-event overlays (one previously accepted E3.2-to-E3.3, four E3.2-to-E3.4, four E3.3-to-E3.4); 156 primary calls; complete preflight/guard/source immutability; closed SHA-256/size manifest; and an independent downloaded-package Windows PE audit plus 156 native replays with independently reconstructed overlays.
+E3.4 acceptance requires exact-head Windows Server 2022 AMD64 native DLL execution; exact one-export/two-counted-String ABI; PE export/import/unwind inspection; 93/93 inherited Compiler regressions; all 81 corpus rows after exactly the nine explicitly registered expected-event overlays (one previously accepted E3.2-to-E3.3, four E3.2-to-E3.4, four E3.3-to-E3.4); 162 primary calls; complete preflight/guard/source immutability; closed SHA-256/size manifest; and an independent downloaded-package Windows PE audit plus 156 native replays with independently reconstructed overlays.
 
 **E3.4 native implementation and Windows execution are NOT YET DONE.** The spec and case corpus are expected-input artifacts, not implementation or qualification evidence. E3.5 remains blocked until E3.4 ACCEPT. E3 aggregate remains NOT ACCEPTED, E4 remains blocked, B.3–B.6 and REA6.2 remain downstream-blocked, and B.2 aggregate remains NOT ACCEPTED.
 

@@ -30,9 +30,9 @@ function Sha([byte[]]$Bytes) {
     try{return ([BitConverter]::ToString($h.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}
     finally{$h.Dispose()}
 }
-function Git([string]$Root,[string[]]$Args) {
-    $v=& git -C $Root @Args
-    if($LASTEXITCODE-ne 0){throw "git command failed: $($Args -join ' ')"}
+function Git([string]$Root,[string[]]$GitArguments) {
+    $v=& git -C $Root @GitArguments
+    if($LASTEXITCODE-ne 0){throw "git command failed: $($GitArguments -join ' ')"}
     return ([string]$v).Trim()
 }
 function U16([byte[]]$b,[int]$o) {

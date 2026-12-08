@@ -87,6 +87,8 @@ try {
     Add-Check 'Required semantic type map exists' ($grammar.types.semantics.POSITION -eq 'float3' -and $grammar.types.semantics.NORMAL -eq 'float3' -and $grammar.types.semantics.TEXCOORD0 -eq 'float2' -and $grammar.types.semantics.SV_POSITION -eq 'float4' -and $grammar.types.semantics.SV_TARGET -eq 'float4')
     Add-Check 'Required intrinsic signatures exist' (@(@('mul','normalize','dot','max') | Where-Object {$_ -notin @($grammar.types.intrinsics | ForEach-Object {$_.name})}).Count -eq 0)
     Add-Check 'Required texture sample signature exists' (@($grammar.types.resource_methods).Count -eq 1 -and $grammar.types.resource_methods[0].receiver -eq 'Albedo:Texture2D' -and $grammar.types.resource_methods[0].name -eq 'Sample')
+    $memberKeys = @($grammar.types.members | ForEach-Object { $_.receiver + '.' + $_.member + '->' + $_.returns })
+    Add-Check 'Required float4.x, float4.rgb and float4.a selectors are pinned' (($memberKeys -join '|') -eq 'float4.x->float|float4.rgb->float3|float4.a->float')
     Add-Check 'Excluded language features are enumerated' (@(@('#include','arrays','function-like macros','loops','geometry stage','shader model 5.1+') | Where-Object {$_ -notin $grammar.explicitly_excluded}).Count -eq 0)
     Add-Check 'Corpus schema is pinned' ($corpus.schema -eq 'sharnou-rea6.1-front-end-corpus/1')
     $caseIds = @($corpus.cases | ForEach-Object {$_.id})

@@ -1,0 +1,117 @@
+name: REA6.1B.1 Sharnou-Native Host Feasibility
+
+on:
+  push:
+    branches:
+      - "qualification/dg-0.2c1-rea6-1b1-host-feasibility-20261208"
+    paths:
+      - "tests/rea6-1b1/**"
+      - ".github/workflows/dg-0-2c1-rea6-1b1-host-feasibility.yml"
+      - "docs/Implementation/REA6.1B.1-Host-Feasibility.md"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  primary-native:
+    name: Exact-head Windows AMD64 native probe
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Engine
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout accepted Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Execute inherited suites and native B.1 probe
+        id: primary
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'Wrong runner OS/architecture.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw 'Wrong Windows build.' }
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b1/Run-Rea61B1.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1B.1"
+      - name: Upload candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.1-candidate
+          path: Build/Evidence/REA6.1B.1/REA6.1B.1-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Require primary success
+        if: steps.primary.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'B.1 primary native qualification failed.'
+          exit 1
+
+  independent-review:
+    name: Downloaded-package PE and runtime review
+    needs: [primary-native]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Engine
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout accepted Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download candidate
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.1-candidate
+          path: review-input
+      - name: Review downloaded package and replay native calls
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'review-input/REA6.1B.1-Candidate.zip'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/REA6.1B.1/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b1/Review-Rea61B1.ps1" -PackageZip $zip -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -ReviewOutput $out
+      - name: Record defer if primary package unavailable
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $out = 'Build/Evidence/REA6.1B.1/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          [ordered]@{schema='rea61b1-independent-review/1';disposition='DEFER_NO_CANDIDATE';checks=@();check_count=0;passed=0;failed=1;error='Primary candidate ZIP unavailable.';parser_implementation_qualified=$false;dxbc_qualified=$false} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $out -Encoding UTF8
+      - name: Upload independent review report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.1-independent-review
+          path: Build/Evidence/REA6.1B.1/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require independent review success
+        if: steps.candidate.outcome != 'success' || steps.review.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'B.1 independent downloaded-package review failed.'
+          exit 1

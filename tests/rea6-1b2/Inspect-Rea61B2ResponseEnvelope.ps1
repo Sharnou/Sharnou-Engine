@@ -50,7 +50,7 @@ try{
  $map=@{SHN_LEX_INVALID_CHARACTER=1;SHN_LEX_INVALID_NUMBER=2;SHN_LEX_UNTERMINATED_COMMENT=3;SHN_LEX_NON_ASCII_SOURCE=4}
  foreach($d in $c.diagnostic_mapping){Check ("Diagnostic mapping "+$d.code) ($map.ContainsKey([string]$d.code) -and $map[[string]$d.code]-eq $d.kind -and @($lex.diagnostics|Where-Object{$_.code-eq $d.code}).Count-eq 1)}
  Check 'All four lexical diagnostics mapped once' (@($c.diagnostic_mapping).Count-eq 4 -and @($lex.diagnostics).Count-eq 4)
- foreach($case in @($corpus.cases|Where-Object{$_.class-eq 'lexical_rejection'})){ $code=[string]$case.expected.diagnostic;Check ("Corpus diagnostic mapping "+$case.id) ($mapping.ContainsKey($code) -and $case.expected.byte_offset-ge 0 -and $case.expected.byte_length-gt 0 -and $case.expected.line-ge 1 -and $case.expected.column-ge 1) }
+ foreach($case in @($corpus.cases|Where-Object{$_.class-eq 'lexical_rejection'})){ $code=[string]$case.expected.diagnostic;Check ("Corpus diagnostic mapping "+$case.id) ($map.ContainsKey($code) -and $case.expected.byte_offset-ge 0 -and $case.expected.byte_length-gt 0 -and $case.expected.line-ge 1 -and $case.expected.column-ge 1) }
   foreach($case in @($corpus.cases|Where-Object{$_.class-eq 'token_success'})){
    $hashOk=([string]$case.expected.token_record_sha256) -match '^[0-9a-f]{64}$'
    $countOk=($case.expected.token_count_including_eof -ge 1 -and $case.expected.token_count_including_eof -le 100000)

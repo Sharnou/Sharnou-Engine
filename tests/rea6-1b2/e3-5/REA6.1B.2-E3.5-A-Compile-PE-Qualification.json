@@ -1,11 +1,11 @@
 {
   "schema": "sharnou-rea61b2-e35a-compile-pe-qualification/1",
-  "disposition": "BLOCKED_PREIMPLEMENTATION_COMPILER_POINTER_NULL_OBSERVABILITY",
+  "disposition": "READY_FOR_IMPLEMENTATION_COMPILER_NULL_OBSERVABILITY_ACCEPTED",
   "milestone": "REA6.1B.2-E3.5-A",
   "parent_issue": 29,
   "generated_from_engine_head": "96b188217f2c119b3cb09e1f7c3032cb897bf186",
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
-  "compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+  "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
   "frozen_inputs": {
     "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
     "e35_matrix_blob": "0d384fe5ebea5640a11637592d0056052b3bbe7a",
@@ -18,7 +18,33 @@
     "e32_event_corpus_blob": "cc3582e27c454570530cf370e472b001343bc017",
     "e33_event_corpus_blob": "8d6351773aeee31c3b46d8fecc97785fce149d46",
     "e34_event_corpus_blob": "859f15d7aa1a51db3616dd627e903e334f0439ee",
-    "e34_source_blob": "cc94978942cbfafafb12200e66ca13df3c3e8283"
+    "e34_source_blob": "cc94978942cbfafafb12200e66ca13df3c3e8283",
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "compiler_string_null_capability": {
+      "builtin": "sh_string_is_null",
+      "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+      "compiler_issue": 221,
+      "workflow_run_id": 48169405496,
+      "workflow_conclusion": "success",
+      "primary_compiler_regressions": "93/93",
+      "primary_runtime_vectors": "11/11",
+      "primary_negative_type_arity": "3/3",
+      "primary_checks": "25/25",
+      "independent_downloaded_dll_replay": "11/11",
+      "independent_reviewer_checks": "12/12",
+      "candidate_artifact_id": 16222930172,
+      "candidate_artifact_sha256": "1d63b9d593c937bd0a3a5dce0d84c1670fd76d63cb4b492ff0b5d0d1d1f779aa",
+      "inner_candidate_zip_sha256": "be5f0b037d51058915c85494b8a15a2cffcd26725b7b084b88e7ecbf1c57d3c8",
+      "reviewer_artifact_id": 16222550412,
+      "reviewer_artifact_sha256": "aa08caf06f829eb8c8ad0287998a7fcd2e543a4485b3929aa5c9e4d25548c457",
+      "qualification_dll_sha256": "027fffd76becee44b5f50f729f87f8b89fcc753e2248a45fa2c492603b526ace",
+      "qualification_dll_bytes": 4608,
+      "e1_contract_changed": false,
+      "string_pointer_length_abi_changed": false,
+      "os_imports_added": false,
+      "disposition": "ACCEPT_CAPABILITY_SCOPE_ONLY"
+    }
   },
   "implementation": {
     "source_path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
@@ -111,14 +137,18 @@
     "separate Windows reviewer job downloads the exact A artifact from the same run",
     "reviewer independently validates ZIP CRC and closed manifest",
     "reviewer independently parses actual downloaded DLL export/import/.pdata/.xdata",
-    "primary and reviewer DLL SHA-256 and size agree"
+    "primary and reviewer DLL SHA-256 and size agree",
+    "production response entrypoint invokes sh_string_is_null on both counted String pointer slots before capacity checks",
+    "nullness is never inferred from zero String byte length",
+    "E1 pointer-null -1 precedence is preserved for zero-length/zero-capacity null spans"
   ],
   "status_fields": {
     "e3_5_a_compile_pe_qualified": false,
     "native_execution_performed": false,
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
-    "e4_authorized": false
+    "e4_authorized": false,
+    "compiler_pointer_null_capability_accepted": true
   },
   "acceptance_rule": "ACCEPT only after every A acceptance check is independently evidenced on one exact workflow commit and the downloaded A artifact is revalidated; compile or static source checks alone are insufficient.",
   "next_gate": "E3.5-B_BLOCKED_UNTIL_E3.5-A_ACCEPT",
@@ -129,27 +159,27 @@
     "shared_workspace_as_review_input": false
   },
   "implementation_readiness": {
-    "state": "DEFER",
-    "reason": "Pinned Compiler source exposes no source-level String pointer-null test or pointer extraction. Existing sh_span read/write helpers return the same invalid result for NULL and out-of-range, so null pointer plus zero length/capacity cannot be distinguished from a valid empty span.",
-    "evidence": [
-      "Stage0/SharnouCompiler.ps1 builtin registry at pinned Compiler commit defines sh_string_length, sh_string_equal, sh_span_read_u8, sh_span_read_u8_at, sh_span_write_u8; no null-test/pointer-extraction intrinsic.",
-      "StringLength lowering copies the byte-length slot (EDX) to EAX and does not test the pointer slot.",
-      "SpanReadByteAt and SpanWriteByte perform internal NULL checks but converge to -1 for null pointers and invalid range/index conditions."
-    ],
-    "contract_requirement": "E1 requires -1 for null input or output pointer, with null validation before capacity checks, including zero-length/zero-capacity pointer cases.",
-    "required_resolution": "Separately authorize and qualify a Sharnou Compiler null-pointer-observation capability, then update the accepted Compiler pin and dependent E3.5 input identities under controlled revision. Do not silently modify E1.",
+    "state": "READY_FOR_IMPLEMENTATION",
+    "prior_blocker": "RESOLVED_AND_ACCEPTED",
+    "resolution": "The separately qualified sh_string_is_null capability now exposes the raw 64-bit String pointer slot without dereference or length inference.",
+    "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "qualification_workflow_run_id": 48169405496,
+    "primary": "93/93 Compiler regressions; 11/11 pointer-null vectors; 3/3 negative type/arity tests; 25/25 checks.",
+    "independent": "Separate Windows reviewer downloaded exact candidate; 20/20 manifest payloads verified; actual PE/unwind parsed; 11/11 native replay; 12/12 review checks.",
+    "remaining_a_scope": "Implement the frozen E3.5 production response export and run E3.5-A compile/PE/downloaded-artifact qualification.",
     "native_source_implementation_performed": false,
-    "compile_performed": false,
-    "native_execution_performed": false
+    "e35a_compile_performed": false,
+    "e35a_native_lexical_execution_performed": false
   },
   "blocking_preimplementation_findings": [
     {
       "id": "E35A-BLOCKER-POINTER-NULL-OBSERVABILITY",
-      "severity": "BLOCKING",
+      "severity": "RESOLVED",
       "component": "Pinned Sharnou Compiler source-level String ABI",
       "affected_contract": "E1 transport return -1 and null-pointer-before-capacity precedence",
-      "resolution": "New independently qualified Compiler capability and controlled E3.5 Compiler-pin revision, or separately authorized E1 contract revision",
-      "status": "DEFER"
+      "resolution": "Qualified additive sh_string_is_null builtin; exact Compiler pin and independent downloaded-artifact evidence are recorded above.",
+      "status": "ACCEPTED_CAPABILITY_SCOPE_ONLY"
     }
   ]
 }

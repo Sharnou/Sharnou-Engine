@@ -176,7 +176,7 @@ Constructor signatures used by V1:
 - `float4(float3, float) -> float4`.
 - `float4(float, float, float, float) -> float4`.
 
-Permitted member selections are closed: `float3.x -> float`, `float3.rgb -> float3`, and `float4.a -> float`. Other swizzles or out-of-range components are rejected. `*` is defined only for the scalar/vector combinations required by the frozen expressions: `float3 * float -> float3`, `float4 * float -> float4`, `float * float3 -> float3`, and `float * float4 -> float4`. `>` accepts two scalar floats and yields the conditional boolean. `=` requires an assignable lvalue and exact compatible type. `*=` is admitted only for a `float4` lvalue and `float4` RHS. Unary `-` applies to numeric scalar literals/expressions used in the vector constructor.
+Permitted member selections are closed: `float3.x -> float`, `float3.rgb -> float3`, and `float4.a -> float`. Other swizzles or out-of-range components are rejected. `*` is defined only for the two vector-times-scalar forms present in the frozen expressions: `float3 * float -> float3` and `float4 * float -> float4`; scalar-times-vector is not admitted. `>` accepts two scalar floats and yields the conditional boolean. `=` requires an assignable lvalue and exact compatible type. `*=` is admitted only for a `float4` lvalue and `float4` RHS. Unary `-` applies to numeric scalar literals/expressions used in the vector constructor.
 
 No other intrinsic, constructor, conversion, overload, operator, swizzle, resource method, or implicit cast is accepted. In particular `cross`, `saturate`, `lerp`, `pow`, `sin`, `cos`, `SampleLevel`, and general texture/resource operations are unsupported.
 

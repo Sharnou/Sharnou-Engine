@@ -113,7 +113,11 @@
       "shadow_space_bytes": 32,
       "raw_stack_argument_start": "0x20",
       "outgoing_stack_bytes_after_first_four": 56,
-      "source": "accepted REA.3 ABI cross-check; same 11-parameter AMD64 order"
+      "source": "accepted REA.3 ABI cross-check; same 11-parameter AMD64 order",
+      "raw_outgoing_area_bytes": 88,
+      "rounded_outgoing_area_bytes": 96,
+      "call_site_alignment_bytes": 16,
+      "offset_convention": "The seven stack arguments are recorded at caller RSP+0x20 through caller RSP+0x50, as in the accepted REA.3 cross-check."
     },
     "input_policy": {
       "source_max_bytes": 1048576,

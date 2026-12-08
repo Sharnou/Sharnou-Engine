@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35a-compile-pe-qualification/1",
-  "disposition": "FROZEN_SUBGATE_PLAN_NOT_IMPLEMENTATION",
+  "disposition": "BLOCKED_PREIMPLEMENTATION_COMPILER_POINTER_NULL_OBSERVABILITY",
   "milestone": "REA6.1B.2-E3.5-A",
   "parent_issue": 29,
   "generated_from_engine_head": "96b188217f2c119b3cb09e1f7c3032cb897bf186",
@@ -127,5 +127,29 @@
     "independent": "download exact primary artifact by run ID, independently verify package and parse DLL bytes, upload separate review record",
     "required_same_workflow_sha": true,
     "shared_workspace_as_review_input": false
-  }
+  },
+  "implementation_readiness": {
+    "state": "DEFER",
+    "reason": "Pinned Compiler source exposes no source-level String pointer-null test or pointer extraction. Existing sh_span read/write helpers return the same invalid result for NULL and out-of-range, so null pointer plus zero length/capacity cannot be distinguished from a valid empty span.",
+    "evidence": [
+      "Stage0/SharnouCompiler.ps1 builtin registry at pinned Compiler commit defines sh_string_length, sh_string_equal, sh_span_read_u8, sh_span_read_u8_at, sh_span_write_u8; no null-test/pointer-extraction intrinsic.",
+      "StringLength lowering copies the byte-length slot (EDX) to EAX and does not test the pointer slot.",
+      "SpanReadByteAt and SpanWriteByte perform internal NULL checks but converge to -1 for null pointers and invalid range/index conditions."
+    ],
+    "contract_requirement": "E1 requires -1 for null input or output pointer, with null validation before capacity checks, including zero-length/zero-capacity pointer cases.",
+    "required_resolution": "Separately authorize and qualify a Sharnou Compiler null-pointer-observation capability, then update the accepted Compiler pin and dependent E3.5 input identities under controlled revision. Do not silently modify E1.",
+    "native_source_implementation_performed": false,
+    "compile_performed": false,
+    "native_execution_performed": false
+  },
+  "blocking_preimplementation_findings": [
+    {
+      "id": "E35A-BLOCKER-POINTER-NULL-OBSERVABILITY",
+      "severity": "BLOCKING",
+      "component": "Pinned Sharnou Compiler source-level String ABI",
+      "affected_contract": "E1 transport return -1 and null-pointer-before-capacity precedence",
+      "resolution": "New independently qualified Compiler capability and controlled E3.5 Compiler-pin revision, or separately authorized E1 contract revision",
+      "status": "DEFER"
+    }
+  ]
 }

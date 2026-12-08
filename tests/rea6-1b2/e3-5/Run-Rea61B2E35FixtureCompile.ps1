@@ -37,9 +37,9 @@ function ShaBytes([byte[]]$Bytes){
     finally{$h.Dispose()}
 }
 function ShaFile([string]$Path){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
-function GitValue([string]$Root,[string[]]$Args){
+function GitValue([string]$Root,[string[]]$GitArguments){
     $v=& git -C $Root @Args
-    if($LASTEXITCODE-ne 0){throw "git failed: $($Args -join ' ')"}
+    if($LASTEXITCODE-ne 0){throw "git failed: $($GitArguments -join ' ')"}
     return ([string]$v).Trim()
 }
 function U16([byte[]]$b,[int]$o){

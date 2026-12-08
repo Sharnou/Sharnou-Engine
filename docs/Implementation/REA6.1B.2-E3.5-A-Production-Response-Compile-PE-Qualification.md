@@ -1,11 +1,11 @@
 # REA6.1B.2-E3.5-A — Production Response Implementation and Compile/PE Qualification
 
-**Disposition:** SPECIFICATION GENERATED; IMPLEMENTATION BLOCKED PENDING COMPILER CAPABILITY RESOLUTION; NOT IMPLEMENTED OR EXECUTED.  
+**Disposition:** READY FOR IMPLEMENTATION — Compiler pointer-null prerequisite independently ACCEPTED; E3.5-A source/compile/PE gate NOT IMPLEMENTED OR EXECUTED.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Sole next executable E3.5 subgate:** E3.5-A.  
 **E3.4 accepted implementation anchor:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
-**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.  
+**Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.  
 **Specification-generation source head:** `96b188217f2c119b3cb09e1f7c3032cb897bf186` (the live branch head when this subgate was generated; not a substitute for the E3.4 ancestry anchor).
 
 ## 1. Purpose and strict boundary
@@ -29,7 +29,7 @@ A must fail closed if any pinned input differs.
 | Input | Frozen identity |
 |---|---|
 | Accepted E3.4 implementation anchor | `5eed994db4438884a4b8e33f05e2f1f0539fc526` |
-| Accepted Compiler | `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794` |
+| Accepted Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
 | E3.5 specification | `9ed57029fff2887046516d862bb0452d6d88f526` |
 | E3.5 qualification matrix | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
 | E3.5 derived 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
@@ -44,6 +44,23 @@ A must fail closed if any pinned input differs.
 | E3.4 production source reference | `cc94978942cbfafafb12200e66ca13df3c3e8283` |
 
 The exact source head for an A execution is the workflow's `GITHUB_SHA`; the runner must record it and verify that it descends from the frozen E3.4 anchor. The compiler checkout must resolve to the exact Compiler pin above. Do not build from a floating branch or an unrecorded local workspace.
+
+## 2A. Qualified prerequisite — pointer-null observability
+
+The earlier pre-implementation blocker is resolved by a separate Compiler qualification. The selected E3.5 Compiler pin is:
+
+- Compiler commit: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`
+- Compiler source blob `Stage0/SharnouCompiler.ps1`: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`
+- Capability tracking: [Sharnou-Compiler issue #221](https://github.com/Sharnou/Sharnou-Compiler/issues/221)
+- Exact-head Windows qualification: [workflow run 48169405496](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48169405496), conclusion SUCCESS.
+- Primary lane: Compiler regressions 93/93, pointer-null native vectors 11/11, negative type/arity checks 3/3, checks 25/25.
+- Separate downloaded-artifact review: 20/20 manifest payloads, actual downloaded PE/unwind inspection, native replay 11/11, reviewer checks 12/12.
+- Qualification probe DLL: 4,608 bytes, SHA-256 `027fffd76becee44b5f50f729f87f8b89fcc753e2248a45fa2c492603b526ace`.
+- Primary candidate artifact ID `16222930172`; independent review artifact ID `16222550412`.
+
+The builtin is `int sh_string_is_null(string value)`. It checks only the raw 64-bit String pointer slot and returns 1 exactly for pointer zero; a non-null pointer returns 0 even when byte length is zero. It never dereferences the pointer and has no helper, allocation, OS import or runtime dependency. The existing two-slot String ABI, register order, length representation and existing ABI qualification are unchanged.
+
+This qualifies only the Compiler pointer-null capability. It does not qualify E3.5-A or any E3.5 Engine output. E3.5-A must bind exactly the Compiler commit above; it must use this builtin to check both native entrypoint String pointers before checking output capacity. E1 remains unchanged.
 
 ## 3. Frozen implementation outputs
 
@@ -74,15 +91,15 @@ The two counted Strings consume all four Win64 integer argument slots in this ex
 
 The source must not read beyond either counted span, append or require a NUL terminator, retain caller pointers, allocate caller-independent storage, invoke operating-system APIs, or add a fifth parameter. The empty-input case is represented by a non-null input pointer and a zero byte length.
 
-Use the already-qualified Sharnou byte-span primitives and Compiler capability. The production source must implement the frozen lexical behavior and the normative event-to-token projection; it must not serialize E3.4 evidence events as production tokens merely because both formats are 24 bytes.
+Use the qualified `sh_string_is_null` builtin for both pointer-presence checks before capacity validation. Use the already-qualified Sharnou byte-span primitives and Compiler capability. The production source must implement the frozen lexical behavior and the normative event-to-token projection; it must not serialize E3.4 evidence events as production tokens merely because both formats are 24 bytes.
 
-The A static source audit must identify exactly one exported function and validate the public signature and required source structure. These source checks are only implementation-shape checks; they do not replace B's runtime tests.
+The A static source audit must identify exactly one exported function and validate the public signature and required source structure. It must verify that the entrypoint checks both String pointer slots with `sh_string_is_null` before capacity checks and never infers nullness from zero length. These source checks are only implementation-shape checks; they do not replace B's runtime tests.
 
 ## 5. Required production algorithm
 
 Implement the immutable E1 two-pass response contract:
 
-1. Validate both pointers. If either is null, return `-1` and write nothing.
+1. Call `sh_string_is_null(input_source)` and `sh_string_is_null(output_response)` without reading either String's contents. If either pointer is null, return `-1` and write nothing. This check must run even when the corresponding byte length or capacity is zero; never infer nullness from zero length.
 2. Validate output capacity of at least 36 bytes. If smaller, return `-2` and write nothing. Pointer precedence is mandatory.
 3. Validate the counted source and the 1,048,576-byte source limit without writing output.
 4. Reuse E3.4's accepted byte-lexical semantics and the accepted nine ownership transitions. Determine the first lexical diagnostic, or preflight the complete production token count including EOF.
@@ -154,7 +171,7 @@ Failure runs must preserve failure evidence where possible and fail the workflow
 E3.5-A may be marked **ACCEPT** only after independent inspection establishes all of these on one exact workflow commit:
 
 1. exact Engine SHA and accepted E3.4 ancestry pass;
-2. all frozen contract/corpus/compiler blob identities pass;
+2. all frozen contract/corpus/compiler blob identities pass, including Compiler commit `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` and its `sh_string_is_null` source blob;
 3. exactly one production source and one public export exist at the frozen path/name;
 4. source and ABI structure checks pass;
 5. pinned Sharnou Compiler compilation succeeds;

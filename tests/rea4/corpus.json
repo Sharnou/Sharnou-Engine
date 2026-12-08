@@ -27,7 +27,9 @@
         "pDefines": null,
         "pInclude": null,
         "Flags1": 0,
-        "Flags2": 0
+        "Flags2": 0,
+        "ppCode": "non-null address of caller-owned code-output ComPtr",
+        "ppErrorMsgs": "non-null address of caller-owned diagnostic-output ComPtr"
       },
       {
         "stage": "pixel",
@@ -37,10 +39,19 @@
         "pDefines": null,
         "pInclude": null,
         "Flags1": 0,
-        "Flags2": 0
+        "Flags2": 0,
+        "ppCode": "non-null address of caller-owned code-output ComPtr",
+        "ppErrorMsgs": "non-null address of caller-owned diagnostic-output ComPtr"
       }
     ],
-    "note": "Source-level consumer binding only; this does not prove the final executable's PE import table."
+    "note": "Source-level consumer binding only; this does not prove the final executable's PE import table.",
+    "output_argument_reconciliation": {
+      "source_evidence": "src/SharnouEngine.cpp at the pinned source commit: D3DCompile(..., &v, &e) and D3DCompile(..., &p, &e)",
+      "ppCode": "non-null pointer to the code-output ComPtr",
+      "ppErrorMsgs": "non-null pointer to the diagnostic-output ComPtr; this is not a NULL argument",
+      "initial_harness_slots": "The isolated harness initializes both output interface slots to NULL before each invocation.",
+      "note": "This explicitly corrects the initial issue wording that described the diagnostic-output argument as NULL. The source code is controlling."
+    }
   },
   "inputs": [
     {

@@ -27,7 +27,7 @@ $interop = $null
 $probeDelegate = $null
 New-Item -ItemType Directory -Path $candidate,$logs -Force | Out-Null
 
-$engineBase = '092a0157a6b2c360beaee1a96fafd5f5dd6e3645'
+$engineBase = '8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229'
 $compilerPin = '2ab1ff8b90d4329e3b784ea023d3b3f8179e4794'
 
 function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
@@ -339,7 +339,7 @@ try {
         'tests/rea6-1b2/e3-1/REA6.1B.2-E3.1-Cursor-Cases.json'='339397ed86a82fa150e17c4a8c0e96920b765f12'
         'tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json'='cc3582e27c454570530cf370e472b001343bc017'
         'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Probe.sharnou'='ce2dd6fe1f3916a230b5946febdfa154f2b728c7'
-        'docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md'='730949568965828afa93ec3f95c862a115f179cd'
+        'docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md'='b3736064e13582309e2f45ab8514767ddade16b3'
         'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json'='8d6351773aeee31c3b46d8fecc97785fce149d46'
     }
     $compilerIdentity=[Collections.Generic.List[object]]::new();$engineIdentity=[Collections.Generic.List[object]]::new()
@@ -381,6 +381,33 @@ try {
     $allCases=@($e32Cases)+@($e33Cases)
     Check 'Twenty-four E3.2 regression and twenty-four E3.3 numeric cases materialized' ($allCases.Count-eq 48)
     Check 'E3.2 carry-forward partition remains 10 complete/9 diagnostic/5 out-of-scope' (@($e32Cases|Where-Object{$_.status-eq 'complete'}).Count-eq 10 -and @($e32Cases|Where-Object{$_.status-eq 'diagnostic'}).Count-eq 9 -and @($e32Cases|Where-Object{$_.status-eq 'out_of_scope_stop'}).Count-eq 5)
+    $legacyNumberCase=@($e32Cases|Where-Object{$_.name-eq 'out_of_scope_number'})
+    if($legacyNumberCase.Count-ne 1){throw 'E3.3 requires exactly one accepted E3.2 out_of_scope_number carry-forward case.'}
+    $legacyNumber=$legacyNumberCase[0]
+    if([BitConverter]::ToString([byte[]]$legacyNumber.bytes)-ne '69-64-65-6E-74-69-66-69-65-72-20-31-37'){throw 'E3.2 out_of_scope_number source bytes changed; refusing E3.3 scope overlay.'}
+    $originalE32Events=@(
+        [pscustomobject]@{kind=1;source_byte_offset=0;source_byte_length=10;line=1;column=1;diagnostic_id=0},
+        [pscustomobject]@{kind=2;source_byte_offset=10;source_byte_length=1;line=1;column=11;diagnostic_id=0},
+        [pscustomobject]@{kind=6;source_byte_offset=11;source_byte_length=0;line=1;column=12;diagnostic_id=0}
+    )
+    $originalE32Expected=[Collections.Generic.List[byte]]::new()
+    foreach($event in $originalE32Events){Add-E33ExpectedEvent $originalE32Expected $event}
+    if([BitConverter]::ToString([byte[]]$legacyNumber.expected)-ne [BitConverter]::ToString([byte[]]$originalE32Expected.ToArray()) -or $legacyNumber.eventCount-ne 3 -or $legacyNumber.status-ne 'out_of_scope_stop'){throw 'Accepted E3.2 out_of_scope_number golden no longer matches its frozen OutOfScopeStop expectation.'}
+    $legacyNumericEvents=@(
+        [pscustomobject]@{kind=1;source_byte_offset=0;source_byte_length=10;line=1;column=1;diagnostic_id=0},
+        [pscustomobject]@{kind=2;source_byte_offset=10;source_byte_length=1;line=1;column=11;diagnostic_id=0},
+        [pscustomobject]@{kind=8;source_byte_offset=11;source_byte_length=2;line=1;column=12;diagnostic_id=0},
+        [pscustomobject]@{kind=5;source_byte_offset=13;source_byte_length=0;line=1;column=14;diagnostic_id=0}
+    )
+    $legacyNumericExpected=[Collections.Generic.List[byte]]::new()
+    foreach($event in $legacyNumericEvents){Add-E33ExpectedEvent $legacyNumericExpected $event}
+    $legacyNumber.expected=[byte[]]$legacyNumericExpected.ToArray()
+    $legacyNumber.eventCount=4
+    $legacyNumber.status='complete_after_E3_3_numeric_ownership'
+    $e32UnchangedCaseCount=@($e32Cases|Where-Object{$_.name-ne 'out_of_scope_number'}).Count
+    Check 'E3.3 migrates only the E3.2 numeric OutOfScopeStop golden and preserves its frozen raw bytes' ($legacyNumber.expected.Length-eq 96 -and $legacyNumber.eventCount-eq 4 -and $legacyNumber.status-eq 'complete_after_E3_3_numeric_ownership' -and $e32UnchangedCaseCount-eq 23) ([BitConverter]::ToString($legacyNumber.expected))
+    $allCases=@($e32Cases)+@($e33Cases)
+    Check 'Combined primary/reviewer queues contain 48 cases after the exact E3.3 scope transition' ($allCases.Count-eq 48) ([string]$allCases.Count)
     Check 'E3.3 numeric partition is exactly 12 complete/8 invalid-number/4 out-of-scope' (@($e33Cases|Where-Object{$_.status-eq 'complete'}).Count-eq 12 -and @($e33Cases|Where-Object{$_.status-eq 'diagnostic'}).Count-eq 8 -and @($e33Cases|Where-Object{$_.status-eq 'out_of_scope_stop'}).Count-eq 4)
     Check 'Source fixture has one exact two-String export and bounded E3.3 numeric classifier helpers' (([regex]::Matches([IO.File]::ReadAllText($fixture),'(?m)^\s*export\s+fn\s+')).Count-eq 1 -and ([IO.File]::ReadAllText($fixture)-match '(?m)^\s*export\s+fn\s+SharnouRea61B2E33DecimalNumbers\(string input,\s*string output\)') -and ([IO.File]::ReadAllText($fixture).Contains('ReaE33IsDigit')) -and ([IO.File]::ReadAllText($fixture).Contains('sh_span_read_u8_at')) -and ([IO.File]::ReadAllText($fixture).Contains('sh_span_write_u8')))
     & (Join-Path $CompilerRoot 'Stage0/SharnouCompiler.ps1') -Source $fixture -Output $dllPath -OutputKind DynamicLibrary
@@ -413,7 +440,7 @@ try {
     Check 'All 96 exact/one-byte-short native E3.3 invocations passed' ($nativeCases.Count-eq 96 -and @($nativeCases|Where-Object{-not $_.passed}).Count-eq 0)
     Check 'All E3.2/E3.3 input/output pointers exceeded 4 GiB' (@($nativeCases|Where-Object{-not $_.inputPointerAbove4GiB -or -not $_.outputPointerAbove4GiB}).Count-eq 0)
     Check 'Every E3.2/E3.3 source span remained unchanged and every output sentinel remained intact' (@($nativeCases|Where-Object{-not $_.sourcePreserved -or $_.sentinel-ne 0xA5}).Count-eq 0)
-    Check 'All 48 combined E3.2/E3.3 cases used independent allocations for exact and short calls' (@($nativeCases.inputPointer|Select-Object -Unique).Count-eq 96 -and @($nativeCases.outputPointer|Select-Object -Unique).Count-eq 96)
+    Check 'All 48 E3.2/E3.3 cases used separate allocations for exact and one-byte-short calls (96 unique allocation pairs)' (@($nativeCases.inputPointer|Select-Object -Unique).Count-eq 96 -and @($nativeCases.outputPointer|Select-Object -Unique).Count-eq 96)
     Check 'All 48 combined case outcomes/events passed both exact and one-byte-short capacity modes (96 native invocations)' ($nativeCases.Count-eq 96 -and @($nativeCases|Where-Object{-not $_.passed}).Count-eq 0)
     $fa=[object[]]::new(1);$fa[0]=[IntPtr]$module
     if(-not [bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$fa)){throw 'FreeLibrary failed for the E3.3 DLL.'}
@@ -438,7 +465,8 @@ try {
             'Block comments are non-nested and end at the first closer',
             'Evidence trace records are 24-byte six-u32 little-endian records written through bounded sh_span_write_u8',
             'Complete 24-byte event-record preflight, exact capacity and one-byte-short sentinel behavior',
-            'All 48 deterministic E3.2 carry-forward and E3.3 numeric event streams match their frozen input corpora',
+            'Exactly 23 non-overlapping E3.2 event goldens remain unchanged; one explicitly verified numeric ownership transition is applied',
+            'All 48 E3.2/E3.3 source inputs match frozen raw-byte corpora and stage-appropriate expected events',
             'Actual AMD64 DLL execution with fresh >4-GiB input/output pointers'
         )
         negative_capability_not_used_not_qualified=@(
@@ -464,7 +492,7 @@ try {
         dll_sha256=(ShaBytes $dllBytes);dll_bytes=$dllBytes.Length;export_count=$pe.exports.Count
         runtime_function_count=$pe.runtimeFunctionCount;exported_probe_stack_allocation_bytes=$pe.exportedProbeStackAllocationBytes
         normal_imports_absent=$true;delay_imports_absent=$true;clr_directory_absent=$true
-        e3_2_case_count=$e32Cases.Count;e3_3_case_count=$e33Cases.Count;combined_case_count=$allCases.Count;native_invocations=$nativeCases.Count
+        e3_2_case_count=$e32Cases.Count;e3_2_unchanged_golden_count=$e32UnchangedCaseCount;e3_2_numeric_scope_transition_count=1;e3_3_case_count=$e33Cases.Count;combined_case_count=$allCases.Count;native_invocations=$nativeCases.Count
         checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0
         e3_2_classification_implemented=$true;e3_3_numeric_classification_implemented=$true;lexer_implemented=$false;lexical_vectors_executed_by_lexer=0;b2_aggregate_accepted=$false
     }

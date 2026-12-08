@@ -158,7 +158,7 @@ Tracking issue: [#25](https://github.com/Sharnou/Sharnou-Engine/issues/25) — O
 Specification: `docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md`.  
 New numeric case corpus: `tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json`, blob `8d6351773aeee31c3b46d8fecc97785fce149d46`.  
 E3.2 carry-forward corpus: `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json`, blob `cc3582e27c454570530cf370e472b001343bc017`.  
-Exact E3.3 starting Engine head is pinned in issue #25 to `092a0157a6b2c360beaee1a96fafd5f5dd6e3645`, the commit containing this plan, the frozen E3.3 specification and the numeric case corpus.
+Exact E3.3 starting Engine head is pinned in issue #25 to `8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229`, the commit containing the clarified E3.3 specification and numeric case corpus. The earlier proposed head `092a0157a6b2c360beaee1a96fafd5f5dd6e3645` is superseded because the expected-event scope transition needed to be frozen explicitly.
 
 E3.3 adds only `[0-9]+` DecimalInteger, `\.[0-9]+` and `[0-9]+\.[0-9]*` DecimalFloat, and terminal `SHN_LEX_INVALID_NUMBER` diagnostics when a numeric spelling is immediately followed by a maximal identifier-continuation run. Dot punctuation and unary Minus remain E3.4 scope. It replays all 24 accepted E3.2 regression cases plus 24 new numeric cases in exact/one-byte-short mode: **96 primary native calls and 96 independent downloaded-DLL calls**.
 
@@ -179,7 +179,17 @@ The first E3.3 Sharnou-native classifier extension and its primary/independent W
 
 The harness replays all 24 accepted E3.2 cases plus all 24 E3.3 numeric cases, in exact and one-byte-short capacity modes: 96 primary native calls and 96 independent calls against the downloaded DLL. It also reruns the 93/93 accepted Compiler regressions, inspects actual AMD64 PE32+ export/import/unwind structures, validates source/Compiler/corpus pins and closes a SHA-256/size manifest.
 
-**Current E3.3 qualification status:** native DLL emission succeeded in run 48075963376, but primary checks failed at the known E3.2-to-E3.3 numeric ownership transition and independent downloaded-DLL replay was not qualified. The normative clarification above and matching primary/reviewer overlay are required before the next exact-head run. E3.3 remains the sole next authorized substage; no ACCEPT is inferred.
+**Current E3.3 qualification status:** the first native attempt [run 48075963376](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48075963376) emitted and linked an AMD64 PE32+ DLL but failed because the E3.2 `out_of_scope_number` expected stream was not migrated to the E3.3 numeric owner; independent downloaded-DLL replay was therefore not qualified. The E3.3 specification now freezes exactly one transition while leaving the E3.2 source corpus bytes and the other 23 E3.2 expected streams unchanged.
+
+The primary runner and independent reviewer now each verify the original E3.2 OutOfScopeStop golden and exact source hex before applying their own four-record Identifier/WhitespaceRun/DecimalInteger/EOF overlay. Both recompute the 48-case queue after that migration and require 23 unchanged E3.2 goldens plus exactly one scope transition. The primary report records those counts and still sets `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
+
+- Updated E3.3 starting-head pin: `8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229`.
+- Clarified E3.3 specification blob: `b3736064e13582309e2f45ab8514767ddade16b3`.
+- E3.3 native source fixture blob: `ce2dd6fe1f3916a230b5946febdfa154f2b728c7`.
+- Primary runner with the numeric ownership overlay: blob `5c40980ca5f37f0244aaf6b7da58999d7f0ab7eb`.
+- Independent reviewer with the same independently computed overlay: blob `944b8caf95e4d3483b60263941dde05583d6fe3a`.
+
+**The corrected exact-head Windows run and downloaded-package review are still pending.** The earlier failure remains REVISE, not ACCEPT. E3.3 remains the sole next authorized substage; E3.4/E3.5/E3 aggregate/E4/B.2 remain blocked or not accepted.
 
 - **E3.2:** ACCEPT.
 - **E3.3:** SOLE NEXT AUTHORIZED SUBSTAGE; exact-head native implementation and independent replay pending.

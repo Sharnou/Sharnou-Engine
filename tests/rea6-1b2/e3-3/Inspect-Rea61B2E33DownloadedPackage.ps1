@@ -19,7 +19,7 @@ $module=[IntPtr]::Zero
 $interop=$null
 $script:downloadedProbe=$null
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('REA61B2E33Review-'+[guid]::NewGuid().ToString('N'))
-$engineBase='092a0157a6b2c360beaee1a96fafd5f5dd6e3645'
+$engineBase='8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229'
 $compilerPin='2ab1ff8b90d4329e3b784ea023d3b3f8179e4794'
 function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
     $checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail})
@@ -329,7 +329,7 @@ try {
     $suiteResults=[Text.Encoding]::UTF8.GetString([byte[]]$members['suite-results.json'])|ConvertFrom-Json
     $nativePrimary=[Text.Encoding]::UTF8.GetString([byte[]]$members['native-replay.json'])|ConvertFrom-Json
     $profile=[Text.Encoding]::UTF8.GetString([byte[]]$members['capability-profile.json'])|ConvertFrom-Json
-    Check 'Primary E3.3 report records bounded E3.2 carry-forward and numeric classification only' ($report.failed-eq 0 -and $report.e3_2_classification_implemented-eq $true -and $report.e3_3_numeric_classification_implemented-eq $true -and $report.lexer_implemented-eq $false -and $report.lexical_vectors_executed_by_lexer-eq 0 -and $report.b2_aggregate_accepted-eq $false)
+    Check 'Primary E3.3 report records bounded E3.2/E3.3 scope and the one authorized numeric ownership transition' ($report.failed-eq 0 -and $report.e3_2_classification_implemented-eq $true -and $report.e3_3_numeric_classification_implemented-eq $true -and $report.e3_2_case_count-eq 24 -and $report.e3_2_unchanged_golden_count-eq 23 -and $report.e3_2_numeric_scope_transition_count-eq 1 -and $report.e3_3_case_count-eq 24 -and $report.combined_case_count-eq 48 -and $report.native_invocations-eq 96 -and $nativePrimary.Count-eq 96 -and $report.lexer_implemented-eq $false -and $report.lexical_vectors_executed_by_lexer-eq 0 -and $report.b2_aggregate_accepted-eq $false)
     $engineHead=GitValue $EngineRoot @('rev-parse','HEAD');$compilerHead=GitValue $CompilerRoot @('rev-parse','HEAD')
     Check 'Exact downloaded-review Engine source head' ($engineHead-eq $report.engine_head -and $engineHead-eq $identities.engine_head -and $engineHead-eq $env:GITHUB_SHA)
     Check 'E3.3 starting head is exact ancestor of candidate head' ($report.engine_start_head-eq $engineBase -and $identities.engine_start_head-eq $engineBase)
@@ -358,7 +358,7 @@ try {
         'docs/Implementation/REA6.1B.2-E3.2-ASCII-Identifiers-Comments.md'='4e6315852ec342d4849aa8ec9ace9bc5622ca15e'
         'tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Probe.sharnou'='1b81f207eb5495b215a4de19afee9f56163c7100'
         'tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json'='cc3582e27c454570530cf370e472b001343bc017'
-        'docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md'='730949568965828afa93ec3f95c862a115f179cd'
+        'docs/Implementation/REA6.1B.2-E3.3-Decimal-Numbers.md'='b3736064e13582309e2f45ab8514767ddade16b3'
         'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Probe.sharnou'='ce2dd6fe1f3916a230b5946febdfa154f2b728c7'
         'tests/rea6-1b2/e3-3/REA6.1B.2-E3.3-Decimal-Numbers-Cases.json'='8d6351773aeee31c3b46d8fecc97785fce149d46'
     }
@@ -382,6 +382,33 @@ try {
     $allCases=@($e32Cases)+@($e33Cases)
     Check 'Forty-eight E3.2/E3.3 raw-byte cases independently materialized' ($allCases.Count-eq 48)
     Check 'E3.2 partition remains 10 complete/9 diagnostic/5 out-of-scope' (@($e32Cases|Where-Object{$_.status-eq 'complete'}).Count-eq 10 -and @($e32Cases|Where-Object{$_.status-eq 'diagnostic'}).Count-eq 9 -and @($e32Cases|Where-Object{$_.status-eq 'out_of_scope_stop'}).Count-eq 5)
+    $legacyNumberCase=@($e32Cases|Where-Object{$_.name-eq 'out_of_scope_number'})
+    if($legacyNumberCase.Count-ne 1){throw 'E3.3 requires exactly one accepted E3.2 out_of_scope_number carry-forward case.'}
+    $legacyNumber=$legacyNumberCase[0]
+    if([BitConverter]::ToString([byte[]]$legacyNumber.bytes)-ne '69-64-65-6E-74-69-66-69-65-72-20-31-37'){throw 'E3.2 out_of_scope_number source bytes changed; refusing E3.3 scope overlay.'}
+    $originalE32Events=@(
+        [pscustomobject]@{kind=1;source_byte_offset=0;source_byte_length=10;line=1;column=1;diagnostic_id=0},
+        [pscustomobject]@{kind=2;source_byte_offset=10;source_byte_length=1;line=1;column=11;diagnostic_id=0},
+        [pscustomobject]@{kind=6;source_byte_offset=11;source_byte_length=0;line=1;column=12;diagnostic_id=0}
+    )
+    $originalE32Expected=[Collections.Generic.List[byte]]::new()
+    foreach($event in $originalE32Events){Add-E33ExpectedEvent $originalE32Expected $event}
+    if([BitConverter]::ToString([byte[]]$legacyNumber.expected)-ne [BitConverter]::ToString([byte[]]$originalE32Expected.ToArray()) -or $legacyNumber.eventCount-ne 3 -or $legacyNumber.status-ne 'out_of_scope_stop'){throw 'Accepted E3.2 out_of_scope_number golden no longer matches its frozen OutOfScopeStop expectation.'}
+    $legacyNumericEvents=@(
+        [pscustomobject]@{kind=1;source_byte_offset=0;source_byte_length=10;line=1;column=1;diagnostic_id=0},
+        [pscustomobject]@{kind=2;source_byte_offset=10;source_byte_length=1;line=1;column=11;diagnostic_id=0},
+        [pscustomobject]@{kind=8;source_byte_offset=11;source_byte_length=2;line=1;column=12;diagnostic_id=0},
+        [pscustomobject]@{kind=5;source_byte_offset=13;source_byte_length=0;line=1;column=14;diagnostic_id=0}
+    )
+    $legacyNumericExpected=[Collections.Generic.List[byte]]::new()
+    foreach($event in $legacyNumericEvents){Add-E33ExpectedEvent $legacyNumericExpected $event}
+    $legacyNumber.expected=[byte[]]$legacyNumericExpected.ToArray()
+    $legacyNumber.eventCount=4
+    $legacyNumber.status='complete_after_E3_3_numeric_ownership'
+    $e32UnchangedCaseCount=@($e32Cases|Where-Object{$_.name-ne 'out_of_scope_number'}).Count
+    Check 'E3.3 migrates only the E3.2 numeric OutOfScopeStop golden and preserves its frozen raw bytes' ($legacyNumber.expected.Length-eq 96 -and $legacyNumber.eventCount-eq 4 -and $legacyNumber.status-eq 'complete_after_E3_3_numeric_ownership' -and $e32UnchangedCaseCount-eq 23) ([BitConverter]::ToString($legacyNumber.expected))
+    $allCases=@($e32Cases)+@($e33Cases)
+    Check 'Combined primary/reviewer queues contain 48 cases after the exact E3.3 scope transition' ($allCases.Count-eq 48) ([string]$allCases.Count)
     Check 'E3.3 partition is 12 complete/8 invalid-number/4 out-of-scope' (@($e33Cases|Where-Object{$_.status-eq 'complete'}).Count-eq 12 -and @($e33Cases|Where-Object{$_.status-eq 'diagnostic'}).Count-eq 8 -and @($e33Cases|Where-Object{$_.status-eq 'out_of_scope_stop'}).Count-eq 4)
     Check 'Profile retains bounded E3.3 scope and excludes production lexer/token-stream/22-vector promotion' ($report.e3_2_classification_implemented-eq $true -and $report.e3_3_numeric_classification_implemented-eq $true -and -not $report.lexer_implemented -and $report.lexical_vectors_executed_by_lexer-eq 0 -and $report.b2_aggregate_accepted-eq $false -and $profile.negative_capability_not_used_not_qualified.Count-ge 10)
     Check 'No language extensions, external toolchain or SharnouRbxAbi changes' ($profile.language_extensions_added-eq $false -and $profile.external_compiler_assembler_linker_or_wrapper_used-eq $false -and $profile.SharNOUrbxAbi_changed-eq $false)

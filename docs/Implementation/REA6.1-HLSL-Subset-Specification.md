@@ -35,7 +35,7 @@ Numeric tokens:
 - decimal integer: `[0-9]+`;
 - decimal float: `[0-9]*\.[0-9]+` or `[0-9]+\.[0-9]*`.
 
-The grammar includes integer and decimal floating literals used in the frozen inputs, including leading-dot floats and unary negative numeric expressions. It excludes hexadecimal, exponent notation, digit separators, suffixes such as `f`, and non-decimal forms. There is no string-literal token in the HLSL body. Preprocessor `#error` consumes the rest of its directive line as diagnostic text.
+The grammar includes integer and decimal floating literals used in the frozen inputs, including leading-dot floats and unary negative numeric expressions. A numeric token immediately followed by an identifier-continuation character is an invalid numeric token (so suffixes cannot be accepted as a separate identifier). It excludes hexadecimal, exponent notation, digit separators, suffixes such as `f`, and non-decimal forms. There is no string-literal token in the HLSL body. Preprocessor `#error` consumes the rest of its directive line as diagnostic text.
 
 Punctuation/operators admitted by the grammar: `(){}[],:;.`, `=`, `*=`, `*`, `>`, and unary `-`. Square brackets are lexed only so array syntax can produce a stable unsupported-array diagnostic; arrays are not in the grammar. All other operators, including `+`, `/`, `==` in HLSL expressions, increment/decrement, bitwise and logical operators, are rejected. The `==` and `!=` forms below belong only to preprocessor constant expressions.
 
@@ -112,15 +112,12 @@ comparison-expression = multiplicative-expression,
 multiplicative-expression
                       = unary-expression, { "*", unary-expression } ;
 unary-expression      = [ "-" ], postfix-expression ;
-postfix-expression    = primary-expression,
-                        { ".", identifier
-                        | ".", "Sample", "(", expression, ",",
-                          expression, ")" } ;
+postfix-expression    = primary-expression, { member-selection | sample-invocation } ;
+member-selection      = ".", identifier ;
+sample-invocation     = ".", "Sample", "(", expression, ",", expression, ")" ;
 primary-expression    = numeric-literal
-                      | identifier
-                      | constructor-or-call
+                      | identifier, [ "(", [ argument-list ], ")" ]
                       | "(", expression, ")" ;
-constructor-or-call   = identifier, "(", [ argument-list ], ")" ;
 argument-list         = expression, { ",", expression } ;
 
 semantic              = "POSITION" | "NORMAL" | "TEXCOORD0"
@@ -207,7 +204,7 @@ The diagnostic code and phase are normative. Human-readable text may be refined 
 
 ## 5. Corpus contract and execution order
 
-`tests/rea6-1/REA6.1-Corpus.json` defines four positive controls and nineteen negative/rejection cases. Each case binds a source ID, entrypoint, target and external macro definitions. Mutations are deterministic byte-preserving text operations against a uniquely occurring anchor in the frozen source. A corpus mutation with a missing or non-unique anchor is itself a corpus-integrity failure and must not be interpreted as a parser result.
+`tests/rea6-1/REA6.1-Corpus.json` defines four positive controls and twenty-two negative/rejection cases. Each case binds a source ID, entrypoint, target and external macro definitions. Mutations are deterministic byte-preserving text operations against a uniquely occurring anchor in the frozen source. A corpus mutation with a missing or non-unique anchor is itself a corpus-integrity failure and must not be interpreted as a parser result.
 
 The positive cases cover Engine VS, Engine PS, macro PS=7 and comment trivia. The negative cases cover missing/wrong macros, duplicate macro records, unsupported/unbalanced directives, invalid bytes/tokens/numbers/comments, arrays, unsupported operators/types/builtins, invalid swizzles, assignment mismatch, semantic mismatch, constructor arity, register binding, missing entrypoint and profile mismatch.
 

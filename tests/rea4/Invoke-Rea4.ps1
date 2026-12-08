@@ -105,10 +105,11 @@ function Read-Blob([IntPtr]$Blob, [string]$CaseId, [string]$Kind, [string]$OutDi
     $vt = [Runtime.InteropServices.Marshal]::ReadIntPtr($Blob)
     if ($vt -eq [IntPtr]::Zero) { throw 'Non-null interface pointer has null vtable.' }
     $releasePtr = [Runtime.InteropServices.Marshal]::ReadIntPtr($vt, 2 * [IntPtr]::Size)
+    if ($releasePtr -eq [IntPtr]::Zero) { throw 'ID3D10Blob Release vtable slot is null; a safe Release call cannot be made.' }
+    $release = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($releasePtr, [type][Rea4BlobReleaseFn])
     $getPtr = [Runtime.InteropServices.Marshal]::ReadIntPtr($vt, 3 * [IntPtr]::Size)
     $getSize = [Runtime.InteropServices.Marshal]::ReadIntPtr($vt, 4 * [IntPtr]::Size)
-    if ($releasePtr -eq [IntPtr]::Zero -or $getPtr -eq [IntPtr]::Zero -or $getSize -eq [IntPtr]::Zero) { throw 'Required ID3D10Blob vtable slot is null.' }
-    $release = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($releasePtr, [type][Rea4BlobReleaseFn])
+    if ($getPtr -eq [IntPtr]::Zero -or $getSize -eq [IntPtr]::Zero) { throw 'Required ID3D10Blob data-access vtable slot is null.' }
     $getPointer = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($getPtr, [type][Rea4BlobGetBufferPointerFn])
     $getLength = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($getSize, [type][Rea4BlobGetBufferSizeFn])
     $b.read_attempted = $true

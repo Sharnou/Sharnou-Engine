@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35b-primary-native-qualification/1",
-  "disposition": "FROZEN_SUBGATE_PLAN_BLOCKED_PENDING_E35A",
+  "disposition": "READY_FOR_IMPLEMENTATION_PENDING_B_RUNNER_AND_WORKFLOW",
   "milestone": "REA6.1B.2-E3.5-B",
   "parent_issue": 29,
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
@@ -10,7 +10,7 @@
     "required_disposition": "ACCEPT",
     "required_actions_artifact": "REA6.1B.2-E3.5-A-compile-evidence",
     "require_exact_a_run_id": true,
-    "require_a_head_sha_equals_b_github_sha": true,
+    "require_a_head_sha_equals_b_github_sha": false,
     "require_a_artifact_manifest_and_payload_hashes": true,
     "no_latest_successful_artifact_fallback": true,
     "no_rebuild_or_substitute_dll": true,
@@ -27,18 +27,61 @@
       "primary_vectors": "11/11",
       "independent_downloaded_dll_replay": "11/11",
       "status": "ACCEPT_CAPABILITY_SCOPE_ONLY"
+    },
+    "a_run_id": 48180206156,
+    "a_run_attempt": 1,
+    "a_head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
+    "a_head_branch": "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208",
+    "a_run_conclusion": "success",
+    "require_a_head_sha_is_ancestor_of_b_github_sha": true,
+    "require_frozen_inputs_unchanged_between_a_and_b_heads": true,
+    "a_primary_artifact": {
+      "id": 16224564982,
+      "name": "REA6.1B.2-E3.5-A-compile-evidence",
+      "outer_bytes": 96762,
+      "outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
+      "inner_package": "REA6.1B.2-E3.5-A-Candidate.zip",
+      "inner_bytes": 101414,
+      "inner_sha256": "3922a88b83637807a739b4ee80aca1dc43d649b41a2e6260ec17b41ad6b90923",
+      "manifest_payloads": "19/19"
+    },
+    "a_independent_review_artifact": {
+      "id": 16225383362,
+      "name": "REA6.1B.2-E3.5-A-independent-review",
+      "outer_bytes": 4459,
+      "outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+      "inner_package": "REA6.1B.2-E3.5-A-independent-review.zip",
+      "inner_bytes": 4549,
+      "inner_sha256": "0752f94a2ff1b2aab323428661ea75d9e1942c78fbabc1e51990aee91f21abdd",
+      "manifest_payloads": "2/2"
+    },
+    "a_production_source": {
+      "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
+      "blob": "e378cfb55afb80235c96c005eb5993a8992a658c",
+      "sha256": "7af321afac465b0813e9e51da450effc219209fa953afc2c13d18038cf622dbc"
+    },
+    "a_dll": {
+      "name": "SharnouRea61B2LexerResponseV1.dll",
+      "bytes": 73216,
+      "sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+      "export": "SharnouRea61B2LexerResponseV1",
+      "export_count": 1
     }
   },
   "frozen_inputs": {
-    "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
-    "e35_matrix_blob": "0d384fe5ebea5640a11637592d0056052b3bbe7a",
+    "e35_spec_blob": "7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1",
+    "e35_matrix_blob": "e504f21a3ace78fa202d8c101455639317ecb8d7",
     "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
     "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
     "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
     "b2_corpus_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
     "e1_envelope_spec_blob": "4ade25b5eb85c73da2054852eb9e110bdb67b305",
     "e1_envelope_json_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92",
-    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469"
+    "compiler_source_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "e32_event_corpus_blob": "cc3582e27c454570530cf370e472b001343bc017",
+    "e33_event_corpus_blob": "8d6351773aeee31c3b46d8fecc97785fce149d46",
+    "e34_event_corpus_blob": "859f15d7aa1a51db3616dd627e903e334f0439ee",
+    "e34_production_source_blob": "cc94978942cbfafafb12200e66ca13df3c3e8283"
   },
   "implementation": {
     "primary_runner": "tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1",
@@ -202,7 +245,7 @@
   },
   "acceptance": {
     "exact_a_run_and_artifact_validated": true,
-    "a_head_equals_b_github_sha": true,
+    "a_head_equals_b_github_sha": false,
     "exact_dll_identity_matches_a": true,
     "normative_calls_passed": 44,
     "projection_calls_passed": 162,
@@ -216,15 +259,26 @@
     "a_primary_and_independent_jobs_success": true,
     "a_independent_review_artifact_validated": true,
     "a_reviewed_dll_sha_size_matches_primary_artifact": true,
-    "compiler_pointer_null_builtin_verified": true
+    "compiler_pointer_null_builtin_verified": true,
+    "a_head_is_ancestor_of_b_github_sha": true,
+    "frozen_inputs_unchanged_since_a_head": true,
+    "a_primary_manifest_payloads": "19/19",
+    "a_independent_review_manifest_payloads": "2/2",
+    "a_dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+    "a_dll_bytes": 73216,
+    "a_artifact_ids_verified": [
+      16224564982,
+      16225383362
+    ]
   },
   "status_fields": {
     "e3_5_b_primary_qualified": false,
     "native_execution_performed": false,
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
-    "e4_authorized": false
+    "e4_authorized": false,
+    "e3_5_a_compile_pe_qualified": true
   },
-  "acceptance_rule": "ACCEPT only when the exact A artifact is validated and all 221 primary native calls, Compiler 93/93, memory invariants and closed B package pass on one exact workflow SHA.",
-  "next_gate": "E3.5-C_BLOCKED_UNTIL_E3.5-B_ACCEPT"
+  "acceptance_rule": "ACCEPT B only after the exact accepted A run and both artifacts are independently verified, A head is an ancestor of the exact B head, all frozen inputs remain unchanged, and all 221 primary native calls, Compiler 93/93, memory invariants and the closed B package pass on one exact B workflow SHA.",
+  "next_gate": "E3.5-B_READY_FOR_IMPLEMENTATION; E3.5-C_BLOCKED_UNTIL_B_ACCEPT; E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
 }

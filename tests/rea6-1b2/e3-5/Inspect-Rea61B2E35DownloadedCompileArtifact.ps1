@@ -274,8 +274,28 @@ try{
     if($primary.check_count-ne $primaryChecks.Count -or $primary.passed-ne $primaryChecks.Count -or $primary.failed-ne 0 -or $primaryFailed-ne 0){throw 'Primary report check accounting is inconsistent or contains failed checks.'}
     Check 'Primary report accounts for every check as passed with zero failures' $true ("checks="+$primaryChecks.Count)
     Check 'Primary report confirms compile/PE only and denies E3.5/E3/E4 acceptance' $true $primary.disposition
-    $suites=@(Get-Content -LiteralPath $suitePath -Raw|ConvertFrom-Json);$total=0
-    foreach($suite in $suites){$total+=[int]$suite.passed;if(-not $suite.passedAll -or $suite.failed-ne 0){throw "Primary suite did not pass: $($suite.name)"}}
+    $suitePayload=Get-Content -LiteralPath $suitePath -Raw|ConvertFrom-Json
+    $suiteList=[Collections.Generic.List[object]]::new()
+    $pendingSuiteItems=[Collections.Stack]::new()
+    $pendingSuiteItems.Push($suitePayload)
+    while($pendingSuiteItems.Count-gt 0){
+        $suiteItem=$pendingSuiteItems.Pop()
+        if($suiteItem -is [Array]){
+            for($suiteIndex=$suiteItem.Length-1;$suiteIndex-ge 0;$suiteIndex--){$pendingSuiteItems.Push($suiteItem[$suiteIndex])}
+        }else{
+            if($null-eq $suiteItem){throw 'Primary suite-results contains a null item.'}
+            $suiteList.Add($suiteItem)
+        }
+    }
+    $suites=$suiteList.ToArray();$total=0
+    foreach($suite in $suites){
+        $passedValue=$suite.passed
+        if($null-eq $passedValue -or $passedValue -is [Array]){throw "Primary suite passed count is not a scalar: $($suite.name)"}
+        $passedCount=[int]::Parse([string]$passedValue,[Globalization.CultureInfo]::InvariantCulture)
+        $failedCount=[int]::Parse([string]$suite.failed,[Globalization.CultureInfo]::InvariantCulture)
+        $total+=$passedCount
+        if(-not [bool]$suite.passedAll -or $failedCount-ne 0){throw "Primary suite did not pass: $($suite.name)"}
+    }
     if($suites.Count-ne 4 -or $total-ne 93 -or $primary.inherited_compiler_regressions-ne '93/93'){throw "Compiler suite total is not exactly 93/93: $total"}
     Check 'All four pinned inherited Compiler regression suites total exactly 93/93' $true '93/93'
 

@@ -97,7 +97,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          & "$env:GITHUB_WORKSPACE/tests/rea6/Inspect-Rea6Package.ps1" -CandidateRoot "$env:GITHUB_WORKSPACE/review-input/candidate" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -ReviewOutput "$env:GITHUB_WORKSPACE/Build/Evidence/DG-0.2C.1/REA.6/IndependentReview.json"
+          & "$env:GITHUB_WORKSPACE/tests/rea6/Inspect-Rea6Package.ps1" -CandidateRoot "$env:GITHUB_WORKSPACE/review-input/candidate" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineHead $env:GITHUB_SHA -ReviewOutput "$env:GITHUB_WORKSPACE/Build/Evidence/DG-0.2C.1/REA.6/IndependentReview.json"
       - name: Record DEFER when no candidate artifact is available
         if: steps.candidate.outcome != 'success'
         shell: powershell

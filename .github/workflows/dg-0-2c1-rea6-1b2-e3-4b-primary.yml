@@ -1,0 +1,67 @@
+name: REA6.1B.2 E3.4-B Primary Native Qualification
+
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
+    paths:
+      - "tests/rea6-1b2/e3-4/**"
+      - "docs/Implementation/REA6.1B.2-E3.4-B-Primary-Native-Qualification.md"
+      - "docs/Implementation/REA6.1B.2-Lexer-Implementation-Plan.md"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-4b-primary.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  primary:
+    name: Exact-head Windows Server 2022 AMD64 E3.4-B native matrix
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout accepted Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Compile, audit and execute all 162 primary native calls
+        id: e34b
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'E3.4-B requires Windows AMD64.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw 'E3.4-B requires Windows Server 2022 build 20348.' }
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-4/Run-Rea61B2E34PrimaryNative.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6.1B.2-E3.4-B"
+
+      - name: Upload E3.4-B primary candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.4-B-primary-candidate
+          path: Build/Evidence/REA6.1B.2-E3.4-B/REA6.1B.2-E3.4-B-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Require complete native-matrix success
+        if: always()
+        shell: powershell
+        env:
+          E34B_OUTCOME: ${{ steps.e34b.outcome }}
+        run: |
+          if ($env:E34B_OUTCOME -ne 'success') {
+            Write-Error 'E3.4-B primary native qualification did not pass.'
+            exit 1
+          }

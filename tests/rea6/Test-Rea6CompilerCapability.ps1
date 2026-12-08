@@ -281,7 +281,7 @@ $capResponse = [IntPtr]::Zero
 $compilerBlobResults = New-Object 'System.Collections.Generic.List[object]'
 $runtime = [ordered]@{
     loaded=$false; compileExportResolved=$false; capabilitiesExportResolved=$false
-    compileResult=$null; capabilitiesResult=$null; outputByteAfterWrite=$null
+    compileResult=$null; capabilitiesResult=$null; zeroCapacityResult=$null; outputByteAfterWrite=$null
     outputByteAfterZeroCapacity=$null; requestPointerAbove4GiB=$false; responsePointerAbove4GiB=$false
     freed=$false
 }
@@ -374,6 +374,7 @@ try {
         if ($runtime.outputByteAfterWrite -ne 90) { throw 'Caller-owned response buffer did not receive the exact marker.' }
         [Runtime.InteropServices.Marshal]::WriteByte($capResponse,0,[byte]17)
         $zeroCapacityResult = [int]$capDelegate.DynamicInvoke([object[]]@($capRequest,[uint32]1,$capResponse,[uint32]0))
+        $runtime.zeroCapacityResult = $zeroCapacityResult
         $runtime.outputByteAfterZeroCapacity = [int][Runtime.InteropServices.Marshal]::ReadByte($capResponse,0)
         if ($zeroCapacityResult -ne 56 -or $runtime.outputByteAfterZeroCapacity -ne 17) { throw 'Zero response capacity did not prevent the caller-buffer write.' }
     } finally {

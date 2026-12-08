@@ -20,7 +20,7 @@ Build on the accepted E3.1 cursor to recognize:
 
 Whitespace and comments are trivia and produce no production token records. E3.2 emits evidence-only classification events so the exact boundaries, spans and positions can be qualified independently.
 
-E3.2 does **not** scan decimal integers/floats, punctuation, supported/unsupported operators, preprocessor directives or opaque directive bodies. It does not create production 24-byte B.2 token records, produce the E1 response envelope, execute the accepted 22-vector corpus, preprocess, parse or type-check. The first byte not owned by E3.2 is reported as an evidence-only `OutOfScopeStop`; it is not mapped to a new B.2 diagnostic.
+E3.2 does **not** scan decimal integers/floats, punctuation, supported/unsupported operators, preprocessor directives or opaque directive bodies. It does not create production 24-byte B.2 token records, produce the E1 response envelope, execute the accepted 22-vector corpus, preprocess, parse or type-check. The first byte not owned by E3.2 is reported as an evidence-only `OutOfScopeStop`; it is not mapped to a new B.2 diagnostic. NUL is always `SHN_LEX_INVALID_CHARACTER`; every byte above `0x7F` is `SHN_LEX_NON_ASCII_SOURCE`; ASCII C0 controls other than the six accepted whitespace bytes, plus DEL `0x7F`, are invalid characters outside comment bodies.
 
 ## 2. Normative byte validation
 
@@ -93,7 +93,7 @@ This is not the production B.2 token ABI. No 24-byte production token record, fl
 
 ## 6. Required cases and acceptance
 
-The committed case file `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` supplies 24 deterministic raw-byte cases with expected event streams or diagnostic outcomes:
+The committed case file `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Comments-Cases.json` supplies **24 deterministic raw-byte cases** (10 complete scans, 9 diagnostic cases, 5 out-of-scope stops) with expected event streams or diagnostic outcomes. Its Git blob is `cc3582e27c454570530cf370e472b001343bc017`:
 - empty input and whitespace-only input;
 - all six whitespace bytes, including CR/LF position accounting;
 - identifier start/continuation and maximality;
@@ -103,7 +103,7 @@ The committed case file `tests/rea6-1b2/e3-2/REA6.1B.2-E3.2-ASCII-Identifiers-Co
 - unterminated block comment with the accepted diagnostic location/span;
 - non-ASCII, BOM and embedded NUL rejection;
 - NUL/non-ASCII inside comments;
-- invalid control byte outside comments;
+- invalid C0 control and DEL bytes outside comments;
 - explicit stop cases for number, punctuation, operator, directive and ordinary slash bytes.
 
 E3.2 ACCEPT requires:
@@ -111,7 +111,7 @@ E3.2 ACCEPT requires:
 - actual emitted AMD64 PE32+ DLL and exact one-export/two-counted-String ABI;
 - independently decoded export-backed unwind metadata; complete normal/delay/CLR import-directory inspection;
 - inherited Compiler regressions exactly 93/93;
-- all 22 case outcomes and event records exactly match the committed expected case file;
+- all 24 case outcomes and event records exactly match the committed expected case file;
 - explicit evidence that all E3.1 position semantics are preserved during whitespace and comment consumption;
 - exact, one-byte-short and guard-sentinel behavior on evidence output;
 - a closed SHA-256/size manifest;

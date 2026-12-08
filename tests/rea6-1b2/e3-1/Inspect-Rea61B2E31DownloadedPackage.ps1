@@ -349,7 +349,7 @@ try {
     Check 'Exact pinned Sharnou Compiler head' ($compilerHead-eq $compilerPin -and $report.compiler_head-eq $compilerPin -and $identities.compiler_head-eq $compilerPin) $compilerHead
     $compilerPins=@{
         'Stage0/SharnouCompiler.ps1'='5faa1078ac9aa03b8bbea416b766ca667a7b2bed'
-        'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887b7ba7bfe9cddbbbec'
+        'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
         'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff'
         'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198'
         'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae'

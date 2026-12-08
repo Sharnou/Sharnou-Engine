@@ -63,10 +63,10 @@ try{
   [byte[]]$expectedBytes=@(0x53,0x48,0x4C,0x31,0x24,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0xFF,0xFF,0xFF,0x7F)
   $v=[int]$call.Invoke($ip,[uint32]$engine.Length,$op,[uint32]40)
   [byte[]]$actual=[byte[]]::new(40);[Runtime.InteropServices.Marshal]::Copy($op,$actual,0,40);$sentinel=[int][Runtime.InteropServices.Marshal]::ReadByte($op,40)
-  Check 'Downloaded 40-byte little-endian serialization replay' ($v-eq 139 -and [BitConverter]::ToString($actual)-eq [BitConverter]::ToString($expectedBytes) -and $sentinel-eq 0xA5)
+  Check 'Downloaded 40-byte little-endian serialization replay' ($v-eq 50 -and [int][Runtime.InteropServices.Marshal]::ReadByte($ip,0)-eq 10 -and [BitConverter]::ToString($actual)-eq [BitConverter]::ToString($expectedBytes) -and $sentinel-eq 0xA5)
   $short=NewSpan ([byte[]]::new(39)) 40;$sv=[int]$call.Invoke($ip,[uint32]$engine.Length,$short,[uint32]39)
   [byte[]]$shortBytes=[byte[]]::new(39);[Runtime.InteropServices.Marshal]::Copy($short,$shortBytes,0,39);[byte[]]$prefix=$expectedBytes[0..38];$guard=[int][Runtime.InteropServices.Marshal]::ReadByte($short,39)
-  Check 'Downloaded 39-byte capacity boundary preserves byte-39 sentinel' ($sv-eq 137 -and [BitConverter]::ToString($shortBytes)-eq [BitConverter]::ToString($prefix) -and $guard-eq 0xA5)
+  Check 'Downloaded 39-byte capacity boundary preserves byte-39 sentinel' ($sv-eq 48 -and [BitConverter]::ToString($shortBytes)-eq [BitConverter]::ToString($prefix) -and $guard-eq 0xA5)
   $fa=[object[]]::new(1);$fa[0]=[IntPtr]$module;$freed=[bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$fa);$module=[IntPtr]::Zero
   Check 'Independent FreeLibrary' $freed
   $result=[ordered]@{schema='rea61b2-serializer-independent-review/1';disposition='PASS_INDEPENDENT_DOWNLOADED_PACKAGE_REVIEW';checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0;parser_implementation_qualified=$false;dxbc_qualified=$false};[IO.File]::WriteAllText($ReviewOutput,($result|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false));Write-Host ("Independent review {0}/{0}" -f $checks.Count)

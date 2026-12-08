@@ -1,0 +1,77 @@
+name: REA6.1B.2 E3.4-D Exact-Head Aggregate Acceptance Audit
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
+    paths:
+      - "tests/rea6-1b2/e3-4/Audit-Rea61B2E34AggregateAcceptance.ps1"
+      - "docs/Implementation/REA6.1B.2-E3.4-D-Exact-Head-Aggregate-Acceptance-Audit.md"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-4d-aggregate.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  aggregate-acceptance:
+    name: Immutable B/C aggregate evidence audit (Windows Server 2022 AMD64)
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - name: Checkout exact D audit source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Acquire and reconcile frozen B and C evidence
+        id: audit
+        continue-on-error: true
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-4/Audit-Rea61B2E34AggregateAcceptance.ps1" -Repository 'Sharnou/Sharnou-Engine' -GitHubToken $env:GITHUB_TOKEN -OutputRoot 'Build/Evidence/REA6.1B.2-E3.4-D-Aggregate'
+      - name: Upload closed D aggregate review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.4-D-aggregate-review
+          path: Build/Evidence/REA6.1B.2-E3.4-D-Aggregate-Review.zip
+          if-no-files-found: error
+          retention-days: 90
+      - name: Download uploaded D package for independent closure check
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.4-D-aggregate-review
+          path: Build/Evidence/D-Uploaded
+      - name: Revalidate the downloaded D package manifest
+        id: package
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/D-Uploaded/REA6.1B.2-E3.4-D-Aggregate-Review.zip'
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Downloaded D review ZIP is missing.' }
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-4/Audit-Rea61B2E34AggregateAcceptance.ps1" -VerifyPackageZip $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded D package manifest revalidation failed.' }
+      - name: Require D aggregate ACCEPT and downloaded package qualification
+        if: always()
+        shell: powershell
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          PACKAGE_OUTCOME: ${{ steps.package.outcome }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'Build/Evidence/REA6.1B.2-E3.4-D-Aggregate/AggregateReport.json'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'AggregateReport.json is missing.' }
+          $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+          if ($env:AUDIT_OUTCOME -ne 'success' -or $env:PACKAGE_OUTCOME -ne 'success' -or
+              $report.disposition -ne 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE' -or
+              $report.failed -ne 0 -or $report.total_reconciled_native_invocations -ne 324 -or
+              $report.pairwise_case_mode_mismatches -ne 0 -or
+              $report.e3_4_accepted -ne $true -or $report.e3_5_authorized -ne $true) {
+            throw 'E3.4-D aggregate acceptance did not satisfy all frozen gates.'
+          }
+          Write-Host 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE'

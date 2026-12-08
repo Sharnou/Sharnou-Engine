@@ -173,8 +173,8 @@ jobs:
           $ErrorActionPreference = "Stop"
           $scriptPath = Join-Path $env:GITHUB_WORKSPACE "toolchain/verify-dg-0-2c1-rea3-abi.ps1"
           $scriptText = [System.IO.File]::ReadAllText($scriptPath, [System.Text.Encoding]::UTF8)
-          $oldAssertion = "Assert-Check 'blob-iid-alias' ($blob.alias.iid -eq '8BA5FB08-5195-40E2-AC58-0D989C3A0102' -and $blob.alias.target -eq 'ID3D10Blob')"
-          $newAssertion = "Assert-Check 'blob-iid-alias' ($blob.alias.iid -eq '8BA5FB08-5195-40E2-AC58-0D989C3A0102' -and $blob.declared_interface -eq 'ID3D10Blob' -and $blob.consumer_name -eq 'ID3DBlob' -and $blob.alias.iid_macro -eq '#define IID_ID3DBlob IID_ID3D10Blob')"
+          $oldAssertion = 'Assert-Check ''blob-iid-alias'' ($blob.alias.iid -eq ''8BA5FB08-5195-40E2-AC58-0D989C3A0102'' -and $blob.alias.target -eq ''ID3D10Blob'')'
+          $newAssertion = 'Assert-Check ''blob-iid-alias'' ($blob.alias.iid -eq ''8BA5FB08-5195-40E2-AC58-0D989C3A0102'' -and $blob.declared_interface -eq ''ID3D10Blob'' -and $blob.consumer_name -eq ''ID3DBlob'' -and $blob.alias.iid_macro -eq ''#define IID_ID3DBlob IID_ID3D10Blob'')'
           $matches = [regex]::Matches($scriptText, [regex]::Escape($oldAssertion)).Count
           if ($matches -ne 1) { throw "Expected exactly one stale IID-alias assertion; found $matches." }
           if ($scriptText.Contains($newAssertion)) { throw "Correct IID-alias assertion was unexpectedly already present." }

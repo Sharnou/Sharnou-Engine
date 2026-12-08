@@ -13,7 +13,10 @@
     "require_a_head_sha_equals_b_github_sha": true,
     "require_a_artifact_manifest_and_payload_hashes": true,
     "no_latest_successful_artifact_fallback": true,
-    "no_rebuild_or_substitute_dll": true
+    "no_rebuild_or_substitute_dll": true,
+    "require_independent_review_artifact": true,
+    "independent_review_artifact": "REA6.1B.2-E3.5-A-independent-review",
+    "require_primary_and_independent_jobs_success": true
   },
   "frozen_inputs": {
     "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
@@ -196,7 +199,10 @@
     "pairwise_primary_independent_comparison": "DEFERRED_TO_E3_5_D",
     "overall_e35_acceptance": false,
     "e3_aggregate_acceptance": false,
-    "e4_authorization": false
+    "e4_authorization": false,
+    "a_primary_and_independent_jobs_success": true,
+    "a_independent_review_artifact_validated": true,
+    "a_reviewed_dll_sha_size_matches_primary_artifact": true
   },
   "status_fields": {
     "e3_5_b_primary_qualified": false,

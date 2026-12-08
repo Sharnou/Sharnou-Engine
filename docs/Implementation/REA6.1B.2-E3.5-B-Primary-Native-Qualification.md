@@ -180,21 +180,22 @@ The package must not contain unmanifested or duplicate paths, path traversal, mi
 
 E3.5-B may be marked **ACCEPT** only when independently inspectable evidence establishes all of the following on one exact Engine workflow SHA and one exact A DLL identity:
 
-1. exact prerequisite A run and A artifact ID are verified;
-2. A `head_sha` equals B `GITHUB_SHA`;
-3. A artifact manifest and all payload hashes/sizes pass;
-4. the tested DLL SHA/size matches the A report and downloaded A bytes;
-5. Windows Server 2022 AMD64 build 20348 and 64-bit process are proven;
-6. 22 normative vectors pass in both modes (44/44);
-7. 81 cross-stage projection rows pass in both modes (162/162);
-8. all 15 named transport/resource tests pass (15/15);
-9. total required native calls are exactly 221/221, with every response byte independently compared;
-10. all 81 rows are reconstructed from original source/event corpora and the nine accepted overlays; zero unexplained mismatches;
-11. all calls preserve required pointer, source, sentinel and output-tail invariants;
-12. Compiler regressions pass exactly 93/93;
-13. exact DLL PE/import/export/unwind identity is carried forward from A and verified;
-14. B candidate package is closed, hash-bound, CRC-checked and reproducible from its manifest;
-15. report explicitly says `e3_5_accepted=false`, `e3_aggregate_accepted=false` and `e4_authorized=false`.
+1. exact prerequisite A run and both A artifact IDs are verified;
+2. A primary and independent-review jobs both succeeded;
+3. A `head_sha` equals B `GITHUB_SHA`;
+4. A primary artifact and independent-review artifact manifests and payload hashes/sizes pass;
+5. the independently reviewed A DLL SHA/size matches the downloaded A bytes;
+6. Windows Server 2022 AMD64 build 20348 and 64-bit process are proven;
+7. 22 normative vectors pass in both modes (44/44);
+8. 81 cross-stage projection rows pass in both modes (162/162);
+9. all 15 named transport/resource tests pass (15/15);
+10. total required native calls are exactly 221/221, with every response byte independently compared;
+11. all 81 rows are reconstructed from original source/event corpora and the nine accepted overlays; zero unexplained mismatches;
+12. all calls preserve required pointer, source, sentinel and output-tail invariants;
+13. Compiler regressions pass exactly 93/93;
+14. exact DLL PE/import/export/unwind identity is carried forward from A and verified;
+15. B candidate package is closed, hash-bound, CRC-checked and reproducible from its manifest;
+16. report explicitly says `e3_5_accepted=false`, `e3_aggregate_accepted=false` and `e4_authorized=false`.
 
 Any skipped invocation, unexplained mismatch, invalid pointer, source mutation, changed sentinel, partial status-0 response, incorrect status-1/2 header, capacity error, resource-boundary failure, compiler regression failure or evidence gap is REVISE/DEFER. Do not mark ACCEPT from a green workflow label alone.
 

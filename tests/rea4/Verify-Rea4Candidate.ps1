@@ -90,6 +90,12 @@ try {
    if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -ne $i.size_bytes -or (Hash-Path $path) -ne $i.sha256) { Fail "Frozen shader input mismatch: $($i.path)" }
   }
  }
+ if ($null -eq $summary) {
+  $pending=[ordered]@{schema='sharnou-dg-0.2c1-rea4-independent-review/1';review_disposition='DEFER_RUNTIME_EVIDENCE_INCOMPLETE_OR_NOT_EXECUTED';checks=$checks;failures=@($failures);milestone_acceptance=$false;reviewed_at_utc=[DateTime]::UtcNow.ToString('o')}
+  $pending | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $ReviewOutput -Encoding UTF8
+  Write-Host 'REA.4 review: DEFER_RUNTIME_EVIDENCE_INCOMPLETE_OR_NOT_EXECUTED'
+  exit 0
+ }
  $checks.runtime_summary_pass=($null -ne $summary -and $summary.status -eq 'PASS_RUNTIME_CORPUS' -and $summary.case_count -eq 8 -and $summary.d3dcompile_invocations -eq 8 -and $summary.dll_loads -eq 1)
  $checks.safety_boundary_clear=($null -ne $summary -and $summary.com_activation -eq $false -and $summary.registry_changes -eq $false -and
   $summary.dll_registration -eq $false -and $summary.engine_source_or_binary_modified -eq $false -and

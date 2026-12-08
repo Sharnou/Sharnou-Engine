@@ -320,15 +320,18 @@ try {
   $timeout = -not $p.WaitForExit(120000)
   if ($timeout) { try { $p.Kill($true) } catch {}; [void]$p.WaitForExit(10000); $exit=$null } else { $exit=$p.ExitCode }
   $outText=$stdout.GetAwaiter().GetResult(); $errText=$stderr.GetAwaiter().GetResult(); $p.Dispose()
+  $caseLogLines = ([regex]::Matches($outText, '(?m)^REA4_CASE id=')).Count
   $parent = [ordered]@{
     schema='sharnou-dg-0.2c1-rea4-parent-supervision/1';source_commit=$ExpectedHead
-    status=if (-not $timeout -and $exit -eq 0) {'PASS_CHILD_EXITED_ZERO'} else {'FAIL_CHILD_TIMEOUT_OR_NONZERO'}
-    child_timeout_seconds=120;child_timed_out=$timeout;child_exit_code=$exit
+    status=if (-not $timeout -and $exit -eq 0 -and $caseLogLines -eq 8) {'PASS_CHILD_EXITED_ZERO'} else {'FAIL_CHILD_TIMEOUT_NONZERO_OR_INCOMPLETE_CASE_LOG'}
+    child_timeout_seconds=120;child_timed_out=$timeout;child_exit_code=$exit;captured_case_log_lines=$caseLogLines
     started_at_utc=$start.ToString('o');completed_at_utc=[DateTime]::UtcNow.ToString('o')
     child_stdout=$outText;child_stderr=$errText;parent_gate_status=$parentGate.status;parent_specimen_sha256=$parentGate.sha256
   }
   Write-Json (Join-Path $EvidenceRoot 'parent-supervision.json') $parent
-  if ($parent.status -ne 'PASS_CHILD_EXITED_ZERO') { throw 'Disposable runtime child timed out or returned nonzero.' }
+  if (-not [string]::IsNullOrWhiteSpace($outText)) { Write-Host $outText }
+  if (-not [string]::IsNullOrWhiteSpace($errText)) { Write-Host ('REA4_CHILD_STDERR ' + $errText) }
+  if ($parent.status -ne 'PASS_CHILD_EXITED_ZERO') { throw 'Disposable runtime child timed out, returned nonzero, or omitted a per-case log record.' }
   Write-Host 'PASS REA.4 isolated child completed.'
 } catch {
   Write-Json (Join-Path $EvidenceRoot 'execution-error.json') ([ordered]@{

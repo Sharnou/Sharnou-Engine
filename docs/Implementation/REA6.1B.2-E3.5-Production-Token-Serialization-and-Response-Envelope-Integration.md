@@ -3,6 +3,7 @@
 **Disposition:** E3.4 ACCEPT independently rechecked; E3.5 SPECIFICATION/CORPUS-MATRIX FROZEN; READY FOR E3.5-A.  
 **Parent program:** DG-0.2C.1 / REA6.1B.2 native byte lexer.  
 **Sole next authorized E3 milestone:** E3.5.  
+**Tracking issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **E3.5 scope:** production 24-byte B.2 token-record serialization, frozen E1 SHL1 response-envelope integration, and exact-head native qualification.  
 **Exact accepted E3.4 starting Engine head for E3.5:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
 **Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.

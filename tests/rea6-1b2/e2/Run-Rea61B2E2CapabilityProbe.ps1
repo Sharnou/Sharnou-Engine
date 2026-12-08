@@ -318,10 +318,10 @@ try {
     Check 'All runtime function entries have valid unwind metadata' ($pe.runtimeFunctionCount-ge 4 -and @($pe.runtimeFunctions|Where-Object{$_.version-ne 1 -or $_.flags-ne 0}).Count-eq 0) ([string]$pe.runtimeFunctionCount)
     [IO.File]::WriteAllText((Join-Path $candidate 'pe-audit.json'),($pe|ConvertTo-Json -Depth 24),$utf8)
 
-    $interop=New-Interop;$del=New-DelegateType;$la=[object[]]::new(1);$la[0]=$dllPath
+    $interop=New-Interop;$del=New-DelegateType;$la=[object[]]::new(1);$la[0]=[string]$dllPath
     $module=[IntPtr]$interop.GetMethod('LoadLibraryW').Invoke([object]$null,$la)
     if($module-eq [IntPtr]::Zero){throw 'LoadLibraryW failed for emitted E2 DLL.'}
-    $ga=[object[]]::new(2);$ga[0]=$module;$ga[1]='SharnouRea61B2E2CapabilityProbe'
+    $ga=[object[]]::new(2);$ga[0]=[IntPtr]$module;$ga[1]=[string]'SharnouRea61B2E2CapabilityProbe'
     $address=[IntPtr]$interop.GetMethod('GetProcAddress').Invoke([object]$null,$ga)
     if($address-eq [IntPtr]::Zero){throw 'GetProcAddress did not resolve exact export.'}
     $script:probe=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($address,$del)
@@ -336,7 +336,7 @@ try {
     Check 'Six native replay cases passed with exact and one-byte-short bounds' ($nativeCases.Count-eq 6 -and @($nativeCases|Where-Object{-not $_.passed}).Count-eq 0)
     Check 'All source/output pointers were above 4 GiB' (@($nativeCases|Where-Object{-not $_.inputPointerAbove4GiB -or -not $_.outputPointerAbove4GiB}).Count-eq 0)
     Check 'Repeated calls used six distinct source and six distinct output pointers' (@($nativeCases.inputPointer|Select-Object -Unique).Count-eq 6 -and @($nativeCases.outputPointer|Select-Object -Unique).Count-eq 6)
-    $fa=[object[]]::new(1);$fa[0]=$module
+    $fa=[object[]]::new(1);$fa[0]=[IntPtr]$module
     if(-not [bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$fa)){throw 'FreeLibrary failed.'}
     $module=[IntPtr]::Zero
 
@@ -383,6 +383,8 @@ try {
     $failure=[ordered]@{
         schema='rea61b2-e2-primary-report/1';disposition='REVISE_PRIMARY_NATIVE_E2_FAILED'
         engine_head='';compiler_head='';error=[string]$_.Exception.Message
+        exception_type=$_.Exception.GetType().FullName;script_stack=[string]$_.ScriptStackTrace
+        script_line=[int]$_.InvocationInfo.ScriptLineNumber;script_name=[string]$_.InvocationInfo.ScriptName
         checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1
         lexer_implemented=$false;lexical_vectors_executed_by_lexer=0;scanner_implementation_authorized=$false;b2_aggregate_accepted=$false
     }
@@ -397,6 +399,6 @@ try {
 } finally {
     foreach($p in $allocations){try{[Runtime.InteropServices.Marshal]::FreeHGlobal($p)}catch{}}
     if($module-ne [IntPtr]::Zero -and $null-ne $interop){
-        try{$a=[object[]]::new(1);$a[0]=$module;$null=$interop.GetMethod('FreeLibrary').Invoke([object]$null,$a)}catch{}
+        try{$a=[object[]]::new(1);$a[0]=[IntPtr]$module;$null=$interop.GetMethod('FreeLibrary').Invoke([object]$null,$a)}catch{}
     }
 }

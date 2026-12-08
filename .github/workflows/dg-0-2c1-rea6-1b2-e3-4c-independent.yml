@@ -1,0 +1,75 @@
+name: REA6.1B.2 E3.4-C Independent Downloaded-Package Qualification
+on:
+  push:
+    branches:
+      - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
+    paths:
+      - "tests/rea6-1b2/e3-4/Inspect-Rea61B2E34DownloadedPackage.ps1"
+      - "docs/Implementation/REA6.1B.2-E3.4-C-Independent-Downloaded-Package-Qualification.md"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-4c-independent.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  independent-review:
+    name: Separate Windows Server 2022 AMD64 downloaded-DLL reviewer
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - name: Checkout exact E3.4-C reviewer source head
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout accepted Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 2ab1ff8b90d4329e3b784ea023d3b3f8179e4794
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download immutable E3.4-B Actions artifact archive
+        shell: powershell
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'review-input/E3.4B-outer-artifact.zip'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          $uri = 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16186484094/zip'
+          & curl.exe --fail --location --silent --show-error -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $env:GITHUB_TOKEN" $uri --output $out
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $out -PathType Leaf)) {
+            throw "Could not download immutable E3.4-B artifact 16186484094; curl exit=$LASTEXITCODE"
+          }
+      - name: Independently rebuild events, audit downloaded PE and replay all 162 calls
+        id: review
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outer = Join-Path $env:GITHUB_WORKSPACE 'review-input/E3.4B-outer-artifact.zip'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/REA6.1B.2-E3.4-C-Review/IndependentReport.json'
+          & "$env:GITHUB_WORKSPACE/tests/rea6-1b2/e3-4/Inspect-Rea61B2E34DownloadedPackage.ps1" -PackageZip $outer -CompilerRoot "$env:GITHUB_WORKSPACE/compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -ReviewOutput $out
+      - name: Upload independent E3.4-C review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.4-C-independent-review
+          path: Build/Evidence/REA6.1B.2-E3.4-C-Review/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require independent E3.4-C pass
+        if: always()
+        shell: powershell
+        run: |
+          $report = 'Build/Evidence/REA6.1B.2-E3.4-C-Review/IndependentReport.json'
+          if (-not (Test-Path -LiteralPath $report)) { throw 'Independent E3.4-C report is missing.' }
+          $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ($result.disposition -ne 'PASS_INDEPENDENT_DOWNLOADED_E3_4B_REVIEW' -or
+              $result.failed -ne 0 -or $result.independent_native_invocations -ne 162 -or
+              $result.primary_independent_mismatches -ne 0) {
+            throw 'Independent E3.4-C downloaded-package review did not pass.'
+          }

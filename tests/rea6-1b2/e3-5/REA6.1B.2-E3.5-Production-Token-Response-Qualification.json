@@ -492,7 +492,20 @@
       "exact_complete_response_capacity",
       "one_byte_short_of_complete_response"
     ],
-    "required_behavior": "independently reconstruct original events and exact accepted nine overlays; project complete events into production token records or first diagnostic into status 1; compare actual response bytes"
+    "required_behavior": "independently reconstruct original events and exact accepted nine overlays; project complete events into production token records or first diagnostic into status 1; compare actual response bytes",
+    "golden_response_cases": {
+      "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json",
+      "blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
+      "rows": 81,
+      "unique_raw_inputs": 80,
+      "success_cases": 54,
+      "diagnostic_cases": 27,
+      "success_token_records_including_eof": 267,
+      "independently_validate_source_bindings": true,
+      "independently_validate_all_record_and_response_sha256": true,
+      "independently_rederive_from_original_event_corpora": true,
+      "implementation_evidence": false
+    }
   },
   "boundary_tests": [
     {
@@ -701,7 +714,7 @@
     "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json",
     "blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
     "schema": "sharnou-rea61b2-e35-production-response-corpus/1",
-    "status": "DERIVED_GOLDENS_FROM_ACCEPTED_E3_EVENT_CORPORA; NOT_IMPLEMENTATION_EVIDENCE",
+    "status": "DERIVED_GOLDENS_FROM_ACCEPTED_E3_EVENT_CORPORA; NOT IMPLEMENTATION EVIDENCE",
     "rows": 81,
     "unique_raw_inputs": 80,
     "partitions": {
@@ -722,6 +735,7 @@
       "Compare independently derived header bytes, token bytes, token hash and full-response hash against this golden fixture.",
       "Compare actual native response bytes to independently reconstructed output; a report flag or DLL-provided digest alone is insufficient.",
       "Verify one-byte-short outputs: success -> return 0/status 2/header only; diagnostics at capacity 35 -> return -2/no writes."
-    ]
+    ],
+    "source_status_field": "source_corpus_status"
   }
 }

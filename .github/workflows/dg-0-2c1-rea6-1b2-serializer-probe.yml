@@ -5,9 +5,12 @@ on:
     branches:
       - "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208"
     paths:
-      - "tests/rea6-1b2/**"
+      - "tests/rea6-1b2/REA6.1B.2-LE-U32-Serializer-Probe.sharnou"
+      - "tests/rea6-1b2/Run-Rea61B2SerializerProbe.ps1"
+      - "tests/rea6-1b2/Inspect-Rea61B2SerializerPackage.ps1"
+      - "tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json"
+      - "tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json"
       - "docs/Implementation/REA6.1B.2-LE-Serializer-Phase0.md"
-      - ".github/workflows/dg-0-2c1-rea6-1b2-serializer-probe.yml"
   workflow_dispatch:
 
 permissions:

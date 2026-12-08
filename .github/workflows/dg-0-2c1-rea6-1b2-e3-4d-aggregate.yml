@@ -76,3 +76,5 @@ jobs:
             throw 'E3.4-D aggregate acceptance did not satisfy all frozen gates.'
           }
           Write-Host 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE'
+
+# Re-run audit after dynamic PE directory property fix and error-stack instrumentation.

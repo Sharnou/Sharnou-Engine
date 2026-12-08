@@ -1,9 +1,9 @@
 fn ReaE31Peek(string span, int offset, int length) {
+    let observed = -1;
     if (offset < length) {
-        return sh_span_read_u8_at(span, offset);
-    } else {
-        return -1;
+        observed = sh_span_read_u8_at(span, offset);
     }
+    return observed;
 }
 
 fn ReaE31WriteU32(string output, int byte_offset, int value) {
@@ -29,11 +29,11 @@ fn ReaE31WriteU32(string output, int byte_offset, int value) {
         status_2 = sh_span_write_u8(output, byte_offset + 2, byte_2);
         status_3 = sh_span_write_u8(output, byte_offset + 3, byte_3);
     }
+    let write_result = -1;
     if (status_0 + status_1 + status_2 + status_3 == 4) {
-        return 1;
-    } else {
-        return -1;
+        write_result = 1;
     }
+    return write_result;
 }
 
 export fn SharnouRea61B2E31ByteCursor(string input, string output) {
@@ -275,9 +275,9 @@ export fn SharnouRea61B2E31ByteCursor(string input, string output) {
         }
     }
 
+    let final_result = result;
     if (result == 1) {
-        return output_offset;
-    } else {
-        return result;
+        final_result = output_offset;
     }
+    return final_result;
 }

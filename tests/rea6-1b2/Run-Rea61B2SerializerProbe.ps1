@@ -101,12 +101,12 @@ try{
   [byte[]]$expectedBytes=@(0x53,0x48,0x4C,0x31,0x24,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0xFF,0xFF,0xFF,0x7F)
   $v=[int]$calls['SharnouRea61B2SerializerProbe'].Invoke($ip,[uint32]$engine.Length,$op,[uint32]40)
   [byte[]]$actualBytes=[byte[]]::new(40);[Runtime.InteropServices.Marshal]::Copy($op,$actualBytes,0,40);$sentinel=[int][Runtime.InteropServices.Marshal]::ReadByte($op,40)
-  Write-Host (('B2_SERIALIZER_EXACT_DIAGNOSTIC return={0}; input_first_byte={1}; actual={2}; expected={3}; sentinel={4}' -f $v,[int][Runtime.InteropServices.Marshal]::ReadByte($ip,0),[BitConverter]::ToString($actualBytes),[BitConverter]::ToString($expectedBytes),$sentinel)
+  Write-Host ('B2_SERIALIZER_EXACT_DIAGNOSTIC return={0}; input_first_byte={1}; actual={2}; expected={3}; sentinel={4}' -f $v,[int][Runtime.InteropServices.Marshal]::ReadByte($ip,0),[BitConverter]::ToString($actualBytes),[BitConverter]::ToString($expectedBytes),$sentinel)
   if($v-ne 139 -or [BitConverter]::ToString($actualBytes)-ne [BitConverter]::ToString($expectedBytes) -or $sentinel-ne 0xA5){throw 'Exact 40-byte LE serialization or trailing sentinel mismatch'}
   $runtime.exact_capacity_result=$v;$runtime.observations+= [pscustomobject]@{name='exact_40_byte_response';return_value=$v;expected_return=139;bytes=[BitConverter]::ToString($actualBytes);expected_bytes=[BitConverter]::ToString($expectedBytes);sentinel=$sentinel;passed=$true}
   $short=NewSpan ([byte[]]::new(39)) 40;$v=[int]$calls['SharnouRea61B2SerializerProbe'].Invoke($ip,[uint32]$engine.Length,$short,[uint32]39)
   [byte[]]$shortBytes=[byte[]]::new(39);[Runtime.InteropServices.Marshal]::Copy($short,$shortBytes,0,39);$shortSentinel=[int][Runtime.InteropServices.Marshal]::ReadByte($short,39);[byte[]]$expectedPrefix=$expectedBytes[0..38]
-  Write-Host (('B2_SERIALIZER_SHORT_DIAGNOSTIC return={0}; actual={1}; expected_prefix={2}; sentinel={3}' -f $v,[BitConverter]::ToString($shortBytes),[BitConverter]::ToString($expectedPrefix),$shortSentinel)
+  Write-Host ('B2_SERIALIZER_SHORT_DIAGNOSTIC return={0}; actual={1}; expected_prefix={2}; sentinel={3}' -f $v,[BitConverter]::ToString($shortBytes),[BitConverter]::ToString($expectedPrefix),$shortSentinel)
   if($v-ne 137 -or [BitConverter]::ToString($shortBytes)-ne [BitConverter]::ToString($expectedPrefix) -or $shortSentinel-ne 0xA5){throw '39-byte capacity boundary failed to preserve byte-39 sentinel'}
   $runtime.short_capacity_result=$v;$runtime.observations+= [pscustomobject]@{name='capacity_39_rejects_byte_39';return_value=$v;expected_return=137;sentinel=$shortSentinel;sentinel_expected=165;bytes=[BitConverter]::ToString($shortBytes);passed=$true}
   $fa=[object[]]::new(1);$fa[0]=[IntPtr]$module;$runtime.freed=[bool]$interop.GetMethod('FreeLibrary').Invoke([object]$null,$fa);$module=[IntPtr]::Zero;if(-not $runtime.freed){throw 'FreeLibrary failed'}

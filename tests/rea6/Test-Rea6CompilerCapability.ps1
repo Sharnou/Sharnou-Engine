@@ -179,6 +179,8 @@ function Get-PeAudit([string]$Path) {
         coffCharacteristics=('0x{0:X4}' -f $fileCharacteristics)
         isDll=(($fileCharacteristics -band 0x2000) -ne 0)
         sectionCount=$sectionCount
+        exportFunctionCount=$functionCount
+        exportNameCount=$nameCount
         sections=@($sections)
         exports=@($exports)
         normalImports=@($imports)
@@ -284,6 +286,7 @@ $runtime = [ordered]@{
     freed=$false
 }
 $peAudit = $null
+$forbiddenOriginalCompilerDependency = $false
 $fixtureText = @'
 export fn ShnCompileHlslV1(string request, string response) {
     return sh_span_read_u8(request, 1) - 64;
@@ -329,7 +332,8 @@ try {
     $actualNames = @($peAudit.exports | ForEach-Object { $_.name } | Sort-Object -Unique)
     if (($actualNames -join '|') -ne (($expectedNames | Sort-Object) -join '|') -or $peAudit.exports.Count -ne 2 -or $peAudit.exportFunctionCount -ne 2) { throw ('Exact export set mismatch: ' + ($actualNames -join ',')) }
     $forbidden = @($peAudit.normalImports + $peAudit.delayImports | Where-Object { $_ -match '(?i)^D3DCompiler_47\.dll$|d3dcompiler' })
-    if ($forbidden.Count -ne 0) { throw 'Original compiler DLL appears in normal/delay imports.' }
+    $forbiddenOriginalCompilerDependency = ($forbidden.Count -ne 0)
+    if ($forbiddenOriginalCompilerDependency) { throw 'Original compiler DLL appears in normal/delay imports.' }
     if ($fixtureText -match '(?i)D3DCompile|D3DCompiler_47\.dll|LoadLibrary|GetProcAddress') { throw 'Probe fixture contains forbidden delegation or dynamic-loader references.' }
     $fileHash = Get-Sha256 $dllPath
     $dllBytes = (Get-Item -LiteralPath $dllPath).Length
@@ -414,7 +418,7 @@ $report = [ordered]@{
         output_sha256=if (Test-Path $dllPath) {Get-Sha256 $dllPath} else {$null}
         pe=$peAudit
         runtime=$runtime
-        forbidden_original_compiler_dependency=$false
+        forbidden_original_compiler_dependency=$forbiddenOriginalCompilerDependency
         shader_compiler_implemented=$false
         hlsl_codegen_qualified=$false
         d3d11_shader_creation_qualified=$false

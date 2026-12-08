@@ -289,8 +289,7 @@ export fn ShnCompileHlslV1(string request, string response) {
     return sh_span_read_u8(request, 1) - 64;
 }
 export fn ShnGetShaderCompilerCapabilitiesV1(string request, string response) {
-    sh_span_write_u8(response, 0, 90);
-    return sh_span_read_u8(request, 0) + 7;
+    return sh_span_write_u8(response, 0, 90) + sh_span_read_u8(request, 0) + 7;
 }
 '@
 try {
@@ -328,7 +327,7 @@ try {
     if ($peAudit.machine -ne '0x8664' -or $peAudit.optionalHeader -ne '0x020B' -or -not $peAudit.isDll) { throw 'Emitted image is not an AMD64 PE32+ DLL.' }
     $expectedNames = @('ShnCompileHlslV1','ShnGetShaderCompilerCapabilitiesV1')
     $actualNames = @($peAudit.exports | ForEach-Object { $_.name } | Sort-Object -Unique)
-    if (($actualNames -join '|') -ne (($expectedNames | Sort-Object) -join '|') -or $peAudit.exports.Count -ne 2) { throw ('Exact export set mismatch: ' + ($actualNames -join ',')) }
+    if (($actualNames -join '|') -ne (($expectedNames | Sort-Object) -join '|') -or $peAudit.exports.Count -ne 2 -or $peAudit.exportFunctionCount -ne 2) { throw ('Exact export set mismatch: ' + ($actualNames -join ',')) }
     $forbidden = @($peAudit.normalImports + $peAudit.delayImports | Where-Object { $_ -match '(?i)^D3DCompiler_47\.dll$|d3dcompiler' })
     if ($forbidden.Count -ne 0) { throw 'Original compiler DLL appears in normal/delay imports.' }
     if ($fixtureText -match '(?i)D3DCompile|D3DCompiler_47\.dll|LoadLibrary|GetProcAddress') { throw 'Probe fixture contains forbidden delegation or dynamic-loader references.' }
@@ -350,11 +349,11 @@ try {
     $runtime.capabilitiesExportResolved = $true
     $compileDelegate = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($compileAddress,$delegateType)
     $capDelegate = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($capAddress,$delegateType)
-    $request = [Runtime.InteropServices.Marshal]::AllocHGlobal(2)
-    $response = [Runtime.InteropServices.Marshal]::AllocHGlobal(2)
-    $capRequest = [Runtime.InteropServices.Marshal]::AllocHGlobal(1)
-    $capResponse = [Runtime.InteropServices.Marshal]::AllocHGlobal(1)
     try {
+        $request = [Runtime.InteropServices.Marshal]::AllocHGlobal(2)
+        $response = [Runtime.InteropServices.Marshal]::AllocHGlobal(2)
+        $capRequest = [Runtime.InteropServices.Marshal]::AllocHGlobal(1)
+        $capResponse = [Runtime.InteropServices.Marshal]::AllocHGlobal(1)
         [Runtime.InteropServices.Marshal]::WriteByte($request,0,[byte]12)
         [Runtime.InteropServices.Marshal]::WriteByte($request,1,[byte]33)
         [Runtime.InteropServices.Marshal]::WriteByte($response,0,[byte]17)
@@ -366,13 +365,13 @@ try {
         $runtime.compileResult = [int]$compileDelegate.DynamicInvoke([object[]]@($request,[uint32]2,$response,[uint32]2))
         if ($runtime.compileResult -ne -31) { throw "Signed compile result mismatch: $($runtime.compileResult)" }
         $runtime.capabilitiesResult = [int]$capDelegate.DynamicInvoke([object[]]@($capRequest,[uint32]1,$capResponse,[uint32]1))
-        if ($runtime.capabilitiesResult -ne 57) { throw "Capabilities result mismatch: $($runtime.capabilitiesResult)" }
+        if ($runtime.capabilitiesResult -ne 58) { throw "Capabilities result mismatch: $($runtime.capabilitiesResult)" }
         $runtime.outputByteAfterWrite = [int][Runtime.InteropServices.Marshal]::ReadByte($capResponse,0)
         if ($runtime.outputByteAfterWrite -ne 90) { throw 'Caller-owned response buffer did not receive the exact marker.' }
         [Runtime.InteropServices.Marshal]::WriteByte($capResponse,0,[byte]17)
         $zeroCapacityResult = [int]$capDelegate.DynamicInvoke([object[]]@($capRequest,[uint32]1,$capResponse,[uint32]0))
         $runtime.outputByteAfterZeroCapacity = [int][Runtime.InteropServices.Marshal]::ReadByte($capResponse,0)
-        if ($zeroCapacityResult -ne 57 -or $runtime.outputByteAfterZeroCapacity -ne 17) { throw 'Zero response capacity did not prevent the caller-buffer write.' }
+        if ($zeroCapacityResult -ne 56 -or $runtime.outputByteAfterZeroCapacity -ne 17) { throw 'Zero response capacity did not prevent the caller-buffer write.' }
     } finally {
         foreach ($p in @($request,$response,$capRequest,$capResponse)) {
             if ($p -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($p) }

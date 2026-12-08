@@ -189,6 +189,7 @@ function Invoke-Case([string]$Id, [string]$SourceFile, [string]$Entry, [string]$
       macro_consumption_proof = if ($MacroName) { 'Frozen HLSL contains preprocessing errors unless REA4_TINT_MODE is present and equals 7; its conditional branch changes the emitted shader expression.' } else { $null }
     }
     Write-Json (Join-Path (Join-Path $script:childRoot 'cases') "$Id.json") $record
+    Write-Host ("REA4_CASE id={0} hresult={1} succeeded={2} code_ptr={3} code_bytes={4} diag_ptr={5} diag_bytes={6} release_ok={7}" -f $Id,$hex,$success,$codeData.pointer_present,$codeData.size_bytes,$diagData.pointer_present,$diagData.size_bytes,$releaseOk)
     return [pscustomobject]$record
   } finally {
     if ($macroPtr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($macroPtr) }

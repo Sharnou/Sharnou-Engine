@@ -142,20 +142,54 @@ This remains an evidence-only event ABI, not the production B.2 token ABI. It do
 ## 6. Frozen inputs and cross-stage expected-event transitions
 
 E3.4 qualification covers:
-- all 24 E3.2 raw-byte cases, preserving the E3.2 `out_of_scope_number` transition already accepted by E3.3;
-- all 24 E3.3 numeric cases;
-- the 30 new E3.4 raw-byte cases in `tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Cases.json` (23 complete scans and 7 diagnostic cases).
+- all 24 E3.2 raw-byte case rows, including the one E3.2-to-E3.3 numeric ownership transition already accepted by E3.3 and four additional E3.2-to-E3.4 transitions specified below;
+- all 24 E3.3 numeric case rows, including exactly four E3.3-to-E3.4 transitions specified below;
+- all 30 new E3.4 raw-byte case rows (23 complete scans and 7 diagnostics).
 
-The E3.2 source corpus and E3.3 numeric corpus are immutable. Apply only the following four E3.3-to-E3.4 expected-event overlays, after validating each original E3.3 OutOfScopeStop golden and exact raw input:
+The E3.2 source corpus, E3.3 numeric corpus, and E3.4 new case corpus are immutable inputs for this qualification. Before applying any transition, both the primary runner and the independent reviewer must verify the exact case identifier, original raw bytes, original expected event bytes, and original status from the frozen source corpus. Do not mutate any source corpus file.
+
+### 6.1 Already-accepted E3.2-to-E3.3 numeric transition
+
+The E3.2 case `out_of_scope_number`, source hex `6964656e746966696572203137` (`identifier 17`), originally ended in OutOfScopeStop at offset 11. E3.3 already accepted the ownership transition to:
+- Identifier `(offset=0,length=10,line=1,column=1)`;
+- WhitespaceRun `(10,1,1,11)`;
+- DecimalInteger `(11,2,1,12)`;
+- EOF `(13,0,1,14)`.
+
+E3.4 must reproduce this accepted E3.3 overlay exactly. It is not a new E3.4 migration and must not be counted twice.
+
+### 6.2 New E3.2-to-E3.4 ownership transitions
+
+The frozen E3.2 corpus contains four additional OutOfScopeStop inputs whose first unconsumed bytes are now owned by E3.4. Verify each original E3.2 stop golden before applying only the following expected-event overlay:
+
+1. `out_of_scope_punctuation`, source hex `6964656e7469666965723b` (`identifier;`): original E3.2 events are Identifier `(0,10,1,1)`, OutOfScopeStop `(10,0,1,11)`. E3.4 expected events are Identifier `(0,10,1,1)`, Semicolon kind 18 `(10,1,1,11)`, EOF `(11,0,1,12)`.
+2. `out_of_scope_operator`, source hex `6964656e7469666965722b6f74686572` (`identifier+other`): original E3.2 events are Identifier `(0,10,1,1)`, OutOfScopeStop `(10,0,1,11)`. E3.4 expected events are Identifier `(0,10,1,1)`, UnsupportedOperator kind 25 `(10,1,1,11)`, Identifier `(11,5,1,12)`, EOF `(16,0,1,17)`.
+3. `out_of_scope_directive`, source hex `23696620464f4f` (`#if FOO`): original E3.2 event is OutOfScopeStop `(0,0,1,1)`. E3.4 expected events are PreprocessorHash kind 26 `(0,1,1,1)`, PreprocessorDirective kind 27 `(1,2,1,2)`, PreprocessorBody kind 28 `(3,4,1,4)`, EOF `(7,0,1,8)`.
+4. `unclassified_slash`, source hex `612f62` (`a/b`): original E3.2 events are Identifier `(0,1,1,1)`, OutOfScopeStop `(1,0,1,2)`. E3.4 expected events are Identifier `(0,1,1,1)`, UnsupportedOperator kind 25 `(1,1,1,2)`, Identifier `(2,1,1,3)`, EOF `(3,0,1,4)`.
+
+The accepted E3.2-to-E3.3 numeric transition plus these four new E3.2-to-E3.4 transitions account for five changed expected streams in the 24-row E3.2 corpus. The other 19 E3.2 expected streams remain byte-for-byte identical to their original accepted E3.2 goldens. The E3.2 source bytes remain unchanged.
+
+### 6.3 New E3.3-to-E3.4 ownership transitions
+
+The E3.3 corpus contains exactly four OutOfScopeStop inputs newly owned by E3.4. Verify each original E3.3 stop golden and exact raw input before applying only these overlays:
+
 1. `out_of_scope_dot`, source `2e`: Dot `(offset=0,length=1,line=1,column=1)`, then EOF `(offset=1,length=0,line=1,column=2)`.
 2. `out_of_scope_unary_minus`, source `2d37`: Minus `(0,1,1,1)`, DecimalInteger `(1,1,1,2)`, then EOF `(2,0,1,3)`.
 3. `out_of_scope_left_paren`, source `28`: LeftParen `(0,1,1,1)`, then EOF `(1,0,1,2)`.
 4. `out_of_scope_comma_after_integer`, source `312c`: DecimalInteger `(0,1,1,1)`, Comma `(1,1,1,2)`, then EOF `(2,0,1,3)`.
 
-The other 20 E3.3 event streams remain byte-for-byte identical to the accepted E3.3 corpus. The 24 E3.2 raw inputs and their accepted E3.3 expected-event overlay remain unchanged. Do not change any other expected stream from E3.2 or E3.3.
+The other 20 E3.3 event streams remain byte-for-byte identical to the accepted E3.3 corpus. The E3.3 source bytes remain unchanged.
 
-The total input set is therefore **78 distinct raw-byte cases** (24 E3.2 + 24 E3.3 + 30 E3.4). Each runs with exact-capacity and one-byte-short output, yielding **156 primary native calls** and **156 independent downloaded-DLL replays**.
+### 6.4 Combined corpus and execution counts
 
+The qualification queue contains 78 corpus case rows: 24 E3.2 + 24 E3.3 + 30 E3.4. There are 77 unique raw-byte sequences because the E3.3 case `out_of_scope_dot` and the E3.4 case `bare_dot_punctuation` intentionally use the same one-byte input `2e`; both named rows remain and are independently executed. This duplicate is explicit and does not reduce the row count.
+
+The expected-event overlay accounting is exact:
+- E3.2 corpus: one previously accepted E3.2-to-E3.3 transition + four new E3.2-to-E3.4 transitions; 19 original E3.2 streams unchanged.
+- E3.3 corpus: four E3.3-to-E3.4 transitions; 20 original E3.3 streams unchanged.
+- E3.4 corpus: all 30 new expected-event streams used exactly as frozen.
+
+Each of the 78 rows runs in exact-capacity and one-byte-short modes: **156 primary native calls and 156 independent downloaded-DLL replays**. Every call must use fresh input/output allocations and preserve the previously qualified high-address, source immutability, full-record preflight, and sentinel requirements.
 ## 7. New E3.4 case coverage
 
 The 30 new cases cover:
@@ -184,11 +218,11 @@ E3.4 ACCEPT requires:
 2. actual Sharnou Compiler-emitted AMD64 PE32+ DLL with exact one-export/two-counted-String ABI;
 3. executable-backed non-forwarded export, complete normal/delay/CLR import-directory inspection and independently decoded AMD64 unwind metadata;
 4. inherited Compiler regressions exactly 93/93;
-5. exact event bytes, spans, line/column state and diagnostics for all 78 inputs after exactly four E3.3-to-E3.4 expected-event overlays;
-6. the 24 E3.2 inputs and accepted E3.2-to-E3.3 numeric transition preserved, all 20 non-overlapping E3.3 event goldens unchanged, exactly four E3.3-to-E3.4 transitions, and all 30 new E3.4 cases exact;
+5. exact event bytes, spans, line/column state and diagnostics for all 78 corpus rows, including the intentionally repeated `2e` byte sequence under its two case identifiers;
+6. exact overlay accounting: the E3.2 numeric transition already accepted by E3.3; exactly four new E3.2-to-E3.4 transitions; exactly four E3.3-to-E3.4 transitions; 19 original E3.2 goldens and 20 original E3.3 goldens unchanged; and all 30 E3.4 corpus rows exact;
 7. 156 primary native calls passing exact and one-byte-short output modes, complete record preflight, borrowed source immutability, and external guard-sentinel preservation with fresh >4-GiB input/output pointers;
 8. closed SHA-256/size candidate manifest;
-9. a separate Windows reviewer that downloads the candidate, independently rehashes every manifest row, independently parses the downloaded PE, independently constructs both carry-forward expected-event overlays, and replays all 156 calls against the downloaded DLL;
+9. a separate Windows reviewer that downloads the candidate, independently rehashes every manifest row, independently parses the downloaded PE, independently constructs and verifies the accepted E3.2-to-E3.3 transition, all four E3.2-to-E3.4 transitions and all four E3.3-to-E3.4 transitions, and replays all 156 calls against the downloaded DLL;
 10. zero unexplained primary/reviewer mismatches.
 
 Source-only evidence, compiler-only output, host emulation, primary-only success or an uninspected artifact is insufficient. Any missing, stale, incomplete or inconclusive output is REVISE/DEFER, never ACCEPT.

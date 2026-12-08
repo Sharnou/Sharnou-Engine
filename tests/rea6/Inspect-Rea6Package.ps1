@@ -102,7 +102,7 @@ function IndependentPeReview([string]$Path) {
             $cursor += $DescriptorBytes
         }
         if(-not $terminated){throw 'Import descriptor array has no bounded all-zero terminator'}
-        return @($names)
+        return $names.ToArray()
     }
     $normalImports=@(ParseImportNames 1 20 $false)
     $delayImports=@(ParseImportNames 13 32 $true)
@@ -113,7 +113,7 @@ function IndependentPeReview([string]$Path) {
         isDll=(($chars -band 0x2000)-ne 0)
         exportFunctionCount=$fc
         exportNameCount=$nc
-        exports=@($ex)
+        exports=$ex.ToArray()
         normalImports=$normalImports
         delayImports=$delayImports
     }
@@ -184,15 +184,17 @@ try {
 } catch {
     $failures.Add('Independent review exception: ' + $_.Exception.Message)
 }
+ $passedCheckCount=0
+foreach($item in $checks){if($item.passed){$passedCheckCount++}}
 $disposition=if($failures.Count -eq 0){'PASS_STRUCTURAL_AND_RUNTIME_PACKAGE_REVIEW_PENDING_FINAL_DISPOSITION'}else{'FAIL_INDEPENDENT_PACKAGE_REVIEW'}
 $review=[ordered]@{
     schema='sharnou-rea6-independent-package-review/1'
     review_disposition=$disposition
-    checks=@($checks)
+    checks=$checks.ToArray()
     check_count=$checks.Count
-    passed=@($checks|Where-Object {$_.passed}).Count
+    passed=$passedCheckCount
     failed=$failures.Count
-    failures=@($failures)
+    failures=$failures.ToArray()
     milestone_acceptance=$false
     implementation_qualified=$false
 }

@@ -184,7 +184,32 @@ The second export uses the same tested four-slot request/response shape:
         void* responseData,
         uint32_t responseCapacity);
 
-The request is a fixed 16-byte \`SHNC\` header containing Magic, HeaderBytes=16, AbiVersion=\`0x00010000\`, and a zero reserved field. The response is the 112-byte \`SHN_SHADER_COMPILER_CAPABILITIES_V1\` structure with 4-byte alignment. It reports ABI/compiler version, shader stage/profile/feature masks, request/source/macro/output limits, token/nesting limits and a fixed 32-byte build ID. A response capacity smaller than 112 returns \`HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)\`; malformed request/version or nonzero reserved fields return \`E_INVALIDARG\`.
+The request is a fixed 16-byte `SHNC` header containing Magic, HeaderBytes=16, AbiVersion=`0x00010000`, and a zero reserved field. The response is the 112-byte `SHN_SHADER_COMPILER_CAPABILITIES_V1` structure with 4-byte alignment:
+
+| Offset | Field | Type |
+|---:|---|---|
+| 0 | StructSize | uint32 |
+| 4 | AbiMajor | uint32 |
+| 8 | AbiMinor | uint32 |
+| 12 | CompilerMajor | uint32 |
+| 16 | CompilerMinor | uint32 |
+| 20 | CompilerPatch | uint32 |
+| 24 | StageMask | uint32 |
+| 28 | TargetMask | uint32 |
+| 32 | FeatureMask | uint32 |
+| 36 | MaxRequestBytes | uint32 |
+| 40 | MaxSourceBytes | uint32 |
+| 44 | MaxMacroCount | uint32 |
+| 48 | MaxMacroNameBytes | uint32 |
+| 52 | MaxMacroDefinitionBytes | uint32 |
+| 56 | MaxOutputBytes | uint32 |
+| 60 | MaxNestingDepth | uint32 |
+| 64 | MaxTokenCount | uint32 |
+| 68 | MaxResponseBytes | uint32 |
+| 72 | Reserved[2] | uint32[2] |
+| 80 | BuildId | char[32] |
+
+A response capacity smaller than 112 returns `HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)`; malformed request/version or nonzero reserved fields return `E_INVALIDARG`.
 
 The capability record is descriptive, not a substitute for rejecting unsupported requests at the compile boundary. Candidate caps are 1,100,000 request bytes, 1 MiB source bytes, 32 macro entries, 256-byte names, 1,024-byte definitions, 4 MiB output payload, 4 MiB + 40 response bytes, nesting depth 32 and 100,000 tokens. These limits are design values, not yet implemented facts; REA.6 must exercise exact-boundary and over-limit cases.
 
@@ -193,7 +218,7 @@ The capability record is descriptive, not a substitute for rejecting unsupported
 
 The DLL owns the whole pipeline:
 
-1. **Request validation:** validate required pointers/lengths/flags/profile and bounded macro termination before parsing.
+1. **Request validation:** validate required pointers/lengths/flags/profile, SHNQ1 headers, counted macro-table ranges and span separation before parsing.
 2. **Preprocessor:** implement the specifically supported object-like macro and conditional-directive subset. V1 must cover the exact macro probe's #ifndef, #error, #if, #else, and #endif path. Unsupported directives/includes fail closed.
 3. **Lexer and parser:** parse the HLSL subset actually used by the pinned Engine shader: scalar/vector/matrix types; constant buffers; structures; semantics; resource/sampler declarations; entry-point functions; constructors; assignments; arithmetic; mul, normalize, dot, max; conditional selection; and the required texture sample expression.
 4. **Typed shader IR:** establish types, stage inputs/outputs, register bindings, constant-buffer layout and resource/sampler bindings. Unsupported grammar or type conversions are explicit diagnostics, not silently accepted syntax.
@@ -355,7 +380,7 @@ The digest and token backend risks are genuine implementation feasibility gates.
 ## 12. REA.5 acceptance gates
 
 REA.5 can be accepted only after:
-- the design package is pinned to the accepted REA.4 artifact and exact case/source hashes;
+- the design package is pinned to the accepted REA.4 artifact and exact case/source hashes, and the historical Sharnou synthetic DLL capability artifact is independently hash-pinned without treating it as a shader compiler;
 - the API/export/structure and ownership contracts are internally consistent and separately reviewed; the machine-readable ABI is pinned in tests/rea5/REA5-API-Contract.json;
 - the compiler scope is fail-closed and tied to the real Engine shader and macro test;
 - the DXBC format/checksum/token risks and resolution plan are explicit;

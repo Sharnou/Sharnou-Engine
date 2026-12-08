@@ -1,7 +1,7 @@
 # REA6.1B.2-E2 — Bounded Scanner Capability Feasibility
 
-**Disposition before exact-head execution:** READY FOR WINDOWS EXECUTION — NOT QUALIFIED.  
-**Milestone status:** E2 remains the sole next authorized milestone.  
+**Final disposition:** ACCEPT — exact-head Windows primary execution and independent downloaded-package replay both passed.  
+**Milestone status:** E2 ACCEPTED. E3.1 is now the sole next authorized substage.  
 **Accepted starting Engine head:** `8835b9f61b41fbcb85bd062d4bc8e51d260a3f74`  
 **Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`  
 **Required runner:** Windows Server 2022, AMD64, build 20348.
@@ -122,11 +122,35 @@ E2 may be ACCEPT only after all of the following evidence exists for one exact E
 
 Missing, incomplete, stale, inconclusive, failed or primary-only evidence is not ACCEPT. Outcomes remain ACCEPT / REVISE / DEFER.
 
-## 7. Explicit boundary after E2
+
+## 7. Final qualification evidence — ACCEPT
+
+Windows Server 2022 AMD64 workflow [run 48055254016](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48055254016) completed successfully on exact Engine head `db6a1449385e15cbc30aa09fb0932890dbc47e04`, rooted at accepted E2 starting head `8835b9f61b41fbcb85bd062d4bc8e51d260a3f74`, with Compiler pin `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+
+- Primary exact-head Windows job: **23/23 checks, 0 failures**.
+- Independent downloaded-package Windows job: **30/30 checks, 0 failures**.
+- Inherited Compiler regressions: **93/93** (PE exports 26/26, PE host invocation 33/33, String pointer/length ABI 11/11, Stage7A 23/23).
+- Actual emitted DLL: AMD64 PE32+, 23,040 bytes, SHA-256 `4947f22bf68aab3ab73141517c2bf6d761cbeecde3f564456f429bc2ef029c73`.
+- Export boundary: exactly one named executable-backed export, no forwarder; normal-import, delay-import and CLR directories are all absent.
+- Unwind: four runtime-function entries independently decoded; exported-frame allocation is 14,840 bytes and exceeds the 192-byte live-local lower bound.
+- Native replay: all six primary cases and all six independent downloaded-DLL replays passed. Input and output pointers exceeded 4 GiB; exact 66-byte output and one-byte-short 65-byte output behaved as specified; all sentinels remained `0xA5`; primary and independent return values/output hashes matched.
+- Candidate outer artifact SHA-256: `c9d8f98e9efcc8ee810d8e1e213961939964bae9e0b7a225eb48922ec511ff68`.
+- Candidate inner ZIP SHA-256: `9443ed5289eabd199a94f4daff38b00d492f709254c4efb76fc3473b554269dd`.
+- Independent review artifact SHA-256: `f85409121a2ea56b16cde814c7f62d7290a9535b65972a600479166df84ad9eb`.
+- Downloaded candidate manifest: **17/17 non-manifest payload members** independently rehashed and size-verified; exact closure, no duplicate or unsafe paths.
+- Accepted E2 fixture Git blob: `5e50bf924993736ffb0988b87c3db43412f7369c`.
+
+Earlier failed attempts identified and corrected E2 harness/test defects before the accepted run: explicit native interop argument typing, a nested-helper test offset inconsistent with its own expected vector, PowerShell helper-name recursion shadowing external `git`, and malformed `[BitConverter]` invocation syntax. These changes did not change the accepted Compiler pin or add language features.
+
+**Boundary:** E2 proves bounded capability feasibility only. It did not implement the scanner and did not execute any lexical corpus vector. Primary and independent reports record `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
+
+
+## 8. Explicit boundary after E2
 
 Even an E2 ACCEPT proves only bounded capability feasibility. It does not accept B.2 as a whole, implement the lexer, execute any of the 22 lexical vectors, or authorize B.3–B.6.
 
-- E3 scanner implementation remains blocked until E2 ACCEPT.
+- E3.1 byte cursor and source-position state is the sole next authorized substage.
+- E3.2–E3.5 remain blocked until their immediate predecessor substage is ACCEPTED.
 - E4 integrated 22-vector lexical qualification remains blocked until E3 ACCEPT.
 - B.3 preprocessor, B.4 parser, B.5 semantic analysis, B.6 integration and REA6.2 remain downstream-blocked.
 - No DXBC/SM5/renderer or final Engine executable/import-table claim is made.
@@ -134,7 +158,7 @@ Even an E2 ACCEPT proves only bounded capability feasibility. It does not accept
 - `SharnouRbxAbi.dll` remains unchanged.
 - No PR, merge, release or default-branch promotion is authorized.
 
-## 8. E2 internal evidence gates
+## 9. E2 internal evidence gates
 
 These are sequential sub-gates within E2, not separate authorizations to begin scanner implementation:
 
@@ -143,4 +167,4 @@ These are sequential sub-gates within E2, not separate authorizations to begin s
 - **E2.3 — PE and native runtime:** export/import/unwind inspection; >4-GiB pointers; six exact/one-short native executions.
 - **E2.4 — Independent package replay:** downloaded ZIP manifest closure, independent PE analysis and six native replays.
 
-The E2 aggregate remains NOT ACCEPTED until all four evidence gates pass. E3 is still the sole downstream milestone and remains blocked.
+The E2 aggregate is ACCEPTED: all four evidence gates passed on the same exact Engine head. E2 is ACCEPTED; E3.1 is the sole next authorized substage. E3.2–E3.5, E4 and all later work remain blocked by their stated gates.

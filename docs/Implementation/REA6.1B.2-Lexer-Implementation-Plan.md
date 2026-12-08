@@ -18,13 +18,35 @@ The frozen 36-byte SHL1 header and transport contract is in `REA6.1B.2-Native-Re
 
 These acceptances do not establish a lexer. No lexical vector has been executed by a Sharnou lexer.
 
-## E2 — bounded scanner capability feasibility (SOLE NEXT AUTHORIZED MILESTONE)
+## E2 — bounded scanner capability feasibility: ACCEPT
 
-**Current disposition:** READY FOR EXACT-HEAD WINDOWS EXECUTION — NOT QUALIFIED.  
+**Final disposition:** ACCEPT — exact-head Windows primary execution and independent downloaded-package replay both passed.  
 **Starting Engine head:** `8835b9f61b41fbcb85bd062d4bc8e51d260a3f74`.  
 **Compiler pin:** `Sharnou/Sharnou-Compiler@2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
 
 The objective is to prove that the exact accepted Compiler supports the bounded scalar-state, control-flow, counted-span and helper-call profile needed by a native scanner. This is feasibility only; it is not scanner implementation and does not execute any accepted lexical vector.
+
+
+### E2 final qualification evidence — ACCEPT
+
+Windows Server 2022 AMD64 workflow [run 48055254016](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48055254016) completed successfully on exact Engine head `db6a1449385e15cbc30aa09fb0932890dbc47e04`, rooted at accepted E2 starting head `8835b9f61b41fbcb85bd062d4bc8e51d260a3f74`, with Compiler pin `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+
+- Primary exact-head Windows job: **23/23 checks, 0 failures**.
+- Independent downloaded-package Windows job: **30/30 checks, 0 failures**.
+- Inherited Compiler regressions: **93/93** (PE exports 26/26, PE host invocation 33/33, String pointer/length ABI 11/11, Stage7A 23/23).
+- Actual emitted DLL: AMD64 PE32+, 23,040 bytes, SHA-256 `4947f22bf68aab3ab73141517c2bf6d761cbeecde3f564456f429bc2ef029c73`.
+- Export boundary: exactly one named executable-backed export, no forwarder; normal-import, delay-import and CLR directories are all absent.
+- Unwind: four runtime-function entries independently decoded; exported-frame allocation is 14,840 bytes and exceeds the 192-byte live-local lower bound.
+- Native replay: all six primary cases and all six independent downloaded-DLL replays passed. Input and output pointers exceeded 4 GiB; exact 66-byte output and one-byte-short 65-byte output behaved as specified; all sentinels remained `0xA5`; primary and independent return values/output hashes matched.
+- Candidate outer artifact SHA-256: `c9d8f98e9efcc8ee810d8e1e213961939964bae9e0b7a225eb48922ec511ff68`.
+- Candidate inner ZIP SHA-256: `9443ed5289eabd199a94f4daff38b00d492f709254c4efb76fc3473b554269dd`.
+- Independent review artifact SHA-256: `f85409121a2ea56b16cde814c7f62d7290a9535b65972a600479166df84ad9eb`.
+- Downloaded candidate manifest: **17/17 non-manifest payload members** independently rehashed and size-verified; exact closure, no duplicate or unsafe paths.
+- Accepted E2 fixture Git blob: `5e50bf924993736ffb0988b87c3db43412f7369c`.
+
+Earlier failed attempts identified and corrected E2 harness/test defects before the accepted run: explicit native interop argument typing, a nested-helper test offset inconsistent with its own expected vector, PowerShell helper-name recursion shadowing external `git`, and malformed `[BitConverter]` invocation syntax. These changes did not change the accepted Compiler pin or add language features.
+
+**Boundary:** E2 proves bounded capability feasibility only. It did not implement the scanner and did not execute any lexical corpus vector. Primary and independent reports record `lexer_implemented=false`, `lexical_vectors_executed_by_lexer=0`, and `b2_aggregate_accepted=false`.
 
 ### Committed E2 implementation assets
 
@@ -54,14 +76,14 @@ The output layout and exact expected values for the three vectors are specified 
 
 ### Sequential internal evidence gates
 
-These are sub-gates within E2, not permission to begin E3:
+These sequential E2 evidence gates all passed on the same exact Engine head:
 
 - **E2.1 — Source/ABI shape:** exact one-export/two-String ABI; 48 live scalar locals; helper signatures; source-level exclusions.
 - **E2.2 — Compiler regression and emission:** accepted Compiler identities, 93/93 inherited suites and actual native DLL emission.
 - **E2.3 — PE/native execution:** export/import/unwind audit and six high-address exact/one-short native invocations.
 - **E2.4 — Independent package review:** full downloaded ZIP closure, independent PE analysis and native replay against the downloaded DLL.
 
-E2 aggregate ACCEPT requires all four gates to pass on the same exact Engine head, with zero unexplained primary/independent mismatches.
+E2 aggregate is ACCEPTED: all four gates passed on the same exact Engine head, with zero unexplained primary/independent mismatches.
 
 ### Explicit exclusions and stop conditions
 
@@ -69,15 +91,17 @@ No arrays, general heap allocation, recursion, modulo/remainder, bitwise operati
 
 E2 does not implement a scanner, execute any of the 22 lexical vectors, accept aggregate B.2, or authorize B.3 onward. No preprocessor execution, parser, AST, semantic analysis, typed IR, DXBC, SM5, D3D11, renderer, Engine executable or final import-table work. Do not delegate to D3DCompiler_47.dll or use an external compiler, assembler, linker, wrapper, SDK or third-party toolchain. Keep `SharnouRbxAbi.dll` unchanged. No PR, merge, release or default-branch promotion.
 
-## E3 — staged scanner implementation (BLOCKED until E2 ACCEPT)
+## E3 — staged scanner implementation (SOLE NEXT AUTHORIZED MILESTONE)
 
-- E3.1 byte cursor, counted source access and line/byte-column state.
-- E3.2 ASCII validation, whitespace, identifiers and comment handling.
-- E3.3 decimal integer/float scanning and exact malformed-number diagnostics.
-- E3.4 punctuation, longest-match operators and opaque preprocessor directive/body tokens.
-- E3.5 exact 24-byte token serialization and the E1 frozen response header.
+**E2 is ACCEPTED. E3.1 is now the sole next authorized substage.** E3 is not accepted as a whole, and no downstream E3 substage is authorized yet.
 
-Each substage must have exact small input/output fixtures and native runtime evidence before the next substage proceeds. No preprocessor execution is allowed.
+- **E3.1 — byte cursor, counted source access and line/byte-column state: SOLE NEXT.** Specification: `docs/Implementation/REA6.1B.2-E3.1-Byte-Cursor-Position-State.md`. Implement and qualify only the cursor/position primitive and its native evidence harness.
+- **E3.2 — ASCII validation, whitespace, identifiers and comment handling: BLOCKED** until E3.1 ACCEPT.
+- **E3.3 — decimal integer/float scanning and exact malformed-number diagnostics: BLOCKED** until E3.2 ACCEPT.
+- **E3.4 — punctuation, longest-match operators and opaque preprocessor directive/body tokens: BLOCKED** until E3.3 ACCEPT.
+- **E3.5 — exact 24-byte token serialization and the E1 frozen response header: BLOCKED** until E3.4 ACCEPT.
+
+Each substage requires exact small input/output fixtures, actual Windows native DLL execution, pinned inherited regressions, a closed evidence manifest and independent downloaded-package replay before the next substage is considered. No preprocessor execution is allowed.
 
 ## E4 — integrated B.2 native lexer qualification (BLOCKED until E3 ACCEPT)
 

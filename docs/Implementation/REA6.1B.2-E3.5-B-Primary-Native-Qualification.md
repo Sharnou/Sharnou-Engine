@@ -59,7 +59,7 @@ The B workflow must:
 - run on Windows Server 2022 AMD64 (build 20348) in a 64-bit process;
 - check out and record the exact B Engine workflow SHA (`GITHUB_SHA`), proving the accepted E3.4 anchor and the exact A head above are ancestors of it;
 - check out the exact pinned Compiler commit and verify `sh_string_is_null` source blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`;
-- fetch only A run `48193609051`, requiring primary artifact ID `16224564982` and independent-review artifact ID `16225383362` and their exact artifact names/digests above;
+- fetch only A run `48193609051`, requiring primary artifact ID `16233160374` and independent-review artifact ID `16232543309` and their exact artifact names/digests above;
 - validate the exact A run/repository/branch/conclusion/head, primary and reviewer artifact outer digests, nested ZIP CRCs, closed manifests, all path/size/hash entries, and reviewer-to-primary DLL identity agreement;
 - verify all frozen source/contract/corpus/compiler blob identities in the B checkout, including production source blob `e378cfb55afb80235c96c005eb5993a8992a658c` and current E3.5 spec/matrix blobs above;
 - verify with Git ancestry and a frozen-path diff that no pinned production source, compiler source, E1/B.2 contract, golden corpus, or accepted E3.2–E3.4 source/event corpus changed between A head and B head;
@@ -205,23 +205,29 @@ The package must not contain unmanifested or duplicate paths, path traversal, mi
 
 ## 9. Current execution evidence — REVISE (2026-12-09)
 
-The two-phase B workflow is implemented. The latest diagnostic run is Actions run `48207603050`, exact Engine head `1d8c25eddebf092a4a6799364939f585caecb726`.
+The B two-phase workflow exists and its Phase 1 preflight has passed. The exact A prerequisites are pinned to run `48193609051`, primary artifact `16233160374`, independent-review artifact `16232543309`, and accepted A head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`.
 
-- Phase 1 completed successfully on Windows Server 2022 and uploaded the closed phase-one validation artifact. Exact A run/artifact IDs, A outer and nested hashes, the actual A DLL hash, frozen-input identities, ancestry, 81-row independent projection reconstruction, 221-case preparation and zero-call phase-one checks passed.
-- Phase 2 did **not** enter the required 221-call lane. Before it, one explicitly registered additional diagnostic invocation used the exact downloaded A DLL, the `L001_ENGINE_HLSL` source, and twice the required output capacity (10,200 bytes). It returned 0 and produced the exact expected SHL1 header, 211 tokens, and token-record SHA-256 `6cfd87bf363ae6c907b5a513efbcfdc67d3e1e936683696b0bcb00afcea4b4f0`.
-- That diagnostic nevertheless **failed the output suffix guard**. The 65,536-byte suffix red-zone had 5,098 bytes changed (5,099 byte positions were written; one byte coincided with sentinel `0xA5`). The mutated suffix begins with `48 4C 31 24` and independently compares byte-for-byte with the actual response payload bytes `[1..5099]`. The additional write begins at the address immediately after the declared 10,200-byte output span. The raw failure report is `native-call-failure.json`; the captured output is `responses/failure-call-000.bin`; the suffix snapshot is `memory/output-suffix-call-000.bin`. Suffix snapshot SHA-256: `fea4c1e8e24f322bfca15839410cdb4400b8638524b2b12116e8a136def57118`.
-- The same shape had already appeared at exact 5,100-byte capacity: a 5,099-byte duplicate beginning immediately after the declared span. Doubling capacity moved the duplicate to the new declared end; it did not remove it. This is not an output-capacity-shortage response, not an expected header-only write, and not a one-byte terminator.
-- The expected response inside the declared span is correct. The source is unchanged, input guard is intact, and bytes from the end of the expected 5,100-byte response through the declared 10,200-byte span are unchanged. The failure is specifically an additional write beyond the declared output span.
+Two consecutive Phase 2A attempts reached the exact downloaded A DLL but stopped before the required 221-call matrix:
 
-**Disposition: REVISE.** Do not weaken or move the suffix guard, increase the required matrix capacity, ignore the extra write, or count the diagnostic as one of the required 221 calls. The pinned A DLL must not be rebuilt or substituted in B. The cause must be traced to the accepted A production source/compiler/code generation and repaired through the appropriate upstream qualification path; if the production DLL changes, A must be requalified and B must consume the newly accepted exact A artifact. Only after a clean B Phase 2 (221 required calls plus separately registered diagnostics, as applicable), downloaded-package inspection, and closed-manifest verification may B be considered for ACCEPT.
+- Run `48212562318`, Engine head `740acb10d6e7418ceda7ae9a6edb0619124c7cb3`, failure artifact `16241436498`.
+- Run `48212594789`, Engine head `ab54642c256bd1c7621bec06518c67f9dbfecf86`, failure artifact `16242095965`, artifact SHA-256 `206b4d37cdd37a8433adaa8b12698553fb604806a0eb5135b5a9258ab8cde5d5`.
 
-E3.5-C remains blocked. There is no accepted B candidate artifact/run identity for C to pin, and C must not be implemented or executed against a failed or uninspected B package.
+Both failures were caused by an additional exploratory `L001_ENGINE_HLSL` call at twice the expected output size (10,200 bytes for a 5,100-byte response). The export returned 0, returned the correct SHL1 header and 211 records, and the token-record digest matched `6cfd87bf363ae6c907b5a513efbcfdc67d3e1e936683696b0bcb00afcea4b4f0`. The output suffix immediately beyond the 10,200-byte declared span changed; 5,098 suffix bytes differed from sentinel `0xA5`. The captured suffix begins with response bytes 1 onward. Source immutability, input guards and the unused in-span output tail passed. The exact diagnostic failure report and suffix snapshot are available in the two named run artifacts.
+
+The extra-capacity probe was not one of the specified 221 acceptance calls. It was mistakenly placed as a blocking preflight to that matrix. The runner has now been revised to:
+- execute only the exact 221 cases defined by this specification;
+- preserve the prior extra-capacity observation in `supplemental-capacity-investigation.json`, rather than silently discard it;
+- verify newly allocated HGlobal prefix/suffix canaries before giving their pointers to the native export.
+
+This is a runner implementation change only. It has **not yet been executed or qualified**. It does not establish the cause of the extra-capacity observation, and it does not weaken, relocate or resize the memory guards.
+
+**Disposition: REVISE / Phase 2 pending re-execution.** Required 221-call execution remains 0/221 in the completed attempts above; no B candidate package was generated; Phase 2B downloaded-package inspection did not run. The next qualification attempt must demonstrate Phase 1, all 221 calls, per-call invariants, closed-package creation, and independent inspection of the separately downloaded package. Preserve the supplemental 2x-capacity observation and do not claim arbitrary over-capacity behavior as qualified.
 
 ## 8. B acceptance criteria
 
 E3.5-B may be marked **ACCEPT** only when independently inspectable evidence establishes all of the following on one exact Engine workflow SHA and one exact A DLL identity:
 
-1. exact prerequisite A run `48180206156` and both exact A artifact IDs (`16224564982`, `16225383362`) are verified;
+1. exact prerequisite A run `48193609051` and both exact A artifact IDs (`16233160374`, `16232543309`) are verified;
 2. A primary and independent-review jobs both succeeded on A head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`;
 3. A head is an ancestor of the exact B `GITHUB_SHA`; B head also descends from accepted E3.4 anchor `5eed994db4438884a4b8e33f05e2f1f0539fc526`;
 4. the frozen production source, compiler, contracts and corpora retain all pinned blob identities at B head, with zero modifications between A head and B head;

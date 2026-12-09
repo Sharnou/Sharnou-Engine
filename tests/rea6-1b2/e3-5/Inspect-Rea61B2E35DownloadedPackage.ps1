@@ -653,7 +653,7 @@ function RunSuites{
  foreach($test in $tests){
   $path=Join-Path $CompilerRoot $test.path;$log=Join-Path $EvidenceRoot ("compiler-"+$test.name+".log")
   if(-not(Test-Path $path -PathType Leaf)){throw "Missing pinned Compiler regression $($test.path)"}
-  try{$out=& $path 2>&1 | Out-String}catch{throw "Compiler suite $($test.name) failed: $($_.Exception.Message)"}
+  try{$out=& $path *>&1 | Out-String}catch{throw "Compiler suite $($test.name) failed: $($_.Exception.Message)"}
   [IO.File]::WriteAllText($log,$out,$script:utf8)
   $passed=([regex]::Matches($out,'(?m)^PASS:')).Count
   $failed=([regex]::Matches($out,'(?m)^FAIL:')).Count

@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35a-compile-pe-native-smoke-qualification/2",
-  "disposition": "READY_FOR_REQUALIFICATION_EXTENDED_NATIVE_SMOKE",
+  "disposition": "ACCEPT_COMPILE_PE_AND_13_CALL_NATIVE_SMOKE",
   "milestone": "REA6.1B.2-E3.5-A",
   "parent_issue": 29,
   "generated_from_engine_head": "96b188217f2c119b3cb09e1f7c3032cb897bf186",
@@ -154,10 +154,11 @@
     "native smoke evidence is not misrepresented as the 221-call B matrix"
   ],
   "status_fields": {
-    "e3_5_a_compile_pe_qualified": false,
-    "e3_5_a_native_smoke_qualified": false,
-    "native_execution_performed": false,
-    "native_smoke_invocations": 0,
+    "e3_5_a_compile_pe_qualified": true,
+    "e3_5_a_native_smoke_qualified": true,
+    "native_execution_performed": true,
+    "native_smoke_invocations": 13,
+    "independent_native_smoke_replay_invocations": 13,
     "full_221_matrix_performed": false,
     "e3_5_b_primary_qualified": false,
     "e3_5_accepted": false,
@@ -165,8 +166,8 @@
     "e4_authorized": false,
     "compiler_pointer_null_capability_accepted": true
   },
-  "acceptance_rule": "ACCEPT A only after compile/PE/unwind and Compiler 93/93 pass, the primary invokes the actual DLL for exactly 13 required smoke calls, and a separate downloaded-artifact reviewer independently replays all 13 calls on the exact same DLL bytes, with closed manifests and no claim of full 221-call qualification.",
-  "next_gate": "E3.5-B_BLOCKED_UNTIL_UPGRADED_E3.5-A_NATIVE_SMOKE_ACCEPT",
+  "acceptance_rule": "ACCEPT E3.5-A for compile/PE/unwind plus the bounded 13-call native smoke only: exact-head primary run and separate downloaded-artifact reviewer must each pass all 13 calls on identical DLL bytes with closed manifests. This does not qualify the 221-call B matrix or E3.5 overall.",
+  "next_gate": "E3.5-B_IMPLEMENT_221_CALL_PRIMARY_NATIVE_RUNNER_AND_EXACT_ARTIFACT_WORKFLOW",
   "review_jobs": {
     "primary": "compile exact workflow SHA, run Compiler 93/93, emit DLL, inspect PE/unwind, upload closed A artifact",
     "independent": "download exact primary artifact by run ID, independently verify package and parse DLL bytes, upload separate review record",
@@ -220,5 +221,32 @@
     "requires_short_capacity_tail_preservation": true,
     "independent_downloaded_artifact_replay": "13/13",
     "full_221_matrix_qualified": false
+  },
+  "qualification_run": {
+    "run_id": 48193609051,
+    "run_attempt": 1,
+    "head_sha": "9fe95537d17169ea5e219f801ec3c72f3d55ac57",
+    "conclusion": "success",
+    "primary_artifact": {
+      "id": 16233160374,
+      "outer_bytes": 104398,
+      "outer_sha256": "f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550",
+      "inner_package": "REA6.1B.2-E3.5-A-Candidate.zip",
+      "inner_bytes": 109238,
+      "inner_sha256": "ec6e2254ba4c63e6678f744a2f0edacc1be0744cef083afe4006ac922ed86b77"
+    },
+    "independent_review_artifact": {
+      "id": 16232543309,
+      "outer_bytes": 6328,
+      "outer_sha256": "f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9",
+      "inner_package": "REA6.1B.2-E3.5-A-independent-review.zip",
+      "inner_bytes": 6497,
+      "inner_sha256": "ce0479b417102c3ce14028ba1749843bd19e4b3efb9c7d70258440e0773730c5"
+    },
+    "primary_native_smoke": "13/13",
+    "independent_downloaded_dll_replay": "13/13",
+    "primary_checks": "46/46",
+    "independent_review_checks": "19/19",
+    "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34"
   }
 }

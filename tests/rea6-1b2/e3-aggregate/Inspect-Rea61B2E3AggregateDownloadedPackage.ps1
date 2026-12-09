@@ -113,9 +113,9 @@ foreach($artifact in $matrix.artifact_register){
   $file=Join-Path $sourceRoot "$id.zip";RDownload $id $file;$sha=RHF $file
   RCheck "Original artifact $id outer SHA-256" ($sha-eq $artifact.outer_sha256) $sha
   $priorN=$script:nested.Count;$priorJ=$script:json.Count;$info=RInspect ([IO.File]::ReadAllBytes($file)) "artifact:$id";$newNested=@($script:nested|Select-Object -Skip $priorN)
-  if($artifact.inner_sha256){RCheck "Original artifact $id nested package hash" (@($newNested|Where-Object{$_.sha256-eq $artifact.inner_sha256}).Count-ge 1) $artifact.inner_sha256}
-  if($artifact.inner_review_zip_sha256){RCheck "Original artifact $id review ZIP hash" (@($newNested|Where-Object{$_.sha256-eq $artifact.inner_review_zip_sha256}).Count-ge 1) $artifact.inner_review_zip_sha256}
-  if($artifact.independent_acceptance_json_sha256){$found=@($script:json|Select-Object -Skip $priorJ|Where-Object{$_.sha256-eq $artifact.independent_acceptance_json_sha256});RCheck "Original artifact $id acceptance JSON digest" ($found.Count-eq 1) "matches=$($found.Count)"}
+  if($artifact.ContainsKey('inner_sha256') -and $artifact.inner_sha256){RCheck "Original artifact $id nested package hash" (@($newNested|Where-Object{$_.sha256-eq $artifact.inner_sha256}).Count-ge 1) $artifact.inner_sha256}
+  if($artifact.ContainsKey('inner_review_zip_sha256') -and $artifact.inner_review_zip_sha256){RCheck "Original artifact $id review ZIP hash" (@($newNested|Where-Object{$_.sha256-eq $artifact.inner_review_zip_sha256}).Count-ge 1) $artifact.inner_review_zip_sha256}
+  if($artifact.ContainsKey('independent_acceptance_json_sha256') -and $artifact.independent_acceptance_json_sha256){$found=@($script:json|Select-Object -Skip $priorJ|Where-Object{$_.sha256-eq $artifact.independent_acceptance_json_sha256});RCheck "Original artifact $id acceptance JSON digest" ($found.Count-eq 1) "matches=$($found.Count)"}
   $register.Add([pscustomobject]@{stage=$artifact.stage;role=$artifact.role;artifact_id=$id;artifact_name=$meta.name;workflow_run_id=[long]$artifact.run_id;api_run_head=$run.head_sha;outer_sha256=$sha;zip_entries=$info.entries;nested_zip_count=$newNested.Count})
 }
 foreach($stageName in @('E3.1','E3.2','E3.3','E3.4','E3.5')){

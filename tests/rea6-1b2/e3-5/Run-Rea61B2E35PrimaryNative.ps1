@@ -223,7 +223,7 @@ function RunExecute{
  Check 'Loaded exact A DLL and resolved named native export' ($script:module-ne [IntPtr]::Zero -and $addr-ne [IntPtr]::Zero)
  $idx=0;foreach($c in $matrix.cases){$idx++;$row=InvokeCase $c $idx $candidate;$script:ledger.Add($row)}
  Check 'Exactly 221 native calls passed' ($idx-eq 221 -and $script:ledger.Count-eq 221)
- Check 'No pointer/source/guard/tail failures in any call' (@($script:ledger|Where-Object{-not $_.passed -or -not $_.source_immutable -or -not $_.input_guard_preserved -or -not $_.output_guard_preserved -or -not $_.unused_output_tail_untouched}).Count-eq 0)
+ Check 'No pointer/source/guard/tail failures in any call' (@($script:ledger|Where-Object{-not $_.passed -or -not $_.source_immutable -or -not $_.input_guard_preserved -or -not $_.output_guard_preserved -or -not $_.unused_output_tail_untouched -or -not $_.zero_length_input_sentinel_untouched -or -not $_.zero_capacity_output_sentinel_untouched}).Count-eq 0)
  $allAddresses=@(@($script:ledger|ForEach-Object{$_.input_pointer,$_.output_pointer}|Where-Object{$_-ne 'NULL'})|Sort-Object -Unique)
  $expectedAddresses=@($script:ledger|Where-Object{$_.input_pointer-ne 'NULL'}).Count+@($script:ledger|Where-Object{$_.output_pointer-ne 'NULL'}).Count
  Check 'Every non-null pointer belongs to a fresh allocation' ($allAddresses.Count-eq $expectedAddresses) "unique=$($allAddresses.Count) expected=$expectedAddresses"
@@ -236,7 +236,7 @@ function RunExecute{
 }
 function InspectCall($Entry,$Case,[string]$Root){
  if($Entry.lane-ne $Case.lane -or $Entry.case_id-ne $Case.case_id -or $Entry.mode-ne $Case.mode -or $Entry.input_sha256-ne $Case.input_sha256 -or $Entry.input_path-ne $Case.input_path){throw "Ledger identity mismatch: $($Entry.index)"}
- if($Entry.transport_return-ne $Case.expected_return -or $Entry.expected_transport_return-ne $Case.expected_return -or $Entry.output_capacity-ne $Case.capacity -or -not $Entry.passed -or -not $Entry.source_immutable -or -not $Entry.input_guard_preserved -or -not $Entry.output_guard_preserved -or -not $Entry.unused_output_tail_untouched -or -not $Entry.input_output_ranges_disjoint){throw "Call status/invariant mismatch $($Entry.index)"}
+ if($Entry.transport_return-ne $Case.expected_return -or $Entry.expected_transport_return-ne $Case.expected_return -or $Entry.output_capacity-ne $Case.capacity -or -not $Entry.passed -or -not $Entry.source_immutable -or -not $Entry.input_guard_preserved -or -not $Entry.output_guard_preserved -or -not $Entry.unused_output_tail_untouched -or -not $Entry.input_output_ranges_disjoint -or -not $Entry.zero_length_input_sentinel_untouched -or -not $Entry.zero_capacity_output_sentinel_untouched){throw "Call status/invariant mismatch $($Entry.index)"}
  if(($Entry.input_pointer-ne 'NULL' -and -not $Entry.input_pointer_above_4gib) -or ($Entry.output_pointer-ne 'NULL' -and -not $Entry.output_pointer_above_4gib)){throw "Low pointer in ledger $($Entry.index)"}
  $srcPath=Join-Path $Root ($Case.input_path.Replace('/',[IO.Path]::DirectorySeparatorChar))
  if(-not(Test-Path $srcPath) -or (HashFile $srcPath)-ne $Case.input_sha256){throw "Input bytes mismatch $($Entry.index)"}

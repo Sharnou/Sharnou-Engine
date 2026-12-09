@@ -86,7 +86,7 @@ function SuccessResponse([object[]]$Tokens){
  }finally{$m.Dispose()}
 }
 function ReadZip([byte[]]$ZipBytes){
- $m=[IO.MemoryStream]::new(,$ZipBytes);$z=$null
+ $m=[IO.MemoryStream]::new([byte[]]$ZipBytes);$z=$null
  try{
   $z=[IO.Compression.ZipArchive]::new($m,[IO.Compression.ZipArchiveMode]::Read,$false);$map=@{}
   foreach($e in $z.Entries){

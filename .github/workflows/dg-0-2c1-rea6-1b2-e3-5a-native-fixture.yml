@@ -1,4 +1,4 @@
-name: REA6.1B.2 E3.5-A Production Response Compile and PE Qualification
+name: REA6.1B.2 E3.5-A Production Compile, PE and Native Smoke Qualification
 
 on:
   push:
@@ -7,9 +7,11 @@ on:
     paths:
       - "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou"
       - "tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1"
+      - "tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1"
       - "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1"
       - "docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md"
       - "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   primary:
-    name: Exact-head Windows AMD64 production compile and PE audit
+    name: Exact-head Windows AMD64 production compile, PE audit and 13-call native smoke
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -38,7 +40,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Run four inherited Compiler suites, compile production source and audit actual PE/unwind
+      - name: Run Compiler 93/93, compile source, audit PE/unwind and execute 13-call native smoke
         id: primary
         continue-on-error: true
         shell: powershell
@@ -55,7 +57,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Require primary compile and PE qualification
+      - name: Require primary compile, PE and native smoke qualification
         if: always()
         shell: powershell
         env:
@@ -67,7 +69,7 @@ jobs:
           }
 
   independent-review:
-    name: Separate Windows download, manifest, PE and unwind review
+    name: Separate Windows download, manifest, PE/unwind and 13-call native smoke replay
     needs: [primary]
     if: always()
     runs-on: windows-2022
@@ -97,7 +99,7 @@ jobs:
           name: REA6.1B.2-E3.5-A-compile-evidence
           path: review-input
 
-      - name: Independently inspect downloaded candidate ZIP and actual DLL bytes
+      - name: Independently inspect downloaded candidate, PE/unwind and replay 13 native smoke calls
         id: review
         if: steps.candidate.outcome == 'success'
         continue-on-error: true
@@ -121,7 +123,9 @@ jobs:
             passed=0
             failed=1
             native_execution_performed=$false
+            native_smoke_invocations=0
             e3_5_a_compile_pe_qualified=$false
+            e3_5_a_native_smoke_qualified=$false
             e3_5_accepted=$false
             e3_aggregate_accepted=$false
             e4_authorized=$false

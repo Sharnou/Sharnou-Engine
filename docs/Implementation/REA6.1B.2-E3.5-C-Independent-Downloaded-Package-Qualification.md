@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-C — Independent Downloaded-Package and Native Replay Qualification
 
-**Disposition:** IMPLEMENTED — execution and independent downloaded-review inspection pending. E3.5-B ACCEPT is verified and its exact artifacts are pinned below; no C native execution or C acceptance is claimed.
+**Disposition:** E3.5-C ACCEPT — independent downloaded-package replay passed 221/221, the separate downloaded-review inspection passed 10/10, and the C aggregate workflow result succeeded. E3.5 overall remains unaccepted pending D's 442-call reconciliation.
 **Parent:** [E3.5 #29](https://github.com/Sharnou/Sharnou-Engine/issues/29).
 **Prerequisites:** E3.5-A ACCEPT (compile/PE only) and E3.5-B ACCEPT (221-call primary lane).
 **Accepted production DLL:** `SharnouRea61B2LexerResponseV1.dll`, 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`.
@@ -115,3 +115,39 @@ Any missing row, mismatch, skipped invocation, changed DLL, invalid memory evide
 ## 9. Downstream boundary
 
 C ACCEPT qualifies the independent replay lane only. E3.5-D remains blocked until both B and C independently ACCEPT. D alone may compare 442 native invocations and set `e3_5_accepted=true`. No PR, merge, release, default-branch promotion, Compiler promotion, external toolchain, SDK, wrapper DLL or third-party runtime dependency is authorized.
+
+## 10. Final C execution evidence — ACCEPT (2026-12-09)
+
+### Exact C run and job results
+
+- C Actions run: `48290942161`, run number 18, conclusion `success`.
+- Exact C Engine workflow head: `77bcea93a0406de64bf59d9b3ba73538712bf12d`.
+- C1 preflight job `148258063272`: **success**. Exact B run/artifacts and ancestry were verified; C phase-one package completed with 5/5 checks and zero native calls.
+- C2 replay job `148258285735`: **success**. All 221 native invocations passed: 44 normative B.2, 162 projection and 15 boundaries.
+- C3 downloaded-review job `148258775769`: **success**. The separately downloaded C review package passed all **10/10** independent inspection checks.
+- C aggregate qualification job `148259068736`: **success**. All three independent C phases were required and passed.
+
+### Exact C artifacts
+
+- C Phase 1 artifact `16276052473`, `REA6.1B.2-E3.5-C-phase1`, 713,256 bytes, outer SHA-256 `ddf011266efc9e4485ab88c68602a140d9fe81918d7a8a703abad4f9afbc35ab`.
+- C primary independent-review artifact `16277036521`, `REA6.1B.2-E3.5-C-independent-review`, 477,281 bytes, outer SHA-256 `259ce53735c851cd3badd6dba728312e2a1b7f27ec0fdb5ff4fe5f4999c139a5`.
+- Nested `REA6.1B.2-E3.5-Independent-Review.zip`, 1,052,554 bytes, SHA-256 `bf2016a3bc6006c3ee7d9cfa70599ad3e0b8616c0747d92f7ff866eb94841172`.
+- C3 independent inspection artifact `16277261360`, `REA6.1B.2-E3.5-C-downloaded-review-inspection`, 1,073 bytes, outer SHA-256 `65baa7c2ab834f89122b5764d33c931ecf59c6dee898860bd2604b27185b1f7b`. Its `E3.5-C-Downloaded-Review-Inspection.json` payload is 1,751 bytes, SHA-256 `a692c4dc47b79d21a6ec0aa01ef07b425f04af1b25e914dfa8533b995b4133e3`.
+
+### Downloaded package inspection
+
+I downloaded the actual C review artifact and independently checked the outer wrapper and nested package. The wrapper contains exactly the nested review ZIP. Both ZIP CRC checks passed. The nested package contains 1,311 entries: 1,310 manifest-listed payloads plus the manifest. Every manifest-listed path was unique and present; every byte length and SHA-256 matched; there were no unmanifested payloads.
+
+The independent package contents reconcile as follows:
+
+- Exactly 221 unique native-call ledger keys and 221 unique response files; all 221 rows passed and each response file's length and SHA-256 matched its ledger entry.
+- Lane split exactly 44 / 162 / 15; progress log contains 221 each of `before`, `returned` and `passed`.
+- The DLL in C's package is the exact A/B DLL: 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`.
+- Independently reconstructed projection evidence: 81 named rows, 80 unique raw inputs, nine overlays, 54 successes, 27 diagnostics, 267 success token records including EOF, and zero unresolved OutOfScopeStop rows.
+- All 438 non-null pointer values are unique and above 4 GiB. Every ledger row reports source immutability, zero-length/zero-capacity sentinels, input/output guards, unused output tails and disjoint spans unchanged.
+- Compiler regressions passed 93/93: 26 PE DLL exports, 33 PE DLL host invocation, 11 String pointer/length ABI and 23 Stage7A.
+- The independent PE/unwind audit passed on the actual DLL bytes and reconciled 13 runtime-function records, with normal, delay and CLR imports absent.
+
+The separate C3 downloaded-package inspection independently reports: 221/221 native calls; 44 normative, 162 projection and 15 boundary calls; 438 unique non-null pointers; Compiler 93/93; PE/unwind PASS with 13 runtime functions; 1,310 manifest rows; independent reconstruction 221/221; 10 checks passed, zero failed.
+
+**Final disposition: E3.5-C ACCEPT.** This accepts only the independent C replay lane. The C package/report explicitly keeps `e3_5_accepted=false`, `e3_aggregate_accepted=false` and `e4_authorized=false`. E3.5-D is now the sole next gate: compare the accepted B and C lanes across 442 native calls and independently inspect the aggregate package. E3.5 overall remains unaccepted until D passes.

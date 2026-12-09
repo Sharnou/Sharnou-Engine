@@ -18,9 +18,9 @@ C acceptance does not accept E3.5 overall. Only E3.5-D may reconcile both lanes 
 
 The accepted A input is fixed:
 
-- A run `48180206156`, head `d51f4caba705b58b19e27a4b9002cabc32c5b4dd`;
-- A primary artifact `16224564982`, outer SHA-256 `076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18`;
-- A independent-review artifact `16225383362`, outer SHA-256 `e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2`;
+- A run `48193609051`, head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`;
+- A primary artifact `16233160374`, outer SHA-256 `f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550`;
+- A independent-review artifact `16232543309`, outer SHA-256 `f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9`;
 - production DLL SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`, size 73,216 bytes;
 - accepted Compiler `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
 

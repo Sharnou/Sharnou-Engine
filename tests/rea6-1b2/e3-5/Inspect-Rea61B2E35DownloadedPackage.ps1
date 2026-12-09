@@ -921,6 +921,7 @@ try{
 }catch{
  $failure=[ordered]@{schema='rea61b2-e35c-independent-failure/1';phase=$Phase;disposition='REVISE_OR_DEFER';error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName;line=[int]$_.InvocationInfo.ScriptLineNumber;position_message=[string]$_.InvocationInfo.PositionMessage;script_stack_trace=[string]$_.ScriptStackTrace;c_head=$script:head;native_invocations=$script:ledger.Count;checks=$script:checks.ToArray();failed=1}
  try{WriteJson (Join-Path $EvidenceRoot "$Phase-Failure.json") $failure}catch{}
+ Write-Host ("E3.5-C_FAILURE_JSON: "+($failure|ConvertTo-Json -Compress -Depth 12))
  Write-Error ("E3.5-C $Phase failed: "+$_.Exception.Message)
  exit 1
 }finally{

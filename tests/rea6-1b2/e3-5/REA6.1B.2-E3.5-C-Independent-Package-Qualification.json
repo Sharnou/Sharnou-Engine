@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35c-independent-package-qualification/1",
-  "disposition": "IMPLEMENTED_PENDING_PREFLIGHT_221_CALL_REPLAY_AND_DOWNLOADED_REVIEW_INSPECTION",
+  "disposition": "ACCEPT_E3_5C_INDEPENDENT_DOWNLOADED_PACKAGE",
   "milestone": "REA6.1B.2-E3.5-C",
   "parent_issue": 29,
   "predecessor_issue": 32,
@@ -68,7 +68,7 @@
     "workflow_artifact": "REA6.1B.2-E3.5-C-independent-review",
     "dll": "SharnouRea61B2LexerResponseV1.dll",
     "export": "SharnouRea61B2LexerResponseV1",
-    "status": "IMPLEMENTED_PENDING_EXECUTION"
+    "status": "ACCEPTED"
   },
   "execution_environment": {
     "os": "Windows Server 2022",
@@ -137,27 +137,111 @@
   },
   "acceptance": {
     "b_exact_run_and_artifact_verified": true,
-    "b_head_is_ancestor_of_c_head": false,
-    "all_frozen_inputs_exact": false,
-    "downloaded_dll_matches_a_and_b": false,
-    "independent_pe_and_unwind_audit_passed": false,
-    "normative_calls_passed": 0,
-    "projection_calls_passed": 0,
-    "boundary_calls_passed": 0,
-    "required_native_calls_passed": 0,
-    "compiler_regressions": "NOT_RUN",
-    "independent_expected_reconstruction": "NOT_RUN",
-    "review_package_closed": false,
+    "b_head_is_ancestor_of_c_head": true,
+    "all_frozen_inputs_exact": true,
+    "downloaded_dll_matches_a_and_b": true,
+    "independent_pe_and_unwind_audit_passed": true,
+    "normative_calls_passed": 44,
+    "projection_calls_passed": 162,
+    "boundary_calls_passed": 15,
+    "required_native_calls_passed": 221,
+    "compiler_regressions": "93/93",
+    "independent_expected_reconstruction": "PASS_221_OF_221",
+    "review_package_closed": true,
     "e35_overall_acceptance": false,
     "e3_aggregate_acceptance": false,
     "e4_authorization": false
   },
   "status_fields": {
-    "e3_5_c_independent_qualified": false,
-    "native_execution_performed": false,
+    "e3_5_c_independent_qualified": true,
+    "native_execution_performed": true,
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "next_gate": "RUN_C_PREFLIGHT_THEN_EXACT_DOWNLOADED_B_DLL_221_CALL_REPLAY_THEN_INDEPENDENT_DOWNLOADED_REVIEW_INSPECTION"
+  "next_gate": "E3_5_D_EXACT_HEAD_442_CALL_AGGREGATE_ACCEPTANCE_AUDIT",
+  "execution": {
+    "c_run_id": 48290942161,
+    "c_run_number": 18,
+    "c_head_sha": "77bcea93a0406de64bf59d9b3ba73538712bf12d",
+    "c_run_conclusion": "success",
+    "c_workflow_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48290942161",
+    "jobs": {
+      "c1_preflight": {
+        "job_id": 148258063272,
+        "conclusion": "success",
+        "checks": "5/5",
+        "native_invocations": 0
+      },
+      "c2_independent_replay": {
+        "job_id": 148258285735,
+        "conclusion": "success",
+        "native_invocations": 221,
+        "passed": 221,
+        "failed": 0
+      },
+      "c3_downloaded_review_inspection": {
+        "job_id": 148258775769,
+        "conclusion": "success",
+        "checks": "10/10"
+      },
+      "aggregate": {
+        "job_id": 148259068736,
+        "conclusion": "success"
+      }
+    },
+    "phase1_artifact": {
+      "id": 16276052473,
+      "name": "REA6.1B.2-E3.5-C-phase1",
+      "bytes": 713256,
+      "outer_sha256": "ddf011266efc9e4485ab88c68602a140d9fe81918d7a8a703abad4f9afbc35ab"
+    },
+    "review_artifact": {
+      "id": 16277036521,
+      "name": "REA6.1B.2-E3.5-C-independent-review",
+      "outer_bytes": 477281,
+      "outer_sha256": "259ce53735c851cd3badd6dba728312e2a1b7f27ec0fdb5ff4fe5f4999c139a5",
+      "nested_package": "REA6.1B.2-E3.5-Independent-Review.zip",
+      "nested_bytes": 1052554,
+      "nested_sha256": "bf2016a3bc6006c3ee7d9cfa70599ad3e0b8616c0747d92f7ff866eb94841172",
+      "manifest_payload_rows": 1310,
+      "zip_entries_including_manifest": 1311,
+      "response_files": 221
+    },
+    "inspection_artifact": {
+      "id": 16277261360,
+      "name": "REA6.1B.2-E3.5-C-downloaded-review-inspection",
+      "outer_bytes": 1073,
+      "outer_sha256": "65baa7c2ab834f89122b5764d33c931ecf59c6dee898860bd2604b27185b1f7b",
+      "report": "E3.5-C-Downloaded-Review-Inspection.json",
+      "report_bytes": 1751,
+      "report_sha256": "a692c4dc47b79d21a6ec0aa01ef07b425f04af1b25e914dfa8533b995b4133e3"
+    },
+    "results": {
+      "lanes": {
+        "normative_b2": 44,
+        "projection": 162,
+        "boundaries": 15
+      },
+      "projection": {
+        "named_rows": 81,
+        "unique_raw_inputs": 80,
+        "accepted_overlays": 9,
+        "success_rows": 54,
+        "diagnostic_rows": 27,
+        "success_records_including_eof": 267,
+        "unresolved_out_of_scope_stop_rows": 0
+      },
+      "pointer_allocations": 438,
+      "pointer_allocations_unique": 438,
+      "all_nonnull_pointers_above_4gib": true,
+      "memory_invariant_failures": 0,
+      "compiler_regressions": "93/93",
+      "pe_unwind": "PASS",
+      "runtime_functions": 13,
+      "independent_inspection_checks": "10/10",
+      "closed_manifest": true,
+      "crc_check": true
+    }
+  }
 }

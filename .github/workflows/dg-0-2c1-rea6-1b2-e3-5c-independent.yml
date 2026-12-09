@@ -39,6 +39,20 @@ jobs:
           ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
           path: compiler
 
+      - name: Parse C runner before validation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runner = Join-Path $env:GITHUB_WORKSPACE 'engine/tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($runner, [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -ne 0) {
+            $parseErrors | Format-List * | Out-String | Write-Host
+            throw "C runner PowerShell parse failed with $($parseErrors.Count) errors."
+          }
+          Write-Host 'C runner PowerShell parse passed.'
+
       - name: Independently fetch exact B run, candidate and inspection artifacts
         shell: pwsh
         env:

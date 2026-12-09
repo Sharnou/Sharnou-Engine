@@ -1,0 +1,193 @@
+name: E3.5-B Exact-A-Artifact Primary Qualification
+
+on:
+  push:
+    branches:
+      - implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208
+    paths:
+      - .github/workflows/dg-0-2c1-rea6-1b2-e3-5b-primary.yml
+      - tests/rea6-1b2/e3-5/**
+      - tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json
+      - tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json
+      - tests/rea6-1b2/e3-2/**
+      - tests/rea6-1b2/e3-3/**
+      - tests/rea6-1b2/e3-4/**
+      - tests/rea4/engine_shader.hlsl
+      - tests/rea4/macro_probe.hlsl
+      - docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md
+      - docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md
+      - docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: e3-5b-primary-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Phase 1 — runner, exact A artifacts, pins and evidence package
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Checkout pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+
+      - name: Validate runner and prepare phase-one package (zero native calls)
+        id: phase1
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'E35B-Validate'
+          $runner = Join-Path $env:GITHUB_WORKSPACE 'tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1'
+          & $runner -Phase Validate -EngineRoot $env:GITHUB_WORKSPACE -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EvidenceRoot $evidence
+          $transport = Join-Path $evidence 'transport'
+          New-Item -ItemType Directory -Path $transport -Force | Out-Null
+          Copy-Item -LiteralPath (Join-Path $evidence 'phase1') -Destination (Join-Path $transport 'phase1') -Recurse -Force
+          Copy-Item -LiteralPath (Join-Path $evidence 'REA6.1B.2-E3.5-B-Phase1-Validation.zip') -Destination $transport -Force
+
+      - name: Upload closed phase-one validation package and transported payloads
+        if: always() && steps.phase1.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-B-phase1-validation
+          path: ${{ runner.temp }}/E35B-Validate/transport/
+          if-no-files-found: error
+          retention-days: 30
+
+  execute:
+    name: Phase 2A — exact-A-DLL Windows 221-call execution
+    needs: validate
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Checkout pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+
+      - name: Download phase-one validation artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-B-phase1-validation
+          path: ${{ runner.temp }}/E35B-Phase1Input
+
+      - name: Execute the exact downloaded A DLL against all 221 calls
+        id: execute
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inputRoot = Join-Path $env:RUNNER_TEMP 'E35B-Phase1Input'
+          $evidence = Join-Path $env:RUNNER_TEMP 'E35B-Execute'
+          $runner = Join-Path $env:GITHUB_WORKSPACE 'tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1'
+          & $runner -Phase Execute -EngineRoot $env:GITHUB_WORKSPACE -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EvidenceRoot $evidence -ValidatedRoot (Join-Path $inputRoot 'phase1') -Phase1Package (Join-Path $inputRoot 'REA6.1B.2-E3.5-B-Phase1-Validation.zip')
+
+      - name: Upload B primary candidate package
+        if: always() && steps.execute.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-B-primary-candidate
+          path: ${{ runner.temp }}/E35B-Execute/REA6.1B.2-E3.5-Candidate.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload execution failure evidence
+        if: always() && steps.execute.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-B-execution-failure
+          path: ${{ runner.temp }}/E35B-Execute/*Failure.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  inspect:
+    name: Phase 2B — downloaded candidate package and every-call inspection
+    needs: execute
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact Engine workflow head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Checkout pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+
+      - name: Download B primary candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-B-primary-candidate
+          path: ${{ runner.temp }}/E35B-CandidateDownload
+
+      - name: Inspect the downloaded ZIP, closed manifest, exact DLL and 221 response files
+        id: inspect
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidateRoot = Join-Path $env:RUNNER_TEMP 'E35B-CandidateDownload'
+          $candidate = Join-Path $candidateRoot 'REA6.1B.2-E3.5-Candidate.zip'
+          $evidence = Join-Path $env:RUNNER_TEMP 'E35B-Inspect'
+          $runner = Join-Path $env:GITHUB_WORKSPACE 'tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1'
+          & $runner -Phase Inspect -EngineRoot $env:GITHUB_WORKSPACE -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EvidenceRoot $evidence -PackageZip $candidate
+
+      - name: Upload independent B package-inspection report
+        if: always() && steps.inspect.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-B-downloaded-package-inspection
+          path: ${{ runner.temp }}/E35B-Inspect/E3.5-B-Downloaded-Package-Inspection.json
+          if-no-files-found: error
+          retention-days: 30
+
+  qualification-result:
+    name: E3.5-B primary qualification result
+    needs:
+      - validate
+      - execute
+      - inspect
+    if: always()
+    runs-on: windows-2022
+    steps:
+      - name: Require both phases and downloaded-package inspection
+        shell: pwsh
+        env:
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          EXECUTE_RESULT: ${{ needs.execute.result }}
+          INSPECT_RESULT: ${{ needs.inspect.result }}
+        run: |
+          if ($env:VALIDATE_RESULT -ne 'success') { throw "Phase 1 result: $env:VALIDATE_RESULT" }
+          if ($env:EXECUTE_RESULT -ne 'success') { throw "Phase 2 execution result: $env:EXECUTE_RESULT" }
+          if ($env:INSPECT_RESULT -ne 'success') { throw "Downloaded-package inspection result: $env:INSPECT_RESULT" }
+          Write-Host 'E3.5-B primary lane qualified. E3.5 aggregate acceptance remains false; C and D remain separately gated.'

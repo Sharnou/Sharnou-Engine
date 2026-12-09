@@ -16,7 +16,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: rea61b2-e35c-independent-\${{ github.ref }}
+  group: rea61b2-e35c-independent-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sharnou/Sharnou-Engine
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           path: engine
 
       - name: Checkout exact Sharnou Compiler
@@ -42,7 +42,7 @@ jobs:
       - name: Independently fetch exact B run, candidate and inspection artifacts
         shell: pwsh
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $engine = Join-Path $env:GITHUB_WORKSPACE 'engine'
@@ -55,7 +55,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REA6.1B.2-E3.5-C-phase1
-          path: \${{ runner.temp }}/e35c-preflight/REA6.1B.2-E3.5-C-Phase1.zip
+          path: ${{ runner.temp }}/e35c-preflight/REA6.1B.2-E3.5-C-Phase1.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -69,7 +69,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sharnou/Sharnou-Engine
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           path: engine
 
       - name: Checkout exact Sharnou Compiler
@@ -83,7 +83,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: REA6.1B.2-E3.5-C-phase1
-          path: \${{ runner.temp }}/e35c-phase1
+          path: ${{ runner.temp }}/e35c-phase1
 
       - name: Execute the independently reconstructed 221-call lane
         shell: pwsh
@@ -101,7 +101,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REA6.1B.2-E3.5-C-independent-review
-          path: \${{ runner.temp }}/e35c-replay/REA6.1B.2-E3.5-Independent-Review.zip
+          path: ${{ runner.temp }}/e35c-replay/REA6.1B.2-E3.5-Independent-Review.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -115,7 +115,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sharnou/Sharnou-Engine
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           path: engine
 
       - name: Checkout exact Sharnou Compiler
@@ -129,7 +129,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: REA6.1B.2-E3.5-C-independent-review
-          path: \${{ runner.temp }}/e35c-review
+          path: ${{ runner.temp }}/e35c-review
 
       - name: Inspect downloaded package and independently reconstruct every expected response
         shell: pwsh
@@ -147,7 +147,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REA6.1B.2-E3.5-C-downloaded-review-inspection
-          path: \${{ runner.temp }}/e35c-inspection/E3.5-C-Downloaded-Review-Inspection.json
+          path: ${{ runner.temp }}/e35c-inspection/E3.5-C-Downloaded-Review-Inspection.json
           if-no-files-found: error
           retention-days: 30
 
@@ -163,9 +163,9 @@ jobs:
       - name: Require all three independent qualification phases
         shell: pwsh
         env:
-          PREFLIGHT_RESULT: \${{ needs.preflight.result }}
-          REPLAY_RESULT: \${{ needs.replay.result }}
-          INSPECT_RESULT: \${{ needs.inspect.result }}
+          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
+          REPLAY_RESULT: ${{ needs.replay.result }}
+          INSPECT_RESULT: ${{ needs.inspect.result }}
         run: |
           $states = @($env:PREFLIGHT_RESULT, $env:REPLAY_RESULT, $env:INSPECT_RESULT)
           if (@($states | Where-Object { $_ -ne 'success' }).Count -ne 0) {

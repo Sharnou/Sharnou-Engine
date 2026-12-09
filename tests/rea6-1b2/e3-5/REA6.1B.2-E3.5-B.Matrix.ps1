@@ -5,6 +5,10 @@ function SaveInput([string]$Root,[string]$Rel,[byte[]]$Data){
 function AddCall([Collections.Generic.List[object]]$List,[string]$Lane,[string]$Id,[string]$Mode,[byte[]]$Source,[string]$InputPath,[int]$Capacity,[int]$Return,[byte[]]$Written,[int]$WriteLen,[string]$Class,[int]$TokenCount=0,[string]$TokenSha='',[uint32[]]$HeaderFields=$null,[bool]$NullInput=$false,[bool]$NullOutput=$false){
  $List.Add([pscustomobject]@{lane=$Lane;case_id=$Id;mode=$Mode;input_bytes=$Source;input_path=$InputPath;input_sha256=$(if($null -eq $Source){''}else{HashBytes $Source});input_length=$(if($null -eq $Source){0}else{$Source.Length});capacity=$Capacity;expected_return=$Return;expected_written_bytes=$Written;expected_written_length=$WriteLen;expected_class=$Class;expected_token_count=$TokenCount;expected_token_sha256=$TokenSha;expected_header_fields=$HeaderFields;null_input=$NullInput;null_output=$NullOutput})
 }
+function AddBoundaryCase([Collections.Generic.List[object]]$List,[string]$Root,[string]$Id,[byte[]]$Source,[string]$Rel,[int]$Capacity,[int]$Return,[byte[]]$Written,[int]$WriteLen,[string]$Class,[int]$TokenCount=0,[string]$TokenSha='',[uint32[]]$HeaderFields=$null,[bool]$NullInput=$false,[bool]$NullOutput=$false){
+ if($null -ne $Source){$null=SaveInput $Root $Rel $Source}
+ AddCall $List 'BOUNDARY' $Id 'single' $Source $Rel $Capacity $Return $Written $WriteLen $Class $TokenCount $TokenSha $HeaderFields $NullInput $NullOutput
+}
 function BuildAllCases([string]$Root){
  foreach($d in @('inputs/b2','inputs/projection','inputs/boundary','expected/projection')){New-Item -ItemType Directory -Path (Join-Path $Root $d) -Force|Out-Null}
  $cases=[Collections.Generic.List[object]]::new()
@@ -52,39 +56,34 @@ function BuildAllCases([string]$Root){
   }
  }
  $bound=[Collections.Generic.List[object]]::new()
- $add={
-  param($id,[byte[]]$src,$rel,[int]$cap,[int]$ret,[byte[]]$written,[int]$wlen,$class,[int]$count=0,$digest='',[uint32[]]$head=$null,[bool]$ni=$false,[bool]$no=$false)
-  if($null-ne $src){$null=SaveInput $Root $rel $src}
-  AddCall $bound 'BOUNDARY' $id 'single' $src $rel $cap $ret $written $wlen $class $count $digest $head $ni $no
- }.GetNewClosure()
  [byte[]]$x=[Text.Encoding]::ASCII.GetBytes('x');[byte[]]$at=[Text.Encoding]::ASCII.GetBytes('@');[byte[]]$empty=[byte[]]::new(0)
  [uint32[]]$h2=@(827082835,36,2,0,0,0,0,0,0);[byte[]]$res2=Header $h2
  [uint32[]]$hd=@(827082835,36,1,0,1,0,1,1,1);[byte[]]$diag=Header $hd
- $add.Invoke('T01',$empty,'inputs/boundary/T01.bin',60,-1,$null,0,'no-write',0,'',$null,$true,$false)
- $add.Invoke('T02',$x,'inputs/boundary/T02.bin',84,-1,$null,0,'no-write',0,'',$null,$false,$true)
- $add.Invoke('T03',$empty,'inputs/boundary/T03.bin',60,-1,$null,0,'no-write',0,'',$null,$true,$true)
- $add.Invoke('T04',$x,'inputs/boundary/T04.bin',0,-2,$null,0,'no-write')
- $add.Invoke('T05',$x,'inputs/boundary/T05.bin',35,-2,$null,0,'no-write')
+ AddBoundaryCase $bound $Root 'T01' $empty 'inputs/boundary/T01.bin' 60 -1 $null 0 'no-write' 0 '' $null $true $false
+ AddBoundaryCase $bound $Root 'T02' $x 'inputs/boundary/T02.bin' 84 -1 $null 0 'no-write' 0 '' $null $false $true
+ AddBoundaryCase $bound $Root 'T03' $empty 'inputs/boundary/T03.bin' 60 -1 $null 0 'no-write' 0 '' $null $true $true
+ AddBoundaryCase $bound $Root 'T04' $x 'inputs/boundary/T04.bin' 0 -2 $null 0 'no-write'
+ AddBoundaryCase $bound $Root 'T05' $x 'inputs/boundary/T05.bin' 35 -2 $null 0 'no-write'
  $eof=SuccessResponse @([pscustomobject]@{kind=0;offset=0;length=0;line=1;column=1})
- $add.Invoke('T06',$empty,'inputs/boundary/T06.bin',60,0,$eof.bytes,60,'full',1,$eof.token_sha256,$eof.header)
+ AddBoundaryCase $bound $Root 'T06' $empty 'inputs/boundary/T06.bin' 60 0 $eof.bytes 60 'full' 1 $eof.token_sha256 $eof.header
  $xr=SuccessResponse @([pscustomobject]@{kind=1;offset=0;length=1;line=1;column=1},[pscustomobject]@{kind=0;offset=1;length=0;line=1;column=2})
- $add.Invoke('T07',$x,'inputs/boundary/T07.bin',36,0,$res2,36,'header',0,'',$h2)
- $add.Invoke('T08',$x,'inputs/boundary/T08.bin',84,0,$xr.bytes,84,'full',2,$xr.token_sha256,$xr.header)
- $add.Invoke('T09',$x,'inputs/boundary/T09.bin',83,0,$res2,36,'header',0,'',$h2)
- $add.Invoke('T10',$at,'inputs/boundary/T10.bin',36,0,$diag,36,'header',0,'',$hd)
- $add.Invoke('T11',$at,'inputs/boundary/T11.bin',35,-2,$null,0,'no-write')
- [byte[]]$white=[byte[]]::new(1048576);for($i=0;$i-lt $white.Length;$i++){$white[$i]=32}
+ AddBoundaryCase $bound $Root 'T07' $x 'inputs/boundary/T07.bin' 36 0 $res2 36 'header' 0 '' $h2
+ AddBoundaryCase $bound $Root 'T08' $x 'inputs/boundary/T08.bin' 84 0 $xr.bytes 84 'full' 2 $xr.token_sha256 $xr.header
+ AddBoundaryCase $bound $Root 'T09' $x 'inputs/boundary/T09.bin' 83 0 $res2 36 'header' 0 '' $h2
+ AddBoundaryCase $bound $Root 'T10' $at 'inputs/boundary/T10.bin' 36 0 $diag 36 'header' 0 '' $hd
+ AddBoundaryCase $bound $Root 'T11' $at 'inputs/boundary/T11.bin' 35 -2 $null 0 'no-write'
+ [byte[]]$white=[byte[]]::new(1048576);for($i=0;$i -lt $white.Length;$i++){$white[$i]=32}
  $wr=SuccessResponse @([pscustomobject]@{kind=0;offset=1048576;length=0;line=1;column=1048577})
- $add.Invoke('T12',$white,'inputs/boundary/T12.bin',60,0,$wr.bytes,60,'full',1,$wr.token_sha256,$wr.header)
- [byte[]]$whitePlus=[byte[]]::new(1048577);for($i=0;$i-lt $whitePlus.Length;$i++){$whitePlus[$i]=32}
- $add.Invoke('T13',$whitePlus,'inputs/boundary/T13.bin',60,0,$res2,36,'header',0,'',$h2)
+ AddBoundaryCase $bound $Root 'T12' $white 'inputs/boundary/T12.bin' 60 0 $wr.bytes 60 'full' 1 $wr.token_sha256 $wr.header
+ [byte[]]$whitePlus=[byte[]]::new(1048577);for($i=0;$i -lt $whitePlus.Length;$i++){$whitePlus[$i]=32}
+ AddBoundaryCase $bound $Root 'T13' $whitePlus 'inputs/boundary/T13.bin' 60 0 $res2 36 'header' 0 '' $h2
  [byte[]]$many=[byte[]]::new(199997);$tok=[Collections.Generic.List[object]]::new()
- for($i=0;$i-lt 99999;$i++){$many[$i*2]=97;if($i-lt 99998){$many[$i*2+1]=32};$tok.Add([pscustomobject]@{kind=1;offset=$i*2;length=1;line=1;column=$i*2+1})}
+ for($i=0;$i -lt 99999;$i++){$many[$i*2]=97;if($i -lt 99998){$many[$i*2+1]=32};$tok.Add([pscustomobject]@{kind=1;offset=$i*2;length=1;line=1;column=$i*2+1})}
  $tok.Add([pscustomobject]@{kind=0;offset=199997;length=0;line=1;column=199998})
- $mr=SuccessResponse $tok.ToArray();if($mr.bytes.Length-ne 2400036){throw 'T14 response length mismatch.'}
- $add.Invoke('T14',$many,'inputs/boundary/T14.bin',2400036,0,$mr.bytes,2400036,'full',100000,$mr.token_sha256,$mr.header)
- [byte[]]$manyPlus=[byte[]]::new(199999);for($i=0;$i-lt 100000;$i++){$manyPlus[$i*2]=97;if($i-lt 99999){$manyPlus[$i*2+1]=32}}
- $add.Invoke('T15',$manyPlus,'inputs/boundary/T15.bin',60,0,$res2,36,'header',0,'',$h2)
+ $mr=SuccessResponse $tok.ToArray();if($mr.bytes.Length -ne 2400036){throw 'T14 response length mismatch.'}
+ AddBoundaryCase $bound $Root 'T14' $many 'inputs/boundary/T14.bin' 2400036 0 $mr.bytes 2400036 'full' 100000 $mr.token_sha256 $mr.header
+ [byte[]]$manyPlus=[byte[]]::new(199999);for($i=0;$i -lt 100000;$i++){$manyPlus[$i*2]=97;if($i -lt 99999){$manyPlus[$i*2+1]=32}}
+ AddBoundaryCase $bound $Root 'T15' $manyPlus 'inputs/boundary/T15.bin' 60 0 $res2 36 'header' 0 '' $h2
  foreach($b in $bound){$cases.Add($b)}
  if($cases.Count-ne 221 -or @($cases|Where-Object{$_.lane-eq 'B2'}).Count-ne 44 -or @($cases|Where-Object{$_.lane-eq 'PROJECTION'}).Count-ne 162 -or @($cases|Where-Object{$_.lane-eq 'BOUNDARY'}).Count-ne 15){throw "Matrix count mismatch: $($cases.Count)"}
  return [pscustomobject]@{cases=$cases.ToArray();projection=$proj}

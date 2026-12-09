@@ -482,5 +482,22 @@
     "name": "E4 integrated B.2 native lexer qualification",
     "state": "BLOCKED_UNTIL_E3_AGGREGATE_ACCEPT_AND_SEPARATE_E4_GATE",
     "authorized": false
+  },
+  "source_document_register": {
+    "starting_engine_head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+    "e3_aggregate_specification_git_blob": "4c8a951c65c20d818e91b3d6f1c1fab568517cb7",
+    "synchronized_implementation_plan_git_blob": "dd76152bce7881b07f03c6918ee9cf17899faea8",
+    "e3_5_parent_specification_git_blob": "22a5e7cb51bec6ee7968f7458924347336ce17ed",
+    "e3_5_parent_matrix_git_blob": "4420e6f8cbed59d285bdfa8bd12e08eb6b0834de",
+    "e3_5_d_acceptance_specification_git_blob": "74adc328a6850e9a5615d29d93c7ac8b64b031e8",
+    "e3_5_d_acceptance_matrix_git_blob": "4d4916c73b09de4523dec68df246ec6d9b2a881d"
+  },
+  "implementation_status": {
+    "primary_workflow": "NOT_CREATED",
+    "primary_runner": "NOT_CREATED",
+    "independent_reviewer_runner": "NOT_CREATED",
+    "primary_execution": "NOT_RUN",
+    "independent_review_execution": "NOT_RUN",
+    "aggregate_acceptance": "NOT_ACCEPTED"
   }
 }

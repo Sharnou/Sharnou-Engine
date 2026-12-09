@@ -243,7 +243,8 @@ function InspectCall($Entry,$Case,[string]$Root){
  $outPath=Join-Path $Root ($Entry.output_path.Replace('/',[IO.Path]::DirectorySeparatorChar))
  if(-not(Test-Path $outPath) -or (HashFile $outPath)-ne $Entry.output_sha256){throw "Response evidence file mismatch $($Entry.index)"}
  [byte[]]$actual=ReadBytes $outPath
- if($actual.Length-ne $Case.capacity -or $Entry.output_file_bytes-ne $actual.Length){throw "Response allocation size mismatch $($Entry.index)"}
+ $expectedOutputFileBytes=if($Entry.output_pointer -eq 'NULL'){0}else{$Case.capacity}
+ if($actual.Length-ne $expectedOutputFileBytes -or $Entry.output_file_bytes-ne $actual.Length){throw "Response allocation size mismatch $($Entry.index)"}
  for($i=$Case.expected_written_length;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){throw "Output tail sentinel mismatch $($Entry.index)"}}
  if($Case.expected_class-eq 'no-write'){
   if(@($actual|Where-Object{$_-ne 0xA5}).Count-gt 0){throw "No-write call changed output $($Entry.index)"}
@@ -267,6 +268,7 @@ function RunInspect{
  if($report.engine_head-ne $script:head -or $report.native_invocations-ne 221 -or -not $report.native_execution_performed -or $report.failed-ne 0 -or $report.compiler_regressions-ne '93/93'){throw 'Candidate report does not match exact-head 221-call qualification.'}
  if($report.dll_sha256-ne $script:dllSha -or $report.dll_bytes-ne $script:dllBytes -or (HashFile (Join-Path $root 'A-DLL.dll'))-ne $script:dllSha){throw 'Downloaded candidate DLL is not byte-identical to A.'}
  if((HashFile (Join-Path $root 'A-primary-outer.zip'))-ne $script:aPrimaryOuter -or (HashFile (Join-Path $root 'A-review-outer.zip'))-ne $script:aReviewOuter){throw 'Candidate carries altered A artifacts.'}
+ if((HashFile (Join-Path $root 'A-candidate.zip'))-ne $script:aCandidate -or (HashFile (Join-Path $root 'A-review.zip'))-ne $script:aReviewZip){throw 'Candidate carries altered nested A qualification packages.'}
  $null=VerifyEnginePins
  $temp=Join-Path $EvidenceRoot 'expected-reconstruction';if(Test-Path $temp){Remove-Item $temp -Recurse -Force};New-Item -ItemType Directory -Path $temp -Force|Out-Null
  $matrix=BuildAllCases $temp

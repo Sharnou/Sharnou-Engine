@@ -729,104 +729,130 @@ function VerifySentinelSnapshot([hashtable]$Map,[string]$Path,[string]$Digest,[i
  return $true
 }
 function ParseAddress([string]$Text,[string]$Label){
- if($Text -notmatch '^0x[0-9A-Fa-f]{16}
+ if($Text -notmatch '^0x[0-9A-Fa-f]{16}$'){throw "Malformed $Label address: $Text"}
+ return [Convert]::ToUInt64($Text.Substring(2),16)
+}
+function VerifyStoredCall([object]$Case,[object]$Row,[hashtable]$Map){
  $key="$($Case.lane)|$($Case.case_id)|$($Case.mode)"
- if($Row.lane-ne $Case.lane -or $Row.case_id-ne $Case.case_id -or $Row.mode-ne $Case.mode -or $Row.source_sha256-ne $Case.source_sha256 -or $Row.source_path-ne $Case.source_path -or $Row.capacity-ne $Case.capacity -or $Row.expected_return-ne $Case.expected_return -or $Row.native_return-ne $Case.expected_return -or -not $Row.passed){throw "C ledger identity/result mismatch: $key"}
- if(-not $Row.source_immutable -or -not $Row.zero_length_input_sentinel_untouched -or -not $Row.zero_capacity_output_sentinel_untouched -or -not $Row.input_guard_untouched -or -not $Row.output_guard_untouched -or -not $Row.unused_tail_untouched -or -not $Row.disjoint -or -not $Row.non_null_pointers_above_4gib){throw "C memory invariant did not persist: $key"}
- if(-not $Map.ContainsKey($Case.source_path) -or $Map[$Case.source_path].Length-ne $Case.source_length -or (HashBytes $Map[$Case.source_path])-ne $Case.source_sha256){throw "C frozen source payload mismatch: $key"}
- if($Row.source_after_bytes-ne $Case.source_length -or $Row.source_after_sha256-ne $Case.source_sha256){throw "C post-call source digest/length mismatch: $key"}
- $inBase=[uint64]0;$inPtr=[uint64]0;$outBase=[uint64]0;$outPtr=[uint64]0;$inEnd=[uint64]0;$outEnd=[uint64]0
- if($Case.null_input){
-  if($Row.input_pointer-ne 'NULL' -or $Row.input_allocation_base-ne 'NULL' -or $Row.input_allocation_bytes-ne 0 -or $Row.input_prefix_guard_path -or $Row.input_suffix_guard_path){throw "C null-input allocation evidence mismatch: $key"}
- }else{
-  $inPtr=ParseAddress $Row.input_pointer 'input';$inBase=ParseAddress $Row.input_allocation_base 'input allocation base'
-  $inTotal=64+[Math]::Max(1,[int]$Case.source_length)+65536
-  if($inPtr-le 4294967295 -or $inBase-le 4294967295 -or $inPtr-ne ($inBase+64) -or $Row.input_allocation_bytes-ne $inTotal -or $Row.input_prefix_bytes-ne 64 -or $Row.input_suffix_bytes-ne 65536){throw "C input span geometry mismatch: $key"}
-  $inEnd=$inBase+[uint64]$inTotal
-  $null=VerifySentinelSnapshot $Map $Row.input_prefix_guard_path $Row.input_prefix_guard_sha256 64 "$key input prefix"
-  $null=VerifySentinelSnapshot $Map $Row.input_suffix_guard_path $Row.input_suffix_guard_sha256 65536 "$key input suffix"
-  if($Case.source_length-eq 0){
-   if(-not $Row.input_zero_probe_path -or -not $Map.ContainsKey($Row.input_zero_probe_path) -or $Map[$Row.input_zero_probe_path].Length-ne 1 -or $Map[$Row.input_zero_probe_path][0]-ne 0xA5){throw "C empty-input logical sentinel mismatch: $key"}
-  }elseif($Row.input_zero_probe_path){throw "Unexpected C empty-input probe: $key"}
+ if($Row.lane-ne $Case.lane -or $Row.case_id-ne $Case.case_id -or $Row.mode-ne $Case.mode -or
+    $Row.source_sha256-ne $Case.source_sha256 -or $Row.source_path-ne $Case.source_path -or
+    $Row.capacity-ne $Case.capacity -or $Row.expected_return-ne $Case.expected_return -or
+    $Row.native_return-ne $Case.expected_return -or -not $Row.passed){
+  throw "C ledger identity/result mismatch: $key"
  }
- if($Case.null_output){
-  if($Row.output_pointer-ne 'NULL' -or $Row.output_allocation_base-ne 'NULL' -or $Row.output_allocation_bytes-ne 0 -or $Row.output_prefix_guard_path -or $Row.output_suffix_guard_path){throw "C null-output allocation evidence mismatch: $key"}
- }else{
-  $outPtr=ParseAddress $Row.output_pointer 'output';$outBase=ParseAddress $Row.output_allocation_base 'output allocation base'
-  $outTotal=64+[Math]::Max(1,[int]$Case.capacity)+65536
-  if($outPtr-le 4294967295 -or $outBase-le 4294967295 -or $outPtr-ne ($outBase+64) -or $Row.output_allocation_bytes-ne $outTotal -or $Row.output_prefix_bytes-ne 64 -or $Row.output_suffix_bytes-ne 65536){throw "C output span geometry mismatch: $key"}
-  $outEnd=$outBase+[uint64]$outTotal
-  $null=VerifySentinelSnapshot $Map $Row.output_prefix_guard_path $Row.output_prefix_guard_sha256 64 "$key output prefix"
-  $null=VerifySentinelSnapshot $Map $Row.output_suffix_guard_path $Row.output_suffix_guard_sha256 65536 "$key output suffix"
-  if($Case.capacity-eq 0){
-   if(-not $Row.output_zero_probe_path -or -not $Map.ContainsKey($Row.output_zero_probe_path) -or $Map[$Row.output_zero_probe_path].Length-ne 1 -or $Map[$Row.output_zero_probe_path][0]-ne 0xA5){throw "C zero-capacity output logical sentinel mismatch: $key"}
-  }elseif($Row.output_zero_probe_path){throw "Unexpected C zero-capacity output probe: $key"}
+ if(-not $Row.source_immutable -or
+    $Row.source_after_bytes-ne $Case.source_length -or $Row.source_after_sha256-ne $Case.source_sha256 -or
+    -not $Row.zero_length_input_sentinel_untouched -or -not $Row.zero_capacity_output_sentinel_untouched -or
+    -not $Row.input_guard_untouched -or -not $Row.output_guard_untouched -or
+    -not $Row.unused_tail_untouched -or -not $Row.disjoint -or
+    -not $Row.non_null_pointers_above_4gib){
+  throw "C memory invariant did not persist: $key"
  }
- $rangesDisjoint=$true
- if(-not $Case.null_input -and -not $Case.null_output){$rangesDisjoint=($inEnd-le $outBase -or $outEnd-le $inBase)}
- if($rangesDisjoint-ne [bool]$Row.disjoint){throw "C allocation-range disjointness cannot be reproduced: $key"}
- if($Row.source_after_bytes-ne $Case.source_length -or $Row.source_after_sha256-ne $Case.source_sha256){throw "C post-call source digest/length mismatch: $key"}
- $inBase=[uint64]0;$inPtr=[uint64]0;$outBase=[uint64]0;$outPtr=[uint64]0;$inEnd=[uint64]0;$outEnd=[uint64]0
- if($Case.null_input){
-  if($Row.input_pointer-ne 'NULL' -or $Row.input_allocation_base-ne 'NULL' -or $Row.input_allocation_bytes-ne 0 -or $Row.input_prefix_guard_path -or $Row.input_suffix_guard_path){throw "C null-input allocation evidence mismatch: $key"}
- }else{
-  $inPtr=ParseAddress $Row.input_pointer 'input';$inBase=ParseAddress $Row.input_allocation_base 'input allocation base'
-  $inTotal=64+[Math]::Max(1,[int]$Case.source_length)+65536
-  if($inPtr-le 4294967295 -or $inBase-le 4294967295 -or $inPtr-ne ($inBase+64) -or $Row.input_allocation_bytes-ne $inTotal -or $Row.input_prefix_bytes-ne 64 -or $Row.input_suffix_bytes-ne 65536){throw "C input span geometry mismatch: $key"}
-  $inEnd=$inBase+[uint64]$inTotal
-  $null=VerifySentinelSnapshot $Map $Row.input_prefix_guard_path $Row.input_prefix_guard_sha256 64 "$key input prefix"
-  $null=VerifySentinelSnapshot $Map $Row.input_suffix_guard_path $Row.input_suffix_guard_sha256 65536 "$key input suffix"
-  if($Case.source_length-eq 0){
-   if(-not $Row.input_zero_probe_path -or -not $Map.ContainsKey($Row.input_zero_probe_path) -or $Map[$Row.input_zero_probe_path].Length-ne 1 -or $Map[$Row.input_zero_probe_path][0]-ne 0xA5){throw "C empty-input logical sentinel mismatch: $key"}
-  }elseif($Row.input_zero_probe_path){throw "Unexpected C empty-input probe: $key"}
+ if(-not $Map.ContainsKey($Case.source_path) -or
+    $Map[$Case.source_path].Length-ne $Case.source_length -or
+    (HashBytes $Map[$Case.source_path])-ne $Case.source_sha256){
+  throw "C frozen source payload mismatch: $key"
  }
- if($Case.null_output){
-  if($Row.output_pointer-ne 'NULL' -or $Row.output_allocation_base-ne 'NULL' -or $Row.output_allocation_bytes-ne 0 -or $Row.output_prefix_guard_path -or $Row.output_suffix_guard_path){throw "C null-output allocation evidence mismatch: $key"}
- }else{
-  $outPtr=ParseAddress $Row.output_pointer 'output';$outBase=ParseAddress $Row.output_allocation_base 'output allocation base'
-  $outTotal=64+[Math]::Max(1,[int]$Case.capacity)+65536
-  if($outPtr-le 4294967295 -or $outBase-le 4294967295 -or $outPtr-ne ($outBase+64) -or $Row.output_allocation_bytes-ne $outTotal -or $Row.output_prefix_bytes-ne 64 -or $Row.output_suffix_bytes-ne 65536){throw "C output span geometry mismatch: $key"}
-  $outEnd=$outBase+[uint64]$outTotal
-  $null=VerifySentinelSnapshot $Map $Row.output_prefix_guard_path $Row.output_prefix_guard_sha256 64 "$key output prefix"
-  $null=VerifySentinelSnapshot $Map $Row.output_suffix_guard_path $Row.output_suffix_guard_sha256 65536 "$key output suffix"
-  if($Case.capacity-eq 0){
-   if(-not $Row.output_zero_probe_path -or -not $Map.ContainsKey($Row.output_zero_probe_path) -or $Map[$Row.output_zero_probe_path].Length-ne 1 -or $Map[$Row.output_zero_probe_path][0]-ne 0xA5){throw "C zero-capacity output logical sentinel mismatch: $key"}
-  }elseif($Row.output_zero_probe_path){throw "Unexpected C zero-capacity output probe: $key"}
- }
- $rangesDisjoint=$true
- if(-not $Case.null_input -and -not $Case.null_output){$rangesDisjoint=($inEnd-le $outBase -or $outEnd-le $inBase)}
- if($rangesDisjoint-ne [bool]$Row.disjoint){throw "C allocation-range disjointness cannot be reproduced: $key"}
  if(-not $Map.ContainsKey($Row.output_path)){throw "C response payload absent: $key"}
  [byte[]]$actual=$Map[$Row.output_path]
  if($actual.Length-ne $Row.output_bytes -or (HashBytes $actual)-ne $Row.output_sha256){throw "C response payload hash/length mismatch: $key"}
  $expectedAllocationBytes=if($Case.null_output){0}else{$Case.capacity}
  if($actual.Length-ne $expectedAllocationBytes){throw "C output allocation length mismatch: $key"}
- for($i=$Case.expected_written_length;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){throw "C output tail canary mismatch: $key"}}
+ for($i=$Case.expected_written_length;$i-lt $actual.Length;$i++){
+  if($actual[$i]-ne 0xA5){throw "C output tail canary mismatch: $key"}
+ }
  if($Case.expected_class-eq 'no-write'){
   foreach($v in $actual){if($v-ne 0xA5){throw "C no-write response changed bytes: $key"}}
  }elseif($Case.expected_class-eq 'b2_success'){
-  if($actual.Length-lt 36){throw "C B2 success response shorter than header: $key"}
+  if($actual.Length-ne $Case.capacity -or $actual.Length-lt 36){throw "C B2 success response length invalid: $key"}
   [uint32[]]$h=ReadU32Header $actual
   if(($h-join ',')-ne ($Case.expected_header-join ',') -or $h[3]-ne $Case.expected_token_count){throw "C B2 header mismatch: $key"}
-  $rlen=[int]$h[3]*24;[byte[]]$records=[byte[]]::new($rlen);[Array]::Copy($actual,36,$records,0,$rlen)
+  $rlen=[int]$h[3]*24
+  if(36+$rlen-ne $Case.expected_written_length){throw "C B2 token payload length mismatch: $key"}
+  [byte[]]$records=[byte[]]::new($rlen)
+  [Array]::Copy($actual,36,$records,0,$rlen)
   if((HashBytes $records)-ne $Case.expected_token_sha256){throw "C B2 normative token-record digest mismatch: $key"}
   $eof=0
   for($i=0;$i-lt $h[3];$i++){
-   $o=36+$i*24;$kind=ReadU32 $actual $o;$flags=ReadU32 $actual ($o+4);$off=ReadU32 $actual ($o+8);$len=ReadU32 $actual ($o+12);$line=ReadU32 $actual ($o+16);$col=ReadU32 $actual ($o+20)
-   if($flags-ne 0 -or $off-gt $Case.source_length -or $len-gt ($Case.source_length-$off) -or $line-eq 0 -or $col-eq 0 -or $kind-gt 28){throw "C B2 token record invariant failed: $key/$i"}
+   $o=36+$i*24
+   $kind=ReadU32 $actual $o;$flags=ReadU32 $actual ($o+4);$off=ReadU32 $actual ($o+8)
+   $len=ReadU32 $actual ($o+12);$line=ReadU32 $actual ($o+16);$col=ReadU32 $actual ($o+20)
+   if($flags-ne 0 -or $off-gt $Case.source_length -or $len-gt ($Case.source_length-$off) -or
+      $line-eq 0 -or $col-eq 0 -or $kind-gt 28){throw "C B2 token record invariant failed: $key/$i"}
    if($kind-eq 0){$eof++;if($i-ne ($h[3]-1) -or $len-ne 0){throw "C B2 EOF placement invalid: $key"}}
   }
   if($eof-ne 1){throw "C B2 EOF count invalid: $key"}
  }elseif($Case.expected_written_length-gt 0){
-  [byte[]]$head=[byte[]]::new($Case.expected_written_length);[Array]::Copy($actual,0,$head,0,$head.Length)
+  [byte[]]$head=[byte[]]::new($Case.expected_written_length)
+  [Array]::Copy($actual,0,$head,0,$head.Length)
   if(-not (EqualBytes $head ([byte[]]$Case.expected_bytes))){throw "C independently reconstructed bytes differ: $key"}
   if($null-ne $Case.expected_header){
    [uint32[]]$h=ReadU32Header $head
    if(($h-join ',')-ne ($Case.expected_header-join ',')){throw "C independently reconstructed SHL1 header differs: $key"}
   }
  }
+ $inBase=[uint64]0;$inPtr=[uint64]0;$outBase=[uint64]0;$outPtr=[uint64]0
+ $inEnd=[uint64]0;$outEnd=[uint64]0
+ if($Case.null_input){
+  if($Row.input_pointer-ne 'NULL' -or $Row.input_allocation_base-ne 'NULL' -or
+     $Row.input_allocation_bytes-ne 0 -or -not [string]::IsNullOrEmpty([string]$Row.input_prefix_guard_path) -or
+     -not [string]::IsNullOrEmpty([string]$Row.input_suffix_guard_path)){
+   throw "C null-input allocation evidence mismatch: $key"
+  }
+ }else{
+  $inPtr=ParseAddress $Row.input_pointer 'input'
+  $inBase=ParseAddress $Row.input_allocation_base 'input allocation base'
+  $inTotal=64+[Math]::Max(1,[int]$Case.source_length)+65536
+  if($inPtr-le 4294967295 -or $inBase-le 4294967295 -or $inPtr-ne ($inBase+64) -or
+     $Row.input_allocation_bytes-ne $inTotal -or $Row.input_prefix_bytes-ne 64 -or
+     $Row.input_suffix_bytes-ne 65536){throw "C input span geometry mismatch: $key"}
+  $inEnd=$inBase+[uint64]$inTotal
+  $null=VerifySentinelSnapshot $Map $Row.input_prefix_guard_path $Row.input_prefix_guard_sha256 64 "$key input prefix"
+  $null=VerifySentinelSnapshot $Map $Row.input_suffix_guard_path $Row.input_suffix_guard_sha256 65536 "$key input suffix"
+  if($Case.source_length-eq 0){
+   if([string]::IsNullOrEmpty([string]$Row.input_zero_probe_path) -or
+      -not $Map.ContainsKey($Row.input_zero_probe_path) -or
+      $Map[$Row.input_zero_probe_path].Length-ne 1 -or $Map[$Row.input_zero_probe_path][0]-ne 0xA5){
+    throw "C empty-input logical sentinel mismatch: $key"
+   }
+  }elseif(-not [string]::IsNullOrEmpty([string]$Row.input_zero_probe_path)){
+   throw "Unexpected C empty-input probe: $key"
+  }
+ }
+ if($Case.null_output){
+  if($Row.output_pointer-ne 'NULL' -or $Row.output_allocation_base-ne 'NULL' -or
+     $Row.output_allocation_bytes-ne 0 -or -not [string]::IsNullOrEmpty([string]$Row.output_prefix_guard_path) -or
+     -not [string]::IsNullOrEmpty([string]$Row.output_suffix_guard_path)){
+   throw "C null-output allocation evidence mismatch: $key"
+  }
+ }else{
+  $outPtr=ParseAddress $Row.output_pointer 'output'
+  $outBase=ParseAddress $Row.output_allocation_base 'output allocation base'
+  $outTotal=64+[Math]::Max(1,[int]$Case.capacity)+65536
+  if($outPtr-le 4294967295 -or $outBase-le 4294967295 -or $outPtr-ne ($outBase+64) -or
+     $Row.output_allocation_bytes-ne $outTotal -or $Row.output_prefix_bytes-ne 64 -or
+     $Row.output_suffix_bytes-ne 65536){throw "C output span geometry mismatch: $key"}
+  $outEnd=$outBase+[uint64]$outTotal
+  $null=VerifySentinelSnapshot $Map $Row.output_prefix_guard_path $Row.output_prefix_guard_sha256 64 "$key output prefix"
+  $null=VerifySentinelSnapshot $Map $Row.output_suffix_guard_path $Row.output_suffix_guard_sha256 65536 "$key output suffix"
+  if($Case.capacity-eq 0){
+   if([string]::IsNullOrEmpty([string]$Row.output_zero_probe_path) -or
+      -not $Map.ContainsKey($Row.output_zero_probe_path) -or
+      $Map[$Row.output_zero_probe_path].Length-ne 1 -or $Map[$Row.output_zero_probe_path][0]-ne 0xA5){
+    throw "C zero-capacity output logical sentinel mismatch: $key"
+   }
+  }elseif(-not [string]::IsNullOrEmpty([string]$Row.output_zero_probe_path)){
+   throw "Unexpected C zero-capacity output probe: $key"
+  }
+ }
+ $rangesDisjoint=$true
+ if(-not $Case.null_input -and -not $Case.null_output){
+  $rangesDisjoint=($inEnd-le $outBase -or $outEnd-le $inBase)
+ }
+ if($rangesDisjoint-ne [bool]$Row.disjoint){throw "C allocation-range disjointness cannot be reproduced: $key"}
  return $true
 }
+
 function RunInspect{
  if(-not(Test-Path $ReviewZip -PathType Leaf)){throw 'C downloaded review package is missing.'}
  $bytes=ReadBytes $ReviewZip;$map=ReadZip $bytes;$rows=CheckManifest $map 'c-review-manifest.tsv'

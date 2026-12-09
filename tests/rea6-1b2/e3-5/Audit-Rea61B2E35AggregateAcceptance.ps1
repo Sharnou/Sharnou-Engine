@@ -12,7 +12,7 @@ $parts = foreach ($name in $partNames) {
 }
 $encoded = (($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_).Trim() }) -join '')
 $zipBytes = [Convert]::FromBase64String($encoded)
-$expectedSha = '54a26cb97ef79439fd7455bde84a4726423b3dc4c45b18b8e4f58d44488522aa'
+$expectedSha = '81e5043737ebb854219f4a5ddf7134281556c433a5ebae2ab113f2d92136c1c7'
 $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($zipBytes)).Replace('-', '').ToLowerInvariant()
 if ($sha -ne $expectedSha) { throw "E3.5-D auditor source bundle SHA-256 mismatch: $sha" }
 $zipPath = Join-Path $env:RUNNER_TEMP 'e35d-auditor-source.zip'

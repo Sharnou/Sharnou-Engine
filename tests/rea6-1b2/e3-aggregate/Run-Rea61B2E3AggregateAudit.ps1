@@ -126,7 +126,7 @@ foreach($a in $matrix.artifact_register){
   Check "Run $($a.run_id) successful" ($run.status-eq 'completed'-and $run.conclusion-eq 'success') "status=$($run.status) conclusion=$($run.conclusion)"
   $file=Join-Path $src "$id.zip";Download $id $file;$sha=HF $file
   Check "Artifact $id outer SHA-256" ($sha-eq $a.outer_sha256) $sha
-  $beforeN=$script:nested.Count;$beforeJ=$script:json.Count;$info=InspectZip ([IO.File]::ReadAllBytes($file)) "artifact:$id"
+  $beforeN=$script:nested.Count;$beforeJ=$script:json.Count;Write-Host "ZIP TRACE: begin artifact=$id bytes=$((Get-Item -LiteralPath $file).Length)";try{$info=InspectZip ([IO.File]::ReadAllBytes($file)) "artifact:$id";Write-Host "ZIP TRACE: complete artifact=$id entries=$($info.entry_count)"}catch{Write-Host "ZIP TRACE: exception artifact=$id";Write-Host $_.ScriptStackTrace;($_|Format-List * -Force|Out-String)|Write-Host;throw}
   $nested=@($script:nested|Select-Object -Skip $beforeN)
   if($a.inner_sha256){Check "Artifact $id exact nested package hash" (@($nested|Where-Object{$_.sha256-eq $a.inner_sha256}).Count-ge 1) $a.inner_sha256}
   if($a.inner_review_zip_sha256){Check "Artifact $id exact reviewer ZIP hash" (@($nested|Where-Object{$_.sha256-eq $a.inner_review_zip_sha256}).Count-ge 1) $a.inner_review_zip_sha256}

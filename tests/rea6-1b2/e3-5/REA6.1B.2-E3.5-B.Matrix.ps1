@@ -166,12 +166,12 @@ function InvokeCase($C,[int]$Index,[string]$Root){
  $tail=$true;for($i=$C.expected_written_length;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){$tail=$false;break}}
  $ok=($ret-eq $C.expected_return -and $sourceOk -and $gin -and $gout -and $tail -and $zeroInputSentinel -and $zeroOutputSentinel)
  if($C.expected_class-eq 'no-write'){if(@($actual|Where-Object{$_-ne 0xA5}).Count-gt 0){$ok=$false}}
- elseif($C.expected_class-eq 'b2_success'){
+ elseif($C.expected_class-eq 'b2_success' -or $C.expected_class-eq 'b2_success_capacity_tail'){
   if($actual.Length-lt 36){$ok=$false}else{
    [uint32[]]$h=ReadHeader $actual
    if(($h-join ',')-ne ($C.expected_header_fields-join ',') -or $h[3]-ne $C.expected_token_count){$ok=$false}
    [byte[]]$rec=[byte[]]::new([int]$h[3]*24);if($actual.Length-ge (36+$rec.Length)){[Array]::Copy($actual,36,$rec,0,$rec.Length)}else{$ok=$false}
-   if((HashBytes $rec)-ne $C.expected_token_sha256 -or $actual.Length-ne (36+$rec.Length)){$ok=$false}
+   if((HashBytes $rec)-ne $C.expected_token_sha256 -or $actual.Length-lt (36+$rec.Length)){$ok=$false}
    $eof=0;$prior=0
    for($j=0;$j-lt $h[3];$j++){
     $q=36+$j*24;$kind=[BitConverter]::ToUInt32($actual,$q);$flags=[BitConverter]::ToUInt32($actual,$q+4);$off=[BitConverter]::ToUInt32($actual,$q+8);$len=[BitConverter]::ToUInt32($actual,$q+12);$line=[BitConverter]::ToUInt32($actual,$q+16);$col=[BitConverter]::ToUInt32($actual,$q+20)

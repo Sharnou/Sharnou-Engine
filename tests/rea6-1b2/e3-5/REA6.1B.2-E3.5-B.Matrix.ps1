@@ -177,7 +177,7 @@ function InvokeCase($C,[int]$Index,[string]$Root,[bool]$PageGuard=$false){
   $inputPayload=[byte[]]$C.input_bytes
   $ins=NewGuardedSpan -Payload $inputPayload -Capacity ([int]$C.input_length) -IsInput $true -PageGuard $false
   $expectedInputLogical=[Math]::Max(1,[int]$C.input_length)
-  if($ins.logical-ne $expectedInputLogical){throw "Input span logical length mismatch at call $Index: $($ins.logical)/$expectedInputLogical"}
+  if($ins.logical-ne $expectedInputLogical){throw "Input span logical length mismatch at call ${Index}: $($ins.logical)/$expectedInputLogical"}
   $ip=$ins.data
  }
  if(-not $C.null_output){
@@ -186,7 +186,7 @@ function InvokeCase($C,[int]$Index,[string]$Root,[bool]$PageGuard=$false){
   [byte[]]$outputSeed=@(0)
   $outs=NewGuardedSpan -Payload $outputSeed -Capacity ([int]$C.capacity) -IsInput $false -PageGuard $PageGuard
   $expectedOutputLogical=[Math]::Max(1,[int]$C.capacity)
-  if($outs.logical-ne $expectedOutputLogical){throw "Output span logical length mismatch at call $Index: $($outs.logical)/$expectedOutputLogical; capacity=$($C.capacity)"}
+  if($outs.logical-ne $expectedOutputLogical){throw "Output span logical length mismatch at call ${Index}: $($outs.logical)/$expectedOutputLogical; capacity=$($C.capacity)"}
   if($outs.prefixBytes-ne 64 -or $outs.suffixBytes-ne 65536){throw "Output guard layout mismatch at call $Index"}
   $op=$outs.data
  }

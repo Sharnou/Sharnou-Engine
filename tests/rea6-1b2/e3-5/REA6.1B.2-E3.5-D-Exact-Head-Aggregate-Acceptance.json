@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35d-exact-head-aggregate-acceptance/1",
-  "disposition": "BLOCKED_PENDING_E35B_AND_E35C_ACCEPT",
+  "disposition": "READY_FOR_EXECUTION_PINNED_B_AND_C_ACCEPTED",
   "milestone": "REA6.1B.2-E3.5-D",
   "parent_issue": 29,
   "prerequisites": {
@@ -9,30 +9,59 @@
     "a_required": "ACCEPT_COMPILE_PE_SCOPE_ONLY"
   },
   "a": {
-    "run_id": 48180206156,
-    "head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
-    "primary_artifact_id": 16224564982,
-    "primary_outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
-    "review_artifact_id": 16225383362,
-    "review_outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+    "run_id": 48193609051,
+    "head_sha": "9fe95537d17169ea5e219f801ec3c72f3d55ac57",
+    "primary_artifact_id": 16233160374,
+    "primary_outer_sha256": "f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550",
+    "review_artifact_id": 16232543309,
+    "review_outer_sha256": "f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9",
     "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
     "dll_bytes": 73216
   },
   "b": {
-    "run_id": "PIN_ONLY_AFTER_B_ACCEPT",
-    "head_sha": "PIN_ONLY_AFTER_B_ACCEPT",
-    "artifact_id": "PIN_ONLY_AFTER_B_ACCEPT",
-    "outer_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
-    "inner_candidate_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
-    "required_calls": 221
+    "run_id": 48216485518,
+    "run_number": 30,
+    "head_sha": "4ea09cc73bf0f5efb86a3b89558208ad82dce520",
+    "artifact_id": 16242892693,
+    "artifact_name": "REA6.1B.2-E3.5-B-primary-candidate",
+    "outer_bytes": 355683,
+    "outer_sha256": "d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf",
+    "candidate_name": "REA6.1B.2-E3.5-Candidate.zip",
+    "inner_bytes": 777897,
+    "inner_candidate_sha256": "61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8",
+    "inspection_artifact_id": 16243586202,
+    "inspection_artifact_name": "REA6.1B.2-E3.5-B-downloaded-package-inspection",
+    "inspection_bytes": 894,
+    "inspection_outer_sha256": "f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee",
+    "inspection_report_sha256": "199136bd4fb74a7ce245de1e619a53b13bc9a427453b54e237446d57a2758e38",
+    "phase1_artifact_id": 16243271366,
+    "phase1_outer_sha256": "3e8a2bd87207b3cac812ff55ba266d6a5ec2623ab1d365d872578187ded94036",
+    "accepted_disposition": "ACCEPT",
+    "native_calls": 221,
+    "native_passed": 221,
+    "compiler": "93/93"
   },
   "c": {
-    "run_id": "PIN_ONLY_AFTER_C_ACCEPT",
-    "head_sha": "PIN_ONLY_AFTER_C_ACCEPT",
-    "artifact_id": "PIN_ONLY_AFTER_C_ACCEPT",
-    "outer_sha256": "PIN_ONLY_AFTER_C_ACCEPT",
-    "inner_review_sha256": "PIN_ONLY_AFTER_C_ACCEPT",
-    "required_calls": 221
+    "run_id": 48291787631,
+    "run_number": 20,
+    "head_sha": "5765b9bd5c6a21896ec343c5d2300478330db3ee",
+    "artifact_id": 16279825894,
+    "artifact_name": "REA6.1B.2-E3.5-C-independent-review",
+    "outer_bytes": 477619,
+    "outer_sha256": "5372256ec051bb519bf198009ec3225d7b3e7cff8e777543324f25e9f83a76de",
+    "review_name": "REA6.1B.2-E3.5-Independent-Review.zip",
+    "inner_bytes": 1052461,
+    "inner_review_sha256": "dbf943c62ad54213e0dbde91869ebe8775df1f814aa4783be7e8421edda05168",
+    "inspection_artifact_id": 16276942588,
+    "inspection_artifact_name": "REA6.1B.2-E3.5-C-downloaded-review-inspection",
+    "inspection_bytes": 1072,
+    "inspection_outer_sha256": "13e6c10ead39a973f582bf80b639817f77a0d13fe65e5a12bdc1af918caf421e",
+    "inspection_report_sha256": "fbfae0bd81926094e77316c0f04d76aac06c6b5ca3b5ee65096efb85080b85dd",
+    "accepted_disposition": "ACCEPT",
+    "native_calls": 221,
+    "native_passed": 221,
+    "inspection_checks": "10/10",
+    "compiler": "93/93"
   },
   "ancestry": {
     "d_head_descends_from_b": true,
@@ -63,7 +92,8 @@
     "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5d-aggregate.yml",
     "aggregate_package": "REA6.1B.2-E3.5-Aggregate-Review.zip",
     "aggregate_artifact": "REA6.1B.2-E3.5-D-aggregate-evidence",
-    "independent_review_artifact": "REA6.1B.2-E3.5-D-independent-review"
+    "independent_review_artifact": "REA6.1B.2-E3.5-D-independent-review",
+    "status": "IMPLEMENTED_PENDING_EXECUTION"
   },
   "population": {
     "b": {
@@ -146,5 +176,5 @@
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "next_gate": "E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
+  "next_gate": "IMPLEMENT_AND_RUN_D_PRIMARY_442_CALL_RECONCILIATION_THEN_SEPARATE_DOWNLOADED_ARTIFACT_REVIEW"
 }

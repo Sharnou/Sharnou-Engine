@@ -90,12 +90,14 @@
     "independent_review_artifact": "REA6.1B.2-E3.5-D-independent-review",
     "independent_reviewer": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35AggregateDownloadedPackage.ps1",
     "runner_source_bundle": "tools/e35d/runner-sources/part-00.b64 + part-01a.b64 + part-01b.b64 + part-02.b64 + part-03.b64 + part-04a.b64 + part-04b.b64 + part-05.b64 (strict order)",
-    "runner_source_bundle_zip_sha256": "54a26cb97ef79439fd7455bde84a4726423b3dc4c45b18b8e4f58d44488522aa",
+    "runner_source_bundle_zip_sha256": "81e5043737ebb854219f4a5ddf7134281556c433a5ebae2ab113f2d92136c1c7",
     "execution_host": "windows-2022",
     "runner_python": "standard-library-only; no third-party packages",
     "no_production_binary_rebuild": true,
     "no_production_dependency_change": true,
-    "separate_primary_and_downloaded_reviewer_jobs": true
+    "separate_primary_and_downloaded_reviewer_jobs": true,
+    "runner_source_bundle_zip_bytes": 26718,
+    "runner_source_bundle_base64_chars": 35624
   },
   "population": {
     "b": {

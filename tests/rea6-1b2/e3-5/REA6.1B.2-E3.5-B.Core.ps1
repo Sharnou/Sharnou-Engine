@@ -121,6 +121,7 @@ function CheckManifest([hashtable]$Map,[string]$Name,[int]$Rows=-1){
  return $seen.Count
 }
 function WriteMap([hashtable]$Map,[string]$Root){foreach($n in $Map.Keys){WriteBytes (Join-Path $Root ($n.Replace('/',[IO.Path]::DirectorySeparatorChar))) $Map[$n]}}
+function ReadJsonBytes([byte[]]$Bytes){return ([Text.Encoding]::UTF8.GetString($Bytes)|ConvertFrom-Json)}
 
 
 function NewEvent([int]$Kind,[int]$Off,[int]$Len,[int]$Line,[int]$Col,[int]$Diag=0){

@@ -214,18 +214,15 @@ function RunExecute{
  Check 'Pinned Compiler regression suites pass exactly 93/93' ($total-eq 93 -and $script:suites.Count-eq 4) "$total/93"
  $matrix=BuildAllCases $candidate
  WriteJson (Join-Path $candidate 'projection-overlay-reconstruction.json') $matrix.projection.overlays
- $script:interop=NewInterop;$dt=NewDelegateType
- $dllPath=[string](Join-Path $candidate 'A-DLL.dll')
- [object[]]$loadArgs=[object[]]::new(1);$loadArgs[0]=[string]$dllPath
- $loadMethod=$script:interop.GetMethod('LoadLibraryW')
- $script:module=[IntPtr]$loadMethod.Invoke([object]$null,$loadArgs)
- if($script:module-eq [IntPtr]::Zero){throw 'LoadLibraryW failed on exact A DLL.'}
- [object[]]$exportArgs=[object[]]::new(2);$exportArgs[0]=[object]$script:module;$exportArgs[1]=[string]$script:export
- $getExportMethod=$script:interop.GetMethod('GetProcAddress')
- $addr=[IntPtr]$getExportMethod.Invoke([object]$null,$exportArgs)
+ $dt=NewDelegateType
+ $dllPath=[IO.Path]::GetFullPath((Join-Path $candidate 'A-DLL.dll'))
+ if((HashFile $dllPath)-ne $script:dllSha){throw 'Refusing to load an A DLL whose bytes do not match the frozen SHA-256.'}
+ $script:module=[Runtime.InteropServices.NativeLibrary]::Load($dllPath)
+ if($script:module-eq [IntPtr]::Zero){throw 'NativeLibrary.Load failed on the exact A DLL.'}
+ $addr=[Runtime.InteropServices.NativeLibrary]::GetExport($script:module,$script:export)
  if($addr-eq [IntPtr]::Zero){throw 'Required Sharnou export missing from exact A DLL.'}
  $script:delegate=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr,$dt)
- Check 'Loaded exact A DLL and resolved named native export' ($script:module-ne [IntPtr]::Zero -and $addr-ne [IntPtr]::Zero)
+ Check 'Loaded exact A DLL via NativeLibrary and resolved the named native export' ($script:module-ne [IntPtr]::Zero -and $addr-ne [IntPtr]::Zero)
  $idx=0;foreach($c in $matrix.cases){$idx++;$row=InvokeCase $c $idx $candidate;$script:ledger.Add($row)}
  Check 'Exactly 221 native calls passed' ($idx-eq 221 -and $script:ledger.Count-eq 221)
  Check 'No pointer/source/guard/tail failures in any call' (@($script:ledger|Where-Object{-not $_.passed -or -not $_.source_immutable -or -not $_.input_guard_preserved -or -not $_.output_guard_preserved -or -not $_.unused_output_tail_untouched -or -not $_.zero_length_input_sentinel_untouched -or -not $_.zero_capacity_output_sentinel_untouched}).Count-eq 0)
@@ -309,6 +306,6 @@ try{
  Write-Error ("E3.5-B $Phase failed: "+$_.Exception.Message)
  exit 1
 }finally{
- if($script:module-ne [IntPtr]::Zero -and $script:interop){try{$null=$script:interop.GetMethod('FreeLibrary').Invoke($null,[object[]]@($script:module))}catch{}}
+ if($script:module-ne [IntPtr]::Zero){try{[Runtime.InteropServices.NativeLibrary]::Free($script:module)}catch{}}
  foreach($v in $script:allocations){try{[Runtime.InteropServices.Marshal]::FreeHGlobal($v.base)}catch{}}
 }

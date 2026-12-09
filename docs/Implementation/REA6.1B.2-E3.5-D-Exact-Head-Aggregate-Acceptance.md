@@ -1,23 +1,23 @@
 # REA6.1B.2-E3.5-D — Exact-Head Aggregate Reconciliation and Acceptance
 
-**Disposition:** BLOCKED PENDING E3.5-B AND E3.5-C ACCEPT; NOT STARTED.
+**Disposition:** READY FOR EXECUTION — E3.5-A, B and C are accepted on their exact pinned runs; D has not yet executed.
 **Parent:** [E3.5 #29](https://github.com/Sharnou/Sharnou-Engine/issues/29).
-**Prerequisites:** B primary 221-call lane ACCEPT and C independent downloaded-package 221-call replay ACCEPT.
+**Prerequisites:** A compile/PE/unwind plus 13-call smoke ACCEPT; B primary 221-call lane ACCEPT; C independent downloaded-package 221-call replay ACCEPT. A's 13 smoke invocations are outside D's B+C population.
 **Authority boundary:** D is the only E3.5 subgate permitted to set `e3_5_accepted=true`; D does not accept E3 aggregate or authorize E4.
 
 ## 1. Purpose
 
 D performs the exact-head reconciliation of the B and C evidence populations. It consumes the immutable primary B candidate package and the immutable independent C review package, validates both package boundaries, and compares every required call row. It does not run a replacement native scanner or rebuild the production DLL.
 
-The required population is exactly 221 primary B invocations plus 221 independent C invocations, **442 native invocations total**. A remains a zero-native-call compile/PE gate and is not counted as a runtime lane.
+The required population is exactly 221 primary B invocations plus 221 independent C invocations, **442 native invocations total**. A is accepted for compile/PE/unwind plus a 13-call native smoke. Those 13 A smoke invocations are not part of D's 442-call B/C reconciliation.
 
 ## 2. Immutable predecessor evidence
 
-D must not begin until both predecessors are independently accepted and their exact identities are recorded. The A identities are fixed by B/C specifications:
+D must not begin until A, B and C are independently accepted and their exact identities are recorded. The exact A identity is the later accepted run recorded by the accepted B package (not the historical A compile-only run):
 
-- A run `48180206156`, head `d51f4caba705b58b19e27a4b9002cabc32c5b4dd`;
-- A primary artifact `16224564982`, outer SHA-256 `076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18`;
-- A independent-review artifact `16225383362`, outer SHA-256 `e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2`;
+- A run `48193609051`, head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`;
+- A primary artifact `16233160374`, 104,398 bytes, outer SHA-256 `f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550`;
+- A independent-review artifact `16232543309`, 6,328 bytes, outer SHA-256 `f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9`;
 - tested DLL SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`, size 73,216 bytes;
 - Compiler `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
 
@@ -33,8 +33,8 @@ D's Engine head must be a descendant of both exact B and C heads, and of A head 
 | Production source blob | `e378cfb55afb80235c96c005eb5993a8992a658c` |
 | Compiler commit | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
 | Compiler source blob | `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` |
-| Current E3.5 specification | `7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1` |
-| Current E3.5 qualification matrix | `e504f21a3ace78fa202d8c101455639317ecb8d7` |
+| Current E3.5 specification | `f0280c70910cfb200bf0f26d72c9c7a2690e8e92` |
+| Current E3.5 qualification matrix | `f38f6fc01d3cbc13f6ed3bd76cb4d3e86abdca33` |
 | E3.5 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
 | B.2 lexer specification | `9dda2201278926827ca2eb70adc452b47baa0b13` |
 | B.2 token contract | `f337576204d06726cddb3a6cef5f7a3b48c770b2` |

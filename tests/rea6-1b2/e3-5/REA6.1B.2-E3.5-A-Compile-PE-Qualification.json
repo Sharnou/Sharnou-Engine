@@ -46,7 +46,7 @@
       "disposition": "ACCEPT_CAPABILITY_SCOPE_ONLY"
     },
     "a_spec_blob": "747ab3ce5737e49a0fbd60d624b8f57515cf7555",
-    "native_smoke_runner_blob": "05416d23974a188d99e17a8dd95d01f133ebedc7"
+    "native_smoke_runner_blob": "8de783286f67aa0603235ab37d156a34bf419667"
   },
   "implementation": {
     "source_path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",

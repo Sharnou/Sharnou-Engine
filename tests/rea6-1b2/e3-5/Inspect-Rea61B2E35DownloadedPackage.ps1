@@ -376,9 +376,9 @@ function BuildCMatrix([string]$Root){
   $expectedPath="expected/projection/$($r.name).bin"
   WriteBytes (Join-Path $Root $expectedPath) $r.response.bytes
   if($r.response.status-eq 0){
-   $full=$r.response.bytes;$short=MakeStatus 2
+   $full=$r.response.bytes;$shortStatus=MakeStatus 2
    AddCase $cases 'PROJECTION' $r.name 'exact' $r.source $full.Length 0 $full $full.Length 'full' $r.response.token_count $r.response.token_sha256 $r.response.header $rel
-   AddCase $cases 'PROJECTION' $r.name 'one-byte-short' $r.source ($full.Length-1) 0 $short.bytes 36 'header' 0 '' $short.header $rel
+   AddCase $cases 'PROJECTION' $r.name 'one-byte-short' $r.source ($full.Length-1) 0 $shortStatus.bytes 36 'header' 0 '' $shortStatus.header $rel
   }else{
    AddCase $cases 'PROJECTION' $r.name 'exact' $r.source 36 0 $r.response.bytes 36 'header' 0 '' $r.response.header $rel
    AddCase $cases 'PROJECTION' $r.name 'one-byte-short' $r.source 35 -2 $null 0 'no-write' 0 '' $null $rel

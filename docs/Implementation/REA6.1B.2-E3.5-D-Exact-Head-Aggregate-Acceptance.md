@@ -125,3 +125,24 @@ Both jobs run on the Windows Server 2022 GitHub-hosted runner. Python is used on
 
 
 The current credential-safe redirect implementation is pinned by runner-source ZIP SHA-256 `81e5043737ebb854219f4a5ddf7134281556c433a5ebae2ab113f2d92136c1c7` (26,718 bytes; 35,624 base64 characters). The download client deliberately does not forward the GitHub API authorization header across the redirect to the signed artifact-storage URL.
+
+
+## 11. D execution result — ACCEPT
+
+The exact-head D workflow completed successfully on Windows Server 2022.
+
+| Evidence | Result |
+|---|---|
+| Exact D workflow head | `43df8c6ea6638c77ac4008ec5012096ea9fb3ed8` |
+| Workflow run | `48317961851` |
+| Primary aggregate job | `148352400777` — SUCCESS |
+| Separate independent-review job | `148352766818` — SUCCESS |
+| D aggregate artifact | `16292233294` |
+| D independent-review artifact | `16292026930` |
+| Final disposition | `ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW` |
+
+The primary run reconciled **442 native invocations**: 221 from B and 221 from C. It formed 221 one-to-one pairs, with **0 mismatches, 0 duplicates, and 0 missing calls**. All 81 projection exact outputs were rechecked, and all call output buffers, expected headers, token digests, and raw input bytes were compared. The memory/ABI checks passed for guard regions, disjoint input/output allocations, non-null pointer ranges above 4 GiB, per-call source immutability, unused output tails, and zero-length/zero-capacity sentinels.
+
+The separate Windows reviewer downloaded the exact D aggregate by artifact ID, reopened the original B and C source artifacts, and independently recomputed all 221 pairs. The D aggregate package contained 21 manifest entries; CRC passed and the path set was closed. Its SHA-256 is `20e9180ff1e6cd9757a06e18a671ad63fa9f39eac13cf0778f6d56007b47be17`. The independent review package SHA-256 is `d877caf919a92f61baf26df559eabb950f4c432af65bfcaa02f9cc786cfbeedf`; the downloaded acceptance JSON SHA-256 is `88d2d80026753116c0704b3ff3ee461735ce99e88a5275da7ba12ae44f0e9def`.
+
+**E3.5 is ACCEPTED.** This result accepts E3.5 and E3.5-D only. `e3_aggregate_accepted=false`; `e4_authorized=false`. No branch promotion, merge, release, or broader E3/E4 acceptance is implied. No production Engine or Compiler binary was rebuilt or modified by D; the runner is CI-only evidence tooling.

@@ -323,8 +323,14 @@ function ReconstructProjection{
  if($good-ne 54 -or $bad-ne 27 -or $records-ne 267 -or $over.Count-ne 9){throw "Projection population mismatch $good/$bad/$records"}
  return [pscustomobject]@{rows=$all;overlays=$over.ToArray();success=$good;diagnostics=$bad;records=$records}
 }
-function AddCase([Collections.Generic.List[object]]$List,[string]$Lane,[string]$Id,[string]$Mode,[byte[]]$Source,[int]$Capacity,[int]$Return,[byte[]]$Expected,[int]$Written,[string]$Class,[int]$Count=0,[string]$TokenDigest='',[uint32[]]$Header=$null,[string]$SourcePath=''){
- $List.Add([pscustomobject]@{lane=$Lane;case_id=$Id;mode=$Mode;source=$Source;source_length=$Source.Length;source_sha256=(HashBytes $Source);capacity=$Capacity;expected_return=$Return;expected_bytes=$Expected;expected_written_length=$Written;expected_class=$Class;expected_token_count=$Count;expected_token_sha256=$TokenDigest;expected_header=$Header;source_path=$SourcePath;null_input=$false;null_output=$false})
+function AddCase([Collections.Generic.List[object]]$List,[string]$Lane,[string]$Id,[string]$Mode,[byte[]]$Source,[int]$Capacity,[int]$Return,[object]$Expected,[int]$Written,[string]$Class,[int]$Count=0,[string]$TokenDigest='',[uint32[]]$Header=$null,[string]$SourcePath=''){
+ [byte[]]$expectedBytes=[byte[]]::new(0)
+ if($null-ne $Expected){
+  if($Expected -is [byte[]]){$expectedBytes=$Expected}
+  elseif($null-ne $Expected.PSObject.Properties['bytes'] -and $Expected.bytes -is [byte[]]){$expectedBytes=[byte[]]$Expected.bytes}
+  else{throw "Expected response for $Lane/$Id/$Mode must be raw bytes or an envelope object with a byte[] bytes property."}
+ }
+ $List.Add([pscustomobject]@{lane=$Lane;case_id=$Id;mode=$Mode;source=$Source;source_length=$Source.Length;source_sha256=(HashBytes $Source);capacity=$Capacity;expected_return=$Return;expected_bytes=$expectedBytes;expected_written_length=$Written;expected_class=$Class;expected_token_count=$Count;expected_token_sha256=$TokenDigest;expected_header=$Header;source_path=$SourcePath;null_input=$false;null_output=$false})
 }
 function BuildCMatrix([string]$Root){
  foreach($d in @('inputs/b2','inputs/projection','inputs/boundary','expected/projection','responses')){New-Item -ItemType Directory -Path (Join-Path $Root $d) -Force|Out-Null}
@@ -913,7 +919,7 @@ try{
  elseif($Phase-eq 'Replay'){RunReplay}
  elseif($Phase-eq 'Inspect'){RunInspect}
 }catch{
- $failure=[ordered]@{schema='rea61b2-e35c-independent-failure/1';phase=$Phase;disposition='REVISE_OR_DEFER';error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName;line=[int]$_.InvocationInfo.ScriptLineNumber;c_head=$script:head;native_invocations=$script:ledger.Count;checks=$script:checks.ToArray();failed=1}
+ $failure=[ordered]@{schema='rea61b2-e35c-independent-failure/1';phase=$Phase;disposition='REVISE_OR_DEFER';error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName;line=[int]$_.InvocationInfo.ScriptLineNumber;position_message=[string]$_.InvocationInfo.PositionMessage;script_stack_trace=[string]$_.ScriptStackTrace;c_head=$script:head;native_invocations=$script:ledger.Count;checks=$script:checks.ToArray();failed=1}
  try{WriteJson (Join-Path $EvidenceRoot "$Phase-Failure.json") $failure}catch{}
  Write-Error ("E3.5-C $Phase failed: "+$_.Exception.Message)
  exit 1

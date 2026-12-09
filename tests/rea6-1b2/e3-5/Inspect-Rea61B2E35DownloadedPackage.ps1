@@ -446,7 +446,7 @@ function AuditPe([byte[]]$Image){
  $pe=[int](ReadU32 $Image 0x3c)
  if($pe-lt 0 -or $pe+24-gt $Image.Length -or $Image[$pe]-ne 0x50 -or $Image[$pe+1]-ne 0x45 -or $Image[$pe+2]-ne 0 -or $Image[$pe+3]-ne 0){throw 'Invalid PE signature.'}
  $coff=$pe+4;$machine=ReadU16 $Image $coff;$nsec=ReadU16 $Image ($coff+2);$optSize=ReadU16 $Image ($coff+16);$characteristics=ReadU16 $Image ($coff+18)
- $opt=$coff+20;if($machine-ne 0x8664 -or $nsec-lt 1 -or $nsec-gt 96 -or $characteristics-band 0x2000 -eq 0 -or (ReadU16 $Image $opt)-ne 0x20b){throw 'Not an AMD64 PE32+ DLL.'}
+ $opt=$coff+20;if($machine-ne 0x8664 -or $nsec-lt 1 -or $nsec-gt 96 -or (($characteristics -band 0x2000)-eq 0) -or (ReadU16 $Image $opt)-ne 0x20b){throw 'Not an AMD64 PE32+ DLL.'}
  $sizeHeaders=[int](ReadU32 $Image ($opt+60));$numDirs=[int](ReadU32 $Image ($opt+108));if($numDirs-lt 16){throw 'PE32+ optional header omits required data directories.'}
  $dd=$opt+112;$sectionTable=$opt+$optSize
  if($sectionTable+$nsec*40-gt $Image.Length -or $sizeHeaders-gt $Image.Length){throw 'PE section table or headers exceed image bytes.'}
@@ -486,7 +486,7 @@ function AuditPe([byte[]]$Image){
  for($i=0;$i-lt 13;$i++){
   $off=$po+$i*12;$begin=ReadU32 $Image $off;$endRva=ReadU32 $Image ($off+4);$unwindRva=ReadU32 $Image ($off+8)
   if($begin-ge $endRva -or $begin-lt $text[0].virtual_address -or $endRva-gt ($text[0].virtual_address+$text[0].virtual_size) -or ($i-gt 0 -and $begin-lt $lastEnd)){throw "Invalid/overlapping RUNTIME_FUNCTION $i"}
-  if($unwindRva-lt $xdata[0].virtual_address -or $unwindRva-ge ($xdata[0].virtual_address+$xdata[0].virtual_size) -or ($unwindRva-band 3)-ne 0){throw "Unwind RVA is outside/alignment-invalid for xdata $i"}
+  if($unwindRva-lt $xdata[0].virtual_address -or $unwindRva-ge ($xdata[0].virtual_address+$xdata[0].virtual_size) -or (($unwindRva -band 3)-ne 0)){throw "Unwind RVA is outside/alignment-invalid for xdata $i"}
   $uo=RvaToOffset $unwindRva $sections.ToArray() $sizeHeaders
   $v=$Image[$uo];$version=$v-band 7;$flags=$v-shr 3;$prolog=$Image[$uo+1];$codeCount=$Image[$uo+2];$frame=$Image[$uo+3]
   $slotCount=(([int]$codeCount+1) -band 0xFFFFFFFE)
@@ -559,6 +559,8 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
   $srcAfter=[byte[]]::new(0)
   if($null-ne $inSpan){$srcAfter=ReadPointer $ip $Case.source_length}
   $sourceOk=($null-eq $inSpan -or (HashBytes $srcAfter)-eq $Case.source_sha256)
+  $zeroLengthInputSentinel=($null-eq $inSpan -or $Case.source_length-ne 0 -or [Runtime.InteropServices.Marshal]::ReadByte($ip,0)-eq 0xA5)
+  $zeroCapacityOutputSentinel=($null-eq $outSpan -or $Case.capacity-ne 0 -or [Runtime.InteropServices.Marshal]::ReadByte($op,0)-eq 0xA5)
   $inputGuard=$true;$outputGuard=$true;$tail=$true
   if($null-ne $inSpan){
    $inputGuard=(RegionSentinel $inSpan.base 0 $inSpan.prefix) -and (RegionSentinel $inSpan.base ($inSpan.prefix+$inSpan.logical) $inSpan.suffix)
@@ -567,7 +569,7 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
    $outputGuard=(RegionSentinel $outSpan.base 0 $outSpan.prefix) -and (RegionSentinel $outSpan.base ($outSpan.prefix+$outSpan.logical) $outSpan.suffix)
    for($i=$Case.expected_written_length;$i-lt $Case.capacity;$i++){if($actual[$i]-ne 0xA5){$tail=$false;break}}
   }
-  if($ret-ne $Case.expected_return -or -not $sourceOk -or -not $inputGuard -or -not $outputGuard -or -not $tail){throw "C memory/return invariant failure at $Index ($($Case.case_id))"}
+  if($ret-ne $Case.expected_return -or -not $sourceOk -or -not $zeroLengthInputSentinel -or -not $zeroCapacityOutputSentinel -or -not $inputGuard -or -not $outputGuard -or -not $tail){throw "C memory/return invariant failure at $Index ($($Case.case_id))"}
   $ok=$true
   if($Case.expected_class-eq 'no-write'){
    if(@($actual|Where-Object{$_-ne 0xA5}).Count-gt 0){$ok=$false}
@@ -605,7 +607,7 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
    disjoint=$disjoint;native_return=$ret;expected_return=$Case.expected_return;output_bytes=$actual.Length
    output_path=$rel;output_sha256=(HashBytes $actual);expected_class=$Case.expected_class
    expected_written_length=$Case.expected_written_length;expected_token_count=$Case.expected_token_count
-   expected_token_sha256=$Case.expected_token_sha256;source_immutable=$sourceOk;input_guard_untouched=$inputGuard
+   expected_token_sha256=$Case.expected_token_sha256;source_immutable=$sourceOk;zero_length_input_sentinel_untouched=$zeroLengthInputSentinel;zero_capacity_output_sentinel_untouched=$zeroCapacityOutputSentinel;input_guard_untouched=$inputGuard
    output_guard_untouched=$outputGuard;unused_tail_untouched=$tail;passed=$ok
   }
   if(-not $ok){throw "Response mismatch at call $Index ($($Case.lane)/$($Case.case_id)/$($Case.mode))"}
@@ -698,7 +700,7 @@ function RunReplay{
 function VerifyStoredCall([object]$Case,[object]$Row,[hashtable]$Map){
  $key="$($Case.lane)|$($Case.case_id)|$($Case.mode)"
  if($Row.lane-ne $Case.lane -or $Row.case_id-ne $Case.case_id -or $Row.mode-ne $Case.mode -or $Row.source_sha256-ne $Case.source_sha256 -or $Row.source_path-ne $Case.source_path -or $Row.capacity-ne $Case.capacity -or $Row.expected_return-ne $Case.expected_return -or $Row.native_return-ne $Case.expected_return -or -not $Row.passed){throw "C ledger identity/result mismatch: $key"}
- if(-not $Row.source_immutable -or -not $Row.input_guard_untouched -or -not $Row.output_guard_untouched -or -not $Row.unused_tail_untouched -or -not $Row.disjoint -or -not $Row.non_null_pointers_above_4gib){throw "C memory invariant did not persist: $key"}
+ if(-not $Row.source_immutable -or -not $Row.zero_length_input_sentinel_untouched -or -not $Row.zero_capacity_output_sentinel_untouched -or -not $Row.input_guard_untouched -or -not $Row.output_guard_untouched -or -not $Row.unused_tail_untouched -or -not $Row.disjoint -or -not $Row.non_null_pointers_above_4gib){throw "C memory invariant did not persist: $key"}
  if(-not $Map.ContainsKey($Case.source_path) -or $Map[$Case.source_path].Length-ne $Case.source_length -or (HashBytes $Map[$Case.source_path])-ne $Case.source_sha256){throw "C frozen source payload mismatch: $key"}
  if(-not $Map.ContainsKey($Row.output_path)){throw "C response payload absent: $key"}
  [byte[]]$actual=$Map[$Row.output_path]
@@ -762,7 +764,7 @@ function RunInspect{
   $lane[$row.lane]++
   foreach($p in @($row.input_pointer,$row.output_pointer)){
    if($p-ne 'NULL'){
-    if([uint64]($p.Substring(2),[Globalization.NumberStyles]::HexNumber)-le 4294967295){throw "C low pointer in downloaded evidence: $key"}
+    if([Convert]::ToUInt64($p.Substring(2),16)-le 4294967295){throw "C low pointer in downloaded evidence: $key"}
     if($pointers.ContainsKey($p)){throw "C pointer address reused: $p"};$pointers[$p]=$true
    }
   }

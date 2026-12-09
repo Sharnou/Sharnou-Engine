@@ -2,11 +2,13 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (& git rev-parse --show-toplevel).Trim()
 if (-not $repoRoot) { throw 'Unable to resolve exact checked-out repository root.' }
 $partsRoot = Join-Path $repoRoot 'tools/e35d/runner-sources'
-$parts = 0..5 | ForEach-Object { Join-Path $partsRoot ('part-{0:D2}.b64' -f $_) }
-foreach ($part in $parts) {
+$partNames = @('part-00.b64','part-01a.b64','part-01b.b64','part-02.b64','part-03.b64','part-04a.b64','part-04b.b64','part-05.b64')
+$parts = foreach ($name in $partNames) {
+    $part = Join-Path $partsRoot $name
     if (-not (Test-Path -LiteralPath $part -PathType Leaf)) {
         throw "Pinned E3.5-D auditor source part is missing: $part"
     }
+    $part
 }
 $encoded = (($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_).Trim() }) -join '')
 $zipBytes = [Convert]::FromBase64String($encoded)

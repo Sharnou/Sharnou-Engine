@@ -128,9 +128,9 @@ foreach($a in $matrix.artifact_register){
   Check "Artifact $id outer SHA-256" ($sha-eq $a.outer_sha256) $sha
   $beforeN=$script:nested.Count;$beforeJ=$script:json.Count;Write-Host "ZIP TRACE: begin artifact=$id bytes=$((Get-Item -LiteralPath $file).Length)";try{$info=InspectZip ([IO.File]::ReadAllBytes($file)) "artifact:$id";Write-Host "ZIP TRACE: complete artifact=$id entries=$($info.entry_count)"}catch{Write-Host "ZIP TRACE: exception artifact=$id";Write-Host $_.ScriptStackTrace;($_|Format-List * -Force|Out-String)|Write-Host;throw}
   $nested=@($script:nested|Select-Object -Skip $beforeN)
-  if($a.inner_sha256){Check "Artifact $id exact nested package hash" (@($nested|Where-Object{$_.sha256-eq $a.inner_sha256}).Count-ge 1) $a.inner_sha256}
-  if($a.inner_review_zip_sha256){Check "Artifact $id exact reviewer ZIP hash" (@($nested|Where-Object{$_.sha256-eq $a.inner_review_zip_sha256}).Count-ge 1) $a.inner_review_zip_sha256}
-  if($a.independent_acceptance_json_sha256){$j=@($script:json|Select-Object -Skip $beforeJ|Where-Object{$_.sha256-eq $a.independent_acceptance_json_sha256});Check "Artifact $id exact acceptance JSON hash" ($j.Count-eq 1) "matches=$($j.Count)"}
+  if($a.ContainsKey('inner_sha256') -and $a.inner_sha256){Check "Artifact $id exact nested package hash" (@($nested|Where-Object{$_.sha256-eq $a.inner_sha256}).Count-ge 1) $a.inner_sha256}
+  if($a.ContainsKey('inner_review_zip_sha256') -and $a.inner_review_zip_sha256){Check "Artifact $id exact reviewer ZIP hash" (@($nested|Where-Object{$_.sha256-eq $a.inner_review_zip_sha256}).Count-ge 1) $a.inner_review_zip_sha256}
+  if($a.ContainsKey('independent_acceptance_json_sha256') -and $a.independent_acceptance_json_sha256){$j=@($script:json|Select-Object -Skip $beforeJ|Where-Object{$_.sha256-eq $a.independent_acceptance_json_sha256});Check "Artifact $id exact acceptance JSON hash" ($j.Count-eq 1) "matches=$($j.Count)"}
   $register.Add([pscustomobject]@{stage=$a.stage;role=$a.role;artifact_id=$id;artifact_name=$meta.name;workflow_run_id=[long]$a.run_id;api_run_head=$run.head_sha;api_run_branch=$run.head_branch;artifact_size_bytes=[long]$meta.size_in_bytes;outer_sha256=$sha;zip_entry_count=$info.entry_count;nested_zip_count=$nested.Count})
 }
 $stageRows=[Collections.Generic.List[object]]::new()

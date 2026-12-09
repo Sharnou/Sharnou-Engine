@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rea61b2-e3-aggregate-${ github.ref }
+  group: rea61b2-e3-aggregate-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,13 +26,13 @@ jobs:
       actions: read
       contents: read
     outputs:
-      artifact_id: ${ steps.upload.outputs.artifact-id }
-      primary_passed: ${ steps.audit.outputs.primary_passed }
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      primary_passed: ${{ steps.audit.outputs.primary_passed }}
     steps:
       - name: Checkout exact aggregate source head
         uses: actions/checkout@v4
         with:
-          ref: ${ github.sha }
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Verify Windows runtime and exact checkout
@@ -48,7 +48,7 @@ jobs:
         id: audit
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${ github.token }
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           & .\tests\rea6-1b2\e3-aggregate\Run-Rea61B2E3AggregateAudit.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -79,21 +79,21 @@ jobs:
       actions: read
       contents: read
     outputs:
-      artifact_id: ${ steps.upload.outputs.artifact-id }
-      review_passed: ${ steps.review.outputs.review_passed }
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      review_passed: ${{ steps.review.outputs.review_passed }}
     steps:
       - name: Checkout same exact aggregate source head
         uses: actions/checkout@v4
         with:
-          ref: ${ github.sha }
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Reopen candidate download and independently re-fetch 19 frozen artifacts
         id: review
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${ github.token }
-          E3_PRIMARY_ARTIFACT_ID: ${ needs.primary.outputs.artifact_id }
+          GITHUB_TOKEN: ${{ github.token }}
+          E3_PRIMARY_ARTIFACT_ID: ${{ needs.primary.outputs.artifact_id }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:E3_PRIMARY_ARTIFACT_ID)) { throw 'Primary job did not publish an artifact ID.' }
           & .\tests\rea6-1b2\e3-aggregate\Inspect-Rea61B2E3AggregateDownloadedPackage.ps1 -PrimaryArtifactId ([long]$env:E3_PRIMARY_ARTIFACT_ID)
@@ -118,7 +118,7 @@ jobs:
   final_acceptance_record:
     name: Final two-job exact-head acceptance record
     needs: [primary, independent_review]
-    if: ${ needs.primary.result == 'success' && needs.independent_review.result == 'success' }
+    if: ${{ needs.primary.result == 'success' && needs.independent_review.result == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 15
     permissions:
@@ -128,22 +128,22 @@ jobs:
       - name: Checkout same exact aggregate source head
         uses: actions/checkout@v4
         with:
-          ref: ${ github.sha }
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Download exact primary and independent artifacts by ID
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${ needs.primary.outputs.artifact_id },${ needs.independent_review.outputs.artifact_id }
+          artifact-ids: ${{ needs.primary.outputs.artifact_id }},${{ needs.independent_review.outputs.artifact_id }}
           path: Build/Evidence/REA6.1B.2-E3-Aggregate/FinalInputs
 
       - name: Emit final acceptance only after both Windows jobs succeed
         shell: pwsh
         env:
-          PRIMARY_RESULT: ${ needs.primary.result }
-          REVIEW_RESULT: ${ needs.independent_review.result }
-          PRIMARY_ARTIFACT_ID: ${ needs.primary.outputs.artifact_id }
-          REVIEW_ARTIFACT_ID: ${ needs.independent_review.outputs.artifact_id }
+          PRIMARY_RESULT: ${{ needs.primary.result }}
+          REVIEW_RESULT: ${{ needs.independent_review.result }}
+          PRIMARY_ARTIFACT_ID: ${{ needs.primary.outputs.artifact_id }}
+          REVIEW_ARTIFACT_ID: ${{ needs.independent_review.outputs.artifact_id }}
         run: |
           $root = Join-Path (Get-Location) 'Build/Evidence/REA6.1B.2-E3-Aggregate/FinalInputs'
           $primary = Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'E3-aggregate-primary-report.json' | Select-Object -First 1

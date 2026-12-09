@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-C — Independent Downloaded-Package and Native Replay Qualification
 
-**Disposition:** READY FOR IMPLEMENTATION — E3.5-B ACCEPT is recorded and its exact artifacts are pinned below; C implementation and execution are not yet qualified.
+**Disposition:** IMPLEMENTED — execution and independent downloaded-review inspection pending. E3.5-B ACCEPT is verified and its exact artifacts are pinned below; no C native execution or C acceptance is claimed.
 **Parent:** [E3.5 #29](https://github.com/Sharnou/Sharnou-Engine/issues/29).
 **Prerequisites:** E3.5-A ACCEPT (compile/PE only) and E3.5-B ACCEPT (221-call primary lane).
 **Accepted production DLL:** `SharnouRea61B2LexerResponseV1.dll`, 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`.

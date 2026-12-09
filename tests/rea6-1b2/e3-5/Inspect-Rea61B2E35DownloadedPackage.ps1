@@ -511,7 +511,7 @@ function NewDelegate{
  return $t.CreateType()
 }
 function NewSpan([byte[]]$Initial,[int]$Logical,[bool]$CopySource){
- $pre=64;$post=64;$total=$pre+[Math]::Max(1,$Logical)+$post
+ $pre=64;$post=65536;$total=$pre+[Math]::Max(1,$Logical)+$post
  $base=[Runtime.InteropServices.Marshal]::AllocHGlobal($total)
  if($base-eq [IntPtr]::Zero){throw 'AllocHGlobal returned null.'}
  for($i=0;$i-lt $total;$i++){[Runtime.InteropServices.Marshal]::WriteByte($base,$i,[byte]0xA5)}
@@ -740,11 +740,11 @@ function ParseAddress([string]$Text,[string]$Label){
   if($Row.input_pointer-ne 'NULL' -or $Row.input_allocation_base-ne 'NULL' -or $Row.input_allocation_bytes-ne 0 -or $Row.input_prefix_guard_path -or $Row.input_suffix_guard_path){throw "C null-input allocation evidence mismatch: $key"}
  }else{
   $inPtr=ParseAddress $Row.input_pointer 'input';$inBase=ParseAddress $Row.input_allocation_base 'input allocation base'
-  $inTotal=64+[Math]::Max(1,[int]$Case.source_length)+64
-  if($inPtr-le 4294967295 -or $inBase-le 4294967295 -or $inPtr-ne ($inBase+64) -or $Row.input_allocation_bytes-ne $inTotal -or $Row.input_prefix_bytes-ne 64 -or $Row.input_suffix_bytes-ne 64){throw "C input span geometry mismatch: $key"}
+  $inTotal=64+[Math]::Max(1,[int]$Case.source_length)+65536
+  if($inPtr-le 4294967295 -or $inBase-le 4294967295 -or $inPtr-ne ($inBase+64) -or $Row.input_allocation_bytes-ne $inTotal -or $Row.input_prefix_bytes-ne 64 -or $Row.input_suffix_bytes-ne 65536){throw "C input span geometry mismatch: $key"}
   $inEnd=$inBase+[uint64]$inTotal
   $null=VerifySentinelSnapshot $Map $Row.input_prefix_guard_path $Row.input_prefix_guard_sha256 64 "$key input prefix"
-  $null=VerifySentinelSnapshot $Map $Row.input_suffix_guard_path $Row.input_suffix_guard_sha256 64 "$key input suffix"
+  $null=VerifySentinelSnapshot $Map $Row.input_suffix_guard_path $Row.input_suffix_guard_sha256 65536 "$key input suffix"
   if($Case.source_length-eq 0){
    if(-not $Row.input_zero_probe_path -or -not $Map.ContainsKey($Row.input_zero_probe_path) -or $Map[$Row.input_zero_probe_path].Length-ne 1 -or $Map[$Row.input_zero_probe_path][0]-ne 0xA5){throw "C empty-input logical sentinel mismatch: $key"}
   }elseif($Row.input_zero_probe_path){throw "Unexpected C empty-input probe: $key"}
@@ -753,11 +753,11 @@ function ParseAddress([string]$Text,[string]$Label){
   if($Row.output_pointer-ne 'NULL' -or $Row.output_allocation_base-ne 'NULL' -or $Row.output_allocation_bytes-ne 0 -or $Row.output_prefix_guard_path -or $Row.output_suffix_guard_path){throw "C null-output allocation evidence mismatch: $key"}
  }else{
   $outPtr=ParseAddress $Row.output_pointer 'output';$outBase=ParseAddress $Row.output_allocation_base 'output allocation base'
-  $outTotal=64+[Math]::Max(1,[int]$Case.capacity)+64
-  if($outPtr-le 4294967295 -or $outBase-le 4294967295 -or $outPtr-ne ($outBase+64) -or $Row.output_allocation_bytes-ne $outTotal -or $Row.output_prefix_bytes-ne 64 -or $Row.output_suffix_bytes-ne 64){throw "C output span geometry mismatch: $key"}
+  $outTotal=64+[Math]::Max(1,[int]$Case.capacity)+65536
+  if($outPtr-le 4294967295 -or $outBase-le 4294967295 -or $outPtr-ne ($outBase+64) -or $Row.output_allocation_bytes-ne $outTotal -or $Row.output_prefix_bytes-ne 64 -or $Row.output_suffix_bytes-ne 65536){throw "C output span geometry mismatch: $key"}
   $outEnd=$outBase+[uint64]$outTotal
   $null=VerifySentinelSnapshot $Map $Row.output_prefix_guard_path $Row.output_prefix_guard_sha256 64 "$key output prefix"
-  $null=VerifySentinelSnapshot $Map $Row.output_suffix_guard_path $Row.output_suffix_guard_sha256 64 "$key output suffix"
+  $null=VerifySentinelSnapshot $Map $Row.output_suffix_guard_path $Row.output_suffix_guard_sha256 65536 "$key output suffix"
   if($Case.capacity-eq 0){
    if(-not $Row.output_zero_probe_path -or -not $Map.ContainsKey($Row.output_zero_probe_path) -or $Map[$Row.output_zero_probe_path].Length-ne 1 -or $Map[$Row.output_zero_probe_path][0]-ne 0xA5){throw "C zero-capacity output logical sentinel mismatch: $key"}
   }elseif($Row.output_zero_probe_path){throw "Unexpected C zero-capacity output probe: $key"}

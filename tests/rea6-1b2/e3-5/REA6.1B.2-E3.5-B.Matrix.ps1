@@ -130,7 +130,14 @@ function InvokeCase($C,[int]$Index,[string]$Root){
  $hi=($ip-eq [IntPtr]::Zero -or $ia-gt [uint64]4294967295);$ho=($op-eq [IntPtr]::Zero -or $oa-gt [uint64]4294967295)
  $disjoint=$true;if($null-ne $ins -and $null-ne $outs){$a=[uint64]$ins.base.ToInt64();$b=[uint64]$outs.base.ToInt64();$disjoint=($a+$ins.size-le $b -or $b+$outs.size-le $a)}
  if(-not $hi -or -not $ho -or -not $disjoint){throw "Pointer/range invalid at call $Index"}
+ $progressPath=Join-Path $Root 'native-call-progress.jsonl'
+ $before=[ordered]@{event='before';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;input_bytes=$C.input_length;output_capacity=$C.capacity;input_pointer=$(if($ip-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $ia});output_pointer=$(if($op-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $oa})}
+ [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject $before -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+ Write-Host ("E3.5-B NATIVE BEGIN #{0:D3} {1}/{2}/{3} input={4} capacity={5}" -f $Index,$C.lane,$C.case_id,$C.mode,$C.input_length,$C.capacity)
  $ret=[int]$script:delegate.Invoke($ip,[uint32]$C.input_length,$op,[uint32]$C.capacity)
+ $returned=[ordered]@{event='returned';index=$Index;transport_return=$ret}
+ [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject $returned -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+ Write-Host ("E3.5-B NATIVE RETURN #{0:D3} return={1}" -f $Index,$ret)
  [byte[]]$sourceAfter=if($null-ne $ins){ReadPtr $ip $C.input_length}else{[byte[]]::new(0)}
  $sourceOk=if($null-ne $ins){EqBytes $sourceAfter $C.input_bytes}else{$true}
  [byte[]]$actual=if($null-ne $outs){ReadPtr $op $C.capacity}else{[byte[]]::new(0)}
@@ -165,6 +172,9 @@ function InvokeCase($C,[int]$Index,[string]$Root){
   }
  }
  if(-not $ok){throw "Native response check failed: $($C.lane)/$($C.case_id)/$($C.mode) ret=$ret"}
+ $passed=[ordered]@{event='passed';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;source_immutable=$sourceOk;input_guard=$gin;output_guard=$gout;tail_untouched=$tail}
+ [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject $passed -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+ Write-Host ("E3.5-B NATIVE PASS #{0:D3} {1}/{2}/{3}" -f $Index,$C.lane,$C.case_id,$C.mode)
  $rel=('responses/call-{0:D3}.bin' -f $Index);WriteBytes (Join-Path $Root $rel) $actual
  $ah=$null;$td=''
  if($actual.Length-ge 36 -and $C.expected_written_length-ge 36){[uint32[]]$ah=ReadHeader $actual;if($ah[2]-eq 0){[byte[]]$rb=[byte[]]::new([int]$ah[3]*24);[Array]::Copy($actual,36,$rb,0,$rb.Length);$td=HashBytes $rb}}

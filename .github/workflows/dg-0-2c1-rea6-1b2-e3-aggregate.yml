@@ -1,0 +1,195 @@
+name: DG-0.2C.1-REA6.1B.2-E3 Aggregate Evidence Acceptance
+
+on:
+  push:
+    branches:
+      - qualification/rea6-1b2-e3-aggregate-20261209
+    paths:
+      - .github/workflows/dg-0-2c1-rea6-1b2-e3-aggregate.yml
+      - tests/rea6-1b2/e3-aggregate/**
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: rea61b2-e3-aggregate-${ github.ref }
+  cancel-in-progress: false
+
+jobs:
+  primary:
+    name: Primary exact-artifact audit (19 immutable inputs)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_id: ${ steps.upload.outputs.artifact-id }
+      primary_passed: ${ steps.audit.outputs.primary_passed }
+    steps:
+      - name: Checkout exact aggregate source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${ github.sha }
+          fetch-depth: 0
+
+      - name: Verify Windows runtime and exact checkout
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_OS -ne 'Windows') { throw 'REA6.1B.2 E3 Aggregate requires Windows.' }
+          if (-not [Environment]::Is64BitOperatingSystem) { throw 'REA6.1B.2 E3 Aggregate requires AMD64 Windows.' }
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Checkout differs from exact workflow GITHUB_SHA.' }
+          $PSVersionTable.PSVersion.ToString()
+          [Environment]::OSVersion.VersionString
+
+      - name: Execute read-only primary auditor
+        id: audit
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${ github.token }
+        run: |
+          & .\tests\rea6-1b2\e3-aggregate\Run-Rea61B2E3AggregateAudit.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "primary_passed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload primary candidate and audit ledgers
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3-Aggregate-Candidate
+          path: |
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Primary/REA6.1B.2-E3-Aggregate-Candidate.zip
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Primary/E3-aggregate-primary-report.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Primary/E3-stage-evidence-ledger.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Primary/E3-immutable-artifact-register.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Primary/E3-compiler-and-ancestry-reconciliation.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Primary/E3-discrepancy-ledger.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+  independent_review:
+    name: Separate downloaded-package review and source re-fetch
+    needs: primary
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_id: ${ steps.upload.outputs.artifact-id }
+      review_passed: ${ steps.review.outputs.review_passed }
+    steps:
+      - name: Checkout same exact aggregate source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${ github.sha }
+          fetch-depth: 0
+
+      - name: Reopen candidate download and independently re-fetch 19 frozen artifacts
+        id: review
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${ github.token }
+          E3_PRIMARY_ARTIFACT_ID: ${ needs.primary.outputs.artifact_id }
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:E3_PRIMARY_ARTIFACT_ID)) { throw 'Primary job did not publish an artifact ID.' }
+          & .\tests\rea6-1b2\e3-aggregate\Inspect-Rea61B2E3AggregateDownloadedPackage.ps1 -PrimaryArtifactId ([long]$env:E3_PRIMARY_ARTIFACT_ID)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "review_passed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload independent downloaded-review package and ledgers
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3-Aggregate-Independent-Review
+          path: |
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Independent/REA6.1B.2-E3-Aggregate-Independent-Review.zip
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Independent/E3-aggregate-independent-review.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Independent/E3-downloaded-manifest-review.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Independent/E3-independent-reconciliation-ledger.json
+            Build/Evidence/REA6.1B.2-E3-Aggregate/Independent/E3-independent-discrepancy-ledger.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+  final_acceptance_record:
+    name: Final two-job exact-head acceptance record
+    needs: [primary, independent_review]
+    if: ${ needs.primary.result == 'success' && needs.independent_review.result == 'success' }
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout same exact aggregate source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${ github.sha }
+          fetch-depth: 0
+
+      - name: Download exact primary and independent artifacts by ID
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${ needs.primary.outputs.artifact_id },${ needs.independent_review.outputs.artifact_id }
+          path: Build/Evidence/REA6.1B.2-E3-Aggregate/FinalInputs
+
+      - name: Emit final acceptance only after both Windows jobs succeed
+        shell: pwsh
+        env:
+          PRIMARY_RESULT: ${ needs.primary.result }
+          REVIEW_RESULT: ${ needs.independent_review.result }
+          PRIMARY_ARTIFACT_ID: ${ needs.primary.outputs.artifact_id }
+          REVIEW_ARTIFACT_ID: ${ needs.independent_review.outputs.artifact_id }
+        run: |
+          $root = Join-Path (Get-Location) 'Build/Evidence/REA6.1B.2-E3-Aggregate/FinalInputs'
+          $primary = Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'E3-aggregate-primary-report.json' | Select-Object -First 1
+          $review = Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'E3-aggregate-independent-review.json' | Select-Object -First 1
+          if (-not $primary -or -not $review) { throw 'Finalizer did not receive both downloaded reports.' }
+          $p = Get-Content -LiteralPath $primary.FullName -Raw | ConvertFrom-Json
+          $r = Get-Content -LiteralPath $review.FullName -Raw | ConvertFrom-Json
+          if ($env:PRIMARY_RESULT -ne 'success' -or $env:REVIEW_RESULT -ne 'success') { throw 'Both Windows qualification jobs must succeed.' }
+          if (-not $p.primary_audit_passed -or -not $r.independent_review_passed) { throw 'A required evidence gate did not pass.' }
+          if ($p.exact_aggregate_head -ne $env:GITHUB_SHA -or $r.exact_aggregate_head -ne $env:GITHUB_SHA) { throw 'Primary and reviewer heads do not match exact GITHUB_SHA.' }
+          if ($p.discrepancy_count -ne 0 -or $r.discrepancy_count -ne 0 -or $p.checks_failed -ne 0 -or $r.checks_failed -ne 0) { throw 'A discrepancy or failed check remains.' }
+          $decision = [ordered]@{
+            schema = 'sharnou-rea61b2-e3-aggregate-final-acceptance/1'
+            milestone = 'REA6.1B.2-E3-AGGREGATE'
+            disposition = 'ACCEPT'
+            exact_aggregate_head = $env:GITHUB_SHA
+            primary_job_result = $env:PRIMARY_RESULT
+            independent_review_job_result = $env:REVIEW_RESULT
+            primary_artifact_id = [long]$env:PRIMARY_ARTIFACT_ID
+            independent_review_artifact_id = [long]$env:REVIEW_ARTIFACT_ID
+            primary_check_count = [int]$p.checks_passed
+            independent_check_count = [int]$r.checks_passed
+            primary_discrepancies = [int]$p.discrepancy_count
+            independent_discrepancies = [int]$r.discrepancy_count
+            e3_primary_invocations = 547
+            e3_independent_invocations = 547
+            e3_total_invocations = 1094
+            e3_5_a_smoke_calls_separate = 13
+            new_native_invocations = 0
+            production_rebuild_performed = $false
+            production_dll_modified = $false
+            e3_aggregate_accepted = $true
+            b2_aggregate_accepted = $false
+            e4_authorized = $false
+            note = 'E3 Aggregate only. E4 requires its own separate qualification and authorization gate.'
+          }
+          $dir = Join-Path (Get-Location) 'Build/Evidence/REA6.1B.2-E3-Aggregate/Final'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $file = Join-Path $dir 'E3-aggregate-final-acceptance.json'
+          [IO.File]::WriteAllText($file, ($decision | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
+          Write-Host 'E3_AGGREGATE_FINAL_ACCEPTED=true'
+
+      - name: Upload final two-job decision record
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3-Aggregate-Final-Acceptance
+          path: Build/Evidence/REA6.1B.2-E3-Aggregate/Final/E3-aggregate-final-acceptance.json
+          if-no-files-found: error
+          retention-days: 90

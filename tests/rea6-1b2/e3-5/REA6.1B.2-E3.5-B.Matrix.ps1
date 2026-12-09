@@ -192,6 +192,22 @@ function InvokeCase($C,[int]$Index,[string]$Root){
   $failedRel=('responses/failure-call-{0:D3}.bin' -f $Index);WriteBytes (Join-Path $Root $failedRel) $actual
   $inputGuardReport=if($null-ne $ins){GuardReport $ins}else{$null}
   $outputGuardReport=if($null-ne $outs){GuardReport $outs}else{$null}
+  $suffixSnapshotPath=''
+  $suffixSnapshotSha=''
+  $suffixSnapshotChangedRuns=@()
+  if($null-ne $outs -and $outs.suffixBytes-gt 0){
+   [byte[]]$suffixSnapshot=ReadPtr ([IntPtr]::Add($outs.data,$outs.logical)) $outs.suffixBytes
+   $suffixSnapshotPath=('memory/output-suffix-call-{0:D3}.bin' -f $Index)
+   WriteBytes (Join-Path $Root $suffixSnapshotPath) $suffixSnapshot
+   $suffixSnapshotSha=HashBytes $suffixSnapshot
+   $ranges=[Collections.Generic.List[object]]::new();$runStart=-1;$runLength=0
+   for($q=0;$q-lt $suffixSnapshot.Length;$q++){
+    if($suffixSnapshot[$q]-ne 0xA5){if($runStart-lt 0){$runStart=$q};$runLength++}
+    elseif($runStart-ge 0){$ranges.Add([pscustomobject]@{offset=$runStart;length=$runLength});$runStart=-1;$runLength=0}
+   }
+   if($runStart-ge 0){$ranges.Add([pscustomobject]@{offset=$runStart;length=$runLength})}
+   $suffixSnapshotChangedRuns=$ranges.ToArray()
+  }
   $actualHeaderFields=$null;$actualRecordsSha='';$actualRecordCount=-1
   if($actual.Length-ge 36){
    [uint32[]]$actualHeaderFields=ReadHeader $actual
@@ -202,7 +218,7 @@ function InvokeCase($C,[int]$Index,[string]$Root){
     $actualRecordsSha=HashBytes $actualRecords
    }
   }
-  $failureDetail=[ordered]@{schema='rea61b2-e35b-native-call-failure/1';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;transport_return=$ret;expected_transport_return=$C.expected_return;input_length=$C.input_length;capacity=$C.capacity;expected_written_length=$C.expected_written_length;actual_output_bytes=$actual.Length;expected_header_fields=$C.expected_header_fields;actual_header_fields=$actualHeaderFields;expected_token_count=$C.expected_token_count;actual_token_count=$actualRecordCount;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$actualRecordsSha;source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;zero_length_input_sentinel_untouched=$zeroInputSentinel;zero_capacity_output_sentinel_untouched=$zeroOutputSentinel;input_guard_report=$inputGuardReport;output_guard_report=$outputGuardReport;actual_output_file=$failedRel}
+  $failureDetail=[ordered]@{schema='rea61b2-e35b-native-call-failure/1';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;transport_return=$ret;expected_transport_return=$C.expected_return;input_length=$C.input_length;capacity=$C.capacity;expected_written_length=$C.expected_written_length;actual_output_bytes=$actual.Length;expected_header_fields=$C.expected_header_fields;actual_header_fields=$actualHeaderFields;expected_token_count=$C.expected_token_count;actual_token_count=$actualRecordCount;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$actualRecordsSha;source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;zero_length_input_sentinel_untouched=$zeroInputSentinel;zero_capacity_output_sentinel_untouched=$zeroOutputSentinel;input_guard_report=$inputGuardReport;output_guard_report=$outputGuardReport;suffix_snapshot_path=$suffixSnapshotPath;suffix_snapshot_sha256=$suffixSnapshotSha;suffix_changed_runs=$suffixSnapshotChangedRuns;actual_output_file=$failedRel}
   WriteJson (Join-Path $Root 'native-call-failure.json') $failureDetail
   [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject ([ordered]@{event='failed';index=$Index;case_id=$C.case_id;lane=$C.lane;mode=$C.mode;return=$ret;detail=$failureDetail}) -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
   throw ("Native response check failed: {0}/{1}/{2}; return={3}; source={4}; guards={5}/{6}; tail={7}; zeroSentinels={8}/{9}; actualBytes={10}; actualHeader={11}; actualTokenCount={12}; actualTokenSHA={13}" -f $C.lane,$C.case_id,$C.mode,$ret,$sourceOk,$gin,$gout,$tail,$zeroInputSentinel,$zeroOutputSentinel,$actual.Length,($actualHeaderFields -join ','),$actualRecordCount,$actualRecordsSha)

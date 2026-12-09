@@ -104,7 +104,7 @@ function InvokeSmokeCase([string]$Name,[byte[]]$Source,[byte[]]$Expected,[string
         else{$expectedReturn=0;$expectedBytes=Header 2 0}
     }
     $actualCheck=$false
-    if($expectedReturn-eq -2){$actualCheck=($ret-eq -2 -and (BytesEqual $actual ([byte[]]::new(0)))-and $cap-eq 35)}
+    if($expectedReturn-eq -2){$actualCheck=($ret-eq -2 -and $cap-eq 35);foreach($v in $actual){if($v-ne 0xA5){$actualCheck=$false;break}}}
     else{
         if($expectedBytes.Length-le $actual.Length){[byte[]]$prefix=[byte[]]::new($expectedBytes.Length);if($prefix.Length-gt 0){[Array]::Copy($actual,0,$prefix,0,$prefix.Length)};$actualCheck=($ret-eq $expectedReturn -and (BytesEqual $prefix $expectedBytes))}
     }
@@ -123,9 +123,9 @@ function InvokeNullCase([string]$Name,[bool]$NullInput,[bool]$NullOutput){
     $output=NewGuarded ([byte[]]::new(0)) 36
     $inPtr=if($NullInput){[IntPtr]::Zero}else{$input.Pointer}
     $outPtr=if($NullOutput){[IntPtr]::Zero}else{$output.Pointer}
-    $ret=[int]$delegate.Invoke($inPtr,[uint32]1,$outPtr,[uint32]0)
+    $ret=[int]$delegate.Invoke($inPtr,[uint32]1,$outPtr,[uint32]36)
     $outputBytes=ReadSpan $output
-    $untouched=($NullOutput -or (BytesEqual $outputBytes ([byte[]]::new(36))) -or (($outputBytes|Where-Object{$_-ne 0xA5}).Count-eq 0))
+    $untouched=$true;if(-not $NullOutput){foreach($v in $outputBytes){if($v-ne 0xA5){$untouched=$false;break}}}
     $sourceAfter=[byte[]]::new(1);[Runtime.InteropServices.Marshal]::Copy($input.Pointer,$sourceAfter,0,1)
     $sourceOk=BytesEqual $sourceAfter $source
     $guards=CheckGuards $input -and (CheckGuards $output)

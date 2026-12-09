@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-D — Exact-Head Aggregate Reconciliation and Acceptance
 
-**Disposition:** READY FOR EXECUTION — E3.5-A, B and C are accepted on their exact pinned runs; D has not yet executed.
+**Disposition: ACCEPT — E3.5-D exact-head 442-call reconciliation and separate independent downloaded-package review passed. E3.5 overall ACCEPTED. E3 aggregate remains NOT ACCEPTED; E4 remains BLOCKED / NOT AUTHORIZED.**
 **Parent:** [E3.5 #29](https://github.com/Sharnou/Sharnou-Engine/issues/29).
 **Prerequisites:** A compile/PE/unwind plus 13-call smoke ACCEPT; B primary 221-call lane ACCEPT; C independent downloaded-package 221-call replay ACCEPT. A's 13 smoke invocations are outside D's B+C population.
 **Authority boundary:** D is the only E3.5 subgate permitted to set `e3_5_accepted=true`; D does not accept E3 aggregate or authorize E4.

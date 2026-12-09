@@ -1,4 +1,5 @@
 name: E3.5-B Exact-A-Artifact Primary Qualification
+run-name: E3.5-B qualification — ${{ github.sha }}
 
 on:
   push:

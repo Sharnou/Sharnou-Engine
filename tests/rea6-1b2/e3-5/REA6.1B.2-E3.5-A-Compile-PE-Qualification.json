@@ -1,14 +1,14 @@
 {
-  "schema": "sharnou-rea61b2-e35a-compile-pe-qualification/1",
-  "disposition": "READY_FOR_IMPLEMENTATION_COMPILER_NULL_OBSERVABILITY_ACCEPTED",
+  "schema": "sharnou-rea61b2-e35a-compile-pe-native-smoke-qualification/2",
+  "disposition": "READY_FOR_REQUALIFICATION_EXTENDED_NATIVE_SMOKE",
   "milestone": "REA6.1B.2-E3.5-A",
   "parent_issue": 29,
   "generated_from_engine_head": "96b188217f2c119b3cb09e1f7c3032cb897bf186",
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
   "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
   "frozen_inputs": {
-    "e35_spec_blob": "9ed57029fff2887046516d862bb0452d6d88f526",
-    "e35_matrix_blob": "0d384fe5ebea5640a11637592d0056052b3bbe7a",
+    "e35_spec_blob": "f0280c70910cfb200bf0f26d72c9c7a2690e8e92",
+    "e35_matrix_blob": "f38f6fc01d3cbc13f6ed3bd76cb4d3e86abdca33",
     "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
     "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
     "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
@@ -44,7 +44,9 @@
       "string_pointer_length_abi_changed": false,
       "os_imports_added": false,
       "disposition": "ACCEPT_CAPABILITY_SCOPE_ONLY"
-    }
+    },
+    "a_spec_blob": "747ab3ce5737e49a0fbd60d624b8f57515cf7555",
+    "native_smoke_runner_blob": "05416d23974a188d99e17a8dd95d01f133ebedc7"
   },
   "implementation": {
     "source_path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
@@ -55,7 +57,8 @@
     "emitted_dll": "SharnouRea61B2LexerResponseV1.dll",
     "actions_artifact_name": "REA6.1B.2-E3.5-A-compile-evidence",
     "downloaded_artifact_inspector": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1",
-    "independent_review_artifact_name": "REA6.1B.2-E3.5-A-independent-review"
+    "independent_review_artifact_name": "REA6.1B.2-E3.5-A-independent-review",
+    "native_smoke_runner": "tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1"
   },
   "execution_environment": {
     "os": "Windows Server 2022",
@@ -87,7 +90,8 @@
       }
     ],
     "expected_total": 93,
-    "actual_native_invocations": 0
+    "actual_native_invocations": 13,
+    "full_221_matrix_performed": false
   },
   "pe_requirements": {
     "machine": "0x8664",
@@ -115,7 +119,10 @@
     "suite-results.json",
     "PrimaryReport.json",
     "manifest.tsv",
-    "independent-review.json"
+    "independent-review.json",
+    "native-smoke-runner.ps1",
+    "native-smoke-results.json",
+    "independent-native-smoke-replay.json"
   ],
   "acceptance_checks": [
     "exact workflow Engine SHA; frozen E3.4 ancestry",
@@ -133,25 +140,33 @@
     "actual DLL SHA-256 and byte length recorded",
     "closed A artifact manifest",
     "downloaded artifact CRC, paths, sizes and SHA-256 independently verified",
-    "native_execution_performed=false",
     "separate Windows reviewer job downloads the exact A artifact from the same run",
     "reviewer independently validates ZIP CRC and closed manifest",
     "reviewer independently parses actual downloaded DLL export/import/.pdata/.xdata",
     "primary and reviewer DLL SHA-256 and size agree",
     "production response entrypoint invokes sh_string_is_null on both counted String pointer slots before capacity checks",
     "nullness is never inferred from zero String byte length",
-    "E1 pointer-null -1 precedence is preserved for zero-length/zero-capacity null spans"
+    "E1 pointer-null -1 precedence is preserved for zero-length/zero-capacity null spans",
+    "primary executes exactly 13 native smoke invocations against actual emitted DLL",
+    "five smoke cases pass exact and one-byte-short response modes",
+    "three pointer-null precedence smoke calls return -1 with no writes",
+    "separate reviewer downloads exact A package and independently replays 13/13 smoke calls",
+    "native smoke evidence is not misrepresented as the 221-call B matrix"
   ],
   "status_fields": {
     "e3_5_a_compile_pe_qualified": false,
+    "e3_5_a_native_smoke_qualified": false,
     "native_execution_performed": false,
+    "native_smoke_invocations": 0,
+    "full_221_matrix_performed": false,
+    "e3_5_b_primary_qualified": false,
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
     "e4_authorized": false,
     "compiler_pointer_null_capability_accepted": true
   },
-  "acceptance_rule": "ACCEPT only after every A acceptance check is independently evidenced on one exact workflow commit and the downloaded A artifact is revalidated; compile or static source checks alone are insufficient.",
-  "next_gate": "E3.5-B_BLOCKED_UNTIL_E3.5-A_ACCEPT",
+  "acceptance_rule": "ACCEPT A only after compile/PE/unwind and Compiler 93/93 pass, the primary invokes the actual DLL for exactly 13 required smoke calls, and a separate downloaded-artifact reviewer independently replays all 13 calls on the exact same DLL bytes, with closed manifests and no claim of full 221-call qualification.",
+  "next_gate": "E3.5-B_BLOCKED_UNTIL_UPGRADED_E3.5-A_NATIVE_SMOKE_ACCEPT",
   "review_jobs": {
     "primary": "compile exact workflow SHA, run Compiler 93/93, emit DLL, inspect PE/unwind, upload closed A artifact",
     "independent": "download exact primary artifact by run ID, independently verify package and parse DLL bytes, upload separate review record",
@@ -159,7 +174,7 @@
     "shared_workspace_as_review_input": false
   },
   "implementation_readiness": {
-    "state": "READY_FOR_IMPLEMENTATION",
+    "state": "READY_FOR_REQUALIFICATION",
     "prior_blocker": "RESOLVED_AND_ACCEPTED",
     "resolution": "The separately qualified sh_string_is_null capability now exposes the raw 64-bit String pointer slot without dereference or length inference.",
     "compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
@@ -167,7 +182,7 @@
     "qualification_workflow_run_id": 48169405496,
     "primary": "93/93 Compiler regressions; 11/11 pointer-null vectors; 3/3 negative type/arity tests; 25/25 checks.",
     "independent": "Separate Windows reviewer downloaded exact candidate; 20/20 manifest payloads verified; actual PE/unwind parsed; 11/11 native replay; 12/12 review checks.",
-    "remaining_a_scope": "Implement the frozen E3.5 production response export and run E3.5-A compile/PE/downloaded-artifact qualification.",
+    "remaining_a_scope": "Requalify the same frozen production source with the 13-call primary smoke and 13-call independent downloaded-artifact replay; then pin the new exact A run and artifacts for B.",
     "native_source_implementation_performed": false,
     "e35a_compile_performed": false,
     "e35a_native_lexical_execution_performed": false
@@ -181,5 +196,29 @@
       "resolution": "Qualified additive sh_string_is_null builtin; exact Compiler pin and independent downloaded-artifact evidence are recorded above.",
       "status": "ACCEPTED_CAPABILITY_SCOPE_ONLY"
     }
-  ]
+  ],
+  "native_smoke": {
+    "required_calls": 13,
+    "exact_and_short_response_cases": 5,
+    "exact_and_short_calls": 10,
+    "pointer_null_precedence_cases": 3,
+    "required_ids": [
+      "S01_EMPTY_SOURCE",
+      "S02_IDENTIFIER_A",
+      "S03_INTEGER_42",
+      "S04_INVALID_CHARACTER_AT",
+      "S05_INVALID_NUMBER_SUFFIX",
+      "S06_NULL_INPUT",
+      "S07_NULL_OUTPUT",
+      "S08_BOTH_NULL"
+    ],
+    "requires_actual_emitted_dll": true,
+    "requires_fresh_high_address_guarded_spans": true,
+    "requires_exact_response_bytes": true,
+    "requires_source_immutability": true,
+    "requires_prefix_suffix_guards": true,
+    "requires_short_capacity_tail_preservation": true,
+    "independent_downloaded_artifact_replay": "13/13",
+    "full_221_matrix_qualified": false
+  }
 }

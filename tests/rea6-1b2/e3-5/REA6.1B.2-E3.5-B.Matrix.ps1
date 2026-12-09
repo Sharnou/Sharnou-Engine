@@ -126,6 +126,19 @@ function GuardOk($S){
  for($i=0;$i-lt $S.suffixBytes;$i++){if([Runtime.InteropServices.Marshal]::ReadByte($S.data,$S.logical+$i)-ne 0xA5){return $false}}
  return $true
 }
+function GuardReport($S){
+ $prefixBad=[Collections.Generic.List[object]]::new();$suffixBad=[Collections.Generic.List[object]]::new()
+ $prefixChanged=0;$suffixChanged=0
+ for($i=0;$i-lt $S.prefixBytes;$i++){
+  $v=[Runtime.InteropServices.Marshal]::ReadByte($S.base,$i)
+  if($v-ne 0xA5){$prefixChanged++;if($prefixBad.Count-lt 32){$prefixBad.Add([pscustomobject]@{offset=$i;value=('0x{0:X2}' -f $v)})}}
+ }
+ for($i=0;$i-lt $S.suffixBytes;$i++){
+  $v=[Runtime.InteropServices.Marshal]::ReadByte($S.data,$S.logical+$i)
+  if($v-ne 0xA5){$suffixChanged++;if($suffixBad.Count-lt 32){$suffixBad.Add([pscustomobject]@{offset=$i;value=('0x{0:X2}' -f $v)})}}
+ }
+ return [pscustomobject]@{prefix_changed=$prefixChanged;suffix_changed=$suffixChanged;prefix_first=$prefixBad.ToArray();suffix_first=$suffixBad.ToArray()}
+}
 function InvokeCase($C,[int]$Index,[string]$Root){
  $ins=$null;$outs=$null;[IntPtr]$ip=[IntPtr]::Zero;[IntPtr]$op=[IntPtr]::Zero
  if(-not $C.null_input){$ins=NewGuardedSpan $C.input_bytes $C.input_length $true;$ip=$ins.data}
@@ -177,6 +190,8 @@ function InvokeCase($C,[int]$Index,[string]$Root){
  }
  if(-not $ok){
   $failedRel=('responses/failure-call-{0:D3}.bin' -f $Index);WriteBytes (Join-Path $Root $failedRel) $actual
+  $inputGuardReport=if($null-ne $ins){GuardReport $ins}else{$null}
+  $outputGuardReport=if($null-ne $outs){GuardReport $outs}else{$null}
   $actualHeaderFields=$null;$actualRecordsSha='';$actualRecordCount=-1
   if($actual.Length-ge 36){
    [uint32[]]$actualHeaderFields=ReadHeader $actual
@@ -187,7 +202,7 @@ function InvokeCase($C,[int]$Index,[string]$Root){
     $actualRecordsSha=HashBytes $actualRecords
    }
   }
-  $failureDetail=[ordered]@{schema='rea61b2-e35b-native-call-failure/1';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;transport_return=$ret;expected_transport_return=$C.expected_return;input_length=$C.input_length;capacity=$C.capacity;expected_written_length=$C.expected_written_length;actual_output_bytes=$actual.Length;expected_header_fields=$C.expected_header_fields;actual_header_fields=$actualHeaderFields;expected_token_count=$C.expected_token_count;actual_token_count=$actualRecordCount;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$actualRecordsSha;source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;zero_length_input_sentinel_untouched=$zeroInputSentinel;zero_capacity_output_sentinel_untouched=$zeroOutputSentinel;actual_output_file=$failedRel}
+  $failureDetail=[ordered]@{schema='rea61b2-e35b-native-call-failure/1';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;transport_return=$ret;expected_transport_return=$C.expected_return;input_length=$C.input_length;capacity=$C.capacity;expected_written_length=$C.expected_written_length;actual_output_bytes=$actual.Length;expected_header_fields=$C.expected_header_fields;actual_header_fields=$actualHeaderFields;expected_token_count=$C.expected_token_count;actual_token_count=$actualRecordCount;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$actualRecordsSha;source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;zero_length_input_sentinel_untouched=$zeroInputSentinel;zero_capacity_output_sentinel_untouched=$zeroOutputSentinel;input_guard_report=$inputGuardReport;output_guard_report=$outputGuardReport;actual_output_file=$failedRel}
   WriteJson (Join-Path $Root 'native-call-failure.json') $failureDetail
   [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject ([ordered]@{event='failed';index=$Index;case_id=$C.case_id;lane=$C.lane;mode=$C.mode;return=$ret;detail=$failureDetail}) -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
   throw ("Native response check failed: {0}/{1}/{2}; return={3}; source={4}; guards={5}/{6}; tail={7}; zeroSentinels={8}/{9}; actualBytes={10}; actualHeader={11}; actualTokenCount={12}; actualTokenSHA={13}" -f $C.lane,$C.case_id,$C.mode,$ret,$sourceOk,$gin,$gout,$tail,$zeroInputSentinel,$zeroOutputSentinel,$actual.Length,($actualHeaderFields -join ','),$actualRecordCount,$actualRecordsSha)

@@ -1,0 +1,174 @@
+name: DG-0.2C1 REA6.1B.2 E3.5-C Independent Downloaded Package Qualification
+
+on:
+  push:
+    branches:
+      - implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208
+    paths:
+      - "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1"
+      - "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-C-Independent-Package-Qualification.json"
+      - "docs/Implementation/REA6.1B.2-E3.5-C-Independent-Downloaded-Package-Qualification.md"
+      - ".github/workflows/dg-0-2c1-rea6-1b2-e3-5c-independent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rea61b2-e35c-independent-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: C1 — Pin and independently download accepted B artifacts
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact Engine workflow SHA
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: \${{ github.sha }}
+          path: engine
+
+      - name: Checkout exact Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+
+      - name: Independently fetch exact B run, candidate and inspection artifacts
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engine = Join-Path $env:GITHUB_WORKSPACE 'engine'
+          $compiler = Join-Path $env:GITHUB_WORKSPACE 'compiler'
+          $evidence = Join-Path $env:RUNNER_TEMP 'e35c-preflight'
+          & (Join-Path $engine 'tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1') -Phase Preflight -EngineRoot $engine -CompilerRoot $compiler -EvidenceRoot $evidence
+          if ($LASTEXITCODE -ne 0) { throw 'E3.5-C preflight failed.' }
+
+      - name: Upload closed C preflight handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-C-phase1
+          path: \${{ runner.temp }}/e35c-preflight/REA6.1B.2-E3.5-C-Phase1.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  replay:
+    name: C2 — Separate 221-call native replay against downloaded B DLL
+    needs: preflight
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine workflow SHA
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: \${{ github.sha }}
+          path: engine
+
+      - name: Checkout exact Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+
+      - name: Download successful C preflight handoff
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-C-phase1
+          path: \${{ runner.temp }}/e35c-phase1
+
+      - name: Execute the independently reconstructed 221-call lane
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engine = Join-Path $env:GITHUB_WORKSPACE 'engine'
+          $compiler = Join-Path $env:GITHUB_WORKSPACE 'compiler'
+          $evidence = Join-Path $env:RUNNER_TEMP 'e35c-replay'
+          $phase1 = Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'e35c-phase1') -Filter 'REA6.1B.2-E3.5-C-Phase1.zip' -File | Select-Object -First 1
+          if ($null -eq $phase1) { throw 'Exact C preflight ZIP was not downloaded.' }
+          & (Join-Path $engine 'tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1') -Phase Replay -EngineRoot $engine -CompilerRoot $compiler -EvidenceRoot $evidence -Phase1Zip $phase1.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'E3.5-C native replay failed.' }
+
+      - name: Upload closed independent C review package
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-C-independent-review
+          path: \${{ runner.temp }}/e35c-replay/REA6.1B.2-E3.5-Independent-Review.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  inspect:
+    name: C3 — Independently inspect separately downloaded C review package
+    needs: replay
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact Engine workflow SHA
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: \${{ github.sha }}
+          path: engine
+
+      - name: Checkout exact Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+
+      - name: Download independently generated C review package
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-C-independent-review
+          path: \${{ runner.temp }}/e35c-review
+
+      - name: Inspect downloaded package and independently reconstruct every expected response
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engine = Join-Path $env:GITHUB_WORKSPACE 'engine'
+          $compiler = Join-Path $env:GITHUB_WORKSPACE 'compiler'
+          $evidence = Join-Path $env:RUNNER_TEMP 'e35c-inspection'
+          $review = Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'e35c-review') -Filter 'REA6.1B.2-E3.5-Independent-Review.zip' -File | Select-Object -First 1
+          if ($null -eq $review) { throw 'Downloaded C review ZIP is missing.' }
+          & (Join-Path $engine 'tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedPackage.ps1') -Phase Inspect -EngineRoot $engine -CompilerRoot $compiler -EvidenceRoot $evidence -ReviewZip $review.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'E3.5-C independent downloaded-package inspection failed.' }
+
+      - name: Upload C independent inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-C-downloaded-review-inspection
+          path: \${{ runner.temp }}/e35c-inspection/E3.5-C-Downloaded-Review-Inspection.json
+          if-no-files-found: error
+          retention-days: 30
+
+  qualification-result:
+    name: E3.5-C aggregate qualification result
+    needs:
+      - preflight
+      - replay
+      - inspect
+    if: always()
+    runs-on: windows-2022
+    steps:
+      - name: Require all three independent qualification phases
+        shell: pwsh
+        env:
+          PREFLIGHT_RESULT: \${{ needs.preflight.result }}
+          REPLAY_RESULT: \${{ needs.replay.result }}
+          INSPECT_RESULT: \${{ needs.inspect.result }}
+        run: |
+          $states = @($env:PREFLIGHT_RESULT, $env:REPLAY_RESULT, $env:INSPECT_RESULT)
+          if (@($states | Where-Object { $_ -ne 'success' }).Count -ne 0) {
+            throw "E3.5-C NOT ACCEPTED: preflight/replay/inspection states=$($states -join ',')"
+          }
+          Write-Host 'E3.5-C workflow phases all succeeded; independent review package inspection is complete.'

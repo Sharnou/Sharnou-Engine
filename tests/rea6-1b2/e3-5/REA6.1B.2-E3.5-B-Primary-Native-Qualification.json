@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35b-primary-native-qualification/1",
-  "disposition": "IMPLEMENTED_AWAITING_PHASE2_221_CALL_EXECUTION_AND_DOWNLOADED_INSPECTION",
+  "disposition": "ACCEPT_E3_5B_PRIMARY_LANE",
   "milestone": "REA6.1B.2-E3.5-B",
   "parent_issue": 29,
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
@@ -262,22 +262,22 @@
     "a_dll_bytes": 73216,
     "a_compiler_pointer_null_capability_preaccepted": true,
     "a_head_equals_b_github_sha": false,
-    "a_head_is_ancestor_of_b_github_sha": "NOT_EVALUATED_B_NOT_RUN",
-    "frozen_inputs_unchanged_since_a_head": "NOT_EVALUATED_B_NOT_RUN",
-    "b_downloaded_dll_matches_a": "NOT_EVALUATED_B_NOT_RUN",
-    "b_pe_import_export_unwind_revalidation": "NOT_RUN",
+    "a_head_is_ancestor_of_b_github_sha": true,
+    "frozen_inputs_unchanged_since_a_head": true,
+    "b_downloaded_dll_matches_a": true,
+    "b_pe_import_export_unwind_revalidation": "Exact A-qualified PE/import/export/unwind audit bound to identical downloaded DLL SHA-256 and size.",
     "required_normative_calls": 44,
     "required_projection_calls": 162,
     "required_boundary_calls": 15,
     "required_native_calls": 221,
-    "observed_normative_calls": 0,
-    "observed_projection_calls": 0,
-    "observed_boundary_calls": 0,
-    "observed_native_calls": 0,
+    "observed_normative_calls": 44,
+    "observed_projection_calls": 162,
+    "observed_boundary_calls": 15,
+    "observed_native_calls": 221,
     "b_compiler_regressions": "93/93",
-    "b_candidate_manifest": "NOT_GENERATED",
-    "b_primary_qualification": false,
-    "independent_acceptance_required": false,
+    "b_candidate_manifest": "444/444",
+    "b_primary_qualification": true,
+    "independent_acceptance_required": true,
     "e35_overall_acceptance": false,
     "e3_aggregate_acceptance": false,
     "e4_authorization": false,
@@ -292,16 +292,72 @@
     "a_native_execution_performed": true,
     "a_full_221_matrix_performed": false,
     "supplemental_native_calls": 1,
-    "supplemental_native_observation": "One extra L001 capacity-2x diagnostic ran in Phase 2A attempts 48212562318 and 48212594789; suffix guard changed. It is outside the specified 221-call matrix and is preserved separately; root cause and larger-capacity behavior remain unresolved."
+    "supplemental_native_observation": "The earlier capacity-2x suffix alarm was a harness false positive: the empty positional byte[] argument shifted the output capacity and made the canary start at output offset 1. The suffix snapshot matched output bytes [1..]. It is retained but excluded from the exact 221-call count; no DLL overrun was demonstrated."
   },
   "status_fields": {
     "e3_5_a_compile_pe_qualified": true,
-    "e3_5_b_primary_qualified": false,
+    "e3_5_b_primary_qualified": true,
     "native_execution_performed": true,
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
   "acceptance_rule": "ACCEPT B only after exact A run 48193609051 and both exact artifacts are independently reverified; A's 13/13 smoke is not a substitute for B's 221 primary calls; A head must be an ancestor of B head; frozen inputs remain unchanged; B executes all 221 calls, Compiler 93/93 and memory invariants, and produces a closed manifest.",
-  "next_gate": "E3.5-B_PHASE2_EXECUTE_EXACT_221_CALL_MATRIX_AND_INDEPENDENTLY_INSPECT_DOWNLOADED_CANDIDATE; E3.5-C_BLOCKED_UNTIL_B_ACCEPT; E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
+  "next_gate": "E3.5-C_INDEPENDENT_DOWNLOADED_B_PACKAGE_221_CALL_REPLAY; E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT",
+  "accepted_b": {
+    "run_id": 48216485518,
+    "run_number": 30,
+    "conclusion": "success",
+    "engine_head": "4ea09cc73bf0f5efb86a3b89558208ad82dce520",
+    "phase1_artifact": {
+      "id": 16243271366,
+      "name": "REA6.1B.2-E3.5-B-phase1-validation",
+      "bytes": 604568,
+      "sha256": "3e8a2bd87207b3cac812ff55ba266d6a5ec2623ab1d365d872578187ded94036",
+      "checks": "8/8"
+    },
+    "primary_candidate_artifact": {
+      "id": 16242892693,
+      "name": "REA6.1B.2-E3.5-B-primary-candidate",
+      "outer_bytes": 355683,
+      "outer_sha256": "d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf",
+      "inner_package": "REA6.1B.2-E3.5-Candidate.zip",
+      "inner_bytes": 777897,
+      "inner_sha256": "61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8",
+      "manifest_payloads": "444/444"
+    },
+    "independent_inspection_artifact": {
+      "id": 16243586202,
+      "name": "REA6.1B.2-E3.5-B-downloaded-package-inspection",
+      "bytes": 894,
+      "sha256": "f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee",
+      "report_sha256": "199136bd4fb74a7ce245de1e619a53b13bc9a427453b54e237446d57a2758e38",
+      "checks": "7/7"
+    },
+    "downloaded_dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
+    "downloaded_dll_bytes": 73216,
+    "compiler_regressions": "93/93",
+    "required_calls": 221,
+    "passed_calls": 221,
+    "lane_split": {
+      "normative_b2": 44,
+      "projection": 162,
+      "boundary": 15
+    },
+    "progress_events": {
+      "before": 221,
+      "returned": 221,
+      "passed": 221
+    },
+    "projection": {
+      "named_rows": 81,
+      "unique_raw_inputs": 80,
+      "accepted_overlays": 9,
+      "success_rows": 54,
+      "diagnostic_rows": 27,
+      "success_token_records_including_eof": 267
+    },
+    "unique_nonnull_pointer_allocations": 438,
+    "phase2b_inspection_checks": "7/7"
+  }
 }

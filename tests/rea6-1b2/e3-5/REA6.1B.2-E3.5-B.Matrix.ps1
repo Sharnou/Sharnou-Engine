@@ -140,6 +140,14 @@ function NewGuardedSpan([byte[]]$Payload,[int]$Capacity,[bool]$Input,[bool]$Page
  for($i=0;$i-lt $size;$i++){[Runtime.InteropServices.Marshal]::WriteByte($base,$i,[byte]0xA5)}
  $data=[IntPtr]::Add($base,$prefixBytes);if($Input -and $Payload.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($Payload,0,$data,$Payload.Length)}
  $span=[pscustomobject]@{base=$base;data=$data;size=$size;logical=$logical;prefixBytes=$prefixBytes;suffixBytes=$suffixBytes;pageGuard=$false;allocator='HGlobal'}
+ # Establish that both canary regions really contain the initial sentinel before exposing
+ # either pointer to the native export. This distinguishes allocator/setup defects from
+ # post-invocation writes and prevents a dirty baseline from being reported as an overrun.
+ if(-not (GuardOk $span)){
+  [Runtime.InteropServices.Marshal]::FreeHGlobal($base)
+  throw 'Fresh HGlobal span failed pre-invocation prefix/suffix canary initialization.'
+ }
+ $span | Add-Member -NotePropertyName guards_initialized -NotePropertyValue $true
  $script:allocations.Add($span);return $span
 }
 function ReadPtr([IntPtr]$P,[int]$N){[byte[]]$b=[byte[]]::new($N);if($N-gt 0){[Runtime.InteropServices.Marshal]::Copy($P,$b,0,$N)};return ,$b}

@@ -89,7 +89,7 @@
     "aggregate_artifact": "REA6.1B.2-E3.5-D-aggregate-evidence",
     "independent_review_artifact": "REA6.1B.2-E3.5-D-independent-review",
     "independent_reviewer": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35AggregateDownloadedPackage.ps1",
-    "runner_source_bundle": "tools/e35d/runner-sources/part-00.b64..part-05.b64",
+    "runner_source_bundle": "tools/e35d/runner-sources/part-00.b64 + part-01a.b64 + part-01b.b64 + part-02.b64 + part-03.b64 + part-04a.b64 + part-04b.b64 + part-05.b64 (strict order)",
     "runner_source_bundle_zip_sha256": "54a26cb97ef79439fd7455bde84a4726423b3dc4c45b18b8e4f58d44488522aa",
     "execution_host": "windows-2022",
     "runner_python": "standard-library-only; no third-party packages",

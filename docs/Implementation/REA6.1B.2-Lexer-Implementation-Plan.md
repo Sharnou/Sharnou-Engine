@@ -1,3 +1,34 @@
+## Superseding governance — 2026-12-09 (all E3 stages accepted; E3 aggregate next)
+
+**This section is authoritative and supersedes every older E3/E4 status below.** E3.1 ACCEPT · E3.2 ACCEPT · E3.3 ACCEPT · E3.4 ACCEPT · E3.5 ACCEPT. The exact E3.5-D 442-call reconciliation and separate downloaded-package review passed on tested head `43df8c6ea6638c77ac4008ec5012096ea9fb3ed8`, workflow run `48317961851`. Its primary job `148352400777` and separate independent job `148352766818` both succeeded. There were 221 B calls + 221 C calls, 221 one-to-one pairs, zero mismatches, zero duplicates and zero missing calls.
+
+| Gate | Current disposition | Boundary |
+|---|---|---|
+| E3.1 | ACCEPT | Raw byte cursor and position state only. |
+| E3.2 | ACCEPT | ASCII validation, whitespace, identifiers and comments only. |
+| E3.3 | ACCEPT | Decimal number recognition and invalid-number diagnostics only. |
+| E3.4 | ACCEPT | Punctuation, operators and opaque directive classification only. |
+| E3.5-A/B/C/D | ACCEPT | Production token record serialization and SHL1 response integration; D reconciled 442 native calls. |
+| **E3 aggregate** | **SOLE NEXT MILESTONE — READY FOR IMPLEMENTATION, NOT EXECUTED** | `docs/Implementation/REA6.1B.2-E3-Aggregate-Acceptance.md`; tracking issue #35. It revalidates exact stage artifacts and lineage; no production build or native replay. |
+| E4 integrated B.2 lexer | BLOCKED / NOT AUTHORIZED | Requires E3 aggregate ACCEPT and its own separately opened qualification gate. |
+| B.3–B.6 / REA6.2 | BLOCKED / NOT AUTHORIZED | Remain downstream of their own sequential gates. |
+
+### E3 aggregate evidence baseline
+
+- E3.1 run `48060298756`, head `f20592142fdd41b87259a206e4520851196650db`: 20 primary + 20 independent calls; Compiler `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+- E3.2 run `48066435670`, head `1720142eb42ff966b57b4e73d7e47f4823a80849`: 48 + 48 calls; same Compiler pin.
+- E3.3 run `48078060532`, head `2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6`: 96 + 96 calls; same Compiler pin.
+- E3.4-D run `48154964389`, head `5eed994db4438884a4b8e33f05e2f1f0539fc526`: 162 + 162 calls, 192/192 D checks, zero pairwise mismatches; same Compiler pin.
+- E3.5-D run `48317961851`, tested head `43df8c6ea6638c77ac4008ec5012096ea9fb3ed8`, acceptance-record head `a65d6308f27fd5cf06a7bbd34fa812b4f8591458`: 221 + 221 calls, 221 pairs, zero mismatches, zero duplicates, zero missing; Compiler `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
+- Aggregate total: **547 primary + 547 independent = 1,094 stage execution observations**. E3.5-A's 13 smoke calls remain separately itemized and are not included in that total.
+- E3.1–E3.4 use Compiler `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`; E3.5 uses the separately qualified additive String-pointer-null builtin Compiler `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`. The latter is 12 commits ahead of the earlier pin with no behind commits; this stage-specific version change is deliberate and frozen.
+
+The E3 aggregate audit will re-download 19 exact workflow artifacts by ID, check outer hashes, nested CRCs, every closed manifest and size/hash row, stage/compiler identities, ancestry and the full execution ledger. A separate Windows job will download the exact aggregate package and independently reopen all 19 original stage artifacts. The aggregate audit adds zero native calls and performs no production rebuild. It may set `e3_aggregate_accepted=true` only after both jobs pass. At this point `e3_aggregate_accepted=false`, `b2_aggregate_accepted=false`, and `e4_authorized=false`.
+
+No PR, merge, release, default-branch promotion, Compiler promotion, Engine promotion or branch promotion is authorized. Older E3 status sections retained below are historical and must not override this section.
+
+---
+
 # REA6.1B.2-I — Sharnou-Native Byte Lexer Implementation Plan
 
 **Overall B.2 state:** IN PROGRESS — NOT ACCEPTED.

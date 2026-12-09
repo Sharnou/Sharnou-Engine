@@ -98,7 +98,7 @@ foreach($a in $matrix.artifact_register){
 }
 $stageRows=[Collections.Generic.List[object]]::new()
 foreach($sn in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
-  $s=$matrix.accepted_stages[$sn];$ids=@($matrix.artifact_register|Where-Object{$_.stage-eq $sn}|ForEach-Object{[string]$_.id});$pattern='^artifact:('+($ids -join '|')+')$';$group=($script:json|Where-Object{$_.archive -match $pattern}|ForEach-Object{$_.text})-join [Environment]::NewLine
+  $s=$matrix.accepted_stages[$sn];$ids=@($matrix.artifact_register|Where-Object{$_.stage-eq $sn}|ForEach-Object{[string]$_.id});$pattern='^artifact:('+($ids -join '|')+')(!|$)';$group=($script:json|Where-Object{$_.archive -match $pattern}|ForEach-Object{$_.text})-join [Environment]::NewLine
   $pin=if($sn-eq 'E3.5'){$matrix.compiler_pins.E3_5}else{$matrix.compiler_pins.E3_1_through_E3_4}
   $headPass=if($sn-eq 'E3.5'){$group.Contains($s.tested_head)-and $group.Contains($s.acceptance_record_head)}else{$group.Contains($s.accepted_head)}
   Check "$sn reports contain exact head(s)" $headPass "stage=$sn"
@@ -107,10 +107,10 @@ foreach($sn in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
   $n=$s.native_invocations;$pri=if($sn-eq 'E3.5'){$n.B_primary}else{$n.primary};$ind=if($sn-eq 'E3.5'){$n.C_independent}else{$n.independent}
   $stageRows.Add([pscustomobject]@{stage=$sn;accepted_head=$s.accepted_head;tested_head=$s.tested_head;acceptance_record_head=$s.acceptance_record_head;compiler=$pin;primary=[int]$pri;independent=[int]$ind;total=[int]$n.total})
 }
-$e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)$'}|ForEach-Object{$_.text})-join [Environment]::NewLine
+$e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 Check 'E3.4-D 192/192 checks present' ($e34.Contains('192/192')) 'D aggregate report'
 Check 'E3.4 324 native observations present' ($e34.Contains('324')) '162 primary + 162 independent'
-$e35=($script:json|Where-Object{$_.archive -match '^artifact:(16292233294|16292026930)$'}|ForEach-Object{$_.text})-join [Environment]::NewLine
+$e35=($script:json|Where-Object{$_.archive -match '^artifact:(16292233294|16292026930)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 foreach($v in @('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW','"pairs": 221','"mismatches": 0','"duplicates": 0','"missing": 0','"projection_outputs_rechecked": 81')){Check "E3.5-D field $v" ($e35.Contains($v)) $v}
 $inv=$matrix.invocation_ledger;$pc=0;$ic=0;foreach($k in @('E3_1','E3_2','E3_3','E3_4')){$pc+=[int]$inv[$k].primary;$ic+=[int]$inv[$k].independent};$pc+=[int]$inv.E3_5.B_primary;$ic+=[int]$inv.E3_5.C_independent
 Check 'Primary total is 547' ($pc-eq 547-and $inv.aggregate.primary-eq 547) "$pc"
@@ -124,7 +124,7 @@ $ce=$matrix.compiler_pins.ancestry;$compilerEdge=CompareEdge 'Sharnou/Sharnou-Co
 WriteJson (Join-Path $out 'E3-immutable-artifact-register.json') $register.ToArray()
 WriteJson (Join-Path $out 'E3-stage-evidence-ledger.json') ([pscustomobject]@{stages=$stageRows.ToArray();primary_total=$pc;independent_total=$ic;total=($pc+$ic);E3_5_A_smoke_calls_separate=13;new_native_calls=0})
 WriteJson (Join-Path $out 'E3-compiler-and-ancestry-reconciliation.json') ([pscustomobject]@{engine_edges=$engineEdges.ToArray();compiler_edge=$compilerEdge;compiler_pins=$matrix.compiler_pins})
-WriteJson (Join-Path $out 'E3-discrepancy-ledger.json') @()
+[IO.File]::WriteAllText((Join-Path $out 'E3-discrepancy-ledger.json'),'[]',[Text.UTF8Encoding]::new($false))
 $report=[pscustomobject]@{schema='sharnou-rea61b2-e3-aggregate-primary-report/1';milestone='REA6.1B.2-E3-AGGREGATE';disposition='PRIMARY_AUDIT_PASS_PENDING_SEPARATE_INDEPENDENT_REVIEW';exact_aggregate_head=$head;exact_starting_engine_head=$matrix.exact_starting_engine_head;primary_audit_passed=$true;e3_aggregate_accepted=$false;e4_authorized=$false;b2_aggregate_accepted=$false;primary_invocations=$pc;independent_invocations=$ic;total_invocations=($pc+$ic);new_native_invocations=0;production_rebuild_performed=$false;production_dll_modified=$false;artifact_count=$register.Count;checks_passed=$script:checks.Count;checks_failed=0;discrepancy_count=0;manifest_count=$script:manifests.Count;zip_count=$script:nested.Count}
 WriteJson (Join-Path $out 'E3-aggregate-primary-report.json') $report
 $pkg=Join-Path $out 'candidate-package';New-Item -ItemType Directory -Path $pkg -Force|Out-Null

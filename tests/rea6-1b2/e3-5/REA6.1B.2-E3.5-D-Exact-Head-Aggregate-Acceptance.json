@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35d-exact-head-aggregate-acceptance/1",
-  "disposition": "READY_FOR_EXECUTION",
+  "disposition": "ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW",
   "milestone": "REA6.1B.2-E3.5-D",
   "parent_issue": 29,
   "prerequisites": {
@@ -160,20 +160,9 @@
     "include_pe_unwind_reconciliation": true
   },
   "acceptance": {
-    "a_b_c_verified": false,
-    "b_calls": 221,
-    "c_calls": 221,
-    "total_calls_reconciled": 0,
-    "one_to_one_pairs": 0,
-    "unexplained_mismatches": 0,
-    "all_response_bytes_match_expected": false,
-    "all_memory_invariants_pass": false,
-    "b_compiler": "93/93",
-    "c_compiler": "93/93",
-    "dll_identity_matches": false,
-    "aggregate_package_closed": false,
-    "independent_reviewer_passed": false,
-    "e35_accepted": false,
+    "e3_5_accepted": true,
+    "e3_5_d_aggregate_qualified": true,
+    "independent_downloaded_package_review_passed": true,
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
@@ -183,5 +172,64 @@
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "next_gate": "E3.5-D_PRIMARY_AGGREGATE_AND_SEPARATE_DOWNLOADED_REVIEW"
+  "next_gate": "E3.5-D_PRIMARY_AGGREGATE_AND_SEPARATE_DOWNLOADED_REVIEW",
+  "execution_result": {
+    "exact_d_head": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8",
+    "workflow_run_id": 48317961851,
+    "workflow_jobs": {
+      "primary_aggregate": {
+        "job_id": 148352400777,
+        "conclusion": "success"
+      },
+      "separate_downloaded_package_review": {
+        "job_id": 148352766818,
+        "conclusion": "success"
+      }
+    },
+    "artifacts": {
+      "aggregate_artifact_id": 16292233294,
+      "independent_review_artifact_id": 16292026930,
+      "aggregate_package": {
+        "name": "REA6.1B.2-E3.5-Aggregate-Review.zip",
+        "bytes": 1877848,
+        "sha256": "20e9180ff1e6cd9757a06e18a671ad63fa9f39eac13cf0778f6d56007b47be17",
+        "manifest_entries": 21,
+        "manifest_sha256": "b17329c0c987d078d1be2877f3034b82e8a682437463fbde8681021326b7733a",
+        "crc": "PASS",
+        "path_set": "CLOSED"
+      },
+      "independent_review_package": {
+        "name": "REA6.1B.2-E3.5-D-Independent-Review.zip",
+        "bytes": 21786,
+        "sha256": "d877caf919a92f61baf26df559eabb950f4c432af65bfcaa02f9cc786cfbeedf"
+      },
+      "independent_acceptance_json_sha256": "88d2d80026753116c0704b3ff3ee461735ce99e88a5275da7ba12ae44f0e9def"
+    },
+    "native_reconciliation": {
+      "B_native_invocations": 221,
+      "C_native_invocations": 221,
+      "total_native_invocations": 442,
+      "one_to_one_pairs": 221,
+      "mismatches": 0,
+      "duplicates": 0,
+      "missing": 0,
+      "projection_exact_outputs_rechecked": 81
+    },
+    "compiler_suites": {
+      "B": {
+        "passed": 93,
+        "required": 93,
+        "failed": 0,
+        "independently_recounted": true
+      },
+      "C": {
+        "passed": 93,
+        "required": 93,
+        "failed": 0,
+        "independently_recounted": true
+      }
+    },
+    "independent_reviewer_mode": "separate Windows job; downloaded exact D aggregate by artifact ID; reopened original B/C source artifacts and recomputed each pair",
+    "scope_note": "Accepts E3.5 only. Does not accept E3 aggregate, authorize E4, or promote/merge/release any branch."
+  }
 }

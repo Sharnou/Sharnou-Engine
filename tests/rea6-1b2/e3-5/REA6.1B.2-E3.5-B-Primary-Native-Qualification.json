@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35b-primary-native-qualification/1",
-  "disposition": "READY_FOR_IMPLEMENTATION_PENDING_B_RUNNER_AND_WORKFLOW",
+  "disposition": "IMPLEMENTED_AWAITING_PHASE2_221_CALL_EXECUTION_AND_DOWNLOADED_INSPECTION",
   "milestone": "REA6.1B.2-E3.5-B",
   "parent_issue": 29,
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
@@ -254,8 +254,8 @@
   "acceptance": {
     "a_run_and_artifact_ids_exactly_pinned": true,
     "a_primary_and_independent_jobs_success": true,
-    "a_primary_artifact_manifest_independently_verified": "19/19",
-    "a_independent_review_manifest_independently_verified": "2/2",
+    "a_primary_artifact_manifest_independently_verified": "21/21",
+    "a_independent_review_manifest_independently_verified": "3/3",
     "a_outer_and_nested_zip_crc_checks_passed": true,
     "a_reviewed_dll_identity_matches_primary_artifact": true,
     "a_dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
@@ -274,7 +274,7 @@
     "observed_projection_calls": 0,
     "observed_boundary_calls": 0,
     "observed_native_calls": 0,
-    "b_compiler_regressions": "NOT_RUN",
+    "b_compiler_regressions": "93/93",
     "b_candidate_manifest": "NOT_GENERATED",
     "b_primary_qualification": false,
     "independent_acceptance_required": false,
@@ -290,16 +290,18 @@
     "a_native_smoke": "13/13",
     "a_independent_native_smoke_replay": "13/13",
     "a_native_execution_performed": true,
-    "a_full_221_matrix_performed": false
+    "a_full_221_matrix_performed": false,
+    "supplemental_native_calls": 1,
+    "supplemental_native_observation": "One extra L001 capacity-2x diagnostic ran in Phase 2A attempts 48212562318 and 48212594789; suffix guard changed. It is outside the specified 221-call matrix and is preserved separately; root cause and larger-capacity behavior remain unresolved."
   },
   "status_fields": {
     "e3_5_a_compile_pe_qualified": true,
     "e3_5_b_primary_qualified": false,
-    "native_execution_performed": false,
+    "native_execution_performed": true,
     "e3_5_accepted": false,
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
   "acceptance_rule": "ACCEPT B only after exact A run 48193609051 and both exact artifacts are independently reverified; A's 13/13 smoke is not a substitute for B's 221 primary calls; A head must be an ancestor of B head; frozen inputs remain unchanged; B executes all 221 calls, Compiler 93/93 and memory invariants, and produces a closed manifest.",
-  "next_gate": "E3.5-B_IMPLEMENT_RUNNER_AND_WORKFLOW_THEN_EXECUTE; E3.5-C_BLOCKED_UNTIL_B_ACCEPT; E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
+  "next_gate": "E3.5-B_PHASE2_EXECUTE_EXACT_221_CALL_MATRIX_AND_INDEPENDENTLY_INSPECT_DOWNLOADED_CANDIDATE; E3.5-C_BLOCKED_UNTIL_B_ACCEPT; E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
 }

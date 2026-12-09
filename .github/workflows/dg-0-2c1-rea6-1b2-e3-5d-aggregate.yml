@@ -63,10 +63,47 @@ jobs:
           }
           Write-Host "Pinned source bundle verified: segments=$($names.Count); base64_chars=$($encoded.Length); zip_bytes=$($bytes.Length); sha256=$sha"
 
+      - name: Authenticate GitHub Actions read access without exposing credentials
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { throw 'GitHub token was not injected into the runner environment.' }
+          $uri = 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/runs/48290942161'
+          $accept = 'application/vnd.github+json'
+          $schemes = @('Bearer','token')
+          $success = $false
+          foreach ($scheme in $schemes) {
+            $headers = @{ Authorization = "$scheme $($env:GITHUB_TOKEN.Trim())"; Accept = $accept; 'X-GitHub-Api-Version' = '2022-11-28' }
+            try {
+              $result = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers -TimeoutSec 30
+              if ($result.id -ne 48290942161 -or $result.head_sha -ne '77bcea93a0406de64bf59d9b3ba73538712bf12d') {
+                throw 'Authenticated API returned unexpected predecessor run identity.'
+              }
+              "GitHub API authentication passed using scheme=$scheme; predecessor run exact identity verified."
+              "GITHUB_AUTH_SCHEME=$scheme" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              $success = $true
+              break
+            } catch {
+              $status = 'unknown'
+              $body = ''
+              if ($_.Exception.Response) {
+                try { $status = [int]$_.Exception.Response.StatusCode } catch {}
+                try {
+                  $reader = [IO.StreamReader]::new($_.Exception.Response.GetResponseStream())
+                  $body = $reader.ReadToEnd()
+                  $reader.Dispose()
+                } catch {}
+              }
+              "GitHub API auth attempt scheme=$scheme failed; status=$status; detail=$($_.Exception.Message); response=$body"
+            }
+          }
+          if (-not $success) { throw 'GitHub API authentication failed under both supported authorization schemes.' }
+
       - name: Run pinned D primary auditor
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           & .\tests\rea6-1b2\e3-5\Audit-Rea61B2E35AggregateAcceptance.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -115,7 +152,7 @@ jobs:
       - name: Independently download, inspect, and recompute the 442-call reconciliation
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           E35D_AGGREGATE_ARTIFACT_ID: ${{ needs.aggregate.outputs.artifact_id }}
         run: |
           & .\tests\rea6-1b2\e3-5\Inspect-Rea61B2E35AggregateDownloadedPackage.ps1

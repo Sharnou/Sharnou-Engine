@@ -1,9 +1,9 @@
 # REA6.1B.2-E3.5-A — Production Response Implementation and Compile/PE Qualification
 
-**Disposition:** E3.5-A compile/PE result is accepted only for its original scope; upgraded A compile/PE + bounded native smoke qualification is PENDING a new exact-head run and independent downloaded-artifact replay.  
+**Disposition:** ACCEPT — exact-head run `48193609051` passed compile/PE/unwind and 13/13 native smoke; separate downloaded-artifact review passed 13/13 replay. The 221-call B matrix remains unqualified.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
-**Sole next executable E3.5 subgate:** E3.5-A.  
+**Sole next executable E3.5 subgate:** E3.5-B.  
 **E3.4 accepted implementation anchor:** `5eed994db4438884a4b8e33f05e2f1f0539fc526`.  
 **Accepted Compiler pin:** `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.  
 **Specification-generation source head:** `96b188217f2c119b3cb09e1f7c3032cb897bf186` (the live branch head when this subgate was generated; not a substitute for the E3.4 ancestry anchor).

@@ -272,7 +272,7 @@ function ReplaceOverlay([object[]]$Set,[string]$Name,[string]$Hex,[object[]]$Bef
  if(@($c.events).Count-ne $Before.Count){throw "Overlay prior event count mismatch: $Name"}
  for($i=0;$i-lt $Before.Count;$i++){
   $a=$c.events[$i];$b=$Before[$i]
-  if([int]$a.kind-ne [int]$b.kind -or [int]$a.source_byte_offset-ne [int]$b.source_byte_offset -or [int]$a.source_byte_length-ne [int]$b.source_byte_length -or [int]$a.line-ne [int]$b.line -or [int]$a.column-ne [int]$b.column){throw "Overlay prior event identity mismatch: $Name"}
+  if([int]$a.kind-ne [int]$b.kind -or [int]$a.source_byte_offset-ne [int]$b.source_byte_offset -or [int]$a.source_byte_length-ne [int]$b.source_byte_length -or [int]$a.line-ne [int]$b.line -or [int]$a.column-ne [int]$b.column -or [int]$a.diagnostic_id-ne [int]$b.diagnostic_id){throw "Overlay prior event identity mismatch: $Name"}
  }
  $c.events=@($After);$c.status='complete_after_overlay'
  return [pscustomobject]@{case_id=$Name;transition=$Why;source_hex=$Hex}

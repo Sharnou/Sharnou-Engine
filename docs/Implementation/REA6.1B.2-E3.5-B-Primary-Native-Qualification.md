@@ -36,35 +36,37 @@ The A run is an immutable earlier commit. B implementation necessarily adds the 
 | E1 response-envelope specification | `4ade25b5eb85c73da2054852eb9e110bdb67b305` |
 | E1 response-envelope JSON | `757bcec391ad4409bad00b2b11bb3bd1aec3bc92` |
 
+The upgraded E3.5-A qualification now includes an exact 13-call native smoke in its primary Windows job and an independent 13-call replay against the DLL extracted from the same run's downloaded artifact. This is bounded smoke evidence only; it is not B's 221-call primary matrix and does not qualify all corpus or boundary cases.
+
 The exact accepted A qualification inputs are frozen as follows:
 
 | A evidence item | Exact accepted identity |
 |---|---|
-| A Actions run | `48180206156`, conclusion `success`, run attempt `1` |
-| A Engine head / branch | `d51f4caba705b58b19e27a4b9002cabc32c5b4dd` / `implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208` |
-| A primary artifact | `16224564982`, `REA6.1B.2-E3.5-A-compile-evidence`, outer ZIP 96,762 bytes, SHA-256 `076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18` |
-| A inner candidate package | `REA6.1B.2-E3.5-A-Candidate.zip`, 101,414 bytes, SHA-256 `3922a88b83637807a739b4ee80aca1dc43d649b41a2e6260ec17b41ad6b90923`; inner manifest 19/19 payloads |
-| A independent-review artifact | `16225383362`, `REA6.1B.2-E3.5-A-independent-review`, outer ZIP 4,459 bytes, SHA-256 `e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2` |
-| A inner independent-review package | `REA6.1B.2-E3.5-A-independent-review.zip`, 4,549 bytes, SHA-256 `0752f94a2ff1b2aab323428661ea75d9e1942c78fbabc1e51990aee91f21abdd`; review manifest 2/2 payloads |
+| A Actions run | `48193609051`, conclusion `success`, run attempt `1` |
+| A Engine head / branch | `9fe95537d17169ea5e219f801ec3c72f3d55ac57` / `implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208` |
+| A primary artifact | `16233160374`, `REA6.1B.2-E3.5-A-compile-evidence`, outer ZIP 104,398 bytes, SHA-256 `f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550` |
+| A inner candidate package | `REA6.1B.2-E3.5-A-Candidate.zip`, 109,238 bytes, SHA-256 `ec6e2254ba4c63e6678f744a2f0edacc1be0744cef083afe4006ac922ed86b77`; inner manifest 21/21 payloads |
+| A independent-review artifact | `16232543309`, `REA6.1B.2-E3.5-A-independent-review`, outer ZIP 6,328 bytes, SHA-256 `f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9` |
+| A inner independent-review package | `REA6.1B.2-E3.5-A-independent-review.zip`, 6,497 bytes, SHA-256 `ce0479b417102c3ce14028ba1749843bd19e4b3efb9c7d70258440e0773730c5`; review manifest 3/3 payloads |
 | Production source | `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou`, blob `e378cfb55afb80235c96c005eb5993a8992a658c`, SHA-256 `7af321afac465b0813e9e51da450effc219209fa953afc2c13d18038cf622dbc` |
 | Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; source blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` |
 | Actual production DLL | `SharnouRea61B2LexerResponseV1.dll`, 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`; one executable-backed, non-forwarded export `SharnouRea61B2LexerResponseV1` |
-| A primary qualification result | 44/44 checks; Compiler regressions 93/93; `native_execution_performed=false` |
+| A primary qualification result | 46/46 compile/PE checks; Compiler regressions 93/93; native smoke 13/13; `native_execution_performed=true`; full 221 matrix `false` |
 
-The A primary outer ZIP and nested candidate ZIP both pass CRC checks; the 19/19 manifest rows match the exact inner payload path set, sizes and SHA-256 values. The A reviewer outer ZIP and nested reviewer ZIP pass CRC checks; its 2/2 manifest rows match the exact inner payload path set, sizes and hashes. The downloaded DLL bytes match the recorded A DLL identity. Both A reports preserve `native_execution_performed=false`, `e3_5_accepted=false`, `e3_aggregate_accepted=false`, `e4_authorized=false`.
+The A primary outer ZIP and nested candidate ZIP both pass CRC checks; the 19/19 manifest rows match the exact inner payload path set, sizes and SHA-256 values. The A reviewer outer ZIP and nested reviewer ZIP pass CRC checks; its 2/2 manifest rows match the exact inner payload path set, sizes and hashes. The downloaded DLL bytes match the recorded A DLL identity. The A primary report records `native_execution_performed=true`, `native_smoke_invocations=13`, and `full_221_matrix_performed=false`. The independent reviewer replays 13/13 calls against the downloaded DLL and agrees on the exact 73,216-byte DLL hash. Both reports keep `e3_5_accepted=false`, `e3_aggregate_accepted=false`, and `e4_authorized=false`.
 
 The B workflow must:
 - run on Windows Server 2022 AMD64 (build 20348) in a 64-bit process;
 - check out and record the exact B Engine workflow SHA (`GITHUB_SHA`), proving the accepted E3.4 anchor and the exact A head above are ancestors of it;
 - check out the exact pinned Compiler commit and verify `sh_string_is_null` source blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`;
-- fetch only A run `48180206156`, requiring primary artifact ID `16224564982` and independent-review artifact ID `16225383362` and their exact artifact names/digests above;
+- fetch only A run `48193609051`, requiring primary artifact ID `16224564982` and independent-review artifact ID `16225383362` and their exact artifact names/digests above;
 - validate the exact A run/repository/branch/conclusion/head, primary and reviewer artifact outer digests, nested ZIP CRCs, closed manifests, all path/size/hash entries, and reviewer-to-primary DLL identity agreement;
 - verify all frozen source/contract/corpus/compiler blob identities in the B checkout, including production source blob `e378cfb55afb80235c96c005eb5993a8992a658c` and current E3.5 spec/matrix blobs above;
 - verify with Git ancestry and a frozen-path diff that no pinned production source, compiler source, E1/B.2 contract, golden corpus, or accepted E3.2–E3.4 source/event corpus changed between A head and B head;
 - extract the DLL from the downloaded A artifact, verify its SHA-256 and size against both A reports, and invoke those exact bytes without rebuilding, relinking or replacing them;
 - apply the exact `sh_string_is_null` pointer-only precedence in the tested production source; never infer nullness from String byte length.
 
-A must not be selected by `latest` and no floating artifact fallback is allowed. Artifact IDs, names and expected digests are immutable inputs.
+A must not be selected by `latest` and no floating artifact fallback is allowed. Artifact IDs, names and expected digests are immutable inputs. B accepts A's 13-call smoke as bounded startup/ABI evidence only; B must still perform all 221 required calls and independently check all response rows.
 
 No "latest successful run" or floating artifact selection is allowed.
 
@@ -206,7 +208,7 @@ The package must not contain unmanifested or duplicate paths, path traversal, mi
 E3.5-B may be marked **ACCEPT** only when independently inspectable evidence establishes all of the following on one exact Engine workflow SHA and one exact A DLL identity:
 
 1. exact prerequisite A run `48180206156` and both exact A artifact IDs (`16224564982`, `16225383362`) are verified;
-2. A primary and independent-review jobs both succeeded on A head `d51f4caba705b58b19e27a4b9002cabc32c5b4dd`;
+2. A primary and independent-review jobs both succeeded on A head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`;
 3. A head is an ancestor of the exact B `GITHUB_SHA`; B head also descends from accepted E3.4 anchor `5eed994db4438884a4b8e33f05e2f1f0539fc526`;
 4. the frozen production source, compiler, contracts and corpora retain all pinned blob identities at B head, with zero modifications between A head and B head;
 5. A primary artifact and independent-review artifact outer digests, nested ZIP CRCs, closed manifests, payload sizes and hashes pass;

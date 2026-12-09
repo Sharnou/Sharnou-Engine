@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-A — Production Response Implementation and Compile/PE Qualification
 
-**Disposition:** IMPLEMENTATION FILES COMMITTED TO THE FEATURE BRANCH — exact-head compile/PE qualification and independent downloaded-artifact review PENDING; E3.5-A NOT ACCEPTED.  
+**Disposition:** E3.5-A compile/PE result is accepted only for its original scope; upgraded A compile/PE + bounded native smoke qualification is PENDING a new exact-head run and independent downloaded-artifact replay.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Sole next executable E3.5 subgate:** E3.5-A.  
@@ -10,7 +10,7 @@
 
 ## 1. Purpose and strict boundary
 
-E3.5-A implements the production native response export and qualifies its compilation and actual emitted PE boundary. It joins the already-accepted E3.4 lexical semantics to the immutable E1 SHL1 transport and B.2 token-record schema.
+E3.5-A implements the production native response export, qualifies its compilation and actual emitted PE boundary, and executes a small bounded native ABI/behavior smoke matrix against the actual emitted DLL. It joins accepted E3.4 lexical semantics to the immutable E1 SHL1 transport and B.2 token-record schema.
 
 A qualifies only:
 1. exact source and dependency identity;
@@ -18,9 +18,10 @@ A qualifies only:
 3. successful compilation by the pinned Sharnou Compiler;
 4. actual AMD64 PE32+ DLL structure, export, imports, exception directory and complete unwind data;
 5. the pinned Compiler regression suite, 93/93;
-6. a closed, hash-bound A evidence artifact.
+6. a bounded 13-call native smoke matrix over the actual emitted DLL (five small response cases in exact/short modes plus three pointer-null precedence calls); this is smoke evidence only and is not the 221-call B matrix;
+7. a closed, hash-bound A evidence artifact.
 
-**A does not execute the DLL against source vectors and does not qualify lexical/runtime behavior.** A successful compile, static source inspection, PE audit or green A workflow is not evidence that E3.5-B's 221 native calls pass.
+**A now executes exactly 13 bounded native smoke invocations, but it does not qualify the complete lexical/runtime matrix.** The smoke set checks empty input, one identifier, one integer, one invalid character, one invalid numeric suffix, exact/one-byte-short response semantics, and all three null-pointer precedence combinations. The independent reviewer repeats these 13 calls against the exact DLL downloaded from A. These checks prove that the emitted export loads and responds on elementary ABI paths; they do not qualify the 22-vector corpus, 81 projection rows, 15 boundary tests, resource limits, or B's 221 required calls.
 
 ## 2. Immutable contract and input pins
 
@@ -30,8 +31,8 @@ A must fail closed if any pinned input differs.
 |---|---|
 | Accepted E3.4 implementation anchor | `5eed994db4438884a4b8e33f05e2f1f0539fc526` |
 | Accepted Compiler | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` |
-| Current E3.5 parent integration specification (supersedes the original pre-null dependency snapshot) | `7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1` |
-| Current E3.5 parent qualification matrix (supersedes the original pre-null dependency snapshot) | `e504f21a3ace78fa202d8c101455639317ecb8d7` |
+| Current E3.5 parent integration specification | `f0280c70910cfb200bf0f26d72c9c7a2690e8e92` |
+| Current E3.5 parent qualification matrix | `f38f6fc01d3cbc13f6ed3bd76cb4d3e86abdca33` |
 | Historical pre-null E3.5 specification snapshot (not the current build input) | `9ed57029fff2887046516d862bb0452d6d88f526` |
 | Historical pre-null E3.5 matrix snapshot (not the current build input) | `0d384fe5ebea5640a11637592d0056052b3bbe7a` |
 | E3.5 derived 81-row response corpus | `df8936c9ac6c9cff0d479753247c07bc4154202c` |
@@ -72,6 +73,7 @@ Use the exact paths already frozen by the E3.5 parent specification:
 |---|---|
 | Production Sharnou-native source | `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou` |
 | A compile/PE runner | `tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1` |
+| A native smoke runner (shared test harness; executed independently in both jobs) | `tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1` |
 | A downloaded-artifact inspector | `tests/rea6-1b2/e3-5/Inspect-Rea61B2E35DownloadedCompileArtifact.ps1` |
 | A workflow (primary + independent downloaded-artifact review jobs) | `.github/workflows/dg-0-2c1-rea6-1b2-e3-5a-native-fixture.yml` |
 | Emitted DLL | `SharnouRea61B2LexerResponseV1.dll` |
@@ -146,6 +148,14 @@ The actual emitted PE must satisfy all of the following:
 
 The actual PE import table remains the dependency authority. A source-level claim of independence is not sufficient. Any import, delay import or CLR directory is a qualification failure under this frozen contract.
 
+## 6A. Bounded native smoke qualification — exactly 13 calls
+
+After compilation and PE/unwind audit, the primary job must load the emitted DLL and invoke only the exact production export using the frozen four-slot Win64 ABI. It must run five small cases in exact and one-byte-short modes (10 calls): empty input, identifier `a`, integer `42`, invalid character `@`, and invalid numeric suffix `1f`. Expected SHL1 headers and token records for these tiny cases are built from literal, contract-defined fields in the smoke runner; they are not taken from the DLL output or PrimaryReport.
+
+The remaining three calls test null input, null output, and both pointers null. Every null test must return -1 before capacity/source access and must leave a valid output buffer untouched where one is supplied. For all non-null pointers use fresh guarded high-address allocations; prove input/output disjointness, source immutability, output guards, and untouched short-capacity tails. Check actual response bytes, not only the return value.
+
+The separate downloaded-artifact reviewer must independently run the same 13-call smoke suite against the DLL extracted from the downloaded A candidate package, after validating its hash against the A report. The smoke runner source blob must be pinned and included in the A package. A smoke pass must report `native_execution_performed=true`, `native_smoke_invocations=13`, `full_221_matrix_performed=false`, and `e3_5_accepted=false`.
+
 ## 7. A evidence artifact and failure reporting
 
 The A workflow has two separate Windows jobs. The primary job compiles the source, audits the emitted PE and uploads a closed transport artifact named `REA6.1B.2-E3.5-A-compile-evidence`. The independent-review job must download that artifact by the exact current workflow run, not read files from the primary job workspace, and invoke the frozen downloaded-artifact inspector. The reviewer independently checks ZIP CRCs, manifest closed-set coverage, all payload sizes and hashes, the actual DLL PE/export/import/exception/unwind bytes and report consistency. It must not accept the primary report's PE fields as its own oracle; it must parse the downloaded DLL bytes. It emits a separate review record/artifact named `REA6.1B.2-E3.5-A-independent-review`.
@@ -162,7 +172,9 @@ The report must state:
 - total runtime-function and decoded unwind-record counts discovered from this DLL;
 - Compiler suites 93/93;
 - check counts and failed-check count;
-- `native_execution_performed=false`;
+- `native_execution_performed=true` only when the 13-call smoke completed;
+- `native_smoke_invocations=13` and independent reviewer smoke replay `13/13`;
+- `full_221_matrix_performed=false`;
 - `e3_5_a_compile_pe_qualified=true` only when every A criterion passes;
 - `e3_5_accepted=false`, `e3_aggregate_accepted=false`, `e4_authorized=false`.
 
@@ -170,7 +182,7 @@ Failure runs must preserve failure evidence where possible and fail the workflow
 
 ## 8. A acceptance criteria
 
-E3.5-A may be marked **ACCEPT** only after independent inspection establishes all of these on one exact workflow commit:
+E3.5-E3.5-A may be marked **ACCEPT** only after independent inspection establishes all of these on one exact workflow commit, including the bounded native smoke extension:
 
 1. exact Engine SHA and accepted E3.4 ancestry pass;
 2. all frozen contract/corpus/compiler blob identities pass, including Compiler commit `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` and its `sh_string_is_null` source blob;
@@ -185,13 +197,15 @@ E3.5-A may be marked **ACCEPT** only after independent inspection establishes al
 11. emitted DLL identity is recorded and package manifest is complete;
 12. the separate independent-review job downloads the exact A artifact, validates ZIP CRC, manifest path set, sizes and SHA-256 values, and independently parses the actual DLL PE/unwind data;
 13. primary and reviewer independently report the same DLL SHA-256 and byte length, with zero discrepancies;
-14. report explicitly confirms that no native execution occurred and does not claim B/E3.5 acceptance.
+14. exactly 13 primary native smoke invocations pass, including exact/short response checks and three pointer-null precedence checks;
+15. the separate reviewer independently replays all 13 smoke calls against the downloaded DLL and confirms identical DLL SHA/size;
+16. report explicitly states that the full 221-call B matrix was not performed and does not claim B/E3.5 acceptance.
 
 Any failed, missing, stale, contradictory or uninspectable criterion is REVISE or DEFER. Both the primary job and the independent downloaded-artifact review job must succeed on the same exact workflow SHA. A green compile alone is insufficient.
 
 ## 9. Explicit non-claims and exclusions
 
-A does not qualify any of the 22 normative vectors, 81 cross-stage response rows or 15 boundary tests. It does not establish response-byte correctness, token digests, pointer isolation, source immutability, sentinel preservation or resource-boundary runtime behavior. Those belong to E3.5-B/C/D.
+A's 13-call smoke does not qualify all 22 normative vectors, all 81 cross-stage response rows or all 15 boundary tests. It gives bounded evidence for basic response bytes, pointer precedence, source immutability and guards only. It does not establish full token-corpus correctness, large resource boundaries, the complete 221-call primary lane, independent 221-call replay or the 442-call reconciliation. Those remain B/C/D responsibilities.
 
 A does not alter E1 SHL1, B.2 token IDs/record layout, accepted E3.1–E3.4 evidence inputs, Compiler baseline or historic implementation-plan snapshot. It does not implement preprocessing, macro expansion, include resolution, parsing, AST, semantic analysis, IR, DXBC, SM5, D3D11, rendering or final Engine integration.
 

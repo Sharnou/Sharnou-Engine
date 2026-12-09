@@ -9,6 +9,8 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+# Ensure failure serialization is deterministic even when the optional page-guard lane is unused.
+$script:pageGuardFaults=@()
 $EngineRoot=[IO.Path]::GetFullPath($EngineRoot)
 $CompilerRoot=[IO.Path]::GetFullPath($CompilerRoot)
 $EvidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)

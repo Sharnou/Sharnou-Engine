@@ -1,38 +1,62 @@
 {
   "schema": "sharnou-rea61b2-e35d-exact-head-aggregate-acceptance/1",
-  "disposition": "BLOCKED_PENDING_E35B_AND_E35C_ACCEPT",
+  "disposition": "READY_FOR_EXECUTION",
   "milestone": "REA6.1B.2-E3.5-D",
   "parent_issue": 29,
   "prerequisites": {
+    "a_required": "ACCEPT_COMPILE_PE_UNWIND_AND_13_CALL_SMOKE_SCOPE",
     "b_required": "ACCEPT",
-    "c_required": "ACCEPT",
-    "a_required": "ACCEPT_COMPILE_PE_SCOPE_ONLY"
+    "c_required": "ACCEPT"
   },
   "a": {
-    "run_id": 48180206156,
-    "head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
-    "primary_artifact_id": 16224564982,
-    "primary_outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
-    "review_artifact_id": 16225383362,
-    "review_outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+    "run_id": 48193609051,
+    "head_sha": "9fe95537d17169ea5e219f801ec3c72f3d55ac57",
+    "primary_artifact_id": 16233160374,
+    "primary_artifact_name": "REA6.1B.2-E3.5-A-compile-evidence",
+    "primary_artifact_bytes": 104398,
+    "primary_outer_sha256": "f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550",
+    "review_artifact_id": 16232543309,
+    "review_artifact_name": "REA6.1B.2-E3.5-A-independent-review",
+    "review_artifact_bytes": 6328,
+    "review_outer_sha256": "f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9",
+    "accepted_native_smoke_calls": 13,
+    "native_smoke_excluded_from_d_442": true,
     "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
     "dll_bytes": 73216
   },
   "b": {
-    "run_id": "PIN_ONLY_AFTER_B_ACCEPT",
-    "head_sha": "PIN_ONLY_AFTER_B_ACCEPT",
-    "artifact_id": "PIN_ONLY_AFTER_B_ACCEPT",
-    "outer_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
-    "inner_candidate_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
-    "required_calls": 221
+    "run_id": 48216485518,
+    "head_sha": "4ea09cc73bf0f5efb86a3b89558208ad82dce520",
+    "artifact_id": 16242892693,
+    "artifact_name": "REA6.1B.2-E3.5-B-primary-candidate",
+    "outer_bytes": 355683,
+    "outer_sha256": "d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf",
+    "inner_candidate_sha256": "61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8",
+    "inner_candidate_bytes": 777897,
+    "inspection_artifact_id": 16243586202,
+    "inspection_artifact_name": "REA6.1B.2-E3.5-B-downloaded-package-inspection",
+    "inspection_outer_bytes": 894,
+    "inspection_outer_sha256": "f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee",
+    "inspection_report_sha256": "199136bd4fb74a7ce245de1e619a53b13bc9a427453b54e237446d57a2758e38",
+    "required_calls": 221,
+    "compiler_regressions": "93/93"
   },
   "c": {
-    "run_id": "PIN_ONLY_AFTER_C_ACCEPT",
-    "head_sha": "PIN_ONLY_AFTER_C_ACCEPT",
-    "artifact_id": "PIN_ONLY_AFTER_C_ACCEPT",
-    "outer_sha256": "PIN_ONLY_AFTER_C_ACCEPT",
-    "inner_review_sha256": "PIN_ONLY_AFTER_C_ACCEPT",
-    "required_calls": 221
+    "run_id": 48290942161,
+    "head_sha": "77bcea93a0406de64bf59d9b3ba73538712bf12d",
+    "artifact_id": 16277036521,
+    "artifact_name": "REA6.1B.2-E3.5-C-independent-review",
+    "outer_bytes": 477281,
+    "outer_sha256": "259ce53735c851cd3badd6dba728312e2a1b7f27ec0fdb5ff4fe5f4999c139a5",
+    "inner_review_sha256": "bf2016a3bc6006c3ee7d9cfa70599ad3e0b8616c0747d92f7ff866eb94841172",
+    "inner_review_bytes": 1052554,
+    "inspection_artifact_id": 16277261360,
+    "inspection_artifact_name": "REA6.1B.2-E3.5-C-downloaded-review-inspection",
+    "inspection_outer_bytes": 1073,
+    "inspection_outer_sha256": "65baa7c2ab834f89122b5764d33c931ecf59c6dee898860bd2604b27185b1f7b",
+    "inspection_report_sha256": "a692c4dc47b79d21a6ec0aa01ef07b425f04af1b25e914dfa8533b995b4133e3",
+    "required_calls": 221,
+    "compiler_regressions": "93/93"
   },
   "ancestry": {
     "d_head_descends_from_b": true,
@@ -42,8 +66,8 @@
     "frozen_inputs_unchanged": true
   },
   "frozen_inputs": {
-    "e35_spec_blob": "7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1",
-    "e35_matrix_blob": "e504f21a3ace78fa202d8c101455639317ecb8d7",
+    "e35_spec_blob": "f0280c70910cfb200bf0f26d72c9c7a2690e8e92",
+    "e35_matrix_blob": "f38f6fc01d3cbc13f6ed3bd76cb4d3e86abdca33",
     "e35_response_cases_blob": "df8936c9ac6c9cff0d479753247c07bc4154202c",
     "b2_lexer_spec_blob": "9dda2201278926827ca2eb70adc452b47baa0b13",
     "b2_token_contract_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2",
@@ -109,7 +133,10 @@
     "must_download_d_artifact": true,
     "must_reopen_b_and_c_packages": true,
     "must_recompute_442_row_reconciliation": true,
-    "must_not_trust_primary_pass_flag": true
+    "must_not_trust_primary_pass_flag": true,
+    "script": "tests/rea6-1b2/e3-5/Inspect-Rea61B2E35AggregateDownloadedPackage.ps1",
+    "same_exact_run_and_commit": true,
+    "a_smoke_calls_excluded_from_442": true
   },
   "evidence_package": {
     "name": "REA6.1B.2-E3.5-Aggregate-Review.zip",
@@ -124,15 +151,15 @@
   },
   "acceptance": {
     "a_b_c_verified": false,
-    "b_calls": 0,
-    "c_calls": 0,
+    "b_calls": 221,
+    "c_calls": 221,
     "total_calls_reconciled": 0,
     "one_to_one_pairs": 0,
     "unexplained_mismatches": 0,
     "all_response_bytes_match_expected": false,
     "all_memory_invariants_pass": false,
-    "b_compiler": "NOT_VERIFIED",
-    "c_compiler": "NOT_VERIFIED",
+    "b_compiler": "93/93",
+    "c_compiler": "93/93",
     "dll_identity_matches": false,
     "aggregate_package_closed": false,
     "independent_reviewer_passed": false,
@@ -146,5 +173,5 @@
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "next_gate": "E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
+  "next_gate": "E3.5-D_PRIMARY_AGGREGATE_AND_SEPARATE_DOWNLOADED_REVIEW"
 }

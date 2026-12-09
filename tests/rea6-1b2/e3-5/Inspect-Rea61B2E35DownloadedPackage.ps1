@@ -489,7 +489,7 @@ function AuditPe([byte[]]$Image){
   if($unwindRva-lt $xdata[0].virtual_address -or $unwindRva-ge ($xdata[0].virtual_address+$xdata[0].virtual_size) -or ($unwindRva-band 3)-ne 0){throw "Unwind RVA is outside/alignment-invalid for xdata $i"}
   $uo=RvaToOffset $unwindRva $sections.ToArray() $sizeHeaders
   $v=$Image[$uo];$version=$v-band 7;$flags=$v-shr 3;$prolog=$Image[$uo+1];$codeCount=$Image[$uo+2];$frame=$Image[$uo+3]
-  $slotCount=([int]($codeCount+1)-band (-bnot 1))
+  $slotCount=(([int]$codeCount+1) -band 0xFFFFFFFE)
   $recordBytes=4+$slotCount*2
   if($version-ne 1 -or $flags-ne 0 -or $prolog-gt ($endRva-$begin) -or ($unwindRva+$recordBytes)-gt ($xdata[0].virtual_address+$xdata[0].virtual_size)){throw "Malformed UNWIND_INFO header/extent for runtime function $i"}
   $functions.Add([pscustomobject]@{begin=$begin;end=$endRva;unwind=$unwindRva;version=$version;flags=$flags;prolog=$prolog;code_slots=$codeCount;frame=$frame;record_bytes=$recordBytes})
@@ -612,10 +612,9 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
   $script:progress.Add((ConvertTo-Json -Compress ([ordered]@{event='passed';index=$Index})))
   return $row
  }finally{
-  if($null-ne $inSpan){[Runtime.InteropServices.Marshal]::FreeHGlobal($inSpan.base);$script:allocations.Remove($inSpan)|Out-Null}
-  if($null-ne $outSpan){[Runtime.InteropServices.Marshal]::FreeHGlobal($outSpan.base);$script:allocations.Remove($outSpan)|Out-Null}
+  # Keep every allocation live through the complete 221-call lane. This prevents
+  # allocator address reuse and makes the global 438-pointer uniqueness assertion meaningful.
  }
-}
 function RunSuites{
  $tests=@(
   [pscustomobject]@{name='pe-dll-exports';path='Tests/Test-PeDllExports.ps1';expected=26},
@@ -696,43 +695,90 @@ function RunReplay{
  $pkg=CreateClosedZip $root $reviewPath 'c-review-manifest.tsv'
  Write-Host "E3.5-C 221-call replay PASS; review package SHA $($pkg.sha256); manifest rows=$($pkg.manifest_rows)"
 }
+function VerifyStoredCall([object]$Case,[object]$Row,[hashtable]$Map){
+ $key="$($Case.lane)|$($Case.case_id)|$($Case.mode)"
+ if($Row.lane-ne $Case.lane -or $Row.case_id-ne $Case.case_id -or $Row.mode-ne $Case.mode -or $Row.source_sha256-ne $Case.source_sha256 -or $Row.source_path-ne $Case.source_path -or $Row.capacity-ne $Case.capacity -or $Row.expected_return-ne $Case.expected_return -or $Row.native_return-ne $Case.expected_return -or -not $Row.passed){throw "C ledger identity/result mismatch: $key"}
+ if(-not $Row.source_immutable -or -not $Row.input_guard_untouched -or -not $Row.output_guard_untouched -or -not $Row.unused_tail_untouched -or -not $Row.disjoint -or -not $Row.non_null_pointers_above_4gib){throw "C memory invariant did not persist: $key"}
+ if(-not $Map.ContainsKey($Case.source_path) -or $Map[$Case.source_path].Length-ne $Case.source_length -or (HashBytes $Map[$Case.source_path])-ne $Case.source_sha256){throw "C frozen source payload mismatch: $key"}
+ if(-not $Map.ContainsKey($Row.output_path)){throw "C response payload absent: $key"}
+ [byte[]]$actual=$Map[$Row.output_path]
+ if($actual.Length-ne $Row.output_bytes -or (HashBytes $actual)-ne $Row.output_sha256){throw "C response payload hash/length mismatch: $key"}
+ $expectedAllocationBytes=if($Case.null_output){0}else{$Case.capacity}
+ if($actual.Length-ne $expectedAllocationBytes){throw "C output allocation length mismatch: $key"}
+ for($i=$Case.expected_written_length;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){throw "C output tail canary mismatch: $key"}}
+ if($Case.expected_class-eq 'no-write'){
+  foreach($v in $actual){if($v-ne 0xA5){throw "C no-write response changed bytes: $key"}}
+ }elseif($Case.expected_class-eq 'b2_success'){
+  if($actual.Length-lt 36){throw "C B2 success response shorter than header: $key"}
+  [uint32[]]$h=ReadU32Header $actual
+  if(($h-join ',')-ne ($Case.expected_header-join ',') -or $h[3]-ne $Case.expected_token_count){throw "C B2 header mismatch: $key"}
+  $rlen=[int]$h[3]*24;[byte[]]$records=[byte[]]::new($rlen);[Array]::Copy($actual,36,$records,0,$rlen)
+  if((HashBytes $records)-ne $Case.expected_token_sha256){throw "C B2 normative token-record digest mismatch: $key"}
+  $eof=0
+  for($i=0;$i-lt $h[3];$i++){
+   $o=36+$i*24;$kind=ReadU32 $actual $o;$flags=ReadU32 $actual ($o+4);$off=ReadU32 $actual ($o+8);$len=ReadU32 $actual ($o+12);$line=ReadU32 $actual ($o+16);$col=ReadU32 $actual ($o+20)
+   if($flags-ne 0 -or $off-gt $Case.source_length -or $len-gt ($Case.source_length-$off) -or $line-eq 0 -or $col-eq 0 -or $kind-gt 28){throw "C B2 token record invariant failed: $key/$i"}
+   if($kind-eq 0){$eof++;if($i-ne ($h[3]-1) -or $len-ne 0){throw "C B2 EOF placement invalid: $key"}}
+  }
+  if($eof-ne 1){throw "C B2 EOF count invalid: $key"}
+ }elseif($Case.expected_written_length-gt 0){
+  [byte[]]$head=[byte[]]::new($Case.expected_written_length);[Array]::Copy($actual,0,$head,0,$head.Length)
+  if(-not (EqualBytes $head ([byte[]]$Case.expected_bytes))){throw "C independently reconstructed bytes differ: $key"}
+  if($null-ne $Case.expected_header){
+   [uint32[]]$h=ReadU32Header $head
+   if(($h-join ',')-ne ($Case.expected_header-join ',')){throw "C independently reconstructed SHL1 header differs: $key"}
+  }
+ }
+ return $true
+}
 function RunInspect{
  if(-not(Test-Path $ReviewZip -PathType Leaf)){throw 'C downloaded review package is missing.'}
  $bytes=ReadBytes $ReviewZip;$map=ReadZip $bytes;$rows=CheckManifest $map 'c-review-manifest.tsv'
  $report=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString($map['C-IndependentReview.json']))
  if($report.disposition-ne 'PASS_E3_5C_NATIVE_REPLAY_PENDING_DOWNLOADED_REVIEW_INSPECTION' -or $report.b_run_id-ne $script:bRun -or $report.c_head-ne $script:head -or $report.b_head-ne $script:bHead -or $report.native_calls-ne 221 -or $report.passed-ne 221 -or $report.failed-ne 0 -or $report.compiler_regressions-ne '93/93' -or $report.dll_sha256-ne $script:dllSha){throw 'C review report does not prove exact independent replay.'}
+ [byte[]]$dll=$map['A-DLL.dll']
+ $pe=AuditPe $dll
+ $savedPe=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString($map['C-Downloaded-DLL-PE-Unwind-Audit.json']))
+ if($savedPe.dll_sha256-ne $pe.dll_sha256 -or $savedPe.pdata_sha256-ne $pe.pdata_sha256 -or $savedPe.xdata_sha256-ne $pe.xdata_sha256 -or $savedPe.runtime_functions.Count-ne 13){throw 'C PE/unwind audit does not independently reproduce.'}
+ if((HashBytes $map['B-candidate.zip'])-ne $script:bInner){throw 'C package contains a different B candidate.'}
+ $bmap=ReadZip $map['B-candidate.zip'];$null=CheckManifest $bmap 'evidence-manifest.tsv' 444
+ if((HashBytes $bmap['A-DLL.dll'])-ne $script:dllSha -or -not (EqualBytes $dll $bmap['A-DLL.dll'])){throw 'C A DLL differs from exact B downloaded DLL.'}
+ $inspection=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString($map['B-independent-inspection.json']))
+ if($inspection.disposition-ne 'ACCEPT_E3_5B_PRIMARY_LANE' -or -not $inspection.e3_5_b_primary_qualified -or $inspection.native_invocations-ne 221){throw 'C B prerequisite evidence is not accepted.'}
+ $null=VerifyFrozenInputs
+ $expectedRoot=Join-Path $EvidenceRoot 'c-independent-inspector-expected'
+ if(Test-Path $expectedRoot){Remove-Item $expectedRoot -Recurse -Force}
+ New-Item -ItemType Directory -Path $expectedRoot -Force|Out-Null
+ $expectedCases=BuildCMatrix $expectedRoot
  $ledger=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString($map['C-native-call-ledger.json']))
- if($ledger.Count-ne 221){throw "C ledger count mismatch $($ledger.Count)"}
- $keys=@{};$lane=@{B2=0;PROJECTION=0;BOUNDARY=0};$pointers=@{}
- foreach($r in $ledger){
-  $k="$($r.lane)|$($r.case_id)|$($r.mode)"
-  if($keys.ContainsKey($k)){throw "Duplicate C replay key $k"};$keys[$k]=$true
-  if(-not $r.passed -or -not $r.source_immutable -or -not $r.input_guard_untouched -or -not $r.output_guard_untouched -or -not $r.unused_tail_untouched -or -not $r.disjoint -or -not $r.non_null_pointers_above_4gib){throw "C memory/native row failed $k"}
-  $lane[$r.lane]++
-  foreach($p in @($r.input_pointer,$r.output_pointer)){if($p-ne 'NULL'){if($pointers.ContainsKey($p)){throw "Reused C allocation pointer $p"};$pointers[$p]=$true}}
-  $src="inputs/$($r.lane.ToLowerInvariant())/$($r.case_id).bin"
-  if($r.lane-eq 'BOUNDARY'){$src="inputs/boundary/$($r.case_id).bin"}
-  elseif($r.lane-eq 'PROJECTION'){$src="inputs/projection/$($r.case_id).bin"}
-  elseif($r.lane-eq 'B2'){$src=[string]$r.source_path}
-  if(-not $map.ContainsKey($src) -or (HashBytes $map[$src])-ne $r.source_sha256 -or $map[$src].Length-ne $r.source_bytes){throw "C input bytes differ from ledger $k"}
-  if(-not $map.ContainsKey($r.output_path) -or (HashBytes $map[$r.output_path])-ne $r.output_sha256 -or $map[$r.output_path].Length-ne $r.output_bytes){throw "C response bytes differ from ledger $k"}
+ if($ledger.Count-ne 221){throw "C ledger count mismatch: $($ledger.Count)"}
+ $expected=@{};foreach($c in $expectedCases){$expected["$($c.lane)|$($c.case_id)|$($c.mode)"]=$c}
+ $seen=@{};$lane=@{B2=0;PROJECTION=0;BOUNDARY=0};$pointers=@{}
+ foreach($row in $ledger){
+  $key="$($row.lane)|$($row.case_id)|$($row.mode)"
+  if($seen.ContainsKey($key) -or -not $expected.ContainsKey($key)){throw "Duplicate/unexpected C replay key: $key"}
+  $seen[$key]=$true;$case=$expected[$key]
+  $null=VerifyStoredCall $case $row $map
+  $lane[$row.lane]++
+  foreach($p in @($row.input_pointer,$row.output_pointer)){
+   if($p-ne 'NULL'){
+    if([uint64]($p.Substring(2),[Globalization.NumberStyles]::HexNumber)-le 4294967295){throw "C low pointer in downloaded evidence: $key"}
+    if($pointers.ContainsKey($p)){throw "C pointer address reused: $p"};$pointers[$p]=$true
+   }
+  }
  }
- if($lane.B2-ne 44 -or $lane.PROJECTION-ne 162 -or $lane.BOUNDARY-ne 15 -or $pointers.Count-ne $report.unique_nonnull_pointers){throw 'C independent ledger lane/pointer totals mismatch.'}
+ if($seen.Count-ne 221 -or $lane.B2-ne 44 -or $lane.PROJECTION-ne 162 -or $lane.BOUNDARY-ne 15 -or $pointers.Count-ne 438){throw 'C independent replay totals/pointer uniqueness mismatch.'}
  $progress=[Text.Encoding]::UTF8.GetString($map['C-native-call-progress.jsonl']) -split '\r?\n'|Where-Object{$_}
  $events=@($progress|ForEach-Object{ConvertFrom-Json $_})
- foreach($name in @('before','returned','passed')){
-  if(@($events|Where-Object{$_.event-eq $name}).Count-ne 221){throw "C progress ledger does not contain 221 $name events."}
- }
- $pe=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString($map['C-Downloaded-DLL-PE-Unwind-Audit.json']))
- if($pe.dll_sha256-ne $script:dllSha -or $pe.pdata_entries-ne 13 -or $pe.runtime_functions.Count-ne 13 -or $pe.pdata_sha256-ne 'ee8fc13d0c404cf1ca62cc15dd30966af6ca9fa93ab8415e59edc55dd135f5f2' -or $pe.xdata_sha256-ne '3c039ee3777eeb7daf3f148e8a39ad92984121f76b7281f8f94c6ecd7fda7199'){throw 'C PE/unwind evidence mismatch.'}
- if((HashBytes $map['A-DLL.dll'])-ne $script:dllSha){throw 'C package embedded DLL mismatch.'}
+ foreach($n in @('before','returned','passed')){if(@($events|Where-Object{$_.event-eq $n}).Count-ne 221){throw "C progress count mismatch: $n"}}
  $final=[ordered]@{
   schema='rea61b2-e35c-downloaded-review-inspection/1';disposition='ACCEPT_E3_5C_INDEPENDENT_REPLAY'
   c_head=$script:head;b_run_id=$script:bRun;b_head=$script:bHead;b_candidate_artifact_id=$script:bArtifact
   review_package_sha256=(HashBytes $bytes);review_package_bytes=$bytes.Length;manifest_rows=$rows
   native_calls=221;passed_calls=221;failed_calls=0;normative_calls=$lane.B2;projection_calls=$lane.PROJECTION;boundary_calls=$lane.BOUNDARY
   unique_nonnull_pointers=$pointers.Count;compiler_regressions='93/93';pe_unwind='PASS';runtime_functions=13
-  checks=@('Pinned B run/artifact/inspection identities','Exact downloaded B candidate and DLL SHA-256','Independent AMD64 PE/export/import/unwind parse','221/221 separate C native invocations','44 normative B2 vectors and digest assertions','162 complete E3.2-E3.4 event-derived projection replays','15 independently constructed transport/resource boundaries','Fresh high pointers, disjoint spans, immutable input, guards and tail','Compiler regressions 93/93','Closed downloaded C review package and 221 response payloads')
+  independent_expected_rows_reconstructed=221;projection_unique_sources=80;accepted_overlays=9
+  checks=@('Exact accepted B run/artifact/inspection identities','Exact downloaded B candidate and DLL SHA-256','Independent AMD64 PE/export/import/unwind parse repeated from package bytes','221/221 separate C native invocations independently reconstructed','44 normative B2 vectors with record count and SHA-256 oracle checks','162 complete E3.2-E3.4 event-derived responses compared byte-for-byte','15 independently constructed transport/resource boundaries','438 unique fresh high pointers, disjoint spans, immutable sources, guards and unused tails','Compiler regression suites 93/93','Closed downloaded C review package and 221 response payloads')
   check_count=10;passed=10;failed=0;e3_5_c_independent_qualified=$true;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
  }
  WriteJson (Join-Path $EvidenceRoot 'E3.5-C-Downloaded-Review-Inspection.json') $final

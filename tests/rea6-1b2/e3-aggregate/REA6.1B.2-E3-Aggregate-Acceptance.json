@@ -132,7 +132,59 @@
       "D_aggregate_inner_sha256": "20e9180ff1e6cd9757a06e18a671ad63fa9f39eac13cf0778f6d56007b47be17",
       "D_independent_review_zip_sha256": "d877caf919a92f61baf26df559eabb950f4c432af65bfcaa02f9cc786cfbeedf",
       "D_independent_acceptance_json_sha256": "88d2d80026753116c0704b3ff3ee461735ce99e88a5275da7ba12ae44f0e9def",
-      "scope": "production token-record serialization and SHL1 response integration"
+      "scope": "production token-record serialization and SHL1 response integration",
+      "subgates": {
+        "A": {
+          "state": "ACCEPT_COMPILE_PE_SOURCE_SHAPE_AND_BOUNDED_SMOKE",
+          "engine_head": "9fe95537d17169ea5e219f801ec3c72f3d55ac57",
+          "workflow_run_id": 48193609051,
+          "production_source_blob": "e378cfb55afb80235c96c005eb5993a8992a658c",
+          "compiler": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+          "compile_pe_checks": "44/44",
+          "compiler_regressions": "93/93",
+          "bounded_smoke_native_calls": 13,
+          "primary_artifact_id": 16233160374,
+          "independent_review_artifact_id": 16232543309,
+          "dll_bytes": 73216,
+          "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34"
+        },
+        "B": {
+          "state": "ACCEPT",
+          "engine_head": "4ea09cc73bf0f5efb86a3b89558208ad82dce520",
+          "workflow_run_id": 48216485518,
+          "phase1_artifact_id": 16243271366,
+          "primary_candidate_artifact_id": 16242892693,
+          "downloaded_package_inspection_artifact_id": 16243586202,
+          "native_calls": 221,
+          "compiler_regressions": "93/93"
+        },
+        "C": {
+          "state": "ACCEPT",
+          "reviewer_engine_head": "77bcea93a0406de64bf59d9b3ba73538712bf12d",
+          "workflow_run_id": 48290942161,
+          "phase1_artifact_id": 16276052473,
+          "independent_review_artifact_id": 16277036521,
+          "downloaded_review_inspection_artifact_id": 16277261360,
+          "native_calls": 221,
+          "compiler_regressions": "93/93"
+        },
+        "D": {
+          "state": "ACCEPT",
+          "tested_engine_head": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8",
+          "acceptance_record_head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+          "workflow_run_id": 48317961851,
+          "primary_job_id": 148352400777,
+          "independent_job_id": 148352766818,
+          "aggregate_artifact_id": 16292233294,
+          "independent_review_artifact_id": 16292026930,
+          "primary_calls": 221,
+          "independent_calls": 221,
+          "pairs": 221,
+          "mismatches": 0,
+          "duplicates": 0,
+          "missing": 0
+        }
+      }
     }
   },
   "compiler_pins": {

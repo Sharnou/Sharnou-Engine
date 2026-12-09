@@ -641,6 +641,7 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
   # Keep every allocation live through the complete 221-call lane. This prevents
   # allocator address reuse and makes the global 438-pointer uniqueness assertion meaningful.
  }
+}
 function RunSuites{
  $tests=@(
   [pscustomobject]@{name='pe-dll-exports';path='Tests/Test-PeDllExports.ps1';expected=26},

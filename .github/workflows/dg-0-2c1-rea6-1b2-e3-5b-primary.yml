@@ -132,7 +132,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REA6.1B.2-E3.5-B-execution-failure
-          path: ${{ runner.temp }}/E35B-Execute/*Failure.json
+          path: ${{ runner.temp }}/E35B-Execute/
           if-no-files-found: ignore
           retention-days: 30
 

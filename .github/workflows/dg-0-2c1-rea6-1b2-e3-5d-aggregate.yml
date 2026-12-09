@@ -45,6 +45,24 @@ jobs:
             throw 'Checked-out commit differs from the exact workflow head.'
           }
 
+      - name: Independently verify all eight pinned runner-source segments
+        shell: pwsh
+        run: |
+          $names = @('part-00.b64','part-01a.b64','part-01b.b64','part-02.b64','part-03.b64','part-04a.b64','part-04b.b64','part-05.b64')
+          $root = Join-Path (Get-Location) 'tools/e35d/runner-sources'
+          $parts = foreach ($name in $names) {
+            $part = Join-Path $root $name
+            if (-not (Test-Path -LiteralPath $part -PathType Leaf)) { throw "Missing pinned source segment: $name" }
+            (Get-Content -Raw -LiteralPath $part).Trim()
+          }
+          $encoded = $parts -join ''
+          $bytes = [Convert]::FromBase64String($encoded)
+          $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)).Replace('-', '').ToLowerInvariant()
+          if ($sha -ne '54a26cb97ef79439fd7455bde84a4726423b3dc4c45b18b8e4f58d44488522aa') {
+            throw "Pinned runner source ZIP hash mismatch: $sha"
+          }
+          Write-Host "Pinned source bundle verified: segments=$($names.Count); base64_chars=$($encoded.Length); zip_bytes=$($bytes.Length); sha256=$sha"
+
       - name: Run pinned D primary auditor
         shell: pwsh
         env:

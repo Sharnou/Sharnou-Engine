@@ -91,12 +91,12 @@ function InvokeSmokeCase([string]$Name,[byte[]]$Source,[byte[]]$Expected,[string
     $cap=$Expected.Length
     if($Mode-eq 'short'){$cap=$Expected.Length-1}
     if($cap-lt 0){throw 'Negative smoke output capacity.'}
-    $input=NewGuarded $Source ([Math]::Max(1,$Source.Length))
+    $inputSpan=NewGuarded $Source ([Math]::Max(1,$Source.Length))
     $output=NewGuarded ([byte[]]::new(0)) $cap
-    $inAddress=[uint64]$input.Pointer.ToInt64();$outAddress=[uint64]$output.Pointer.ToInt64()
-    $ret=[int]$delegate.Invoke($input.Pointer,[uint32]$Source.Length,$output.Pointer,[uint32]$cap)
+    $inAddress=[uint64]$inputSpan.Pointer.ToInt64();$outAddress=[uint64]$output.Pointer.ToInt64()
+    $ret=[int]$delegate.Invoke($inputSpan.Pointer,[uint32]$Source.Length,$output.Pointer,[uint32]$cap)
     [byte[]]$sourceAfter=[byte[]]::new($Source.Length)
-    if($sourceAfter.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($input.Pointer,$sourceAfter,0,$sourceAfter.Length)}
+    if($sourceAfter.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($inputSpan.Pointer,$sourceAfter,0,$sourceAfter.Length)}
     [byte[]]$actual=ReadSpan $output
     $expectedReturn=0;$expectedBytes=$Expected
     if($Mode-eq 'short'){
@@ -110,27 +110,27 @@ function InvokeSmokeCase([string]$Name,[byte[]]$Source,[byte[]]$Expected,[string
     }
     if($Mode-eq 'short' -and -not $Diagnostic){for($i=36;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){$actualCheck=$false;break}}}
     if($Mode-eq 'exact'){$actualCheck=($ret-eq 0 -and (BytesEqual $actual $Expected))}
-    $guards=CheckGuards $input -and (CheckGuards $output)
+    $guards=CheckGuards $inputSpan -and (CheckGuards $output)
     $sourceOk=BytesEqual $sourceAfter $Source
     $passed=$actualCheck -and $guards -and $sourceOk -and $inAddress-gt [uint64]4294967295 -and $outAddress-gt [uint64]4294967295 -and $inAddress-ne $outAddress
-    $row=[pscustomobject]@{case=$Name;mode=$Mode;source_hex=(BytesHex $Source);capacity=$cap;input_pointer=('0x{0:X16}' -f $input.Pointer.ToInt64());output_pointer=('0x{0:X16}' -f $output.Pointer.ToInt64());return=$ret;expected_return=$expectedReturn;expected_response_hex=(BytesHex $expectedBytes);actual_response_hex=(BytesHex $actual);expected_response_sha256=(ShaBytes $expectedBytes);actual_response_sha256=(ShaBytes $actual);source_unchanged=$sourceOk;guards_unchanged=$guards;passed=$passed}
+    $row=[pscustomobject]@{case=$Name;mode=$Mode;source_hex=(BytesHex $Source);capacity=$cap;input_pointer=('0x{0:X16}' -f $inputSpan.Pointer.ToInt64());output_pointer=('0x{0:X16}' -f $output.Pointer.ToInt64());return=$ret;expected_return=$expectedReturn;expected_response_hex=(BytesHex $expectedBytes);actual_response_hex=(BytesHex $actual);expected_response_sha256=(ShaBytes $expectedBytes);actual_response_sha256=(ShaBytes $actual);source_unchanged=$sourceOk;guards_unchanged=$guards;passed=$passed}
     $calls.Add($row)
     if(-not $passed){throw "Native smoke failure: $Name/$Mode return=$ret capacity=$cap guards=$guards source=$sourceOk actual=$(BytesHex $actual)"}
 }
 function InvokeNullCase([string]$Name,[bool]$NullInput,[bool]$NullOutput){
     $source=[byte[]]@(0x41)
-    $input=NewGuarded $source 1
+    $inputSpan=NewGuarded $source 1
     $output=NewGuarded ([byte[]]::new(0)) 36
-    $inPtr=if($NullInput){[IntPtr]::Zero}else{$input.Pointer}
+    $inPtr=if($NullInput){[IntPtr]::Zero}else{$inputSpan.Pointer}
     $outPtr=if($NullOutput){[IntPtr]::Zero}else{$output.Pointer}
     $ret=[int]$delegate.Invoke($inPtr,[uint32]1,$outPtr,[uint32]36)
     $outputBytes=ReadSpan $output
     $untouched=$true;if(-not $NullOutput){foreach($v in $outputBytes){if($v-ne 0xA5){$untouched=$false;break}}}
-    $sourceAfter=[byte[]]::new(1);[Runtime.InteropServices.Marshal]::Copy($input.Pointer,$sourceAfter,0,1)
+    $sourceAfter=[byte[]]::new(1);[Runtime.InteropServices.Marshal]::Copy($inputSpan.Pointer,$sourceAfter,0,1)
     $sourceOk=BytesEqual $sourceAfter $source
-    $guards=CheckGuards $input -and (CheckGuards $output)
+    $guards=CheckGuards $inputSpan -and (CheckGuards $output)
     $passed=($ret-eq -1 -and $sourceOk -and $guards -and $untouched)
-    $calls.Add([pscustomobject]@{case=$Name;mode='pointer-null-precedence';return=$ret;expected_return=-1;input_pointer=$(if($NullInput){'NULL'}else{'0x{0:X16}' -f $input.Pointer.ToInt64()});output_pointer=$(if($NullOutput){'NULL'}else{'0x{0:X16}' -f $output.Pointer.ToInt64()});source_unchanged=$sourceOk;output_untouched=$untouched;guards_unchanged=$guards;passed=$passed})
+    $calls.Add([pscustomobject]@{case=$Name;mode='pointer-null-precedence';return=$ret;expected_return=-1;input_pointer=$(if($NullInput){'NULL'}else{'0x{0:X16}' -f $inputSpan.Pointer.ToInt64()});output_pointer=$(if($NullOutput){'NULL'}else{'0x{0:X16}' -f $output.Pointer.ToInt64()});source_unchanged=$sourceOk;output_untouched=$untouched;guards_unchanged=$guards;passed=$passed})
     if(-not $passed){throw "Native smoke pointer-null test failed: $Name return=$ret"}
 }
 

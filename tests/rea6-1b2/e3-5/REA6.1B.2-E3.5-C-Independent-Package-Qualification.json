@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35c-independent-package-qualification/1",
-  "disposition": "BLOCKED_PENDING_E35B_ACCEPT",
+  "disposition": "READY_FOR_IMPLEMENTATION_AFTER_E3_5_B_ACCEPT",
   "milestone": "REA6.1B.2-E3.5-C",
   "parent_issue": 29,
   "predecessor_issue": 32,
@@ -17,18 +17,32 @@
   },
   "prerequisite": {
     "e35b_required_disposition": "ACCEPT",
-    "b_run_id": "PIN_ONLY_AFTER_B_ACCEPT",
-    "b_head_sha": "PIN_ONLY_AFTER_B_ACCEPT",
-    "b_artifact_id": "PIN_ONLY_AFTER_B_ACCEPT",
-    "b_outer_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
-    "b_inner_candidate_sha256": "PIN_ONLY_AFTER_B_ACCEPT",
+    "b_run_id": 48216485518,
+    "b_head_sha": "4ea09cc73bf0f5efb86a3b89558208ad82dce520",
+    "b_artifact_id": 16242892693,
+    "b_outer_sha256": "d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf",
+    "b_inner_candidate_sha256": "61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8",
     "require_exact_b_run_and_artifact": true,
     "no_latest_artifact_fallback": true,
     "b_head_must_be_ancestor_of_c_github_sha": true,
     "a_and_e34_anchors_must_be_ancestors_of_c_github_sha": true,
     "frozen_inputs_unchanged_since_a_and_b": true,
     "require_same_dll_sha256_as_a_and_b": true,
-    "require_downloaded_b_artifact": true
+    "require_downloaded_b_artifact": true,
+    "b_run_number": 30,
+    "b_run_conclusion": "success",
+    "b_artifact_name": "REA6.1B.2-E3.5-B-primary-candidate",
+    "b_outer_bytes": 355683,
+    "b_inner_candidate_package": "REA6.1B.2-E3.5-Candidate.zip",
+    "b_inner_candidate_bytes": 777897,
+    "b_phase1_artifact_id": 16243271366,
+    "b_phase1_artifact_sha256": "3e8a2bd87207b3cac812ff55ba266d6a5ec2623ab1d365d872578187ded94036",
+    "b_independent_inspection_artifact_id": 16243586202,
+    "b_independent_inspection_artifact_name": "REA6.1B.2-E3.5-B-downloaded-package-inspection",
+    "b_independent_inspection_artifact_bytes": 894,
+    "b_independent_inspection_artifact_sha256": "f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee",
+    "b_independent_inspection_report_sha256": "199136bd4fb74a7ce245de1e619a53b13bc9a427453b54e237446d57a2758e38",
+    "b_acceptance": "ACCEPT; 221/221 calls; 93/93 Compiler; Phase 2B 7/7"
   },
   "frozen_inputs": {
     "e35_spec_blob": "7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1",
@@ -121,7 +135,7 @@
     "include_actual_dll_pe_unwind_audit": true
   },
   "acceptance": {
-    "b_exact_run_and_artifact_verified": false,
+    "b_exact_run_and_artifact_verified": true,
     "b_head_is_ancestor_of_c_head": false,
     "all_frozen_inputs_exact": false,
     "downloaded_dll_matches_a_and_b": false,
@@ -144,5 +158,5 @@
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "next_gate": "E3.5-D_BLOCKED_UNTIL_E3.5-B_AND_E3.5-C_ACCEPT"
+  "next_gate": "IMPLEMENT_C_INDEPENDENT_DOWNLOADED_B_PACKAGE_221_CALL_REPLAY"
 }

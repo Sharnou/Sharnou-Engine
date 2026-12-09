@@ -14,6 +14,9 @@ $candidate=Join-Path $EvidenceRoot 'candidate'
 $logs=Join-Path $candidate 'logs'
 $sourceRelative='tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou'
 $fixture=Join-Path $EngineRoot $sourceRelative
+$smokeRunnerRelative='tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1'
+$smokeRunner=Join-Path $EngineRoot $smokeRunnerRelative
+$nativeSmokeAttempted=$false
 $dllName='SharnouRea61B2LexerResponseV1.dll'
 $exportName='SharnouRea61B2LexerResponseV1'
 $dllPath=Join-Path $candidate $dllName
@@ -270,12 +273,13 @@ try{
     Check 'Exact accepted Compiler pin' ($compilerHead-eq $compilerPin) $compilerHead
 
     $enginePins=[ordered]@{
-        'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1'
+        'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='f0280c70910cfb200bf0f26d72c9c7a2690e8e92'
         'docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md'='9dda2201278926827ca2eb70adc452b47baa0b13'
-        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='e504f21a3ace78fa202d8c101455639317ecb8d7'
-        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='986685db018bcbbdde09c3cbda11bffa39e6008e'
-        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='23770fa5e03593e5488d6d60f67d5531de3e1a8d'
+        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='f38f6fc01d3cbc13f6ed3bd76cb4d3e86abdca33'
+        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='747ab3ce5737e49a0fbd60d624b8f57515cf7555'
+        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='86e5f35d7a8cee321806ba9e6c34332bc46801c3'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json'='df8936c9ac6c9cff0d479753247c07bc4154202c'
+        $smokeRunnerRelative='05416d23974a188d99e17a8dd95d01f133ebedc7'
         'docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md'='4ade25b5eb85c73da2054852eb9e110bdb67b305'
         'tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json'='757bcec391ad4409bad00b2b11bb3bd1aec3bc92'
         'tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json'='f337576204d06726cddb3a6cef5f7a3b48c770b2'
@@ -324,6 +328,8 @@ try{
     Check 'SHL1 magic, diagnostic translation, source/record/response bounds are explicit' ($src.Contains('827082835') -and $src.Contains('shl1_diagnostic = 1') -and $src.Contains('shl1_diagnostic = 2') -and $src.Contains('shl1_diagnostic = 3') -and $src.Contains('shl1_diagnostic = 4') -and $src.Contains('1048576') -and $src.Contains('100000') -and $src.Contains('4194304'))
     Check 'Production writes 24-byte records at offset 36 and commits success header after the second pass' ($src.Contains('token_offset = 36 + output_offset') -and $src.IndexOf('ReaE35ScanEmit(input_source, output_response)')-lt $src.LastIndexOf('ReaE35WriteU32(output_response, 0, 827082835)'))
     Copy-Item -LiteralPath $fixture -Destination (Join-Path $candidate 'REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou') -Force
+    if(-not(Test-Path -LiteralPath $smokeRunner -PathType Leaf)){throw 'Frozen A native smoke runner missing.'}
+    Copy-Item -LiteralPath $smokeRunner -Destination (Join-Path $candidate 'Invoke-Rea61B2E35NativeSmoke.ps1') -Force
     [IO.File]::WriteAllText((Join-Path $candidate 'compiler-pin.json'),(@{repository='Sharnou/Sharnou-Compiler';commit=$compilerPin;source_blob=$compilerSourceBlob}|ConvertTo-Json),$utf8)
     foreach($pair in @(
         @('docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md','REA6.1B.2-E3.5-A-Specification.md'),
@@ -348,11 +354,18 @@ try{
     Check 'Actual PE import, delay-import and CLR directories are absent' ($pe.directories.normal_import.rva-eq 0 -and $pe.directories.normal_import.size-eq 0 -and $pe.directories.delay_import.rva-eq 0 -and $pe.directories.delay_import.size-eq 0 -and $pe.directories.clr.rva-eq 0 -and $pe.directories.clr.size-eq 0)
     Check 'Actual exception directory decodes into ordered non-overlapping runtime functions' ($pe.runtimeFunctionCount-ge 1) ([string]$pe.runtimeFunctionCount)
     $unwind=Verify-Unwind $image $pe $candidate $engineHead
+    $nativeSmokeAttempted=$true
+    $smokeResultsPath=Join-Path $candidate 'native-smoke-results.json'
+    & $smokeRunner -DllPath $dllPath -OutputJson $smokeResultsPath -ExpectedDllSha256 (ShaFile $dllPath)
+    if($LASTEXITCODE-ne 0 -or -not(Test-Path -LiteralPath $smokeResultsPath -PathType Leaf)){throw 'A native smoke runner failed to produce its qualification result.'}
+    $smoke=Get-Content -LiteralPath $smokeResultsPath -Raw|ConvertFrom-Json
+    if($smoke.disposition-ne 'PASS_NATIVE_SMOKE' -or $smoke.native_execution_performed-ne $true -or $smoke.full_221_matrix_performed-ne $false -or $smoke.call_count-ne 13 -or $smoke.failed-ne 0){throw 'A native smoke report does not show exactly 13 passing calls and the full-matrix exclusion.'}
+    Check 'Actual emitted DLL passes exact/short response smoke and pointer-null precedence (13/13)' ($smoke.call_count-eq 13 -and $smoke.passed-eq 13 -and $smoke.failed-eq 0) '13/13'
     [IO.File]::WriteAllText((Join-Path $candidate 'pe-audit.json'),($pe|ConvertTo-Json -Depth 20),$utf8)
     [IO.File]::WriteAllText((Join-Path $candidate 'unwind-audit.json'),($unwind|ConvertTo-Json -Depth 24),$utf8)
     [IO.File]::WriteAllText((Join-Path $candidate 'suite-results.json'),($suites.ToArray()|ConvertTo-Json -Depth 12),$utf8)
     $report=[ordered]@{
-        schema='rea61b2-e35a-primary-report/1';disposition='PASS_E3_5A_PRODUCTION_COMPILE_PE'
+        schema='rea61b2-e35a-primary-report/2';disposition='PASS_E3_5A_COMPILE_PE_AND_NATIVE_SMOKE'
         engine_head=$engineHead;accepted_e34_anchor=$engineBase;compiler_head=$compilerHead;compiler_source_blob=$compilerSourceBlob
         runner_os='Windows Server 2022';runner_build=[Environment]::OSVersion.Version.Build;architecture='AMD64'
         source_path=$sourceRelative;source_blob=$fixtureBlobExpected;source_sha256=(ShaFile $fixture)
@@ -360,7 +373,7 @@ try{
         export_name=$exportName;export_count=$pe.exports.Count;pe_audit=$pe;unwind_audit=$unwind
         inherited_compiler_regressions='93/93';suite_results=$suites.ToArray()
         checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0
-        native_execution_performed=$false;e3_5_a_compile_pe_qualified=$true;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
+        native_execution_performed=$true;native_smoke_invocations=$smoke.call_count;native_smoke_passed=$smoke.passed;full_221_matrix_performed=$false;e3_5_a_compile_pe_qualified=$true;e3_5_a_native_smoke_qualified=$true;e3_5_b_primary_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
     }
     [IO.File]::WriteAllText((Join-Path $candidate 'PrimaryReport.json'),($report|ConvertTo-Json -Depth 28),$utf8)
     $pkg=New-ManifestAndZip
@@ -368,10 +381,10 @@ try{
     Write-Host ("CANDIDATE_ZIP={0}" -f $pkg.path)
 }catch{
     $failure=[ordered]@{
-        schema='rea61b2-e35a-primary-report/1';disposition='REVISE_E3_5A_COMPILE_OR_PE_FAILED'
+        schema='rea61b2-e35a-primary-report/2';disposition='REVISE_E3_5A_COMPILE_PE_OR_SMOKE_FAILED'
         engine_head='';compiler_head='';error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName;script_line=[int]$_.InvocationInfo.ScriptLineNumber
         checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1
-        native_execution_performed=$false;e3_5_a_compile_pe_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
+        native_execution_performed=$nativeSmokeAttempted;native_smoke_invocations=0;full_221_matrix_performed=$false;e3_5_a_compile_pe_qualified=$false;e3_5_a_native_smoke_qualified=$false;e3_5_b_primary_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
     }
     try{
         [IO.File]::WriteAllText((Join-Path $candidate 'PrimaryReport.json'),($failure|ConvertTo-Json -Depth 20),$utf8)

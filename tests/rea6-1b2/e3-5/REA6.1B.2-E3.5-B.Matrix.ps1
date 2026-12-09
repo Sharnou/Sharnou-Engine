@@ -206,7 +206,8 @@ function InvokeCase($C,[int]$Index,[string]$Root,[bool]$PageGuard=$false){
  Write-Host ("E3.5-B NATIVE RETURN #{0:D3} return={1}" -f $Index,$ret)
  [byte[]]$sourceAfter=if($null-ne $ins){ReadPtr $ip $C.input_length}else{[byte[]]::new(0)}
  $sourceOk=if($null-ne $ins){EqBytes $sourceAfter $C.input_bytes}else{$true}
- [byte[]]$actual=if($null-ne $outs){ReadPtr $op $C.capacity}else{[byte[]]::new(0)}
+ [byte[]]$actual=[byte[]]::new(0)
+ if($null-ne $outs){$actual=ReadPtr $op $C.capacity}
  $gin=if($null-ne $ins){GuardOk $ins}else{$true};$gout=if($null-ne $outs){GuardOk $outs}else{$true}
  $zeroInputSentinel=$true
  if($null-ne $ins -and $C.input_length-eq 0){$zeroInputSentinel=([Runtime.InteropServices.Marshal]::ReadByte($ip)-eq 0xA5)}

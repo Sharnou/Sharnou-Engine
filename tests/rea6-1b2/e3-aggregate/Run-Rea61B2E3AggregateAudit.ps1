@@ -18,13 +18,50 @@ function U32([byte[]]$b,[int]$o){if($o-lt 0 -or $o+4-gt $b.Length){throw 'ZIP U3
 function SafePath([string]$p){$p=$p.Replace('\','/');if([string]::IsNullOrWhiteSpace($p)-or $p.StartsWith('/')-or $p-match '^[A-Za-z]:'-or $p.Contains([char]0)){throw "Unsafe ZIP path $p"};foreach($x in $p.Split('/')){if($x-eq '.'-or $x-eq '..'){throw "ZIP traversal $p"}};return $p}
 function Api([string]$u){$h=@{Authorization="Bearer $env:GITHUB_TOKEN";Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'};Invoke-RestMethod -Method Get -Uri $u -Headers $h -TimeoutSec 60}
 function Download([long]$id,[string]$path){
-  $u="https://api.github.com/repos/$Repository/actions/artifacts/$id/zip";$h=[Net.Http.HttpClientHandler]::new();$h.AllowAutoRedirect=$false;$c=[Net.Http.HttpClient]::new($h)
-  try{$q=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$u);$q.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$env:GITHUB_TOKEN);$r=$c.SendAsync($q).GetAwaiter().GetResult()
-    try{if([int]$r.StatusCode-in @(301,302,303,307,308)){$loc=$r.Headers.Location;if(-not $loc){throw "No artifact redirect $id"};if(-not $loc.IsAbsoluteUri){$loc=[Uri]::new([Uri]$u,$loc)}}elseif($r.IsSuccessStatusCode){$s=$r.Content.ReadAsStreamAsync().GetAwaiter().GetResult();$f=[IO.File]::Create($path);try{$s.CopyTo($f)}finally{$f.Dispose();$s.Dispose()};return}else{throw "Artifact API HTTP $([int]$r.StatusCode) for $id"}}finally{$r.Dispose();$q.Dispose()}
-  }finally{$c.Dispose();$h.Dispose()}
-  # Do not forward API bearer credentials to the signed storage redirect.
-  $h2=[Net.Http.HttpClientHandler]::new();$h2.AllowAutoRedirect=$true;$c2=[Net.Http.HttpClient]::new($h2)
-  try{$q2=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$loc);if($q2.Headers.Authorization){throw 'Authorization header present on signed-storage request'};$r2=$c2.SendAsync($q2).GetAwaiter().GetResult();try{if(-not $r2.IsSuccessStatusCode){throw "Signed storage HTTP $([int]$r2.StatusCode) for $id"};$s2=$r2.Content.ReadAsStreamAsync().GetAwaiter().GetResult();$f2=[IO.File]::Create($path);try{$s2.CopyTo($f2)}finally{$f2.Dispose();$s2.Dispose()}}finally{$r2.Dispose();$q2.Dispose()}}finally{$c2.Dispose();$h2.Dispose()}
+  $uri="https://api.github.com/repos/$Repository/actions/artifacts/$id/zip"
+  $location=$null;$failure=[Collections.Generic.List[string]]::new()
+  foreach($scheme in @('Bearer','token')){
+    $handler=[Net.Http.HttpClientHandler]::new();$handler.AllowAutoRedirect=$false;$client=[Net.Http.HttpClient]::new($handler)
+    try{
+      $request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$uri)
+      $request.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new($scheme,$env:GITHUB_TOKEN)
+      $request.Headers.UserAgent.ParseAdd('Sharnou-E3Aggregate/1.0')
+      $request.Headers.Accept.ParseAdd('application/vnd.github+json')
+      $request.Headers.Add('X-GitHub-Api-Version','2022-11-28')
+      $response=$client.SendAsync($request).GetAwaiter().GetResult()
+      try{
+        if([int]$response.StatusCode-in @(301,302,303,307,308)){
+          $location=$response.Headers.Location
+          if(-not $location){throw "Artifact $id redirect omitted Location."}
+          if(-not $location.IsAbsoluteUri){$location=[Uri]::new([Uri]$uri,$location)}
+          break
+        }
+        if($response.IsSuccessStatusCode){
+          $stream=$response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+          $file=[IO.File]::Create($path)
+          try{$stream.CopyTo($file)}finally{$file.Dispose();$stream.Dispose()}
+          return
+        }
+        $body=$response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        $failure.Add("scheme=$scheme status=$([int]$response.StatusCode) body=$body")
+        if([int]$response.StatusCode -notin @(401,403)){break}
+      }finally{$response.Dispose();$request.Dispose()}
+    }finally{$client.Dispose();$handler.Dispose()}
+  }
+  if(-not $location){throw "Artifact $id download authorization failed: $($failure -join ' | ')"}
+  # The signed-storage request is a new unauthenticated request; no GitHub bearer/token header is copied.
+  $storageHandler=[Net.Http.HttpClientHandler]::new();$storageHandler.AllowAutoRedirect=$true;$storageClient=[Net.Http.HttpClient]::new($storageHandler)
+  try{
+    $storageRequest=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$location)
+    if($storageRequest.Headers.Authorization){throw 'GitHub API credentials must not be forwarded to signed storage.'}
+    $storageResponse=$storageClient.SendAsync($storageRequest).GetAwaiter().GetResult()
+    try{
+      if(-not $storageResponse.IsSuccessStatusCode){throw "Signed artifact storage returned HTTP $([int]$storageResponse.StatusCode) for artifact $id."}
+      $storageStream=$storageResponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+      $output=[IO.File]::Create($path)
+      try{$storageStream.CopyTo($output)}finally{$output.Dispose();$storageStream.Dispose()}
+    }finally{$storageResponse.Dispose();$storageRequest.Dispose()}
+  }finally{$storageClient.Dispose();$storageHandler.Dispose()}
 }
 function ManifestRows($node,[Collections.Generic.List[object]]$rows){
   if($null-eq $node){return}

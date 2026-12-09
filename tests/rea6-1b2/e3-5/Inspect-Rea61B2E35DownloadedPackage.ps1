@@ -530,6 +530,12 @@ function RegionSentinel([IntPtr]$Pointer,[int]$Offset,[int]$Length){
  for($i=0;$i-lt $Length;$i++){if([Runtime.InteropServices.Marshal]::ReadByte($Pointer,$Offset+$i)-ne 0xA5){return $false}}
  return $true
 }
+function CaptureRegion([string]$Root,[string]$Relative,[IntPtr]$Pointer,[int]$Length){
+ [byte[]]$b=ReadPointer $Pointer $Length
+ WriteBytes (Join-Path $Root $Relative) $b
+ $clean=$true;foreach($v in $b){if($v-ne 0xA5){$clean=$false;break}}
+ return [pscustomobject]@{path=$Relative;bytes=$b.Length;sha256=(HashBytes $b);sentinel_untouched=$clean}
+}
 function InvokeC([object]$Case,[int]$Index,[string]$Root){
  $inSpan=$null;$outSpan=$null;$ip=[IntPtr]::Zero;$op=[IntPtr]::Zero;$ipText='NULL';$opText='NULL'
  try{
@@ -562,11 +568,19 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
   $zeroLengthInputSentinel=($null-eq $inSpan -or $Case.source_length-ne 0 -or [Runtime.InteropServices.Marshal]::ReadByte($ip,0)-eq 0xA5)
   $zeroCapacityOutputSentinel=($null-eq $outSpan -or $Case.capacity-ne 0 -or [Runtime.InteropServices.Marshal]::ReadByte($op,0)-eq 0xA5)
   $inputGuard=$true;$outputGuard=$true;$tail=$true
+  $inputPrefixEvidence=$null;$inputSuffixEvidence=$null;$outputPrefixEvidence=$null;$outputSuffixEvidence=$null
+  $inputZeroProbePath='';$outputZeroProbePath=''
   if($null-ne $inSpan){
    $inputGuard=(RegionSentinel $inSpan.base 0 $inSpan.prefix) -and (RegionSentinel $inSpan.base ($inSpan.prefix+$inSpan.logical) $inSpan.suffix)
+   $inputPrefixEvidence=CaptureRegion $Root ('memory/call-{0:D3}-input-prefix.bin' -f $Index) $inSpan.base $inSpan.prefix
+   $inputSuffixEvidence=CaptureRegion $Root ('memory/call-{0:D3}-input-suffix.bin' -f $Index) ([IntPtr]::Add($inSpan.data,$inSpan.logical)) $inSpan.suffix
+   if($Case.source_length-eq 0){$inputZeroProbePath=('memory/call-{0:D3}-input-zero-probe.bin' -f $Index);$null=CaptureRegion $Root $inputZeroProbePath $ip 1}
   }
   if($null-ne $outSpan){
    $outputGuard=(RegionSentinel $outSpan.base 0 $outSpan.prefix) -and (RegionSentinel $outSpan.base ($outSpan.prefix+$outSpan.logical) $outSpan.suffix)
+   $outputPrefixEvidence=CaptureRegion $Root ('memory/call-{0:D3}-output-prefix.bin' -f $Index) $outSpan.base $outSpan.prefix
+   $outputSuffixEvidence=CaptureRegion $Root ('memory/call-{0:D3}-output-suffix.bin' -f $Index) ([IntPtr]::Add($outSpan.data,$outSpan.logical)) $outSpan.suffix
+   if($Case.capacity-eq 0){$outputZeroProbePath=('memory/call-{0:D3}-output-zero-probe.bin' -f $Index);$null=CaptureRegion $Root $outputZeroProbePath $op 1}
    for($i=$Case.expected_written_length;$i-lt $Case.capacity;$i++){if($actual[$i]-ne 0xA5){$tail=$false;break}}
   }
   if($ret-ne $Case.expected_return -or -not $sourceOk -or -not $zeroLengthInputSentinel -or -not $zeroCapacityOutputSentinel -or -not $inputGuard -or -not $outputGuard -or -not $tail){throw "C memory/return invariant failure at $Index ($($Case.case_id))"}
@@ -604,6 +618,16 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
    index=$Index;lane=$Case.lane;case_id=$Case.case_id;mode=$Case.mode;source_path=$Case.source_path
    source_bytes=$Case.source_length;source_sha256=$Case.source_sha256;capacity=$Case.capacity
    input_pointer=$ipText;output_pointer=$opText;non_null_pointers_above_4gib=(($ip-eq [IntPtr]::Zero -or $ia-gt 4294967295)-and($op-eq [IntPtr]::Zero -or $oa-gt 4294967295))
+   input_allocation_base=$(if($null-ne $inSpan){'0x{0:X16}' -f [uint64]$inSpan.base.ToInt64()}else{'NULL'})
+   output_allocation_base=$(if($null-ne $outSpan){'0x{0:X16}' -f [uint64]$outSpan.base.ToInt64()}else{'NULL'})
+   input_allocation_bytes=$(if($null-ne $inSpan){$inSpan.total}else{0});output_allocation_bytes=$(if($null-ne $outSpan){$outSpan.total}else{0})
+   input_prefix_bytes=$(if($null-ne $inSpan){$inSpan.prefix}else{0});input_suffix_bytes=$(if($null-ne $inSpan){$inSpan.suffix}else{0})
+   output_prefix_bytes=$(if($null-ne $outSpan){$outSpan.prefix}else{0});output_suffix_bytes=$(if($null-ne $outSpan){$outSpan.suffix}else{0})
+   input_prefix_guard_path=$(if($null-ne $inputPrefixEvidence){$inputPrefixEvidence.path}else{''});input_prefix_guard_sha256=$(if($null-ne $inputPrefixEvidence){$inputPrefixEvidence.sha256}else{''})
+   input_suffix_guard_path=$(if($null-ne $inputSuffixEvidence){$inputSuffixEvidence.path}else{''});input_suffix_guard_sha256=$(if($null-ne $inputSuffixEvidence){$inputSuffixEvidence.sha256}else{''})
+   output_prefix_guard_path=$(if($null-ne $outputPrefixEvidence){$outputPrefixEvidence.path}else{''});output_prefix_guard_sha256=$(if($null-ne $outputPrefixEvidence){$outputPrefixEvidence.sha256}else{''})
+   output_suffix_guard_path=$(if($null-ne $outputSuffixEvidence){$outputSuffixEvidence.path}else{''});output_suffix_guard_sha256=$(if($null-ne $outputSuffixEvidence){$outputSuffixEvidence.sha256}else{''})
+   input_zero_probe_path=$inputZeroProbePath;output_zero_probe_path=$outputZeroProbePath
    disjoint=$disjoint;native_return=$ret;expected_return=$Case.expected_return;output_bytes=$actual.Length
    output_path=$rel;output_sha256=(HashBytes $actual);expected_class=$Case.expected_class
    expected_written_length=$Case.expected_written_length;expected_token_count=$Case.expected_token_count

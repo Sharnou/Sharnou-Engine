@@ -113,9 +113,9 @@ function Initialize-PageGuardDiagnostics {
  $source=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('CnVzaW5nIFN5c3RlbTsKdXNpbmcgU3lzdGVtLkNvbGxlY3Rpb25zLkdlbmVyaWM7CnVzaW5nIFN5c3RlbS5SdW50aW1lLkludGVyb3BTZXJ2aWNlczsKbmFtZXNwYWNlIFNoYXJub3UuRTM1QiB7CiBwdWJsaWMgc3RhdGljIGNsYXNzIFBhZ2VHdWFyZCB7CiAgW1VubWFuYWdlZEZ1bmN0aW9uUG9pbnRlcihDYWxsaW5nQ29udmVudGlvbi5XaW5hcGkpXSBwdWJsaWMgZGVsZWdhdGUgaW50IFZlaChJbnRQdHIgcCk7CiAgW0RsbEltcG9ydCgia2VybmVsMzIuZGxsIiwgU2V0TGFzdEVycm9yPXRydWUpXSBwdWJsaWMgc3RhdGljIGV4dGVybiBJbnRQdHIgQWRkVmVjdG9yZWRFeGNlcHRpb25IYW5kbGVyKHVpbnQgZmlyc3QsIFZlaCBoKTsKICBbRGxsSW1wb3J0KCJrZXJuZWwzMi5kbGwiLCBTZXRMYXN0RXJyb3I9dHJ1ZSldIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIHVpbnQgUmVtb3ZlVmVjdG9yZWRFeGNlcHRpb25IYW5kbGVyKEludFB0ciBoKTsKICBbRGxsSW1wb3J0KCJrZXJuZWwzMi5kbGwiLCBTZXRMYXN0RXJyb3I9dHJ1ZSldIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIGJvb2wgVmlydHVhbFByb3RlY3QoSW50UHRyIHAsIFVJbnRQdHIgbiwgdWludCBwcm90LCBvdXQgdWludCBvbGRQcm90KTsKICBbRGxsSW1wb3J0KCJrZXJuZWwzMi5kbGwiLCBTZXRM YXN0RXJyb3I9dHJ1ZSldIHB1YmxpYyBzdGF0aWMgZXh0ZXJuIEludFB0ciBWaXJ0dWFsQWxsb2MoSW50UHRyIHAsIFVJbnRQdHIgbiwgdWludCB0eXBlLCB1aW50IHByb3QpOwogIFtEbGxJbXBvcnQoImtlcm5lbDMyLmRsbCIsIFNldExhc3RFcnJvcj10cnVlKV0gcHVibGljIHN0YXRpYyBleHRlcm4gYm9vbCBWaXJ0dWFsRnJlZShJbnRQdHIgcCwgVUludFB0ciBuLCB1aW50IHR5cGUpOwogIHN0YXRpYyBWZWggcm9vdGVkOyBzdGF0aWMgSW50UHRyIGNvb2tpZT1JbnRQdHIuWmVybywgcGFnZT1JbnRQdHIuWmVybzsgc3RhdGljIHVsb25nIHNpemU7CiAgc3RhdGljIHJlYWRvbmx5IExpc3Q8c3RyaW5nPiBldmVudHM9bmV3IExpc3Q8c3RyaW5nPigpOyBzdGF0aWMgcmVhZG9ubHkgb2JqZWN0IGdhdGU9bmV3IG9iamVjdCgpOwogIHB1YmxpYyBzdGF0aWMgdm9pZCBBcm0oSW50UHRyIHAsIHVsb25nIG4pIHsKICAgRGlzYXJtKCk7IGxvY2soZ2F0ZSl7ZXZlbnRzLkNsZWFyKCk7cGFnZT1wO3NpemU9bjt9CiAgIHJvb3RlZD1IYW5kbGU7Y29va2llPUFkZFZlY3RvcmVkRXhjZXB0aW9uSGFuZGxlcigxLHJvb3RlZCk7CiAgIGlmKGNvb2tpZT09SW50UHRyLlplcm8pdGhyb3cgbmV3IEludmFsaWRPcGVyYXRpb25FeGNlcHRpb24oIkFkZFZlY3RvcmVkRXhjZXB0aW9uSGFuZGxlciBmYWlsZWQ6ICIrTWFyc2hhbC5HZXRMYXN0V2luMzJFcnJvcigpKTsKICB9CiAgc3RhdGljIGludCBIYW5kbGUoSW50UHRyIHApIHsKICAgdHJ5ewogICAgSW50UHRyIGVyPU1hcnNoYWwuUmVhZEludFB0cihwLDApLCBjeD1NYXJzaGFsLlJlYWRJbnRQdHIocCxJbnRQdHIuU2l6ZSk7CiAgICB1aW50IGNvZGU9dW5jaGVja2VkKCh1aW50KU1hcnNoYWwuUmVhZEludDMyKGVyLDApKTsKICAgIGlmKGNvZGUhPTB4ODAwMDAwMDFVKXJldHVybiAwOwogICAgbG9uZyB2YT1NYXJzaGFsLlJlYWRJbnQ2NChlciwxNiksIHN0YXJ0PXBhZ2UuVG9JbnQ2NCgpOwogICAgaWYodmE8c3RhcnQgfHwgdW5jaGVja2VkKCh1bG9uZykodmEtc3RhcnQpKT49c2l6ZSlyZXR1cm4gMDsKICAgIGludCBjb3VudD1NYXJzaGFsLlJlYWRJbnQzMihlciwyNCk7CiAgICBsb25nIG9wPWNvdW50PjA/TWFyc2hhbC5SZWFkSW50NjQoZXIsMzIpOi0xLCBpbmZvMT1jb3VudD4xP01hcnNoYWwuUmVhZEludDY0KGVyLDQwKTowOwogICAgbG9uZyByaXA9TWFyc2hhbC5SZWFkSW50NjQoY3gsMHhGOCksIHJheD1NYXJzaGFsLlJlYWRJbnQ2NChjeCwweDc4KTsKICAgIGxvbmcgcmN4PU1hcnNoYWwuUmVhZEludDY0KGN4LDB4ODApLCByZHg9TWFyc2hhbC5SZWFkSW50NjQoY3gsMHg4OCk7CiAgICBsb25nIHI4PU1hcnNoYWwuUmVhZEludDY0KGN4LDB4QjgpLCByOT1NYXJzaGFsLlJlYWRJbnQ2NChjeCwweEMwKTsKICAgIGxvbmcgcnNwPU1hcnNoYWwuUmVhZEludDY0KGN4LDB4OTgpLCByYnA9TWFyc2hhbC5SZWFkSW50NjQoY3gsMHhBMCk7CiAgICB1aW50IG9sZDsgYm9vbCBvaz1WaXJ0dWFsUHJvdGVjdChwYWdlLG5ldyBVSW50UHRyKHNpemUpLDB4MDRVLG91dCBvbGQpOwogICAgc3RyaW5nIHJvdz1TdHJpbmcuRm9ybWF0KCJjb2RlPTB4ezA6WDh9O29wPXsxfTtpbmZvMT0weHsyOlh9O3ZhPTB4ezM6WH07cmlwPTB4ezQ6WH07cmF4PTB4ezU6WH07cmN4PTB4ezY6WH07cmR4PTB4ezc6WH07cjg9MHh7ODpYfTtyOT0weHs5Olh9O3JzcD0weHsxMDpYfTtyYnA9MHh7MTE6WH07dW5nYXJkZWQ9ezEyfSIsY29kZSxvcCxpbmZvMSx2YSxyaXAscmF4LHJjeCxyZHgscjgscjkscnNwLHJicCxvayk7CiAgICBsb2NrKGdhdGUpe2V2ZW50cy5BZGQocm93KTt9IHJldHVybiAtMTsKICAgfWNhdGNoe3JldHVybiAwO30KICB9CiAgcHVibGljIHN0YXRpYyBzdHJpbmdbXSBTbmFwc2hvdCgpe2xvY2soZ2F0ZSl7cmV0dXJuIGV2ZW50cy5Ub0FycmF5KCk7fX0KICBwdWJsaWMgc3RhdGljIHZvaWQgRGlzYXJtKCl7SW50UHRyIGg9Y29va2llO2Nvb2tpZT1JbnRQdHIuWmVybztpZihoIT1JbnRQdHIuWmVybylSZW1vdmVWZWN0b3JlZEV4Y2VwdGlvbkhhbmRsZXIoaCk7cm9vdGVkPW51bGw7cGFnZT1JbnRQdHIuWmVybztzaXplPTA7fQogfQp9Cg=='))
  Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop
 }
-function NewGuardedSpan([byte[]]$Payload,[int]$Capacity,[bool]$Input,[bool]$PageGuard=$false){
+function NewGuardedSpan([byte[]]$Payload,[int]$Capacity,[bool]$IsInput,[bool]$PageGuard=$false){
  if($PageGuard){
-  if($Input){throw 'PAGE_GUARD is reserved for diagnostic output spans.'}
+  if($IsInput){throw 'PAGE_GUARD is reserved for diagnostic output spans.'}
   Initialize-PageGuardDiagnostics
   $page=[Environment]::SystemPageSize;$prefixBytes=64;$suffixBytes=65536
   $guardOffset=[int]([Math]::Ceiling(($prefixBytes+$Capacity)/[double]$page)*$page)
@@ -134,11 +134,11 @@ function NewGuardedSpan([byte[]]$Payload,[int]$Capacity,[bool]$Input,[bool]$Page
   $span=[pscustomobject]@{base=$base;data=$data;size=$size;logical=$Capacity;prefixBytes=$prefixBytes;suffixBytes=$suffixBytes;guardStart=$guardStart;guardBytes=$guardBytes;pageGuard=$true;allocator='VirtualAlloc'}
   $script:allocations.Add($span);return $span
  }
- $logical=if($Input){[Math]::Max(1,$Payload.Length)}else{[Math]::Max(1,$Capacity)}
+ $logical=if($IsInput){[Math]::Max(1,$Payload.Length)}else{[Math]::Max(1,$Capacity)}
  $prefixBytes=64;$suffixBytes=65536;$size=$prefixBytes+$logical+$suffixBytes
  $base=[Runtime.InteropServices.Marshal]::AllocHGlobal($size);if($base-eq [IntPtr]::Zero){throw 'AllocHGlobal returned NULL.'}
  for($i=0;$i-lt $size;$i++){[Runtime.InteropServices.Marshal]::WriteByte($base,$i,[byte]0xA5)}
- $data=[IntPtr]::Add($base,$prefixBytes);if($Input -and $Payload.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($Payload,0,$data,$Payload.Length)}
+ $data=[IntPtr]::Add($base,$prefixBytes);if($IsInput -and $Payload.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($Payload,0,$data,$Payload.Length)}
  $span=[pscustomobject]@{base=$base;data=$data;size=$size;logical=$logical;prefixBytes=$prefixBytes;suffixBytes=$suffixBytes;pageGuard=$false;allocator='HGlobal'}
  # Establish that both canary regions really contain the initial sentinel before exposing
  # either pointer to the native export. This distinguishes allocator/setup defects from
@@ -171,14 +171,31 @@ function GuardReport($S){
 }
 function InvokeCase($C,[int]$Index,[string]$Root,[bool]$PageGuard=$false){
  $ins=$null;$outs=$null;[IntPtr]$ip=[IntPtr]::Zero;[IntPtr]$op=[IntPtr]::Zero
- if(-not $C.null_input){$ins=NewGuardedSpan $C.input_bytes $C.input_length $true;$ip=$ins.data}
- if(-not $C.null_output){$outs=NewGuardedSpan ([byte[]]::new(0)) $C.capacity $false $PageGuard;$op=$outs.data}
+ if(-not $C.null_input){
+  # Named binding is required: empty byte[] values are valid payloads and must never
+  # shift subsequent positional arguments (especially the output capacity).
+  $inputPayload=[byte[]]$C.input_bytes
+  $ins=NewGuardedSpan -Payload $inputPayload -Capacity ([int]$C.input_length) -IsInput $true -PageGuard $false
+  $expectedInputLogical=[Math]::Max(1,[int]$C.input_length)
+  if($ins.logical-ne $expectedInputLogical){throw "Input span logical length mismatch at call $Index: $($ins.logical)/$expectedInputLogical"}
+  $ip=$ins.data
+ }
+ if(-not $C.null_output){
+  # A non-empty ignored payload avoids PowerShell's empty-array argument elision.
+  # Output logical length is exactly max(1, declared capacity), not payload length.
+  [byte[]]$outputSeed=@(0)
+  $outs=NewGuardedSpan -Payload $outputSeed -Capacity ([int]$C.capacity) -IsInput $false -PageGuard $PageGuard
+  $expectedOutputLogical=[Math]::Max(1,[int]$C.capacity)
+  if($outs.logical-ne $expectedOutputLogical){throw "Output span logical length mismatch at call $Index: $($outs.logical)/$expectedOutputLogical; capacity=$($C.capacity)"}
+  if($outs.prefixBytes-ne 64 -or $outs.suffixBytes-ne 65536){throw "Output guard layout mismatch at call $Index"}
+  $op=$outs.data
+ }
  $ia=if($ip-eq [IntPtr]::Zero){[uint64]0}else{[uint64]$ip.ToInt64()};$oa=if($op-eq [IntPtr]::Zero){[uint64]0}else{[uint64]$op.ToInt64()}
  $hi=($ip-eq [IntPtr]::Zero -or $ia-gt [uint64]4294967295);$ho=($op-eq [IntPtr]::Zero -or $oa-gt [uint64]4294967295)
  $disjoint=$true;if($null-ne $ins -and $null-ne $outs){$a=[uint64]$ins.base.ToInt64();$b=[uint64]$outs.base.ToInt64();$disjoint=($a+$ins.size-le $b -or $b+$outs.size-le $a)}
  if(-not $hi -or -not $ho -or -not $disjoint){throw "Pointer/range invalid at call $Index"}
  $progressPath=Join-Path $Root 'native-call-progress.jsonl'
- $before=[ordered]@{event='before';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;input_bytes=$C.input_length;output_capacity=$C.capacity;input_pointer=$(if($ip-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $ia});output_pointer=$(if($op-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $oa})}
+ $before=[ordered]@{event='before';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;input_bytes=$C.input_length;output_capacity=$C.capacity;input_span_logical=$(if($null-ne $ins){$ins.logical}else{$null});output_span_logical=$(if($null-ne $outs){$outs.logical}else{$null});input_prefix_bytes=$(if($null-ne $ins){$ins.prefixBytes}else{$null});output_prefix_bytes=$(if($null-ne $outs){$outs.prefixBytes}else{$null});output_suffix_start_offset=$(if($null-ne $outs){$outs.logical}else{$null});input_pointer=$(if($ip-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $ia});output_pointer=$(if($op-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $oa})}
  [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject $before -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
  Write-Host ("E3.5-B NATIVE BEGIN #{0:D3} {1}/{2}/{3} input={4} capacity={5}" -f $Index,$C.lane,$C.case_id,$C.mode,$C.input_length,$C.capacity)
  if($PageGuard){[Sharnou.E35B.PageGuard]::Arm($outs.guardStart,[uint64]$outs.guardBytes)}

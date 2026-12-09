@@ -1,0 +1,486 @@
+{
+  "schema": "REA6.1B.2-E3-Aggregate-Acceptance-v1",
+  "milestone": "REA6.1B.2-E3-AGGREGATE",
+  "disposition": "READY_FOR_IMPLEMENTATION_NOT_EXECUTED",
+  "tracking_issue": 35,
+  "implementation_branch": "qualification/rea6-1b2-e3-aggregate-20261209",
+  "exact_starting_engine_head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+  "authority": {
+    "sole_next_milestone": "E3-AGGREGATE",
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false,
+    "b2_aggregate_accepted": false,
+    "integrated_b2_lexer_accepted": false,
+    "production_build_permitted": false,
+    "new_native_invocations_permitted": false,
+    "branch_promotion_permitted": false,
+    "pr_merge_release_permitted": false
+  },
+  "accepted_stages": {
+    "E3.1": {
+      "state": "ACCEPT",
+      "starting_head": "771317844a00c7bf5ed5a9f263f0e2515878db2f",
+      "accepted_head": "f20592142fdd41b87259a206e4520851196650db",
+      "workflow_run_id": 48060298756,
+      "primary_job_id": 147456353846,
+      "independent_job_id": 147456817885,
+      "primary_checks": "31/31",
+      "independent_checks": "34/34",
+      "compiler": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+      "native_invocations": {
+        "primary": 20,
+        "independent": 20,
+        "total": 40
+      },
+      "dll": {
+        "bytes": 15872,
+        "sha256": "22886da2c9c43f83dffbfe0597efac720c66cd21625a48f4da5ea6d0d08b7591"
+      },
+      "scope": "byte cursor and position state"
+    },
+    "E3.2": {
+      "state": "ACCEPT",
+      "starting_head": "9ff475024af89ca9bf3d72fe453a4944ed83feaa",
+      "accepted_head": "1720142eb42ff966b57b4e73d7e47f4823a80849",
+      "workflow_run_id": 48066435670,
+      "primary_job_id": 147477556084,
+      "independent_job_id": 147477979666,
+      "primary_checks": "34/34",
+      "independent_checks": "34/34",
+      "compiler": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+      "native_invocations": {
+        "primary": 48,
+        "independent": 48,
+        "total": 96
+      },
+      "dll": {
+        "bytes": 18432,
+        "sha256": "c4fee44d92c879e7cda3be07eb52749fc000d8b3646df8a37ba53de172959521"
+      },
+      "scope": "ASCII validation, whitespace, identifiers and comments"
+    },
+    "E3.3": {
+      "state": "ACCEPT",
+      "starting_head": "8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229",
+      "accepted_head": "2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6",
+      "workflow_run_id": 48078060532,
+      "primary_job_id": 147518258426,
+      "independent_job_id": 147518747992,
+      "primary_checks": "40/40",
+      "independent_checks": "39/39",
+      "compiler": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+      "native_invocations": {
+        "primary": 96,
+        "independent": 96,
+        "total": 192
+      },
+      "dll": {
+        "bytes": 21504,
+        "sha256": "6bb270516232c7cab9349ca972917dd12d2b71c35e351d95882cd4f046d2063e"
+      },
+      "scope": "decimal integer/float scanning and invalid-number diagnostics"
+    },
+    "E3.4": {
+      "state": "ACCEPT",
+      "starting_head": "045944e2f9368126667ea94e4c8cea3512a28c7e",
+      "accepted_head": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+      "primary_workflow_run_id": 48102383616,
+      "independent_workflow_run_id": 48112587511,
+      "aggregate_workflow_run_id": 48154964389,
+      "primary_job_id": 147791739912,
+      "independent_D_review_job_id": 147792107800,
+      "compiler": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+      "native_invocations": {
+        "primary": 162,
+        "independent": 162,
+        "total": 324
+      },
+      "named_rows": 81,
+      "unique_raw_inputs": 80,
+      "ownership_transitions": 9,
+      "aggregate_checks": "192/192",
+      "dll": {
+        "bytes": 27136,
+        "sha256": "d8c619f3701dfea795f3929cd6b18446bca2bb9211376da7669deb6792ad0739"
+      },
+      "scope": "punctuation, operators and opaque directives"
+    },
+    "E3.5": {
+      "state": "ACCEPT",
+      "tested_head": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8",
+      "acceptance_record_head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+      "workflow_run_id": 48317961851,
+      "primary_job_id": 148352400777,
+      "independent_job_id": 148352766818,
+      "compiler": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "native_invocations": {
+        "B_primary": 221,
+        "C_independent": 221,
+        "total": 442,
+        "one_to_one_pairs": 221,
+        "mismatches": 0,
+        "duplicates": 0,
+        "missing": 0
+      },
+      "projection_outputs_rechecked": 81,
+      "independent_disposition": "ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW",
+      "A_smoke_invocations": 13,
+      "dll": {
+        "bytes": 73216,
+        "sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34"
+      },
+      "D_aggregate_inner_sha256": "20e9180ff1e6cd9757a06e18a671ad63fa9f39eac13cf0778f6d56007b47be17",
+      "D_independent_review_zip_sha256": "d877caf919a92f61baf26df559eabb950f4c432af65bfcaa02f9cc786cfbeedf",
+      "D_independent_acceptance_json_sha256": "88d2d80026753116c0704b3ff3ee461735ce99e88a5275da7ba12ae44f0e9def",
+      "scope": "production token-record serialization and SHL1 response integration"
+    }
+  },
+  "compiler_pins": {
+    "E3_1_through_E3_4": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+    "E3_5": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "revision": "E3.5-only additive sh_string_is_null prerequisite",
+    "ancestry": {
+      "base": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+      "head": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "ahead_by": 12,
+      "behind_by": 0,
+      "merge_base": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794"
+    },
+    "regressions": "93/93 at each accepted stage/lane as frozen by its stage qualification"
+  },
+  "engine_ancestry": [
+    {
+      "from": "E3.1 accepted",
+      "base": "f20592142fdd41b87259a206e4520851196650db",
+      "to": "E3.2 starting",
+      "head": "9ff475024af89ca9bf3d72fe453a4944ed83feaa",
+      "ahead_by": 9,
+      "behind_by": 0,
+      "merge_base": "f20592142fdd41b87259a206e4520851196650db"
+    },
+    {
+      "from": "E3.2 starting",
+      "base": "9ff475024af89ca9bf3d72fe453a4944ed83feaa",
+      "to": "E3.2 accepted",
+      "head": "1720142eb42ff966b57b4e73d7e47f4823a80849",
+      "ahead_by": 2,
+      "behind_by": 0,
+      "merge_base": "9ff475024af89ca9bf3d72fe453a4944ed83feaa"
+    },
+    {
+      "from": "E3.2 accepted",
+      "base": "1720142eb42ff966b57b4e73d7e47f4823a80849",
+      "to": "E3.3 starting",
+      "head": "8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229",
+      "ahead_by": 4,
+      "behind_by": 0,
+      "merge_base": "1720142eb42ff966b57b4e73d7e47f4823a80849"
+    },
+    {
+      "from": "E3.3 starting",
+      "base": "8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229",
+      "to": "E3.3 accepted",
+      "head": "2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6",
+      "ahead_by": 1,
+      "behind_by": 0,
+      "merge_base": "8bae0a09c36a771c9c5eeed35bd78fb6cdd7d229"
+    },
+    {
+      "from": "E3.3 accepted",
+      "base": "2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6",
+      "to": "E3.4 starting",
+      "head": "045944e2f9368126667ea94e4c8cea3512a28c7e",
+      "ahead_by": 6,
+      "behind_by": 0,
+      "merge_base": "2fc2e9af7ce693a83a3dd3646972dcb4b2491cd6"
+    },
+    {
+      "from": "E3.4 starting",
+      "base": "045944e2f9368126667ea94e4c8cea3512a28c7e",
+      "to": "E3.4 accepted",
+      "head": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+      "ahead_by": 44,
+      "behind_by": 0,
+      "merge_base": "045944e2f9368126667ea94e4c8cea3512a28c7e"
+    },
+    {
+      "from": "E3.4 accepted",
+      "base": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
+      "to": "E3.5 D tested",
+      "head": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8",
+      "ahead_by": 192,
+      "behind_by": 0,
+      "merge_base": "5eed994db4438884a4b8e33f05e2f1f0539fc526"
+    },
+    {
+      "from": "E3.5 D tested",
+      "base": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8",
+      "to": "E3.5 acceptance record",
+      "head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+      "ahead_by": 2,
+      "behind_by": 0,
+      "merge_base": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8"
+    }
+  ],
+  "artifact_register": [
+    {
+      "stage": "E3.1",
+      "role": "primary_candidate",
+      "run_id": 48060298756,
+      "id": 16167865841,
+      "name": "REA6.1B.2-E3.1-candidate",
+      "outer_sha256": "86d1bf0f0b4c9cf0359d3951897cae9721eca401b7f9593ffe49b754bb1a397a",
+      "inner_sha256": "0c8d13a7ef992e93a101a47362b2e3bfa76a3f26ec617319e07d04640e6b8bb6"
+    },
+    {
+      "stage": "E3.1",
+      "role": "independent_review",
+      "run_id": 48060298756,
+      "id": 16166948058,
+      "name": "REA6.1B.2-E3.1-independent-review",
+      "outer_sha256": "ad1add29a7655524513fd515039c849715913c26a9e3ba1012a1724b7aea41cf"
+    },
+    {
+      "stage": "E3.2",
+      "role": "primary_candidate",
+      "run_id": 48066435670,
+      "id": 16169108119,
+      "name": "REA6.1B.2-E3.2-candidate",
+      "outer_sha256": "30275f4ef9625679a70d9c179e39285a1510ef83a51e2933d59693d67b4dfc11",
+      "inner_sha256": "b0829b421683877d70248799d1a8ece6b3b078cff689b957979052dd4ec11db5"
+    },
+    {
+      "stage": "E3.2",
+      "role": "independent_review",
+      "run_id": 48066435670,
+      "id": 16170945226,
+      "name": "REA6.1B.2-E3.2-independent-review",
+      "outer_sha256": "eb8ed6c5fd9b2262167d97dc262bd0f24f07d043fdcade94eb207f2a22afdfde"
+    },
+    {
+      "stage": "E3.3",
+      "role": "primary_candidate",
+      "run_id": 48078060532,
+      "id": 16175677675,
+      "name": "REA6.1B.2-E3.3-candidate",
+      "outer_sha256": "721889bbfdee94c657dbd9a662cf529251caf784e8686a94e8b31a91fd7aa146",
+      "inner_sha256": "9a91c8ab1c8a02e028552e69dac25567b475a9dd1fe2a5ab615561453e506438"
+    },
+    {
+      "stage": "E3.3",
+      "role": "independent_review",
+      "run_id": 48078060532,
+      "id": 16174453896,
+      "name": "REA6.1B.2-E3.3-independent-review",
+      "outer_sha256": "ed1693c9bb8693d3bd7be26dc34bd893a141b5144eff9a60a5cfe0b29106f2e5"
+    },
+    {
+      "stage": "E3.4",
+      "role": "B_primary_candidate",
+      "run_id": 48102383616,
+      "id": 16186484094,
+      "name": "REA6.1B.2-E3.4-B-primary-candidate",
+      "outer_sha256": "b2fb098776e9e7074bc736a59db661c12b494403ab751bf018f1cb43b3ed1e74",
+      "inner_sha256": "5fdb3a8f8884b9a72080a62c0860f8b997a3b5cc4926100a19fbc6e3d2adee2a"
+    },
+    {
+      "stage": "E3.4",
+      "role": "C_independent_review",
+      "run_id": 48112587511,
+      "id": 16192011328,
+      "name": "REA6.1B.2-E3.4-C-independent-review",
+      "outer_sha256": "001220efc13a99cdb5e9bc877cff9ec284b630fb40c7c17118d9f87d326f78d8",
+      "inner_sha256": "d7496add5f4fca0cb0f59f01b45649328c20932d214c05aeb26733a378e0de00"
+    },
+    {
+      "stage": "E3.4",
+      "role": "D_aggregate_acceptance",
+      "run_id": 48154964389,
+      "id": 16212461451,
+      "name": "REA6.1B.2-E3.4-D-aggregate-review",
+      "outer_sha256": "1f88958c056bdc29eb47815363be720faf97a16a30f26b282630b3f800636bec",
+      "inner_sha256": "fe22ce3374b2920c41ff1e409c0877845d702aa550928f8b26bb06105dba61c2"
+    },
+    {
+      "stage": "E3.5",
+      "role": "A_compile_evidence",
+      "run_id": 48193609051,
+      "id": 16233160374,
+      "name": "REA6.1B.2-E3.5-A-compile-evidence",
+      "outer_sha256": "f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550"
+    },
+    {
+      "stage": "E3.5",
+      "role": "A_independent_review",
+      "run_id": 48193609051,
+      "id": 16232543309,
+      "name": "REA6.1B.2-E3.5-A-independent-review",
+      "outer_sha256": "f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9"
+    },
+    {
+      "stage": "E3.5",
+      "role": "B_phase1_validation",
+      "run_id": 48216485518,
+      "id": 16243271366,
+      "name": "REA6.1B.2-E3.5-B-phase1-validation",
+      "outer_sha256": "3e8a2bd87207b3cac812ff55ba266d6a5ec2623ab1d365d872578187ded94036"
+    },
+    {
+      "stage": "E3.5",
+      "role": "B_primary_candidate",
+      "run_id": 48216485518,
+      "id": 16242892693,
+      "name": "REA6.1B.2-E3.5-B-primary-candidate",
+      "outer_sha256": "d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf",
+      "inner_sha256": "61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8"
+    },
+    {
+      "stage": "E3.5",
+      "role": "B_downloaded_package_inspection",
+      "run_id": 48216485518,
+      "id": 16243586202,
+      "name": "REA6.1B.2-E3.5-B-downloaded-package-inspection",
+      "outer_sha256": "f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee"
+    },
+    {
+      "stage": "E3.5",
+      "role": "C_phase1_validation",
+      "run_id": 48290942161,
+      "id": 16276052473,
+      "name": "REA6.1B.2-E3.5-C-phase1",
+      "outer_sha256": "ddf011266efc9e4485ab88c68602a140d9fe81918d7a8a703abad4f9afbc35ab"
+    },
+    {
+      "stage": "E3.5",
+      "role": "C_independent_review",
+      "run_id": 48290942161,
+      "id": 16277036521,
+      "name": "REA6.1B.2-E3.5-C-independent-review",
+      "outer_sha256": "259ce53735c851cd3badd6dba728312e2a1b7f27ec0fdb5ff4fe5f4999c139a5",
+      "inner_sha256": "bf2016a3bc6006c3ee7d9cfa70599ad3e0b8616c0747d92f7ff866eb94841172"
+    },
+    {
+      "stage": "E3.5",
+      "role": "C_downloaded_review_inspection",
+      "run_id": 48290942161,
+      "id": 16277261360,
+      "name": "REA6.1B.2-E3.5-C-downloaded-review-inspection",
+      "outer_sha256": "65baa7c2ab834f89122b5764d33c931ecf59c6dee898860bd2604b27185b1f7b"
+    },
+    {
+      "stage": "E3.5",
+      "role": "D_aggregate_evidence",
+      "run_id": 48317961851,
+      "id": 16292233294,
+      "name": "REA6.1B.2-E3.5-D-aggregate-evidence",
+      "outer_sha256": "aecfc070f3ea1402fe4b399fbca493ab57b6b6445b531b1573be70ebdfac2969",
+      "inner_sha256": "20e9180ff1e6cd9757a06e18a671ad63fa9f39eac13cf0778f6d56007b47be17"
+    },
+    {
+      "stage": "E3.5",
+      "role": "D_independent_review",
+      "run_id": 48317961851,
+      "id": 16292026930,
+      "name": "REA6.1B.2-E3.5-D-independent-review",
+      "outer_sha256": "0467d8ecf1bbb572847ba5db44e05728608976082c80885c06ac13758db63f49",
+      "inner_review_zip_sha256": "d877caf919a92f61baf26df559eabb950f4c432af65bfcaa02f9cc786cfbeedf",
+      "independent_acceptance_json_sha256": "88d2d80026753116c0704b3ff3ee461735ce99e88a5275da7ba12ae44f0e9def"
+    }
+  ],
+  "invocation_ledger": {
+    "E3_1": {
+      "primary": 20,
+      "independent": 20,
+      "total": 40
+    },
+    "E3_2": {
+      "primary": 48,
+      "independent": 48,
+      "total": 96
+    },
+    "E3_3": {
+      "primary": 96,
+      "independent": 96,
+      "total": 192
+    },
+    "E3_4": {
+      "primary": 162,
+      "independent": 162,
+      "total": 324
+    },
+    "E3_5": {
+      "primary": 221,
+      "independent": 221,
+      "total": 442
+    },
+    "aggregate": {
+      "primary": 547,
+      "independent": 547,
+      "total": 1094
+    },
+    "E3_5_A_smoke": {
+      "total": 13,
+      "separate_from_1094": true
+    },
+    "E3_aggregate_new_native_calls": 0
+  },
+  "audit_architecture": {
+    "runner_platform": "windows-2022 AMD64",
+    "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-aggregate.yml",
+    "primary_entrypoint": "tests/rea6-1b2/e3-aggregate/Run-Rea61B2E3AggregateAudit.ps1",
+    "independent_reviewer_entrypoint": "tests/rea6-1b2/e3-aggregate/Inspect-Rea61B2E3AggregateDownloadedPackage.ps1",
+    "primary_job": "Exact artifact-ID downloads, outer digest, CRC, closed manifest, stage report, compiler, ancestry and invocation ledger reconciliation. No native replay or production rebuild.",
+    "independent_job": "Separate Windows job downloads exact E3 aggregate artifact by emitted artifact ID, then independently re-downloads and reopens all 19 original stage artifacts and recomputes lineage, manifests and invocation totals.",
+    "auth": "GitHub Actions read-only API permissions; never forward API auth to signed-storage redirects.",
+    "dependencies": "Windows hosted runner PowerShell/.NET and built-in Git only; no third-party package, SDK, external compiler, Python installation or local toolchain."
+  },
+  "required_outputs": {
+    "primary": [
+      "REA6.1B.2-E3-Aggregate-Candidate.zip",
+      "E3-aggregate-primary-report.json",
+      "E3-stage-evidence-ledger.json",
+      "E3-immutable-artifact-register.json",
+      "E3-compiler-and-ancestry-reconciliation.json",
+      "E3-discrepancy-ledger.json",
+      "manifest.sha256.json"
+    ],
+    "independent": [
+      "REA6.1B.2-E3-Aggregate-Independent-Review.zip",
+      "E3-aggregate-independent-review.json",
+      "E3-downloaded-manifest-review.json",
+      "E3-independent-reconciliation-ledger.json",
+      "review-manifest.sha256.json"
+    ]
+  },
+  "acceptance_criteria": [
+    "All five stages E3.1–E3.5 remain individually ACCEPT at the exact pinned heads.",
+    "All 19 immutable artifact IDs are downloaded from their exact recorded workflow runs and all outer SHA-256 digests match the frozen register.",
+    "Every nested ZIP CRC passes; all manifests are closed and every payload SHA-256 and byte size is recomputed from uncompressed bytes.",
+    "All report source heads, workflow run IDs, artifact IDs, Compiler pins and ancestry edges match the accepted register.",
+    "Invocation totals are exactly 547 primary and 547 independent, 1,094 total; E3.5-A's 13 smoke calls remain separate.",
+    "E3.4-D's 192/192 audit checks and 324 lane invocations reconcile to its exact B/C evidence.",
+    "E3.5-D's 221 one-to-one pairs are present; 442 underlying calls; zero mismatches, duplicates or missing calls; all 81 projection outputs are rechecked.",
+    "The E3.5 independent reviewer disposition is ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW and its manifest and acceptance JSON match the pinned digests.",
+    "Primary and separate independent downloaded-package reviewer jobs both succeed with zero discrepancies and closed evidence.",
+    "No source, input corpus, production binary or accepted Compiler source is modified or rebuilt by E3 aggregate.",
+    "Final aggregate report sets e3_aggregate_accepted=true only after both jobs pass and retains e4_authorized=false and b2_aggregate_accepted=false."
+  ],
+  "failure_dispositions": {
+    "missing": "DEFER",
+    "stale_or_substituted": "REVISE",
+    "digest_or_manifest_mismatch": "REVISE",
+    "lineage_conflict": "DEFER",
+    "stage_acceptance_conflict": "DEFER",
+    "unexplained_difference": "REVISE"
+  },
+  "final_flags": {
+    "e3_aggregate_accepted": false,
+    "e4_authorized": false,
+    "b2_aggregate_accepted": false
+  },
+  "next_stage": {
+    "name": "E4 integrated B.2 native lexer qualification",
+    "state": "BLOCKED_UNTIL_E3_AGGREGATE_ACCEPT_AND_SEPARATE_E4_GATE",
+    "authorized": false
+  }
+}

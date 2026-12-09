@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-B — Primary Exact-Head Native Qualification
 
-**Disposition:** E3.5-A ACCEPTED for its bounded compile/PE/unwind and 13-call smoke scope; **E3.5-B REVISE — PHASE 1 PASSED; Phase 2A is being re-executed after a native-test harness span-length defect was corrected.** No B candidate package has yet been independently inspected.  
+**Disposition:** E3.5-A ACCEPTED for its bounded compile/PE/unwind and 13-call smoke scope; **E3.5-B ACCEPT — primary 221-call lane and separate downloaded-package inspection passed.** E3.5 overall remains unaccepted pending independent C replay and D reconciliation.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Prerequisite:** E3.5-A ACCEPT, including independent inspection of its downloaded compile-evidence artifact.  
@@ -203,37 +203,47 @@ On complete pass, create the exact package `REA6.1B.2-E3.5-Candidate.zip` with a
 
 The package must not contain unmanifested or duplicate paths, path traversal, missing files, mismatched lengths or mismatched hashes. Preserve exact raw bytes needed for a reviewer to replay or independently inspect. A report summary without underlying replayable outputs is insufficient.
 
-## 9. Current execution evidence — REVISE (2026-12-09)
+## 9. Final B execution evidence — ACCEPT (2026-12-09)
 
-The exact A prerequisites remain pinned to run `48193609051`, primary artifact `16233160374`, independent-review artifact `16232543309`, and accepted A head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`.
+### Exact identities
 
-### Forensic correction: earlier “suffix overwrite” was a harness false positive
+- B Actions run: `48216485518`, conclusion `success`, run number 30.
+- Exact Engine workflow head: `4ea09cc73bf0f5efb86a3b89558208ad82dce520`.
+- Accepted A head: `9fe95537d17169ea5e219f801ec3c72f3d55ac57`; A and E3.4 anchors were verified as ancestors of B head, with the frozen input identities unchanged.
+- Compiler: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
+- Phase 1 artifact: `16243271366`, `REA6.1B.2-E3.5-B-phase1-validation`, 604,568 bytes, SHA-256 `3e8a2bd87207b3cac812ff55ba266d6a5ec2623ab1d365d872578187ded94036`. Its report records 8/8 Phase 1 checks, exact A artifacts, 21/21 and 3/3 manifests, zero Phase 1 native calls, 221-call plan, ABI and pointer-preflight checks.
+- B primary candidate artifact: `16242892693`, `REA6.1B.2-E3.5-B-primary-candidate`, outer artifact 355,683 bytes, SHA-256 `d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf`.
+- Inner `REA6.1B.2-E3.5-Candidate.zip`: 777,897 bytes, SHA-256 `61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8`.
+- Phase 2B independent inspection artifact: `16243586202`, `REA6.1B.2-E3.5-B-downloaded-package-inspection`, 894 bytes, SHA-256 `f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee`. Its JSON payload SHA-256 is `199136bd4fb74a7ce245de1e619a53b13bc9a427453b54e237446d57a2758e38`.
 
-The earlier Phase 2 failures at runs `48212562318`, `48212594789`, and `48214760073` do **not** establish a write beyond the DLL's declared output capacity. The failure evidence for run `48214760073` contains a 5,100-byte output capture and a 65,536-byte suffix snapshot. The suffix snapshot begins with the exact contents of output bytes `[1..]`; its first sentinel byte appears at suffix offset 931, while the first sentinel byte in the actual response buffer appears at output offset 932. There are 5,098 non-sentinel suffix bytes, exactly matching the shifted SHL1 response bytes. This is the signature of a guard-start offset error, not proof of a native overrun.
+### Phase 2A — exact A DLL execution
 
-The cause was the PowerShell call:
-```powershell
-NewGuardedSpan ([byte[]]::new(0)) $C.capacity $false $PageGuard
-```
-An empty positional byte-array argument could be elided during command argument binding. The later parameters then shifted: the declared capacity did not populate `$Capacity`, the output span's logical length became 1, and the suffix checker began at `output_pointer + 1`. The DLL response was therefore being re-read as the suffix canary. The same shifted pattern explains the earlier 2x-capacity observation. The original supplemental artifacts remain retained, but their suffix-change interpretation is superseded by this direct buffer-to-snapshot comparison.
+Phase 2A passed on the exact B head. It ran the exact downloaded A DLL bytes (`6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`, 73,216 bytes) without rebuilding or substituting the DLL. All 221 calls returned and passed: 44 B.2 calls, 162 projection calls, 15 boundary calls. Compiler regressions passed 93/93. All calls used fresh high-address allocations, disjoint pointer spans, immutable inputs, preserved guards and untouched tails.
 
-The fix in `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-B.Matrix.ps1` now:
-- binds every span argument by name;
-- uses an explicit non-empty ignored seed for output spans;
-- renames the input-mode parameter to `$IsInput`;
-- asserts input logical length equals `max(1,input_length)` and output logical length equals `max(1,declared_capacity)` before the export is invoked;
-- records the allocated logical spans and actual suffix-start offsets in the per-call progress ledger.
+The candidate records `native-call-progress.jsonl` events `before=221`, `returned=221`, `passed=221`; the native ledger has 221 passed rows. The split is exactly 44/162/15. Projection reconstruction records 81 named rows, 80 unique raw inputs, nine overlays, 54 success rows, 27 diagnostic rows and 267 success token records including EOF.
 
-A separate reporting defect was also fixed: `$script:pageGuardFaults` is initialized before StrictMode execution so that optional diagnostics cannot mask the underlying memory-check result while serializing a failure.
+### Phase 2B — separate downloaded-package inspection
 
-### Latest execution
+A separate Windows Server 2022 job downloaded the uploaded candidate artifact and independently inspected the downloaded ZIP. It passed 7/7 checks with zero failures:
+1. exact B package digest and closed manifest;
+2. downloaded DLL is byte-identical to A;
+3. all 221 raw response files and ledger rows reconcile;
+4. 44 normative B.2 calls match the reconstructed corpus digests;
+5. 162 projection calls match reconstruction from original source/event corpora and overlays;
+6. 15 transport/resource boundary calls pass;
+7. pointer, source, guard and tail evidence passes.
 
-- Run `48216066623`, Engine head `19a2c55c6c566355fe7d847fa8c42241b8871e68`: Phase 1 failed at PowerShell parse time because two interpolated strings used `$Index:`. No native execution occurred. This was fixed by delimiting the variable as `${Index}:`.
-- Run `48216205473`, Engine head `ce5761e4dc8009ce8931df292f1402859ea2c16f`: Phase 1 completed successfully; exact Phase 1 artifact `16243106803`, SHA-256 `4783e5575a11fafe8de3e068885e49abbc9ba383410468f9ee0f65a6187ea2d1`. Phase 2A has started on Windows Server 2022 against the exact A DLL. At the last inspected job state, the 221-call execution step was still running; no B candidate or independent Phase 2B inspection result was available yet.
+The inspection report pins inner package SHA-256 `61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8`, size 777,897 bytes, 444 manifest payload rows, DLL SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`, and 438 unique non-null pointer allocations.
 
-The current runner code is updated, but its corrected memory-boundary behavior and full 221-call matrix are **not yet qualified**. Do not treat the harness diagnosis itself as B acceptance.
+### Independent local artifact inspection
 
-**Disposition: REVISE / Phase 2A execution pending.** B may be accepted only after the current exact-head run completes all 221 calls, creates the closed candidate package, and the separate Phase 2B job independently downloads and inspects that package. C remains blocked until that complete B acceptance evidence is inspected.
+I downloaded the B candidate artifact and independently checked the nested ZIP bytes: CRC test passed; 445 entries total (444 manifest-listed payloads plus the manifest); zero duplicate paths; all 444 manifest path/size/SHA-256 entries matched; exactly 221 response files; 221 ledger rows; exactly 221 each of `before`, `returned`, and `passed` events; all 221 ledger rows were passed; lane split 44/162/15; 438 unique non-null pointer addresses; the exact A DLL hash/size matched; and the 93/93 Compiler result and 81-row reconstruction totals matched. The separate Phase 2B job also reported 7/7 independent checks and the full workflow's aggregate qualification-result job succeeded.
+
+### Harness correction and disposition
+
+The earlier suffix-canary alarm was a PowerShell argument-binding defect in the test harness, not demonstrated DLL output corruption. The empty positional byte-array argument had shifted the declared capacity, causing the suffix checker to begin at output offset 1. The downloaded failure snapshot showed the suffix bytes matched the actual response buffer beginning at byte 1. The corrected named-argument calls and explicit logical-capacity assertions are in B head `4ea09cc73bf0f5efb86a3b89558208ad82dce520`. The subsequent exact-head run passed all 221 calls and the separate package inspection.
+
+**Final disposition: E3.5-B ACCEPT.** This accepts only the B primary lane. The overall E3.5 milestone remains `e3_5_accepted=false`; E3.5-C independent replay is now the sole next gate, and E3.5-D remains blocked until both B and C independently ACCEPT. No PR, merge, release or promotion has been performed.
 
 ## 8. B acceptance criteria
 

@@ -22,6 +22,9 @@ $compilerSourceBlob='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
 $engineBase='5eed994db4438884a4b8e33f05e2f1f0539fc526'
 $sourceRel='tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou'
 $sourceBlob='e378cfb55afb80235c96c005eb5993a8992a658c'
+$smokeRunnerRel='tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1'
+$smokeRunnerBlob='05416d23974a188d99e17a8dd95d01f133ebedc7'
+$smokeAttempted=$false
 $dllName='SharnouRea61B2LexerResponseV1.dll'
 $exportName='SharnouRea61B2LexerResponseV1'
 $utf8=[Text.UTF8Encoding]::new($false)
@@ -268,12 +271,12 @@ try{
     $reportPath=Join-Path $temp 'PrimaryReport.json';$suitePath=Join-Path $temp 'suite-results.json'
     if(-not(Test-Path -LiteralPath $reportPath -PathType Leaf) -or -not(Test-Path -LiteralPath $suitePath -PathType Leaf)){throw 'Primary report or suite results missing.'}
     $primary=Get-Content -LiteralPath $reportPath -Raw|ConvertFrom-Json
-    if($primary.disposition-ne 'PASS_E3_5A_PRODUCTION_COMPILE_PE' -or $primary.native_execution_performed-ne $false -or $primary.e3_5_a_compile_pe_qualified-ne $true -or $primary.e3_5_accepted-ne $false -or $primary.e3_aggregate_accepted-ne $false -or $primary.e4_authorized-ne $false){throw 'Primary report does not state the frozen compile-only boundary.'}
+    if($primary.disposition-ne 'PASS_E3_5A_COMPILE_PE_AND_NATIVE_SMOKE' -or $primary.native_execution_performed-ne $true -or $primary.native_smoke_invocations-ne 13 -or $primary.full_221_matrix_performed-ne $false -or $primary.e3_5_a_compile_pe_qualified-ne $true -or $primary.e3_5_a_native_smoke_qualified-ne $true -or $primary.e3_5_b_primary_qualified-ne $false -or $primary.e3_5_accepted-ne $false -or $primary.e3_aggregate_accepted-ne $false -or $primary.e4_authorized-ne $false){throw 'Primary report does not state the exact 13-call smoke-only boundary.'}
     $primaryChecks=@($primary.checks)
     $primaryFailed=@($primaryChecks|Where-Object{-not $_.passed}).Count
     if($primary.check_count-ne $primaryChecks.Count -or $primary.passed-ne $primaryChecks.Count -or $primary.failed-ne 0 -or $primaryFailed-ne 0){throw 'Primary report check accounting is inconsistent or contains failed checks.'}
     Check 'Primary report accounts for every check as passed with zero failures' $true ("checks="+$primaryChecks.Count)
-    Check 'Primary report confirms compile/PE only and denies E3.5/E3/E4 acceptance' $true $primary.disposition
+    Check 'Primary report confirms 13 bounded native smoke calls but denies full 221-call/E3.5/E3/E4 acceptance' $true $primary.disposition
     $suitePayload=Get-Content -LiteralPath $suitePath -Raw|ConvertFrom-Json
     $suiteList=[Collections.Generic.List[object]]::new()
     $pendingSuiteItems=[Collections.Stack]::new()
@@ -308,6 +311,11 @@ try{
     $sourceGitBlob=GitValue $EngineRoot @('rev-parse',('HEAD:'+$sourceRel))
     if($sourceGitBlob-ne $sourceBlob -or (ShaFile $sourcePath)-ne $primary.source_sha256 -or (ShaFile $sourceCopy)-ne $primary.source_sha256){throw 'Production source identity does not agree across exact checkout, downloaded copy and PrimaryReport.'}
     Check 'Downloaded production source bytes and git blob match exact source pin' $true $sourceGitBlob
+    if((GitValue $EngineRoot @('rev-parse',('HEAD:'+$smokeRunnerRel)))-ne $smokeRunnerBlob){throw 'Frozen native smoke runner blob changed.'}
+    $smokeRunner=Join-Path $EngineRoot $smokeRunnerRel
+    $smokeRunnerCopy=Join-Path $temp 'Invoke-Rea61B2E35NativeSmoke.ps1'
+    if(-not(Test-Path -LiteralPath $smokeRunner -PathType Leaf) -or -not(Test-Path -LiteralPath $smokeRunnerCopy -PathType Leaf) -or (ShaFile $smokeRunnerCopy)-ne (ShaFile $smokeRunner)){throw 'Downloaded native smoke runner copy does not match exact source checkout.'}
+    Check 'Downloaded package contains the exact pinned native smoke runner' $true $smokeRunnerBlob
     foreach($pair in @(
         @('REA6.1B.2-E3.5-A-Specification.md','docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'),
         @('REA6.1B.2-E3.5-A-Matrix.json','tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json')
@@ -316,10 +324,10 @@ try{
     }
     Check 'Downloaded A specification and matrix copies match exact pinned Engine checkout' $true '2/2'
     $enginePins=[ordered]@{
-        'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1'
-        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='e504f21a3ace78fa202d8c101455639317ecb8d7'
-        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='986685db018bcbbdde09c3cbda11bffa39e6008e'
-        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='23770fa5e03593e5488d6d60f67d5531de3e1a8d'
+        'docs/Implementation/REA6.1B.2-E3.5-Production-Token-Serialization-and-Response-Envelope-Integration.md'='f0280c70910cfb200bf0f26d72c9c7a2690e8e92'
+        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Token-Response-Qualification.json'='f38f6fc01d3cbc13f6ed3bd76cb4d3e86abdca33'
+        'docs/Implementation/REA6.1B.2-E3.5-A-Production-Response-Compile-PE-Qualification.md'='747ab3ce5737e49a0fbd60d624b8f57515cf7555'
+        'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-A-Compile-PE-Qualification.json'='86e5f35d7a8cee321806ba9e6c34332bc46801c3'
         'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Production-Response-Cases.json'='df8936c9ac6c9cff0d479753247c07bc4154202c'
         'docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md'='9dda2201278926827ca2eb70adc452b47baa0b13'
         'docs/Implementation/REA6.1B.2-Native-Response-Envelope-v1.md'='4ade25b5eb85c73da2054852eb9e110bdb67b305'
@@ -332,6 +340,7 @@ try{
         'tests/rea6-1b2/e3-4/REA6.1B.2-E3.4-Punctuation-Operators-Directives-Probe.sharnou'='cc94978942cbfafafb12200e66ca13df3c3e8283'
         'docs/Implementation/REA6.1B.2-E3.4-Punctuation-Operators-Directives.md'='8fe56c4e2d6577b58f8236b21608ba28cc56ffa6'
         $sourceRel=$sourceBlob
+        $smokeRunnerRel=$smokeRunnerBlob
     }
     foreach($path in $enginePins.Keys){if((GitValue $EngineRoot @('rev-parse',('HEAD:'+$path)))-ne $enginePins[$path]){throw "Reviewer pinned Engine blob changed: $path"}}
     Check 'All immutable E1/B.2/E3.2-E3.5 contract and corpus blob pins verified' $true ("pins="+$enginePins.Count)
@@ -357,6 +366,12 @@ try{
     & (Join-Path $CompilerRoot 'Tools/SharnouPEVerify.ps1') -Path $dll -ImageKind DynamicLibrary *> (Join-Path $reviewCandidate 'downloaded-pe-verifier.log')
     if($LASTEXITCODE-ne 0){throw 'Pinned SharnouPEVerify independently rejected downloaded DLL.'}
     Check 'Pinned SharnouPEVerify accepts actual downloaded DLL bytes' $true 'PASS'
+    $smokePath=Join-Path $reviewCandidate 'independent-native-smoke-replay.json'
+    $smokeAttempted=$true
+    & $smokeRunner -DllPath $dll -OutputJson $smokePath -ExpectedDllSha256 $dllHash
+    $smokeReport=Get-Content -LiteralPath $smokePath -Raw|ConvertFrom-Json
+    if($smokeReport.disposition-ne 'PASS_NATIVE_SMOKE' -or $smokeReport.call_count-ne 13 -or $smokeReport.passed-ne 13 -or $smokeReport.failed-ne 0 -or $smokeReport.full_221_matrix_performed-ne $false){throw 'Independent downloaded-DLL smoke replay did not pass exactly 13 calls.'}
+    Check 'Independent downloaded DLL native smoke replay passes all 13 calls' ($smokeReport.call_count-eq 13 -and $smokeReport.passed-eq 13 -and $smokeReport.failed-eq 0) '13/13'
 
     $review=[ordered]@{
         schema='rea61b2-e35a-independent-review/1';disposition='PASS_E3_5A_DOWNLOADED_ARTIFACT_REVIEW'
@@ -365,7 +380,7 @@ try{
         zip_crc=$crc;manifest_rows=$rows.Count;downloaded_dll_sha256=$dllHash;downloaded_dll_bytes=$dllBytes
         independently_parsed_pe=$pe;independently_decoded_unwind=$unwind
         checks=$checks.ToArray();check_count=$checks.Count;passed=$checks.Count;failed=0
-        native_execution_performed=$false;e3_5_a_compile_pe_qualified=$true;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
+        native_execution_performed=$true;native_smoke_invocations=13;independent_native_smoke_replay='13/13';full_221_matrix_performed=$false;e3_5_a_compile_pe_qualified=$true;e3_5_a_native_smoke_qualified=$true;e3_5_b_primary_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
     }
     [IO.File]::WriteAllText((Join-Path $reviewCandidate 'IndependentReview.json'),($review|ConvertTo-Json -Depth 30),$utf8)
     $pack=MakeReviewPackage $reviewCandidate
@@ -376,7 +391,7 @@ try{
         schema='rea61b2-e35a-independent-review/1';disposition='REVISE_E3_5A_INDEPENDENT_REVIEW_FAILED'
         error=[string]$_.Exception.Message;script_line=[int]$_.InvocationInfo.ScriptLineNumber
         checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1
-        native_execution_performed=$false;e3_5_a_compile_pe_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
+        native_execution_performed=$smokeAttempted;native_smoke_invocations=0;full_221_matrix_performed=$false;e3_5_a_compile_pe_qualified=$false;e3_5_a_native_smoke_qualified=$false;e3_5_b_primary_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false
     }
     try{
         [IO.File]::WriteAllText((Join-Path $reviewCandidate 'IndependentReview.json'),($fail|ConvertTo-Json -Depth 20),$utf8)

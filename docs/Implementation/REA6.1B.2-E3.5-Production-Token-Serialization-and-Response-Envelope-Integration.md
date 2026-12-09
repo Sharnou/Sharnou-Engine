@@ -1,3 +1,19 @@
+## Final superseding disposition — 2026-12-09
+
+**E3.5-A ACCEPT · E3.5-B ACCEPT · E3.5-C ACCEPT · E3.5-D ACCEPT · E3.5 overall ACCEPTED.** This section supersedes the stale initial header below.
+
+- D tested Engine head: `43df8c6ea6638c77ac4008ec5012096ea9fb3ed8`; exact acceptance-record head after two documentation-only commits: `a65d6308f27fd5cf06a7bbd34fa812b4f8591458`.
+- D Windows workflow: [48317961851](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48317961851); primary job `148352400777` SUCCESS; separate independent downloaded-package job `148352766818` SUCCESS.
+- Native reconciliation: B 221 + C 221 = **442 calls**, **221 one-to-one pairs**, zero mismatches, zero duplicates, zero missing; all 81 projection outputs checked.
+- Aggregate artifact `16292233294`; independent reviewer artifact `16292026930`. The separate reviewer downloaded the exact D artifact, reopened original B/C packages and independently recomputed the pairs. The 21-entry D manifest and separate 5-entry review manifest passed CRC, closed-path, SHA-256 and size checks.
+- D aggregate inner SHA-256: `20e9180ff1e6cd9757a06e18a671ad63fa9f39eac13cf0778f6d56007b47be17`; D independent review ZIP SHA-256: `d877caf919a92f61baf26df559eabb950f4c432af65bfcaa02f9cc786cfbeedf`; downloaded acceptance JSON SHA-256: `88d2d80026753116c0704b3ff3ee461735ce99e88a5275da7ba12ae44f0e9def`.
+- The accepted Compiler pin for E3.5 is `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; it incorporates the separately qualified additive `sh_string_is_null` capability. E3.1–E3.4 remain pinned to `2ab1ff8b90d4329e3b784ea023d3b3f8179e4794`.
+- E3.5 acceptance does not accept E3 aggregate, the integrated B.2 lexer, or E4. Current flags: `e3_5_accepted=true`, `e3_aggregate_accepted=false`, `b2_aggregate_accepted=false`, `e4_authorized=false`.
+
+**Next sequential milestone:** E3 aggregate acceptance, READY FOR IMPLEMENTATION / NOT EXECUTED. It revalidates all five accepted E3 stage evidence sets and their exact ancestry/compiler pins; it performs no production rebuild or new native call. E4 remains blocked pending E3 aggregate ACCEPT and a separate E4 gate.
+
+---
+
 # REA6.1B.2-E3.5 — Production Token Serialization and Native Response-Envelope Integration
 
 **Disposition:** E3.4 ACCEPT; E3.5-A ACCEPTED for compile/PE/source-shape only; E3.5-B READY FOR IMPLEMENTATION, NOT EXECUTED.  

@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35-production-token-response-qualification/1",
-  "disposition": "E3_5_A_ACCEPTED_COMPILE_PE_ONLY_B_READY_NOT_EXECUTED",
+  "disposition": "E3_5_ACCEPTED_E3_AGGREGATE_READY_NOT_EXECUTED",
   "milestone": "REA6.1B.2-E3.5",
   "accepted_e34_baseline": {
     "exact_engine_head": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
@@ -729,8 +729,9 @@
     "PR, merge, release or default-branch promotion"
   ],
   "acceptance_flags": {
-    "e3_5_accepted": false,
+    "e3_5_accepted": true,
     "e3_aggregate_accepted": false,
+    "b2_aggregate_accepted": false,
     "e4_authorized": false
   },
   "implementation_artifacts": {
@@ -791,7 +792,7 @@
   },
   "e35_execution_status": {
     "accepted_a": {
-      "disposition": "ACCEPT_COMPILE_PE_SOURCE_SHAPE_ONLY",
+      "disposition": "ACCEPT_COMPILE_PE_SOURCE_SHAPE_AND_BOUNDED_13_CALL_SMOKE",
       "engine_head": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
       "workflow_run_id": 48180206156,
       "workflow_conclusion": "success",
@@ -805,26 +806,45 @@
       "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
       "primary_compile_checks": "44/44",
       "compiler_regressions": "93/93",
-      "native_lexical_response_invocations": 0,
-      "native_execution_performed": false
+      "native_lexical_response_invocations": 13,
+      "native_execution_performed": true
     },
     "b_primary": {
-      "disposition": "READY_FOR_IMPLEMENTATION_NOT_STARTED",
+      "disposition": "ACCEPT",
+      "workflow_run_id": 48216485518,
+      "engine_head": "4ea09cc73bf0f5efb86a3b89558208ad82dce520",
+      "artifact_id": 16242892693,
       "required_calls": 221,
-      "completed_calls": 0,
-      "accepted": false
+      "completed_calls": 221,
+      "accepted": true,
+      "compiler_regressions": "93/93"
     },
     "c_independent": {
-      "disposition": "BLOCKED_UNTIL_B_ACCEPT",
+      "disposition": "ACCEPT",
+      "workflow_run_id": 48290942161,
+      "engine_head": "77bcea93a0406de64bf59d9b3ba73538712bf12d",
+      "artifact_id": 16277036521,
       "required_calls": 221,
-      "completed_calls": 0,
-      "accepted": false
+      "completed_calls": 221,
+      "accepted": true,
+      "compiler_regressions": "93/93"
     },
     "d_aggregate": {
-      "disposition": "BLOCKED_UNTIL_B_AND_C_ACCEPT",
+      "disposition": "ACCEPT",
+      "workflow_run_id": 48317961851,
+      "tested_engine_head": "43df8c6ea6638c77ac4008ec5012096ea9fb3ed8",
+      "acceptance_record_head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
       "required_comparison_rows": 442,
-      "completed_comparison_rows": 0,
-      "accepted": false
+      "completed_comparison_rows": 442,
+      "one_to_one_pairs": 221,
+      "mismatches": 0,
+      "duplicates": 0,
+      "missing": 0,
+      "primary_job_id": 148352400777,
+      "independent_job_id": 148352766818,
+      "aggregate_artifact_id": 16292233294,
+      "independent_review_artifact_id": 16292026930,
+      "accepted": true
     },
     "current_control_spec_blob": "f0280c70910cfb200bf0f26d72c9c7a2690e8e92",
     "subgate_specs": {
@@ -836,5 +856,18 @@
       "d_matrix_blob": "ce1bbf93890aafe6a6886be878e373539752ebca"
     }
   },
-  "next_authorized_subgate": "E3.5-B"
+  "next_authorized_subgate": "E3-AGGREGATE",
+  "next_gate_status": "READY_FOR_IMPLEMENTATION_NOT_EXECUTED",
+  "downstream_status": {
+    "e3_aggregate": "NOT_ACCEPTED",
+    "e4": "BLOCKED_NOT_AUTHORIZED",
+    "b2_aggregate": "NOT_ACCEPTED",
+    "b3_b6_rea62": "BLOCKED"
+  },
+  "e3_aggregate_successor": {
+    "specification": "docs/Implementation/REA6.1B.2-E3-Aggregate-Acceptance.md",
+    "matrix": "tests/rea6-1b2/e3-aggregate/REA6.1B.2-E3-Aggregate-Acceptance.json",
+    "starting_engine_head": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+    "implementation_branch": "qualification/rea6-1b2-e3-aggregate-20261209"
+  }
 }

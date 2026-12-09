@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e35c-independent-package-qualification/1",
-  "disposition": "READY_FOR_IMPLEMENTATION_AFTER_E3_5_B_ACCEPT",
+  "disposition": "IMPLEMENTED_PENDING_PREFLIGHT_221_CALL_REPLAY_AND_DOWNLOADED_REVIEW_INSPECTION",
   "milestone": "REA6.1B.2-E3.5-C",
   "parent_issue": 29,
   "predecessor_issue": 32,
@@ -67,7 +67,8 @@
     "review_package": "REA6.1B.2-E3.5-Independent-Review.zip",
     "workflow_artifact": "REA6.1B.2-E3.5-C-independent-review",
     "dll": "SharnouRea61B2LexerResponseV1.dll",
-    "export": "SharnouRea61B2LexerResponseV1"
+    "export": "SharnouRea61B2LexerResponseV1",
+    "status": "IMPLEMENTED_PENDING_EXECUTION"
   },
   "execution_environment": {
     "os": "Windows Server 2022",
@@ -158,5 +159,5 @@
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "next_gate": "IMPLEMENT_C_INDEPENDENT_DOWNLOADED_B_PACKAGE_221_CALL_REPLAY"
+  "next_gate": "RUN_C_PREFLIGHT_THEN_EXACT_DOWNLOADED_B_DLL_221_CALL_REPLAY_THEN_INDEPENDENT_DOWNLOADED_REVIEW_INSPECTION"
 }

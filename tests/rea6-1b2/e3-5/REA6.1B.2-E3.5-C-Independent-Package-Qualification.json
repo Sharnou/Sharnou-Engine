@@ -6,12 +6,12 @@
   "predecessor_issue": 32,
   "accepted_e34_anchor": "5eed994db4438884a4b8e33f05e2f1f0539fc526",
   "accepted_a": {
-    "run_id": 48180206156,
-    "head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
-    "primary_artifact_id": 16224564982,
-    "primary_outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
-    "review_artifact_id": 16225383362,
-    "review_outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+    "run_id": 48193609051,
+    "head_sha": "9fe95537d17169ea5e219f801ec3c72f3d55ac57",
+    "primary_artifact_id": 16233160374,
+    "primary_outer_sha256": "f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550",
+    "review_artifact_id": 16232543309,
+    "review_outer_sha256": "f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9",
     "dll_sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
     "dll_bytes": 73216
   },

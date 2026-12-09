@@ -233,7 +233,8 @@ function RunExecute{
  $diagCase.mode='capacity-2x'
  $diagCase.capacity=[int]($diagCase.expected_written_length*2)
  $diagCase.expected_class='b2_success_capacity_tail'
- $diagRow=InvokeCase $diagCase 0 $candidate
+ $script:pageGuardFaults=@()
+ $diagRow=InvokeCase $diagCase 0 $candidate $true
  WriteJson (Join-Path $candidate 'diagnostic-call-ledger.json') @($diagRow)
  $script:checks.Add([pscustomobject]@{name='Additional large-capacity diagnosis: exact response preserved and full unused tail plus suffix guards untouched';passed=$true;detail='one extra call; excluded from required 221-call count'})
  $idx=0;foreach($c in $matrix.cases){$idx++;$row=InvokeCase $c $idx $candidate;$script:ledger.Add($row)}
@@ -328,5 +329,5 @@ try{
  exit 1
 }finally{
  if($script:module-ne [IntPtr]::Zero){try{[Runtime.InteropServices.NativeLibrary]::Free($script:module)}catch{}}
- foreach($v in $script:allocations){try{[Runtime.InteropServices.Marshal]::FreeHGlobal($v.base)}catch{}}
+ foreach($v in $script:allocations){try{if($v.allocator -eq 'VirtualAlloc'){[Sharnou.E35B.PageGuard]::VirtualFree($v.base,[UIntPtr]::Zero,0x8000)|Out-Null}else{[Runtime.InteropServices.Marshal]::FreeHGlobal($v.base)}}catch{}}
 }

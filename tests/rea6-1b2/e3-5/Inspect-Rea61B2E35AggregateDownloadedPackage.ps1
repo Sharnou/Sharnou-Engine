@@ -1,9 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $repoRoot = (& git rev-parse --show-toplevel).Trim()
 if (-not $repoRoot) { throw 'Unable to resolve exact checked-out repository root.' }
-$bundlePath = Join-Path $repoRoot 'tools/e35d/E3.5-D-runner-sources.b64'
+$partsRoot = Join-Path $repoRoot 'tools/e35d/runner-sources'
+$parts = 0..5 | ForEach-Object { Join-Path $partsRoot ('part-{0:D2}.b64' -f $_) }
+foreach ($part in $parts) {
+    if (-not (Test-Path -LiteralPath $part -PathType Leaf)) {
+        throw "Pinned E3.5-D independent reviewer source part is missing: $part"
+    }
+}
+$encoded = (($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_).Trim() }) -join '')
+$zipBytes = [Convert]::FromBase64String($encoded)
 $expectedSha = '54a26cb97ef79439fd7455bde84a4726423b3dc4c45b18b8e4f58d44488522aa'
-$zipBytes = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $bundlePath).Trim())
 $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($zipBytes)).Replace('-', '').ToLowerInvariant()
 if ($sha -ne $expectedSha) { throw "E3.5-D independent reviewer source bundle SHA-256 mismatch: $sha" }
 $zipPath = Join-Path $env:RUNNER_TEMP 'e35d-reviewer-source.zip'

@@ -58,7 +58,10 @@ jobs:
           $encoded = $parts -join ''
           $bytes = [Convert]::FromBase64String($encoded)
           $sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes)).Replace('-', '').ToLowerInvariant()
-          if ($sha -ne '54a26cb97ef79439fd7455bde84a4726423b3dc4c45b18b8e4f58d44488522aa') {
+          if ($encoded.Length -ne 35624 -or $bytes.Length -ne 26718) {
+            throw "Pinned runner source size mismatch: chars=$($encoded.Length); bytes=$($bytes.Length)"
+          }
+          if ($sha -ne '81e5043737ebb854219f4a5ddf7134281556c433a5ebae2ab113f2d92136c1c7') {
             throw "Pinned runner source ZIP hash mismatch: $sha"
           }
           Write-Host "Pinned source bundle verified: segments=$($names.Count); base64_chars=$($encoded.Length); zip_bytes=$($bytes.Length); sha256=$sha"

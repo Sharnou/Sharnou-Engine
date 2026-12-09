@@ -175,7 +175,23 @@ function InvokeCase($C,[int]$Index,[string]$Root){
    if($prefix.Length-ge 36){[uint32[]]$h=ReadHeader $prefix;if(($h-join ',')-ne ($C.expected_header_fields-join ',')){$ok=$false}}
   }
  }
- if(-not $ok){throw "Native response check failed: $($C.lane)/$($C.case_id)/$($C.mode) ret=$ret"}
+ if(-not $ok){
+  $failedRel=('responses/failure-call-{0:D3}.bin' -f $Index);WriteBytes (Join-Path $Root $failedRel) $actual
+  $actualHeaderFields=$null;$actualRecordsSha='';$actualRecordCount=-1
+  if($actual.Length-ge 36){
+   [uint32[]]$actualHeaderFields=ReadHeader $actual
+   $actualRecordCount=[int]$actualHeaderFields[3]
+   if($actualHeaderFields[2]-eq 0 -and $actual.Length-ge (36+($actualRecordCount*24))){
+    [byte[]]$actualRecords=[byte[]]::new($actualRecordCount*24)
+    [Array]::Copy($actual,36,$actualRecords,0,$actualRecords.Length)
+    $actualRecordsSha=HashBytes $actualRecords
+   }
+  }
+  $failureDetail=[ordered]@{schema='rea61b2-e35b-native-call-failure/1';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;transport_return=$ret;expected_transport_return=$C.expected_return;input_length=$C.input_length;capacity=$C.capacity;expected_written_length=$C.expected_written_length;actual_output_bytes=$actual.Length;expected_header_fields=$C.expected_header_fields;actual_header_fields=$actualHeaderFields;expected_token_count=$C.expected_token_count;actual_token_count=$actualRecordCount;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$actualRecordsSha;source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;zero_length_input_sentinel_untouched=$zeroInputSentinel;zero_capacity_output_sentinel_untouched=$zeroOutputSentinel;actual_output_file=$failedRel}
+  WriteJson (Join-Path $Root 'native-call-failure.json') $failureDetail
+  [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject ([ordered]@{event='failed';index=$Index;case_id=$C.case_id;lane=$C.lane;mode=$C.mode;return=$ret;detail=$failureDetail}) -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+  throw ("Native response check failed: {0}/{1}/{2}; return={3}; source={4}; guards={5}/{6}; tail={7}; zeroSentinels={8}/{9}; actualBytes={10}; actualHeader={11}; actualTokenCount={12}; actualTokenSHA={13}" -f $C.lane,$C.case_id,$C.mode,$ret,$sourceOk,$gin,$gout,$tail,$zeroInputSentinel,$zeroOutputSentinel,$actual.Length,($actualHeaderFields -join ','),$actualRecordCount,$actualRecordsSha)
+ }
  $passed=[ordered]@{event='passed';index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;source_immutable=$sourceOk;input_guard=$gin;output_guard=$gout;tail_untouched=$tail}
  [IO.File]::AppendAllText($progressPath,(ConvertTo-Json -InputObject $passed -Compress)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
  Write-Host ("E3.5-B NATIVE PASS #{0:D3} {1}/{2}/{3}" -f $Index,$C.lane,$C.case_id,$C.mode)

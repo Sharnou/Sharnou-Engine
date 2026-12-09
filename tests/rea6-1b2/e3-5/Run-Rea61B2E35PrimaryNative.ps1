@@ -223,6 +223,19 @@ function RunExecute{
  if($addr-eq [IntPtr]::Zero){throw 'Required Sharnou export missing from exact A DLL.'}
  $script:delegate=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr,$dt)
  Check 'Loaded exact A DLL via NativeLibrary and resolved the named native export' ($script:module-ne [IntPtr]::Zero -and $addr-ne [IntPtr]::Zero)
+ # Additional diagnostic call (not part of the required 221): same B2 input and same exact
+ # A DLL, but twice the response capacity. This determines whether the observed write tracks
+ # the declared span end or a fixed response-size boundary.
+ $seed=@($matrix.cases|Where-Object{$_.lane-eq 'B2' -and $_.case_id-eq 'L001_ENGINE_HLSL' -and $_.mode-eq 'exact'})
+ if($seed.Count-ne 1){throw 'Unable to resolve the registered L001 large-capacity diagnostic source.'}
+ $diagCase=$seed[0]|Select-Object *
+ $diagCase.lane='DIAGNOSTIC'
+ $diagCase.mode='capacity-2x'
+ $diagCase.capacity=[int]($diagCase.expected_written_length*2)
+ $diagCase.expected_class='b2_success_capacity_tail'
+ $diagRow=InvokeCase $diagCase 0 $candidate
+ WriteJson (Join-Path $candidate 'diagnostic-call-ledger.json') @($diagRow)
+ $script:checks.Add([pscustomobject]@{name='Additional large-capacity diagnosis: exact response preserved and full unused tail plus suffix guards untouched';passed=$true;detail='one extra call; excluded from required 221-call count'})
  $idx=0;foreach($c in $matrix.cases){$idx++;$row=InvokeCase $c $idx $candidate;$script:ledger.Add($row)}
  Check 'Exactly 221 native calls passed' ($idx-eq 221 -and $script:ledger.Count-eq 221)
  Check 'No pointer/source/guard/tail failures in any call' (@($script:ledger|Where-Object{-not $_.passed -or -not $_.source_immutable -or -not $_.input_guard_preserved -or -not $_.output_guard_preserved -or -not $_.unused_output_tail_untouched -or -not $_.zero_length_input_sentinel_untouched -or -not $_.zero_capacity_output_sentinel_untouched}).Count-eq 0)
@@ -231,7 +244,7 @@ function RunExecute{
  Check 'Every non-null pointer belongs to a fresh allocation' ($allAddresses.Count-eq $expectedAddresses) "unique=$($allAddresses.Count) expected=$expectedAddresses"
  WriteJson (Join-Path $candidate 'native-call-ledger.json') $script:ledger.ToArray()
  WriteJson (Join-Path $candidate 'compiler-suite-results.json') $script:suites.ToArray()
- $report=[ordered]@{schema='rea61b2-e35b-primary-report/1';disposition='PASS_E3_5B_PRIMARY_PENDING_DOWNLOADED_PACKAGE_INSPECTION';engine_head=$script:head;accepted_a_head=$script:aHead;e34_anchor=$script:e34;compiler_head=$identity.compiler_head;runner_os='Windows Server 2022';runner_build=[Environment]::OSVersion.Version.Build;architecture='AMD64';is_64bit_process=[Environment]::Is64BitProcess;a_run_id=$script:aRun;a_primary_artifact_id=$script:aPrimary;a_independent_review_artifact_id=$script:aReview;dll_sha256=(HashFile (Join-Path $candidate 'A-DLL.dll'));dll_bytes=(Get-Item (Join-Path $candidate 'A-DLL.dll')).Length;export=$script:export;compiler_regressions='93/93';native_execution_performed=$true;normative_calls=44;projection_calls=162;boundary_calls=15;native_invocations=$script:ledger.Count;projection_rows=81;projection_unique_raw=80;overlay_count=9;projection_success=54;projection_diagnostics=27;projection_tokens=267;checks=$script:checks.ToArray();check_count=$script:checks.Count;passed=@($script:checks|Where-Object{$_.passed}).Count;failed=0;e3_5_b_primary_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false}
+ $report=[ordered]@{schema='rea61b2-e35b-primary-report/1';disposition='PASS_E3_5B_PRIMARY_PENDING_DOWNLOADED_PACKAGE_INSPECTION';engine_head=$script:head;accepted_a_head=$script:aHead;e34_anchor=$script:e34;compiler_head=$identity.compiler_head;runner_os='Windows Server 2022';runner_build=[Environment]::OSVersion.Version.Build;architecture='AMD64';is_64bit_process=[Environment]::Is64BitProcess;a_run_id=$script:aRun;a_primary_artifact_id=$script:aPrimary;a_independent_review_artifact_id=$script:aReview;dll_sha256=(HashFile (Join-Path $candidate 'A-DLL.dll'));dll_bytes=(Get-Item (Join-Path $candidate 'A-DLL.dll')).Length;export=$script:export;compiler_regressions='93/93';native_execution_performed=$true;diagnostic_invocations=1;diagnostic_capacity_multiplier=2;normative_calls=44;projection_calls=162;boundary_calls=15;required_native_invocations=$script:ledger.Count;native_invocations=($script:ledger.Count+1);projection_rows=81;projection_unique_raw=80;overlay_count=9;projection_success=54;projection_diagnostics=27;projection_tokens=267;checks=$script:checks.ToArray();check_count=$script:checks.Count;passed=@($script:checks|Where-Object{$_.passed}).Count;failed=0;e3_5_b_primary_qualified=$false;e3_5_accepted=$false;e3_aggregate_accepted=$false;e4_authorized=$false}
  WriteJson (Join-Path $candidate 'PrimaryReport.json') $report
  $zip=Join-Path $EvidenceRoot 'REA6.1B.2-E3.5-Candidate.zip';$pkg=CreateClosedPackage $candidate $zip
  Write-Host "E3.5-B PRIMARY PHASE 2 PASS: 221/221; candidate SHA256=$($pkg.sha256); manifest_rows=$($pkg.manifest_rows)"

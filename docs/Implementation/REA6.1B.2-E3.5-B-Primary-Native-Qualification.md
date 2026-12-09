@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-B — Primary Exact-Head Native Qualification
 
-**Disposition:** E3.5-A ACCEPTED for compile/PE scope; E3.5-B READY FOR IMPLEMENTATION, NOT EXECUTED. The 221-call B runtime matrix remains unqualified.  
+**Disposition:** E3.5-A ACCEPTED for its bounded compile/PE/unwind and 13-call smoke scope; **E3.5-B REVISE — PHASE 1 PASSED, PHASE 2 BLOCKED BY A-DLL OUTPUT-BOUNDARY CORRUPTION.** No B candidate package has been produced or independently inspected.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Prerequisite:** E3.5-A ACCEPT, including independent inspection of its downloaded compile-evidence artifact.  
@@ -202,6 +202,20 @@ On complete pass, create the exact package `REA6.1B.2-E3.5-Candidate.zip` with a
 - package manifest with SHA-256 and byte size for each payload.
 
 The package must not contain unmanifested or duplicate paths, path traversal, missing files, mismatched lengths or mismatched hashes. Preserve exact raw bytes needed for a reviewer to replay or independently inspect. A report summary without underlying replayable outputs is insufficient.
+
+## 9. Current execution evidence — REVISE (2026-12-09)
+
+The two-phase B workflow is implemented. The latest diagnostic run is Actions run `48207603050`, exact Engine head `1d8c25eddebf092a4a6799364939f585caecb726`.
+
+- Phase 1 completed successfully on Windows Server 2022 and uploaded the closed phase-one validation artifact. Exact A run/artifact IDs, A outer and nested hashes, the actual A DLL hash, frozen-input identities, ancestry, 81-row independent projection reconstruction, 221-case preparation and zero-call phase-one checks passed.
+- Phase 2 did **not** enter the required 221-call lane. Before it, one explicitly registered additional diagnostic invocation used the exact downloaded A DLL, the `L001_ENGINE_HLSL` source, and twice the required output capacity (10,200 bytes). It returned 0 and produced the exact expected SHL1 header, 211 tokens, and token-record SHA-256 `6cfd87bf363ae6c907b5a513efbcfdc67d3e1e936683696b0bcb00afcea4b4f0`.
+- That diagnostic nevertheless **failed the output suffix guard**. The 65,536-byte suffix red-zone had 5,098 bytes changed (5,099 byte positions were written; one byte coincided with sentinel `0xA5`). The mutated suffix begins with `48 4C 31 24` and independently compares byte-for-byte with the actual response payload bytes `[1..5099]`. The additional write begins at the address immediately after the declared 10,200-byte output span. The raw failure report is `native-call-failure.json`; the captured output is `responses/failure-call-000.bin`; the suffix snapshot is `memory/output-suffix-call-000.bin`. Suffix snapshot SHA-256: `fea4c1e8e24f322bfca15839410cdb4400b8638524b2b12116e8a136def57118`.
+- The same shape had already appeared at exact 5,100-byte capacity: a 5,099-byte duplicate beginning immediately after the declared span. Doubling capacity moved the duplicate to the new declared end; it did not remove it. This is not an output-capacity-shortage response, not an expected header-only write, and not a one-byte terminator.
+- The expected response inside the declared span is correct. The source is unchanged, input guard is intact, and bytes from the end of the expected 5,100-byte response through the declared 10,200-byte span are unchanged. The failure is specifically an additional write beyond the declared output span.
+
+**Disposition: REVISE.** Do not weaken or move the suffix guard, increase the required matrix capacity, ignore the extra write, or count the diagnostic as one of the required 221 calls. The pinned A DLL must not be rebuilt or substituted in B. The cause must be traced to the accepted A production source/compiler/code generation and repaired through the appropriate upstream qualification path; if the production DLL changes, A must be requalified and B must consume the newly accepted exact A artifact. Only after a clean B Phase 2 (221 required calls plus separately registered diagnostics, as applicable), downloaded-package inspection, and closed-manifest verification may B be considered for ACCEPT.
+
+E3.5-C remains blocked. There is no accepted B candidate artifact/run identity for C to pin, and C must not be implemented or executed against a failed or uninspected B package.
 
 ## 8. B acceptance criteria
 

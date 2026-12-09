@@ -3,7 +3,7 @@
 **Disposition: READY FOR IMPLEMENTATION — NOT EXECUTED.**
 **Sole next authorized milestone:** E3 Aggregate Acceptance.
 **Accepted prerequisites:** E3.1 ACCEPT · E3.2 ACCEPT · E3.3 ACCEPT · E3.4 ACCEPT · E3.5 ACCEPT.
-**E3 aggregate:** NOT ACCEPTED. **E4:** BLOCKED / NOT AUTHORIZED.
+**E3 aggregate:** NOT ACCEPTED. **E4:** BLOCKED / NOT AUTHORIZED. **Tracking issue:** [#35](https://github.com/Sharnou/Sharnou-Engine/issues/35).
 **Exact starting Engine head:** `a65d6308f27fd5cf06a7bbd34fa812b4f8591458`.
 **Implementation branch:** `qualification/rea6-1b2-e3-aggregate-20261209`.
 

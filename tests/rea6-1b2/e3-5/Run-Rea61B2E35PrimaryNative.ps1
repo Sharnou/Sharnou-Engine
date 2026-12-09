@@ -215,9 +215,14 @@ function RunExecute{
  $matrix=BuildAllCases $candidate
  WriteJson (Join-Path $candidate 'projection-overlay-reconstruction.json') $matrix.projection.overlays
  $script:interop=NewInterop;$dt=NewDelegateType
- $script:module=[IntPtr]$script:interop.GetMethod('LoadLibraryW').Invoke($null,[object[]]@((Join-Path $candidate 'A-DLL.dll')))
+ $dllPath=[string](Join-Path $candidate 'A-DLL.dll')
+ [object[]]$loadArgs=[object[]]::new(1);$loadArgs[0]=[string]$dllPath
+ $loadMethod=$script:interop.GetMethod('LoadLibraryW')
+ $script:module=[IntPtr]$loadMethod.Invoke([object]$null,$loadArgs)
  if($script:module-eq [IntPtr]::Zero){throw 'LoadLibraryW failed on exact A DLL.'}
- $addr=[IntPtr]$script:interop.GetMethod('GetProcAddress').Invoke($null,[object[]]@($script:module,$script:export))
+ [object[]]$exportArgs=[object[]]::new(2);$exportArgs[0]=[object]$script:module;$exportArgs[1]=[string]$script:export
+ $getExportMethod=$script:interop.GetMethod('GetProcAddress')
+ $addr=[IntPtr]$getExportMethod.Invoke([object]$null,$exportArgs)
  if($addr-eq [IntPtr]::Zero){throw 'Required Sharnou export missing from exact A DLL.'}
  $script:delegate=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr,$dt)
  Check 'Loaded exact A DLL and resolved named native export' ($script:module-ne [IntPtr]::Zero -and $addr-ne [IntPtr]::Zero)
@@ -236,6 +241,7 @@ function RunExecute{
 }
 function InspectCall($Entry,$Case,[string]$Root){
  if($Entry.lane-ne $Case.lane -or $Entry.case_id-ne $Case.case_id -or $Entry.mode-ne $Case.mode -or $Entry.input_sha256-ne $Case.input_sha256 -or $Entry.input_path-ne $Case.input_path){throw "Ledger identity mismatch: $($Entry.index)"}
+ if(($Entry.input_pointer -eq 'NULL') -ne [bool]$Case.null_input -or ($Entry.output_pointer -eq 'NULL') -ne [bool]$Case.null_output){throw "Null-pointer intent mismatch in call $($Entry.index)"}
  if($Entry.transport_return-ne $Case.expected_return -or $Entry.expected_transport_return-ne $Case.expected_return -or $Entry.output_capacity-ne $Case.capacity -or -not $Entry.passed -or -not $Entry.source_immutable -or -not $Entry.input_guard_preserved -or -not $Entry.output_guard_preserved -or -not $Entry.unused_output_tail_untouched -or -not $Entry.input_output_ranges_disjoint -or -not $Entry.zero_length_input_sentinel_untouched -or -not $Entry.zero_capacity_output_sentinel_untouched){throw "Call status/invariant mismatch $($Entry.index)"}
  if(($Entry.input_pointer-ne 'NULL' -and -not $Entry.input_pointer_above_4gib) -or ($Entry.output_pointer-ne 'NULL' -and -not $Entry.output_pointer_above_4gib)){throw "Low pointer in ledger $($Entry.index)"}
  $srcPath=Join-Path $Root ($Case.input_path.Replace('/',[IO.Path]::DirectorySeparatorChar))

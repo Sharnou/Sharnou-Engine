@@ -110,16 +110,20 @@ function NewDelegateType{
 }
 function NewGuardedSpan([byte[]]$Payload,[int]$Capacity,[bool]$Input){
  $logical=if($Input){[Math]::Max(1,$Payload.Length)}else{[Math]::Max(1,$Capacity)}
- $size=16+$logical+16;$base=[Runtime.InteropServices.Marshal]::AllocHGlobal($size);if($base-eq [IntPtr]::Zero){throw 'AllocHGlobal returned NULL.'}
+ # A 64-KiB suffix red-zone contains moderate native over-writes long enough to report them
+ # instead of corrupting the Windows heap allocator metadata before the harness can inspect.
+ $prefixBytes=64;$suffixBytes=65536
+ $size=$prefixBytes+$logical+$suffixBytes
+ $base=[Runtime.InteropServices.Marshal]::AllocHGlobal($size);if($base-eq [IntPtr]::Zero){throw 'AllocHGlobal returned NULL.'}
  for($i=0;$i-lt $size;$i++){[Runtime.InteropServices.Marshal]::WriteByte($base,$i,[byte]0xA5)}
- $data=[IntPtr]::Add($base,16);if($Input -and $Payload.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($Payload,0,$data,$Payload.Length)}
- $script:allocations.Add([pscustomobject]@{base=$base;data=$data;size=$size;logical=$logical})
- return [pscustomobject]@{base=$base;data=$data;size=$size;logical=$logical}
+ $data=[IntPtr]::Add($base,$prefixBytes);if($Input -and $Payload.Length-gt 0){[Runtime.InteropServices.Marshal]::Copy($Payload,0,$data,$Payload.Length)}
+ $script:allocations.Add([pscustomobject]@{base=$base;data=$data;size=$size;logical=$logical;prefixBytes=$prefixBytes;suffixBytes=$suffixBytes})
+ return [pscustomobject]@{base=$base;data=$data;size=$size;logical=$logical;prefixBytes=$prefixBytes;suffixBytes=$suffixBytes}
 }
 function ReadPtr([IntPtr]$P,[int]$N){[byte[]]$b=[byte[]]::new($N);if($N-gt 0){[Runtime.InteropServices.Marshal]::Copy($P,$b,0,$N)};return ,$b}
 function GuardOk($S){
- for($i=0;$i-lt 16;$i++){if([Runtime.InteropServices.Marshal]::ReadByte($S.base,$i)-ne 0xA5){return $false}}
- for($i=0;$i-lt 16;$i++){if([Runtime.InteropServices.Marshal]::ReadByte($S.data,$S.logical+$i)-ne 0xA5){return $false}}
+ for($i=0;$i-lt $S.prefixBytes;$i++){if([Runtime.InteropServices.Marshal]::ReadByte($S.base,$i)-ne 0xA5){return $false}}
+ for($i=0;$i-lt $S.suffixBytes;$i++){if([Runtime.InteropServices.Marshal]::ReadByte($S.data,$S.logical+$i)-ne 0xA5){return $false}}
  return $true
 }
 function InvokeCase($C,[int]$Index,[string]$Root){

@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-C — Independent Downloaded-Package and Native Replay Qualification
 
-**Disposition:** BLOCKED PENDING E3.5-B ACCEPT; NOT STARTED.
+**Disposition:** READY FOR IMPLEMENTATION — E3.5-B ACCEPT is recorded and its exact artifacts are pinned below; C implementation and execution are not yet qualified.
 **Parent:** [E3.5 #29](https://github.com/Sharnou/Sharnou-Engine/issues/29).
 **Prerequisites:** E3.5-A ACCEPT (compile/PE only) and E3.5-B ACCEPT (221-call primary lane).
 **Accepted production DLL:** `SharnouRea61B2LexerResponseV1.dll`, 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`.
@@ -24,7 +24,16 @@ The accepted A input is fixed:
 - production DLL SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`, size 73,216 bytes;
 - accepted Compiler `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
 
-B run ID, B workflow head, candidate artifact ID/name, outer artifact SHA-256 and inner candidate-package SHA-256 are runtime outputs and must not be invented. Pin them in the C specification/matrix and issue only after B has actually completed and its evidence has been inspected. C fails closed if any identity is missing or ambiguous. Never select a latest run or artifact.
+The B lane has now completed and passed both its primary and separate downloaded-package inspection jobs. Pin these exact immutable B identities; do not use a latest-run or floating-artifact fallback:
+
+- B run `48216485518`, run number 30, conclusion `success`;
+- B Engine head `4ea09cc73bf0f5efb86a3b89558208ad82dce520`;
+- B candidate artifact ID `16242892693`, exact artifact name `REA6.1B.2-E3.5-B-primary-candidate`, outer artifact size 355,683 bytes, SHA-256 `d68fd9944314a0c6128727f15b28831c5d888aa3f387868e8cf89760332e55bf`;
+- nested `REA6.1B.2-E3.5-Candidate.zip`, 777,897 bytes, SHA-256 `61e957f57e07b468aa23a22fb6f42d1d4934d77552119ad245c554e7acfb1db8`;
+- separate B Phase 2B inspection artifact ID `16243586202`, exact name `REA6.1B.2-E3.5-B-downloaded-package-inspection`, 894 bytes, SHA-256 `f7eaf7ce31acfc680069d649fa7f56cb408e8208eca97ce16673dff0a404e4ee`; its report records `e3_5_b_primary_qualified=true`, 221/221 calls and 7/7 inspection checks;
+- B Phase 1 artifact ID `16243271366`, outer SHA-256 `3e8a2bd87207b3cac812ff55ba266d6a5ec2623ab1d365d872578187ded94036`.
+
+C must fetch these exact artifacts, validate exact IDs/names/digests and candidate contents, confirm the B run succeeded, and fail closed if the run/artifact identities or acceptance report disagree.
 
 B and C implementations are separate commits. Therefore B `head_sha` must be an ancestor of C `GITHUB_SHA`, not equal to it. A head and the E3.4 anchor must also be ancestors of C head. All frozen implementation inputs must retain exact blob identities at C head and remain unchanged since A/B: production source, Compiler pin/source, E1 envelope, B.2 lexer/token contracts and corpus, current E3.5 specification/matrix/81-row response corpus, and accepted E3.2–E3.4 source/event corpora. C may add only its own runner, workflow and review evidence.
 

@@ -136,8 +136,12 @@ function InvokeCase($C,[int]$Index,[string]$Root){
  $sourceOk=if($null-ne $ins){EqBytes $sourceAfter $C.input_bytes}else{$true}
  [byte[]]$actual=if($null-ne $outs){ReadPtr $op $C.capacity}else{[byte[]]::new(0)}
  $gin=if($null-ne $ins){GuardOk $ins}else{$true};$gout=if($null-ne $outs){GuardOk $outs}else{$true}
+ $zeroInputSentinel=$true
+ if($null-ne $ins -and $C.input_length-eq 0){$zeroInputSentinel=([Runtime.InteropServices.Marshal]::ReadByte($ip)-eq 0xA5)}
+ $zeroOutputSentinel=$true
+ if($null-ne $outs -and $C.capacity-eq 0){$zeroOutputSentinel=([Runtime.InteropServices.Marshal]::ReadByte($op)-eq 0xA5)}
  $tail=$true;for($i=$C.expected_written_length;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){$tail=$false;break}}
- $ok=($ret-eq $C.expected_return -and $sourceOk -and $gin -and $gout -and $tail)
+ $ok=($ret-eq $C.expected_return -and $sourceOk -and $gin -and $gout -and $tail -and $zeroInputSentinel -and $zeroOutputSentinel)
  if($C.expected_class-eq 'no-write'){if(@($actual|Where-Object{$_-ne 0xA5}).Count-gt 0){$ok=$false}}
  elseif($C.expected_class-eq 'b2_success'){
   if($actual.Length-lt 36){$ok=$false}else{
@@ -165,7 +169,7 @@ function InvokeCase($C,[int]$Index,[string]$Root){
  $rel=('responses/call-{0:D3}.bin' -f $Index);WriteBytes (Join-Path $Root $rel) $actual
  $ah=$null;$td=''
  if($actual.Length-ge 36 -and $C.expected_written_length-ge 36){[uint32[]]$ah=ReadHeader $actual;if($ah[2]-eq 0){[byte[]]$rb=[byte[]]::new([int]$ah[3]*24);[Array]::Copy($actual,36,$rb,0,$rb.Length);$td=HashBytes $rb}}
- return [pscustomobject]@{index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;input_path=$C.input_path;input_bytes=$C.input_length;input_sha256=$C.input_sha256;input_pointer=$(if($ip-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $ia});output_pointer=$(if($op-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $oa});input_pointer_above_4gib=$hi;output_pointer_above_4gib=$ho;input_output_ranges_disjoint=$disjoint;output_capacity=$C.capacity;transport_return=$ret;expected_transport_return=$C.expected_return;expected_header_fields=$C.expected_header_fields;actual_header_fields=$ah;expected_token_count=$C.expected_token_count;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$td;expected_written_length=$C.expected_written_length;output_path=$rel;output_file_bytes=$actual.Length;output_sha256=(HashBytes $actual);source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;passed=$ok}
+ return [pscustomobject]@{index=$Index;lane=$C.lane;case_id=$C.case_id;mode=$C.mode;input_path=$C.input_path;input_bytes=$C.input_length;input_sha256=$C.input_sha256;input_pointer=$(if($ip-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $ia});output_pointer=$(if($op-eq [IntPtr]::Zero){'NULL'}else{'0x{0:X16}' -f $oa});input_pointer_above_4gib=$hi;output_pointer_above_4gib=$ho;input_output_ranges_disjoint=$disjoint;output_capacity=$C.capacity;transport_return=$ret;expected_transport_return=$C.expected_return;expected_header_fields=$C.expected_header_fields;actual_header_fields=$ah;expected_token_count=$C.expected_token_count;expected_token_sha256=$C.expected_token_sha256;actual_token_sha256=$td;expected_written_length=$C.expected_written_length;output_path=$rel;output_file_bytes=$actual.Length;output_sha256=(HashBytes $actual);source_immutable=$sourceOk;input_guard_preserved=$gin;output_guard_preserved=$gout;unused_output_tail_untouched=$tail;zero_length_input_sentinel_untouched=$zeroInputSentinel;zero_capacity_output_sentinel_untouched=$zeroOutputSentinel;passed=$ok}
 }
 function RunSuite([string]$Name,[string]$Rel,[int]$Expected,[string]$Root,[string]$Candidate){
  $path=Join-Path $Root ($Rel.Replace('/',[IO.Path]::DirectorySeparatorChar));if(-not(Test-Path $path)){throw "Compiler test missing: $Rel"}

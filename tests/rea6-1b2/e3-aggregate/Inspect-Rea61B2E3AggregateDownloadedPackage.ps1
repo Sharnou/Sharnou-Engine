@@ -20,7 +20,7 @@ function RPath([string]$x){$n=$x.Replace('\','/');if($n.StartsWith('/')-or $n-ma
 function RApi([string]$u){$h=@{Authorization="Bearer $env:GITHUB_TOKEN";Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'};Invoke-RestMethod -Method Get -Uri $u -Headers $h -TimeoutSec 60}
 function RDownload([long]$id,[string]$dest){
   $uri="https://api.github.com/repos/$Repository/actions/artifacts/$id/zip";$handler=[Net.Http.HttpClientHandler]::new();$handler.AllowAutoRedirect=$false;$client=[Net.Http.HttpClient]::new($handler)
-  try{$request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$uri);$request.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$env:GITHUB_TOKEN);$response=$client.SendAsync($request).GetAwaiter().GetResult()
+  try{$request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,$uri);$request.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$env:GITHUB_TOKEN);$request.Headers.UserAgent.ParseAdd('Sharnou-E3Aggregate-Independent/1.0');$response=$client.SendAsync($request).GetAwaiter().GetResult()
     try{if([int]$response.StatusCode-in @(301,302,303,307,308)){$signed=$response.Headers.Location;if(-not $signed){throw "Missing signed redirect for artifact $id"};if(-not $signed.IsAbsoluteUri){$signed=[Uri]::new([Uri]$uri,$signed)}}elseif($response.IsSuccessStatusCode){$st=$response.Content.ReadAsStreamAsync().GetAwaiter().GetResult();$fs=[IO.File]::Create($dest);try{$st.CopyTo($fs)}finally{$fs.Dispose();$st.Dispose()};return}else{throw "Artifact API returned $([int]$response.StatusCode) for $id"}}finally{$response.Dispose();$request.Dispose()}
   }finally{$client.Dispose();$handler.Dispose()}
   # The API bearer token is never applied to the signed-storage request or redirects.
@@ -119,16 +119,16 @@ foreach($artifact in $matrix.artifact_register){
   $register.Add([pscustomobject]@{stage=$artifact.stage;role=$artifact.role;artifact_id=$id;artifact_name=$meta.name;workflow_run_id=[long]$artifact.run_id;api_run_head=$run.head_sha;outer_sha256=$sha;zip_entries=$info.entries;nested_zip_count=$newNested.Count})
 }
 foreach($stageName in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
-  $stage=$matrix.accepted_stages[$stageName];$ids=@($matrix.artifact_register|Where-Object{$_.stage-eq $stageName}|ForEach-Object{[string]$_.id});$pattern='^artifact:('+($ids -join '|')+')$';$text=($script:json|Where-Object{$_.archive -match $pattern}|ForEach-Object{$_.text})-join [Environment]::NewLine
+  $stage=$matrix.accepted_stages[$stageName];$ids=@($matrix.artifact_register|Where-Object{$_.stage-eq $stageName}|ForEach-Object{[string]$_.id});$pattern='^artifact:('+($ids -join '|')+')(!|$)';$text=($script:json|Where-Object{$_.archive -match $pattern}|ForEach-Object{$_.text})-join [Environment]::NewLine
   $pin=if($stageName-eq 'E3.5'){$matrix.compiler_pins.E3_5}else{$matrix.compiler_pins.E3_1_through_E3_4}
   $heads=if($stageName-eq 'E3.5'){$text.Contains($stage.tested_head)-and $text.Contains($stage.acceptance_record_head)}else{$text.Contains($stage.accepted_head)}
   RCheck "$stageName independent report-head reconciliation" $heads "stage=$stageName"
   RCheck "$stageName independent compiler pin" ($text.Contains($pin)) $pin
   RCheck "$stageName independent ACCEPT evidence" ($text-match '"state"\s*:\s*"ACCEPT"|ACCEPT_E3_|"disposition"\s*:\s*"ACCEPT') $stageName
 }
-$e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)$'}|ForEach-Object{$_.text})-join [Environment]::NewLine
+$e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 RCheck 'E3.4-D independent 192/192 audit checks' ($e34.Contains('192/192')) '192/192'
-$e35=($script:json|Where-Object{$_.archive -match '^artifact:(16292233294|16292026930)$'}|ForEach-Object{$_.text})-join [Environment]::NewLine
+$e35=($script:json|Where-Object{$_.archive -match '^artifact:(16292233294|16292026930)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 foreach($term in @('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW','"pairs": 221','"mismatches": 0','"duplicates": 0','"missing": 0','"projection_outputs_rechecked": 81')){RCheck "E3.5-D independently confirmed $term" ($e35.Contains($term)) $term}
 $edges=[Collections.Generic.List[object]]::new();foreach($edge in $matrix.engine_ancestry){$edges.Add((RCompare $Repository $edge))}
 $cp=$matrix.compiler_pins.ancestry;$compiler=RCompare 'Sharnou/Sharnou-Compiler' $cp
@@ -148,7 +148,7 @@ $reconciliation=[pscustomobject]@{artifacts=$register.ToArray();stage_compiler_p
 RWrite (Join-Path $out 'E3-aggregate-independent-review.json') $reviewReport
 RWrite (Join-Path $out 'E3-downloaded-manifest-review.json') $manifestReview
 RWrite (Join-Path $out 'E3-independent-reconciliation-ledger.json') $reconciliation
-RWrite (Join-Path $out 'E3-independent-discrepancy-ledger.json') @()
+[IO.File]::WriteAllText((Join-Path $out 'E3-independent-discrepancy-ledger.json'),'[]',[Text.UTF8Encoding]::new($false))
 foreach($name in @('E3-aggregate-independent-review.json','E3-downloaded-manifest-review.json','E3-independent-reconciliation-ledger.json','E3-independent-discrepancy-ledger.json')){Copy-Item (Join-Path $out $name) (Join-Path $reviewPackage $name)}
 $rows=[Collections.Generic.List[object]]::new();foreach($f in (Get-ChildItem -LiteralPath $reviewPackage -Recurse -File|Sort-Object FullName)){$rel=$f.FullName.Substring([IO.Path]::GetFullPath($reviewPackage).TrimEnd('\').Length+1).Replace('\','/');$rows.Add([pscustomobject]@{path=$rel;sha256=(RHF $f.FullName);bytes=[long]$f.Length})}
 RWrite (Join-Path $reviewPackage 'review-manifest.sha256.json') ([ordered]@{schema='sharnou-rea61b2-closed-manifest/1';file_count=$rows.Count;files=$rows.ToArray()})

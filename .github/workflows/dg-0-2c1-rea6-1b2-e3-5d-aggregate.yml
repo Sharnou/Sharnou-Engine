@@ -1,0 +1,116 @@
+name: DG-0.2C.1-REA6.1B.2-E3.5-D Exact-Head Aggregate
+
+on:
+  push:
+    branches:
+      - qualification/dg-0-2c1-rea6-1b2-e3-5d-aggregate-20261209
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: rea61b2-e35d-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aggregate:
+    name: D primary exact-head reconciliation (442 native invocations)
+    runs-on: windows-2022
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.aggregate_upload.outputs.artifact-id }}
+    steps:
+      - name: Checkout exact D commit and full ancestry
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify hosted Windows and Python runner
+        shell: pwsh
+        run: |
+          if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+            throw 'The Windows hosted runner does not expose Python; no installer or fallback toolchain is permitted.'
+          }
+          python --version
+          git rev-parse HEAD
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) {
+            throw 'Checked-out commit differs from the exact workflow head.'
+          }
+
+      - name: Run pinned D primary auditor
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          & .\tests\rea6-1b2\e3-5\Audit-Rea61B2E35AggregateAcceptance.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $aggregate = Join-Path (Get-Location) 'e35d-out\REA6.1B.2-E3.5-Aggregate-Review.zip'
+          if (-not (Test-Path -LiteralPath $aggregate)) { throw 'Primary D aggregate ZIP was not produced.' }
+          Get-FileHash -Algorithm SHA256 -LiteralPath $aggregate
+
+      - name: Upload exact D primary aggregate
+        id: aggregate_upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-D-aggregate-evidence
+          path: e35d-out/REA6.1B.2-E3.5-Aggregate-Review.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+  independent_review:
+    name: Separate downloaded D package and B/C re-reconciliation
+    needs: aggregate
+    runs-on: windows-2022
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout the same exact D commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify exact run artifact handoff
+        shell: pwsh
+        env:
+          E35D_AGGREGATE_ARTIFACT_ID: ${{ needs.aggregate.outputs.artifact_id }}
+        run: |
+          if (-not $env:E35D_AGGREGATE_ARTIFACT_ID) {
+            throw 'The primary job did not publish a D aggregate artifact ID.'
+          }
+          Write-Host "Exact D aggregate artifact ID: $env:E35D_AGGREGATE_ARTIFACT_ID"
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) {
+            throw 'Independent reviewer is not on the same exact D commit.'
+          }
+
+      - name: Independently download, inspect, and recompute the 442-call reconciliation
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          E35D_AGGREGATE_ARTIFACT_ID: ${{ needs.aggregate.outputs.artifact_id }}
+        run: |
+          & .\tests\rea6-1b2\e3-5\Inspect-Rea61B2E35AggregateDownloadedPackage.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $review = Join-Path (Get-Location) 'e35d-review-out\REA6.1B.2-E3.5-D-Independent-Review.zip'
+          if (-not (Test-Path -LiteralPath $review)) { throw 'Independent D review package was not produced.' }
+          Get-FileHash -Algorithm SHA256 -LiteralPath $review
+
+      - name: Upload separate independent acceptance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E3.5-D-independent-review
+          path: |
+            e35d-review-out/REA6.1B.2-E3.5-D-Independent-Review.zip
+            e35d-review-out/D-independent-review-acceptance.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90

@@ -1,6 +1,6 @@
 # REA6.1B.2-E3.5-B — Primary Exact-Head Native Qualification
 
-**Disposition:** E3.5-A ACCEPTED for its bounded compile/PE/unwind and 13-call smoke scope; **E3.5-B REVISE — PHASE 1 PASSED, PHASE 2 BLOCKED BY A-DLL OUTPUT-BOUNDARY CORRUPTION.** No B candidate package has been produced or independently inspected.  
+**Disposition:** E3.5-A ACCEPTED for its bounded compile/PE/unwind and 13-call smoke scope; **E3.5-B REVISE — PHASE 1 PASSED; Phase 2A is being re-executed after a native-test harness span-length defect was corrected.** No B candidate package has yet been independently inspected.  
 **Parent milestone:** REA6.1B.2-E3.5 — Production Token Serialization and SHL1 Response Integration.  
 **Parent issue:** [#29](https://github.com/Sharnou/Sharnou-Engine/issues/29).  
 **Prerequisite:** E3.5-A ACCEPT, including independent inspection of its downloaded compile-evidence artifact.  
@@ -53,7 +53,7 @@ The exact accepted A qualification inputs are frozen as follows:
 | Actual production DLL | `SharnouRea61B2LexerResponseV1.dll`, 73,216 bytes, SHA-256 `6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34`; one executable-backed, non-forwarded export `SharnouRea61B2LexerResponseV1` |
 | A primary qualification result | 46/46 compile/PE checks; Compiler regressions 93/93; native smoke 13/13; `native_execution_performed=true`; full 221 matrix `false` |
 
-The A primary outer ZIP and nested candidate ZIP both pass CRC checks; the 19/19 manifest rows match the exact inner payload path set, sizes and SHA-256 values. The A reviewer outer ZIP and nested reviewer ZIP pass CRC checks; its 2/2 manifest rows match the exact inner payload path set, sizes and hashes. The downloaded DLL bytes match the recorded A DLL identity. The A primary report records `native_execution_performed=true`, `native_smoke_invocations=13`, and `full_221_matrix_performed=false`. The independent reviewer replays 13/13 calls against the downloaded DLL and agrees on the exact 73,216-byte DLL hash. Both reports keep `e3_5_accepted=false`, `e3_aggregate_accepted=false`, and `e4_authorized=false`.
+The A primary outer ZIP and nested candidate ZIP both pass CRC checks; all 21/21 manifest payload rows match the exact inner payload path set, sizes and SHA-256 values. The A reviewer outer ZIP and nested reviewer ZIP pass CRC checks; all 3/3 review-manifest payload rows match the exact inner path set, sizes and hashes. The downloaded DLL bytes match the recorded A DLL identity. The A primary report records `native_execution_performed=true`, `native_smoke_invocations=13`, and `full_221_matrix_performed=false`. The independent reviewer replays 13/13 calls against the downloaded DLL and agrees on the exact 73,216-byte DLL hash. Both reports keep `e3_5_accepted=false`, `e3_aggregate_accepted=false`, and `e4_authorized=false`.
 
 The B workflow must:
 - run on Windows Server 2022 AMD64 (build 20348) in a 64-bit process;
@@ -205,23 +205,35 @@ The package must not contain unmanifested or duplicate paths, path traversal, mi
 
 ## 9. Current execution evidence — REVISE (2026-12-09)
 
-The B two-phase workflow exists and its Phase 1 preflight has passed. The exact A prerequisites are pinned to run `48193609051`, primary artifact `16233160374`, independent-review artifact `16232543309`, and accepted A head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`.
+The exact A prerequisites remain pinned to run `48193609051`, primary artifact `16233160374`, independent-review artifact `16232543309`, and accepted A head `9fe95537d17169ea5e219f801ec3c72f3d55ac57`.
 
-Two consecutive Phase 2A attempts reached the exact downloaded A DLL but stopped before the required 221-call matrix:
+### Forensic correction: earlier “suffix overwrite” was a harness false positive
 
-- Run `48212562318`, Engine head `740acb10d6e7418ceda7ae9a6edb0619124c7cb3`, failure artifact `16241436498`.
-- Run `48212594789`, Engine head `ab54642c256bd1c7621bec06518c67f9dbfecf86`, failure artifact `16242095965`, artifact SHA-256 `206b4d37cdd37a8433adaa8b12698553fb604806a0eb5135b5a9258ab8cde5d5`.
+The earlier Phase 2 failures at runs `48212562318`, `48212594789`, and `48214760073` do **not** establish a write beyond the DLL's declared output capacity. The failure evidence for run `48214760073` contains a 5,100-byte output capture and a 65,536-byte suffix snapshot. The suffix snapshot begins with the exact contents of output bytes `[1..]`; its first sentinel byte appears at suffix offset 931, while the first sentinel byte in the actual response buffer appears at output offset 932. There are 5,098 non-sentinel suffix bytes, exactly matching the shifted SHL1 response bytes. This is the signature of a guard-start offset error, not proof of a native overrun.
 
-Both failures were caused by an additional exploratory `L001_ENGINE_HLSL` call at twice the expected output size (10,200 bytes for a 5,100-byte response). The export returned 0, returned the correct SHL1 header and 211 records, and the token-record digest matched `6cfd87bf363ae6c907b5a513efbcfdc67d3e1e936683696b0bcb00afcea4b4f0`. The output suffix immediately beyond the 10,200-byte declared span changed; 5,098 suffix bytes differed from sentinel `0xA5`. The captured suffix begins with response bytes 1 onward. Source immutability, input guards and the unused in-span output tail passed. The exact diagnostic failure report and suffix snapshot are available in the two named run artifacts.
+The cause was the PowerShell call:
+```powershell
+NewGuardedSpan ([byte[]]::new(0)) $C.capacity $false $PageGuard
+```
+An empty positional byte-array argument could be elided during command argument binding. The later parameters then shifted: the declared capacity did not populate `$Capacity`, the output span's logical length became 1, and the suffix checker began at `output_pointer + 1`. The DLL response was therefore being re-read as the suffix canary. The same shifted pattern explains the earlier 2x-capacity observation. The original supplemental artifacts remain retained, but their suffix-change interpretation is superseded by this direct buffer-to-snapshot comparison.
 
-The extra-capacity probe was not one of the specified 221 acceptance calls. It was mistakenly placed as a blocking preflight to that matrix. The runner has now been revised to:
-- execute only the exact 221 cases defined by this specification;
-- preserve the prior extra-capacity observation in `supplemental-capacity-investigation.json`, rather than silently discard it;
-- verify newly allocated HGlobal prefix/suffix canaries before giving their pointers to the native export.
+The fix in `tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-B.Matrix.ps1` now:
+- binds every span argument by name;
+- uses an explicit non-empty ignored seed for output spans;
+- renames the input-mode parameter to `$IsInput`;
+- asserts input logical length equals `max(1,input_length)` and output logical length equals `max(1,declared_capacity)` before the export is invoked;
+- records the allocated logical spans and actual suffix-start offsets in the per-call progress ledger.
 
-This is a runner implementation change only. It has **not yet been executed or qualified**. It does not establish the cause of the extra-capacity observation, and it does not weaken, relocate or resize the memory guards.
+A separate reporting defect was also fixed: `$script:pageGuardFaults` is initialized before StrictMode execution so that optional diagnostics cannot mask the underlying memory-check result while serializing a failure.
 
-**Disposition: REVISE / Phase 2 pending re-execution.** Required 221-call execution remains 0/221 in the completed attempts above; no B candidate package was generated; Phase 2B downloaded-package inspection did not run. The next qualification attempt must demonstrate Phase 1, all 221 calls, per-call invariants, closed-package creation, and independent inspection of the separately downloaded package. Preserve the supplemental 2x-capacity observation and do not claim arbitrary over-capacity behavior as qualified.
+### Latest execution
+
+- Run `48216066623`, Engine head `19a2c55c6c566355fe7d847fa8c42241b8871e68`: Phase 1 failed at PowerShell parse time because two interpolated strings used `$Index:`. No native execution occurred. This was fixed by delimiting the variable as `${Index}:`.
+- Run `48216205473`, Engine head `ce5761e4dc8009ce8931df292f1402859ea2c16f`: Phase 1 completed successfully; exact Phase 1 artifact `16243106803`, SHA-256 `4783e5575a11fafe8de3e068885e49abbc9ba383410468f9ee0f65a6187ea2d1`. Phase 2A has started on Windows Server 2022 against the exact A DLL. At the last inspected job state, the 221-call execution step was still running; no B candidate or independent Phase 2B inspection result was available yet.
+
+The current runner code is updated, but its corrected memory-boundary behavior and full 221-call matrix are **not yet qualified**. Do not treat the harness diagnosis itself as B acceptance.
+
+**Disposition: REVISE / Phase 2A execution pending.** B may be accepted only after the current exact-head run completes all 221 calls, creates the closed candidate package, and the separate Phase 2B job independently downloads and inspects that package. C remains blocked until that complete B acceptance evidence is inspected.
 
 ## 8. B acceptance criteria
 

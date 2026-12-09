@@ -56,7 +56,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $evidence = Join-Path $env:RUNNER_TEMP 'E35B-Validate'
           $runner = Join-Path $env:GITHUB_WORKSPACE 'tests/rea6-1b2/e3-5/Run-Rea61B2E35PrimaryNative.ps1'
-          $parseFiles = @($runner, (Join-Path $PSScriptRoot '..\tests\rea6-1b2\e3-5\REA6.1B.2-E3.5-B.Core.ps1'), (Join-Path $PSScriptRoot '..\tests\rea6-1b2\e3-5\REA6.1B.2-E3.5-B.Matrix.ps1'))
           $parseFiles = @($runner, (Join-Path $env:GITHUB_WORKSPACE 'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-B.Core.ps1'), (Join-Path $env:GITHUB_WORKSPACE 'tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-B.Matrix.ps1'))
           foreach ($file in $parseFiles) {
             $tokens = $null

@@ -91,7 +91,7 @@ function InvokeSmokeCase([string]$Name,[byte[]]$Source,[byte[]]$Expected,[string
     $cap=$Expected.Length
     if($Mode-eq 'short'){$cap=$Expected.Length-1}
     if($cap-lt 0){throw 'Negative smoke output capacity.'}
-    $inputSpan=NewGuarded $Source ([Math]::Max(1,$Source.Length))
+    $inputSpan=NewGuarded $Source $Source.Length
     $output=NewGuarded ([byte[]]::new(0)) $cap
     $inAddress=[uint64]$inputSpan.Pointer.ToInt64();$outAddress=[uint64]$output.Pointer.ToInt64()
     $ret=[int]$delegate.Invoke($inputSpan.Pointer,[uint32]$Source.Length,$output.Pointer,[uint32]$cap)
@@ -110,7 +110,7 @@ function InvokeSmokeCase([string]$Name,[byte[]]$Source,[byte[]]$Expected,[string
     }
     if($Mode-eq 'short' -and -not $Diagnostic){for($i=36;$i-lt $actual.Length;$i++){if($actual[$i]-ne 0xA5){$actualCheck=$false;break}}}
     if($Mode-eq 'exact'){$actualCheck=($ret-eq 0 -and (BytesEqual $actual $Expected))}
-    $guards=CheckGuards $inputSpan -and (CheckGuards $output)
+    $guards=((CheckGuards $inputSpan) -and (CheckGuards $output))
     $sourceOk=BytesEqual $sourceAfter $Source
     $passed=$actualCheck -and $guards -and $sourceOk -and $inAddress-gt [uint64]4294967295 -and $outAddress-gt [uint64]4294967295 -and $inAddress-ne $outAddress
     $row=[pscustomobject]@{case=$Name;mode=$Mode;source_hex=(BytesHex $Source);capacity=$cap;input_pointer=('0x{0:X16}' -f $inputSpan.Pointer.ToInt64());output_pointer=('0x{0:X16}' -f $output.Pointer.ToInt64());return=$ret;expected_return=$expectedReturn;expected_response_hex=(BytesHex $expectedBytes);actual_response_hex=(BytesHex $actual);expected_response_sha256=(ShaBytes $expectedBytes);actual_response_sha256=(ShaBytes $actual);source_unchanged=$sourceOk;guards_unchanged=$guards;passed=$passed}

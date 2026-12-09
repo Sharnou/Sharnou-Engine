@@ -43,6 +43,7 @@ function HashBytes([byte[]]$Bytes){
  try{return ([BitConverter]::ToString($s.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}finally{$s.Dispose()}
 }
 function HashFile([string]$Path){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
+function EqualBytes([byte[]]$A,[byte[]]$B){if($null-eq $A -or $null-eq $B){return ($null-eq $A -and $null-eq $B)};if($A.Length-ne $B.Length){return $false};for($i=0;$i-lt $A.Length;$i++){if($A[$i]-ne $B[$i]){return $false}};return $true}
 function ReadBytes([string]$Path){return ,([IO.File]::ReadAllBytes($Path))}
 function WriteBytes([string]$Path,[byte[]]$Bytes){
  $d=Split-Path -Parent $Path;if($d){New-Item -ItemType Directory -Path $d -Force|Out-Null}
@@ -333,21 +334,21 @@ function BuildCMatrix([string]$Root){
  foreach($v in $corpus.cases){
   switch([string]$v.source.kind){
    'frozen'{
-    if($v.source.id-eq 'engine_hlsl'){$p='tests/rea4/engine_shader.hlsl';$len=603;$sha='fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1'}
-    elseif($v.source.id-eq 'macro_hlsl'){$p='tests/rea4/macro_probe.hlsl';$len=357;$sha='4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f'}
+    if($v.source.id-eq 'engine_hlsl'){$sourceFile='tests/rea4/engine_shader.hlsl';$len=603;$sha='fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1'}
+    elseif($v.source.id-eq 'macro_hlsl'){$sourceFile='tests/rea4/macro_probe.hlsl';$len=357;$sha='4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f'}
     else{throw 'Unknown frozen B2 source reference.'}
-    [byte[]]$src=ReadBytes (Join-Path $EngineRoot $p)
-    if($src.Length-ne $len -or (HashBytes $src)-ne $sha){throw "Frozen B2 source differs: $p"}
+    [byte[]]$src=ReadBytes (Join-Path $EngineRoot $sourceFile)
+    if($src.Length-ne $len -or (HashBytes $src)-ne $sha){throw "Frozen B2 source differs: $sourceFile"}
    }
    'inline_ascii'{
     $txt=[string]$v.source.text
     if($txt.ToCharArray()|Where-Object{[int]$_-gt 127}){throw "B2 inline vector is not ASCII: $($v.id)"}
-    [byte[]]$src=[Text.Encoding]::ASCII.GetBytes($txt);$p="inputs/b2/$($v.id).bin"
+    [byte[]]$src=[Text.Encoding]::ASCII.GetBytes($txt)
    }
-   'hex_bytes'{[byte[]]$src=FromHex ([string]$v.source.hex);$p="inputs/b2/$($v.id).bin"}
+   'hex_bytes'{[byte[]]$src=FromHex ([string]$v.source.hex)}
    default{throw "Unknown source kind $($v.source.kind)"}
   }
-  if(-not $p){$p="inputs/b2/$($v.id).bin"}
+  $p="inputs/b2/$($v.id).bin"
   WriteBytes (Join-Path $Root $p) $src
   if($v.class-eq 'token_success'){
    $n=[int]$v.expected.token_count_including_eof;$length=36+24*$n
@@ -401,26 +402,25 @@ function BuildCMatrix([string]$Root){
   $case=[pscustomobject]@{lane='BOUNDARY';case_id=$b.id;mode='single';source=$b.src;source_length=$b.src.Length;source_sha256=(HashBytes $b.src);capacity=$b.cap;expected_return=$b.ret;expected_bytes=$b.exp;expected_written_length=$b.len;expected_class=$b.cls;expected_token_count=0;expected_token_sha256='';expected_header=$null;source_path="inputs/boundary/$($b.id).bin";null_input=$b.ni;null_output=$b.no}
   WriteBytes (Join-Path $Root $case.source_path) $case.source;$cases.Add($case)
  }
- $boundary=@(
-  @('T04',$x,0,-2,$null,0,'no-write'),
-  @('T05',$x,35,-2,$null,0,'no-write'),
-  @('T06',$empty,60,0,$eof.bytes,60,'full'),
-  @('T07',$x,36,0,$s2.bytes,36,'header'),
-  @('T08',$x,84,0,$xresp.bytes,84,'full'),
-  @('T09',$x,83,0,$s2.bytes,36,'header'),
-  @('T10',$at,36,0,$diag.bytes,36,'header'),
-  @('T11',$at,35,-2,$null,0,'no-write'),
-  @('T12',$white,60,0,$whiteEof.bytes,60,'full'),
-  @('T13',$whitePlus,60,0,$s2.bytes,36,'header'),
-  @('T14',[byte[]]$many.ToArray(),2400036,0,$manyResponse.bytes,2400036,'full'),
-  @('T15',$manyPlus,60,0,$s2.bytes,36,'header')
- )
+ $boundary=[Collections.Generic.List[object]]::new()
+ $boundary.Add([pscustomobject]@{id='T04';source=$x;capacity=0;ret=-2;expected=$null;written=0;class='no-write'})
+ $boundary.Add([pscustomobject]@{id='T05';source=$x;capacity=35;ret=-2;expected=$null;written=0;class='no-write'})
+ $boundary.Add([pscustomobject]@{id='T06';source=$empty;capacity=60;ret=0;expected=$eof.bytes;written=60;class='full';count=1;digest=$eof.token_sha256})
+ $boundary.Add([pscustomobject]@{id='T07';source=$x;capacity=36;ret=0;expected=$s2.bytes;written=36;class='header'})
+ $boundary.Add([pscustomobject]@{id='T08';source=$x;capacity=84;ret=0;expected=$xresp.bytes;written=84;class='full';count=2;digest=$xresp.token_sha256})
+ $boundary.Add([pscustomobject]@{id='T09';source=$x;capacity=83;ret=0;expected=$s2.bytes;written=36;class='header'})
+ $boundary.Add([pscustomobject]@{id='T10';source=$at;capacity=36;ret=0;expected=$diag.bytes;written=36;class='header'})
+ $boundary.Add([pscustomobject]@{id='T11';source=$at;capacity=35;ret=-2;expected=$null;written=0;class='no-write'})
+ $boundary.Add([pscustomobject]@{id='T12';source=$white;capacity=60;ret=0;expected=$whiteEof.bytes;written=60;class='full';count=1;digest=$whiteEof.token_sha256})
+ $boundary.Add([pscustomobject]@{id='T13';source=$whitePlus;capacity=60;ret=0;expected=$s2.bytes;written=36;class='header'})
+ $boundary.Add([pscustomobject]@{id='T14';source=[byte[]]$many.ToArray();capacity=2400036;ret=0;expected=$manyResponse.bytes;written=2400036;class='full';count=100000;digest=$manyResponse.token_sha256})
+ $boundary.Add([pscustomobject]@{id='T15';source=$manyPlus;capacity=60;ret=0;expected=$s2.bytes;written=36;class='header'})
  foreach($b in $boundary){
-  $id=[string]$b[0];[byte[]]$src=$b[1];$rel="inputs/boundary/$id.bin";WriteBytes (Join-Path $Root $rel) $src
-  $full=$b[4];$head=$null;$count=0;$digest=''
-  if($b[6]-eq 'full'){$head=(ReadU32Header $full);if($id-eq 'T06'){$count=1;$digest=$eof.token_sha256}elseif($id-eq 'T08'){$count=2;$digest=$xresp.token_sha256}elseif($id-eq 'T12'){$count=1;$digest=$whiteEof.token_sha256}else{$count=100000;$digest=$manyResponse.token_sha256}}
-  elseif($b[6]-eq 'header'){$head=(ReadU32Header $full)}
-  $cases.Add([pscustomobject]@{lane='BOUNDARY';case_id=$id;mode='single';source=$src;source_length=$src.Length;source_sha256=(HashBytes $src);capacity=[int]$b[2];expected_return=[int]$b[3];expected_bytes=$full;expected_written_length=[int]$b[5];expected_class=[string]$b[6];expected_token_count=$count;expected_token_sha256=$digest;expected_header=$head;source_path=$rel;null_input=$false;null_output=$false})
+  $id=[string]$b.id;[byte[]]$src=$b.source;$rel="inputs/boundary/$id.bin";WriteBytes (Join-Path $Root $rel) $src
+  $head=$null;$count=0;$digest=''
+  if($b.class-eq 'full'){$head=ReadU32Header $b.expected;$count=$b.count;$digest=$b.digest}
+  elseif($b.class-eq 'header'){$head=ReadU32Header $b.expected}
+  $cases.Add([pscustomobject]@{lane='BOUNDARY';case_id=$id;mode='single';source=$src;source_length=$src.Length;source_sha256=(HashBytes $src);capacity=$b.capacity;expected_return=$b.ret;expected_bytes=$b.expected;expected_written_length=$b.written;expected_class=$b.class;expected_token_count=$count;expected_token_sha256=$digest;expected_header=$head;source_path=$rel;null_input=$false;null_output=$false})
  }
  if($cases.Count-ne 221 -or @($cases|Where-Object{$_.lane-eq 'B2'}).Count-ne 44 -or @($cases|Where-Object{$_.lane-eq 'PROJECTION'}).Count-ne 162 -or @($cases|Where-Object{$_.lane-eq 'BOUNDARY'}).Count-ne 15){throw "C matrix count mismatch $($cases.Count)"}
  $rows=@($cases|ForEach-Object{[pscustomobject]@{lane=$_.lane;case_id=$_.case_id;mode=$_.mode;source_sha256=$_.source_sha256;source_bytes=$_.source_length;capacity=$_.capacity;expected_return=$_.expected_return;expected_written_length=$_.expected_written_length;expected_class=$_.expected_class;expected_token_count=$_.expected_token_count;expected_token_sha256=$_.expected_token_sha256;expected_header=$_.expected_header}})
@@ -590,7 +590,7 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
    if($actual.Length-lt $Case.expected_written_length){$ok=$false}else{
     [byte[]]$prefix=[byte[]]::new($Case.expected_written_length);[Array]::Copy($actual,0,$prefix,0,$prefix.Length)
     if($null-eq $Case.expected_bytes -or $Case.expected_bytes.Length-ne $prefix.Length){$ok=$false}
-    elseif(-not [System.Linq.Enumerable]::SequenceEqual([byte[]]$prefix,[byte[]]$Case.expected_bytes)){$ok=$false}
+    elseif(-not (EqualBytes $prefix ([byte[]]$Case.expected_bytes))){$ok=$false}
     if($prefix.Length-ge 36 -and $null-ne $Case.expected_header){
      [uint32[]]$h=ReadU32Header $prefix;if(($h-join ',')-ne ($Case.expected_header-join ',')){$ok=$false}
     }

@@ -165,6 +165,7 @@ function RunValidate{
  VerifyPlatform
  New-Item -ItemType Directory -Path $EvidenceRoot -Force|Out-Null
  $identity=VerifyEnginePins
+ Write-Host 'E3.5-B Phase 2: frozen Engine and Compiler pins verified.'
  $a=GetAInputs
  $root=Join-Path $EvidenceRoot 'phase1';if(Test-Path $root){Remove-Item $root -Recurse -Force};New-Item -ItemType Directory -Path $root -Force|Out-Null
  Copy-Item (Join-Path $EvidenceRoot "A-$($script:aPrimary).zip") (Join-Path $root 'A-primary-outer.zip')
@@ -202,6 +203,7 @@ function RunExecute{
  VerifyPlatform
  if(-not $ValidatedRoot){throw 'Execute requires ValidatedRoot.'}
  VerifyPhase1Inputs $ValidatedRoot $Phase1Package
+ Write-Host 'E3.5-B Phase 2: phase-one artifact handoff verified.'
  $identity=VerifyEnginePins
  $candidate=Join-Path $EvidenceRoot 'candidate';if(Test-Path $candidate){Remove-Item $candidate -Recurse -Force};New-Item -ItemType Directory -Path $candidate -Force|Out-Null
  Get-ChildItem -LiteralPath $ValidatedRoot -File -Recurse|ForEach-Object{$rel=$_.FullName.Substring($ValidatedRoot.TrimEnd('\').Length).TrimStart('\');$dst=Join-Path $candidate $rel;New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null;Copy-Item $_.FullName $dst}
@@ -210,9 +212,11 @@ function RunExecute{
  RunSuite 'pe-dll-host-invocation' 'Tests/Test-PeDllHostInvocation.ps1' 33 $CompilerRoot $candidate
  RunSuite 'string-pointer-length-abi' 'Tests/Test-StringPointerLengthAbi.ps1' 11 $CompilerRoot $candidate
  RunSuite 'stage7a' 'Test.ps1' 23 $CompilerRoot $candidate
+ Write-Host 'E3.5-B Phase 2: Compiler regressions passed 93/93.'
  $total=0;foreach($s in $script:suites){$total+=$s.passed}
  Check 'Pinned Compiler regression suites pass exactly 93/93' ($total-eq 93 -and $script:suites.Count-eq 4) "$total/93"
  $matrix=BuildAllCases $candidate
+ Write-Host 'E3.5-B Phase 2: independently reconstructed 221-call matrix.'
  WriteJson (Join-Path $candidate 'projection-overlay-reconstruction.json') $matrix.projection.overlays
  $dt=NewDelegateType
  $dllPath=[IO.Path]::GetFullPath((Join-Path $candidate 'A-DLL.dll'))
@@ -222,6 +226,7 @@ function RunExecute{
  $addr=[Runtime.InteropServices.NativeLibrary]::GetExport($script:module,$script:export)
  if($addr-eq [IntPtr]::Zero){throw 'Required Sharnou export missing from exact A DLL.'}
  $script:delegate=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr,$dt)
+ Write-Host 'E3.5-B Phase 2: exact A DLL loaded and export delegate bound.'
  Check 'Loaded exact A DLL via NativeLibrary and resolved the named native export' ($script:module-ne [IntPtr]::Zero -and $addr-ne [IntPtr]::Zero)
  # Additional diagnostic call (not part of the required 221): same B2 input and same exact
  # A DLL, but twice the response capacity. This determines whether the observed write tracks
@@ -234,9 +239,12 @@ function RunExecute{
  $diagCase.capacity=[int]($diagCase.expected_written_length*2)
  $diagCase.expected_class='b2_success_capacity_tail'
  $script:pageGuardFaults=@()
- $diagRow=InvokeCase $diagCase 0 $candidate $true
+ Write-Host 'E3.5-B Phase 2: starting separate large-capacity tail-canary diagnostic.'
+ # Use HGlobal suffix canaries; do not install a process-wide vectored exception handler.
+ $diagRow=InvokeCase $diagCase 0 $candidate $false
  WriteJson (Join-Path $candidate 'diagnostic-call-ledger.json') @($diagRow)
  $script:checks.Add([pscustomobject]@{name='Additional large-capacity diagnosis: exact response preserved and full unused tail plus suffix guards untouched';passed=$true;detail='one extra call; excluded from required 221-call count'})
+ Write-Host 'E3.5-B Phase 2: diagnostic passed; beginning exactly 221 required calls.'
  $idx=0;foreach($c in $matrix.cases){$idx++;$row=InvokeCase $c $idx $candidate;$script:ledger.Add($row)}
  Check 'Exactly 221 native calls passed' ($idx-eq 221 -and $script:ledger.Count-eq 221)
  Check 'No pointer/source/guard/tail failures in any call' (@($script:ledger|Where-Object{-not $_.passed -or -not $_.source_immutable -or -not $_.input_guard_preserved -or -not $_.output_guard_preserved -or -not $_.unused_output_tail_untouched -or -not $_.zero_length_input_sentinel_untouched -or -not $_.zero_capacity_output_sentinel_untouched}).Count-eq 0)

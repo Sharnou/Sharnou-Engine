@@ -28,32 +28,32 @@
       "independent_downloaded_dll_replay": "11/11",
       "status": "ACCEPT_CAPABILITY_SCOPE_ONLY"
     },
-    "a_run_id": 48180206156,
+    "a_run_id": 48193609051,
     "a_run_attempt": 1,
-    "a_head_sha": "d51f4caba705b58b19e27a4b9002cabc32c5b4dd",
+    "a_head_sha": "9fe95537d17169ea5e219f801ec3c72f3d55ac57",
     "a_head_branch": "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208",
     "a_run_conclusion": "success",
     "require_a_head_sha_is_ancestor_of_b_github_sha": true,
     "require_frozen_inputs_unchanged_between_a_and_b_heads": true,
     "a_primary_artifact": {
-      "id": 16224564982,
+      "id": 16233160374,
       "name": "REA6.1B.2-E3.5-A-compile-evidence",
-      "outer_bytes": 96762,
-      "outer_sha256": "076fbc6baf5dd8c63735b5a64ea077fb4fe9ace686fcf1996161d946d585df18",
+      "outer_bytes": 104398,
+      "outer_sha256": "f625ff2bc33b500d2fecf91716a0d9ac379dd7d3dd8d54ea2bdfd1f81c079550",
       "inner_package": "REA6.1B.2-E3.5-A-Candidate.zip",
-      "inner_bytes": 101414,
-      "inner_sha256": "3922a88b83637807a739b4ee80aca1dc43d649b41a2e6260ec17b41ad6b90923",
-      "manifest_payloads": "19/19"
+      "inner_bytes": 109238,
+      "inner_sha256": "ec6e2254ba4c63e6678f744a2f0edacc1be0744cef083afe4006ac922ed86b77",
+      "manifest_payloads": "21/21"
     },
     "a_independent_review_artifact": {
-      "id": 16225383362,
+      "id": 16232543309,
       "name": "REA6.1B.2-E3.5-A-independent-review",
-      "outer_bytes": 4459,
-      "outer_sha256": "e7ee09d17fa26f1dde59cff10a181d4039e9fbadc62213b2d0bb88dc87895ff2",
+      "outer_bytes": 6328,
+      "outer_sha256": "f900528d308b030924bbfc32d5092071d5f157d5787413d1de3633f02f195aa9",
       "inner_package": "REA6.1B.2-E3.5-A-independent-review.zip",
-      "inner_bytes": 4549,
-      "inner_sha256": "0752f94a2ff1b2aab323428661ea75d9e1942c78fbabc1e51990aee91f21abdd",
-      "manifest_payloads": "2/2"
+      "inner_bytes": 6497,
+      "inner_sha256": "ce0479b417102c3ce14028ba1749843bd19e4b3efb9c7d70258440e0773730c5",
+      "manifest_payloads": "3/3"
     },
     "a_production_source": {
       "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
@@ -66,7 +66,13 @@
       "sha256": "6ca8d9195c5d8c562a9bc42a06c02ab70fb133cb5431b270d2f854009104cc34",
       "export": "SharnouRea61B2LexerResponseV1",
       "export_count": 1
-    }
+    },
+    "a_compile_checks": "46/46",
+    "a_compiler_regressions": "93/93",
+    "a_primary_native_smoke": "13/13",
+    "a_independent_native_smoke_replay": "13/13",
+    "a_native_execution_performed": true,
+    "a_full_221_matrix_performed": false
   },
   "frozen_inputs": {
     "e35_spec_blob": "7c30a7ca1d4ed66d70ecf74aa13f337eeb0077e1",
@@ -88,7 +94,9 @@
     "workflow": ".github/workflows/dg-0-2c1-rea6-1b2-e3-5b-primary.yml",
     "actual_dll": "SharnouRea61B2LexerResponseV1.dll",
     "export": "SharnouRea61B2LexerResponseV1",
-    "candidate_package": "REA6.1B.2-E3.5-Candidate.zip"
+    "candidate_package": "REA6.1B.2-E3.5-Candidate.zip",
+    "a_smoke_runner": "tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1",
+    "a_smoke_runner_blob": "8de783286f67aa0603235ab37d156a34bf419667"
   },
   "execution_environment": {
     "os": "Windows Server 2022",
@@ -272,7 +280,17 @@
     "independent_acceptance_required": false,
     "e35_overall_acceptance": false,
     "e3_aggregate_acceptance": false,
-    "e4_authorization": false
+    "e4_authorization": false,
+    "a_run_id": 48193609051,
+    "a_primary_artifact_id": 16233160374,
+    "a_independent_review_artifact_id": 16232543309,
+    "a_primary_artifact_manifest_payloads": "21/21",
+    "a_independent_review_manifest_payloads": "3/3",
+    "a_compile_checks": "46/46",
+    "a_native_smoke": "13/13",
+    "a_independent_native_smoke_replay": "13/13",
+    "a_native_execution_performed": true,
+    "a_full_221_matrix_performed": false
   },
   "status_fields": {
     "e3_5_a_compile_pe_qualified": true,
@@ -282,6 +300,6 @@
     "e3_aggregate_accepted": false,
     "e4_authorized": false
   },
-  "acceptance_rule": "ACCEPT B only after the exact accepted A run and both artifacts are independently verified, A head is an ancestor of the exact B head, all frozen inputs remain unchanged, and all 221 primary native calls, Compiler 93/93, memory invariants and the closed B package pass on one exact B workflow SHA.",
+  "acceptance_rule": "ACCEPT B only after exact A run 48193609051 and both exact artifacts are independently reverified; A's 13/13 smoke is not a substitute for B's 221 primary calls; A head must be an ancestor of B head; frozen inputs remain unchanged; B executes all 221 calls, Compiler 93/93 and memory invariants, and produces a closed manifest.",
   "next_gate": "E3.5-B_IMPLEMENT_RUNNER_AND_WORKFLOW_THEN_EXECUTE; E3.5-C_BLOCKED_UNTIL_B_ACCEPT; E3.5-D_BLOCKED_UNTIL_B_AND_C_ACCEPT"
 }

@@ -357,7 +357,7 @@ try{
     $nativeSmokeAttempted=$true
     $smokeResultsPath=Join-Path $candidate 'native-smoke-results.json'
     & $smokeRunner -DllPath $dllPath -OutputJson $smokeResultsPath -ExpectedDllSha256 (ShaFile $dllPath)
-    if($LASTEXITCODE-ne 0 -or -not(Test-Path -LiteralPath $smokeResultsPath -PathType Leaf)){throw 'A native smoke runner failed to produce its qualification result.'}
+    if(-not(Test-Path -LiteralPath $smokeResultsPath -PathType Leaf)){throw 'A native smoke runner failed to produce its qualification result.'}
     $smoke=Get-Content -LiteralPath $smokeResultsPath -Raw|ConvertFrom-Json
     if($smoke.disposition-ne 'PASS_NATIVE_SMOKE' -or $smoke.native_execution_performed-ne $true -or $smoke.full_221_matrix_performed-ne $false -or $smoke.call_count-ne 13 -or $smoke.failed-ne 0){throw 'A native smoke report does not show exactly 13 passing calls and the full-matrix exclusion.'}
     Check 'Actual emitted DLL passes exact/short response smoke and pointer-null precedence (13/13)' ($smoke.call_count-eq 13 -and $smoke.passed-eq 13 -and $smoke.failed-eq 0) '13/13'

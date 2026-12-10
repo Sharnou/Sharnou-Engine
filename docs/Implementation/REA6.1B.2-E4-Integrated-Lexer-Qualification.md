@@ -57,6 +57,8 @@ For this milestone, **independent** means that the delivered lexer DLL has no ex
 The product DLL must satisfy all of the following:
 
 - Exactly one named, executable-backed, non-forwarded export: `Lexer`, with the already frozen two-counted-String ABI. The canonical PE export-module identity and candidate filename are both `Sharnou.dll`, matching the pinned Sharnou PE verifier profile.
+
+The PE export directory exposes the name and RVA, not a C/Win64 function type. Therefore the frozen signature cannot be 'proved by PE export parsing' alone: require the exact Sharnou source declaration, compiler/code-generation audit, and an independently typed four-argument Win64 delegate that invokes the real export using the four frozen GP slots. The 48 runtime cases must be executed through that delegate.
 - Zero normal imports, zero delay imports, zero bound-import dependencies, zero IAT directory, and no CLR directory. In the PE32+ optional header, data-directory entries for Import (index 1), Bound Import (11), IAT (12), Delay Import (13), and CLR (14) must all be zero. The `.idata` section must be present but all-zero, as required by the pinned Sharnou PE verifier's no-import DLL profile.
 - No runtime calls or mechanisms that dynamically acquire another module or symbol, including `LoadLibrary`/`LdrLoadDll`/`GetProcAddress`-style resolution, PEB/TEB loader-list traversal, manual loading, import-by-hash, direct system-call invocation (`syscall`/legacy equivalents), or equivalent indirect dependency discovery.
 - No filesystem, network, registry, environment, process-creation, service, or external IPC access. The lexer operates only on the two caller-owned counted spans and its own bounded internal state. No direct kernel/system-service calls are permitted.
@@ -187,7 +189,7 @@ The required implementation and behavior remain:
 - Use only the pinned Sharnou Compiler for the permitted build and re-run its inherited 93/93 regressions. It is build-time only, never a product runtime dependency.
 - No external toolchain, compiler, assembler, linker, SDK, wrapper, scripting runtime, downloaded program, local toolchain installation or third-party PE utility.
 - No `D3DCompiler_47.dll`, another compiler, third-party parser, `SharnouRbxAbi.dll`, CRT/VC runtime, .NET runtime, or any other imported/dynamically resolved runtime dependency.
-- The product DLL must have zero normal/delay/bound imports and zero IAT directory, no CLR directory, no PEB/TEB loader resolution, no direct syscalls, and an all-zero .idata section. A temporary Sharnou-owned host may use the Windows loader for qualification, but it is not shipped or required by the product.
+- The product DLL must have zero normal/delay/bound imports and zero IAT directory, no CLR directory, no PEB/TEB loader resolution, no direct syscalls, no TLS callbacks, an inert DLL entrypoint, and an all-zero .idata section. The temporary repository-owned PowerShell/.NET qualification harness may use Windows loader APIs for qualification, but it is not shipped or required by the product.
 - Inspect the actual emitted AMD64 PE32+ DLL, not a source-level claim: exact export count/name/signature, executable-backed non-forwarded export, import directories, sections, and every applicable runtime-function/unwind record.
 
 A primary result is provisional. It cannot set B.2 acceptance or authorize B.3.

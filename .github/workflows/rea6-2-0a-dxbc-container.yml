@@ -1,0 +1,197 @@
+name: REA6.2-0A DXBC Container and Checksum Qualification
+
+on:
+  push:
+    branches:
+      - analysis/rea6-2-0a-dxbc-container-20261210
+    paths:
+      - .github/workflows/rea6-2-0a-dxbc-container.yml
+      - docs/Implementation/REA6-DXBC-Forensics.md
+      - tests/rea6/**
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  primary:
+    name: Primary Windows 2022 DXBC container qualification
+    runs-on: windows-2022
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout exact qualification branch head with ancestry
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify exact E4 product baseline and allowlisted gate-only delta
+        shell: pwsh
+        run: |
+          $base = '2d96f2525d7d57cb4ba0a141af34af666472c701'
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Checkout HEAD mismatch: $head" }
+          git merge-base --is-ancestor $base $head
+          if ($LASTEXITCODE -ne 0) { throw 'Accepted E4 product source is not an ancestor of this gate head.' }
+          $changed = @(git diff --name-only "$base...$head")
+          if ($LASTEXITCODE -ne 0) { throw 'Could not enumerate the exact E4-to-gate delta.' }
+          $allowed = @(
+            '.github/workflows/rea6-2-0a-dxbc-container.yml',
+            'docs/Implementation/REA6-DXBC-Forensics.md'
+          )
+          foreach ($p in $changed) {
+            if ($p -notin $allowed -and -not $p.StartsWith('tests/rea6/')) {
+              throw "Unexpected product-source change outside the REA6.2-0A test/doc allowlist: $p"
+            }
+          }
+          if ($changed.Count -lt 4) { throw 'Expected the qualification workflow, matrix, primary/reviewer scripts and forensic documentation in the gate delta.' }
+          Write-Host "E4 product base $base is an ancestor of gate head $head."
+          Write-Host "Allowlisted changed files: $($changed -join ', ')"
+
+      - name: Download immutable REA.4 source evidence artifact
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $uri = 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16123193446/zip'
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+          }
+          $destination = Join-Path $env:RUNNER_TEMP 'REA4-runtime-evidence-16123193446.zip'
+          Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $destination -MaximumRedirection 10
+          if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) { throw 'Artifact download did not produce a file.' }
+          Write-Host "Downloaded immutable artifact to $destination"
+
+      - name: Run primary source, container, checksum and mutation qualification
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'REA4-runtime-evidence-16123193446.zip'
+          $evidence = Join-Path $env:RUNNER_TEMP 'rea62a-primary-evidence'
+          ./tests/rea6/Invoke-Rea62A.ps1 -ArchivePath $archive -EvidenceRoot $evidence -EngineHead $env:GITHUB_SHA
+
+      - name: Upload complete primary evidence package
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0A-primary-evidence
+          path: ${{ runner.temp }}/rea62a-primary-evidence
+          if-no-files-found: error
+          retention-days: 90
+
+  independent-review:
+    name: Separate downloaded-package independent review
+    runs-on: windows-2022
+    needs: primary
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout exact reviewer source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Confirm exact reviewer source head and product baseline
+        shell: pwsh
+        run: |
+          $base = '2d96f2525d7d57cb4ba0a141af34af666472c701'
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Independent checkout HEAD mismatch: $head" }
+          git merge-base --is-ancestor $base $head
+          if ($LASTEXITCODE -ne 0) { throw 'Independent checkout does not descend from accepted E4 source.' }
+
+      - name: Download the actual primary evidence artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.2-0A-primary-evidence
+          path: ${{ runner.temp }}/rea62a-primary-package
+
+      - name: Independently reparse downloaded package and DXBC fixtures
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'rea62a-primary-package'
+          $reviewDirectory = Join-Path $env:RUNNER_TEMP 'rea62a-independent-review'
+          $reviewReport = Join-Path $reviewDirectory 'IndependentReport.json'
+          ./tests/rea6/Inspect-Rea62APackage.ps1 -PackageRoot $package -EngineHead $env:GITHUB_SHA -ReviewOutput $reviewReport
+          $report = Get-Content $reviewReport -Raw | ConvertFrom-Json
+          if ($report.failed -ne 0 -or $report.review_disposition -ne 'PASS_INDEPENDENT_DXBC_CONTAINER_AND_CHECKSUM_REVIEW') {
+            throw 'Independent review did not produce a zero-failure pass.'
+          }
+          if ($report.check_count -lt 30) { throw "Unexpectedly small independent review: $($report.check_count) checks." }
+
+      - name: Upload independent review report
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0A-independent-review
+          path: ${{ runner.temp }}/rea62a-independent-review
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    name: Exact-head primary and independent reconciliation
+    runs-on: windows-2022
+    needs:
+      - primary
+      - independent-review
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download primary package
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.2-0A-primary-evidence
+          path: ${{ runner.temp }}/primary
+
+      - name: Download independent review
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.2-0A-independent-review
+          path: ${{ runner.temp }}/review
+
+      - name: Reconcile immutable report identities and outcomes
+        shell: pwsh
+        run: |
+          $primaryPath = Join-Path $env:RUNNER_TEMP 'primary/PrimaryReport.json'
+          $reviewPath = Join-Path $env:RUNNER_TEMP 'review/IndependentReport.json'
+          $primary = Get-Content $primaryPath -Raw | ConvertFrom-Json
+          $review = Get-Content $reviewPath -Raw | ConvertFrom-Json
+          $sha = (Get-FileHash -Algorithm SHA256 $primaryPath).Hash.ToLowerInvariant()
+          if ($primary.engine_gate_head -ne $env:GITHUB_SHA -or $review.engine_gate_head -ne $env:GITHUB_SHA) {
+            throw 'Primary/reviewer Engine gate head mismatch.'
+          }
+          if ($primary.status -ne 'PASS_REA6_2_0A_PRIMARY') { throw 'Primary status is not PASS.' }
+          if ($review.review_disposition -ne 'PASS_INDEPENDENT_DXBC_CONTAINER_AND_CHECKSUM_REVIEW') { throw 'Independent disposition is not PASS.' }
+          if ($review.primary_artifact_report_sha256 -ne $sha) { throw 'Independent reviewer did not bind to the exact primary report bytes.' }
+          if ($primary.mutation_failed -ne 0 -or $review.failed -ne 0) { throw 'At least one primary mutation or independent check failed.' }
+          $result = [ordered]@{
+            schema = 'sharnou-rea6-2-0a-final-reconciliation/1'
+            disposition = 'ACCEPT_CANDIDATE_PENDING_EXTERNAL_DOWNLOADED_ARCHIVE_INSPECTION'
+            engine_gate_head = $env:GITHUB_SHA
+            primary_report_sha256 = $sha
+            primary_fixture_count = $primary.fixtures.Count
+            primary_mutation_count = $primary.mutation_cases
+            primary_mutation_failures = $primary.mutation_failed
+            independent_review_check_count = $review.check_count
+            independent_review_failures = $review.failed
+            discrepancy_count = 0
+            production_source_changed = $false
+            production_dll_replaced = $false
+            b3_authorized = $false
+            rdef_signature_stat_accepted = $false
+            shex_opcode_operand_accepted = $false
+            compiler_implementation_accepted = $false
+          }
+          $result | ConvertTo-Json -Depth 20 | Set-Content (Join-Path $env:RUNNER_TEMP 'FinalReconciliation.json') -Encoding UTF8
+
+      - name: Upload final reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0A-final-reconciliation
+          path: ${{ runner.temp }}/FinalReconciliation.json
+          if-no-files-found: error
+          retention-days: 90

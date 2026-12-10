@@ -59,9 +59,12 @@ function Read-TypeRecord(
 ){
  if($Depth -gt 8){throw "TYPE_DEPTH_LIMIT:$Offset"}
  if($Offset -eq 0){throw 'TYPE_ZERO_OFFSET'}
- if($Seen.ContainsKey([string]$Offset)){return}
+ if($Seen.ContainsKey([string]$Offset)){
+  if($Seen[[string]$Offset] -eq 'ACTIVE'){throw "TYPE_REFERENCE_CYCLE:$Offset"}
+  if($Seen[[string]$Offset] -eq 'DONE'){return}
+ }
  Assert-Range $Data $Offset 36 "RDEF.type[$Offset]"
- $Seen[[string]$Offset]=$true
+ $Seen[[string]$Offset]='ACTIVE'
  $klass=U16 $Data $Offset 'type.class'
  $type=U16 $Data ($Offset+2) 'type.type'
  $rows=U16 $Data ($Offset+4) 'type.rows'
@@ -90,6 +93,7 @@ function Read-TypeRecord(
   Add-Canonical $Rows ("M|$Offset|$i|$mn|$memberName|$mt|$mo")
   Read-TypeRecord $Data $mt ($Depth+1) $Seen $Types $Members $Rows
  }
+ $Seen[[string]$Offset]='DONE'
 }
 function Parse-Rdef([byte[]]$Data,[string]$Fixture){
  if($Data.Length -lt 60){throw "RDEF_HEADER_TRUNCATED:$Fixture"}
@@ -182,23 +186,30 @@ function Parse-Signature([byte[]]$Data,[string]$Tag){
  return [pscustomobject]@{tag=$Tag;count=$count;header_unknown=$unknown;records=$records.ToArray();canonical_rows=$rows.ToArray()}
 }
 $StatNames=@(
- 'version','flags','constantBuffers','boundResources','inputParameters','outputParameters',
- 'instructionCount','tempRegisterCount','tempArrayCount','defCount','dclCount',
- 'textureNormalInstructions','textureLoadInstructions','textureCompInstructions','textureBiasInstructions','textureGradientInstructions',
- 'floatInstructionCount','intInstructionCount','uintInstructionCount','staticFlowControlCount','dynamicFlowControlCount',
- 'macroInstructionCount','arrayInstructionCount','cutInstructionCount','emitInstructionCount','gsOutputTopology',
- 'gsMaxOutputVertexCount','inputPrimitive','patchConstantParameters','gsInstanceCount','controlPoints',
- 'hsOutputPrimitive','hsPartitioning','tessellatorDomain','barrierInstructions','interlockedInstructions','textureStoreInstructions'
+ 'instructionCount','tempRegisterCount','defineCount','declarationCount',
+ 'floatInstructionCount','intInstructionCount','uintInstructionCount',
+ 'staticFlowControlCount','dynamicFlowControlCount','macroInstructionCount',
+ 'tempArrayCount','arrayInstructionCount','cutInstructionCount','emitInstructionCount',
+ 'textureNormalInstructions','textureLoadInstructions','textureCompInstructions',
+ 'textureBiasInstructions','textureGradientInstructions','movInstructionCount',
+ 'movcInstructionCount','conversionInstructionCount','unknown22',
+ 'gsInputPrimitive','gsOutputTopology','gsMaxOutputVertexCount','unknown26',
+ 'unknown27','isSampleFrequency','gsInstanceCount','hsControlPoints',
+ 'hsOutputPrimitive','hsPartitioning','dsTessellatorDomain',
+ 'barrierInstructions','interlockedInstructions','textureStoreInstructions'
 )
 function Parse-Stat([byte[]]$Data){
  if($Data.Length -ne 148){throw "STAT_SIZE_NOT_148:$($Data.Length)"}
- $values=New-Object 'System.Collections.Generic.List[object]';$rows=New-Object 'System.Collections.Generic.List[string]'
+ $values=New-Object 'System.Collections.Generic.List[object]'
+ $rows=New-Object 'System.Collections.Generic.List[string]'
  for($i=0;$i -lt 37;$i++){
-  $value=U32 $Data ([uint64]$i*4) "STAT[$i]";$name=$StatNames[$i]
-  $values.Add([pscustomobject]@{index=$i;name=$name;value=$value})
-  Add-Canonical $rows ("ST|$i|$name|$value")
+  $value=U32 $Data ([uint64]$i*4) "STAT[$i]"
+  $name=$StatNames[$i]
+  $classification=if($i -in @(22,26,27)){'PRESERVED_UNKNOWN'}else{'OBSERVED_FIELD'}
+  $values.Add([pscustomobject]@{index=$i;byte_offset=($i*4);name=$name;classification=$classification;value=$value})
+  Add-Canonical $rows ("ST|$i|$($i*4)|$name|$classification|$value")
  }
- return [pscustomobject]@{dword_count=37;values=$values.ToArray();canonical_rows=$rows.ToArray()}
+ return [pscustomobject]@{payload_bytes=148;dword_count=37;values=$values.ToArray();canonical_rows=$rows.ToArray();unknown_indices=@(22,26,27)}
 }
 function Sha-File([string]$Path){
  $s=[Security.Cryptography.SHA256]::Create();$f=[IO.File]::OpenRead($Path)
@@ -235,9 +246,9 @@ foreach($fixture in $fixtureDefs){
  $osgn=Parse-Signature (Find-Chunk $container 'OSGN') 'OSGN'
  $stat=Parse-Stat (Find-Chunk $container 'STAT')
  if($rdef.header.target_stage -ne $fixture.stage -or $rdef.header.target_version -ne 0x0500){throw "RDEF_STAGE_OR_VERSION:$($fixture.id)"}
- if($stat.values[0].value -ne ( ($fixture.stage -shl 16) -bor 0x0500 )){throw "STAT_VERSION_MISMATCH:$($fixture.id)"}
- if($stat.values[2].value -ne $rdef.header.cbuffer_count -or $stat.values[3].value -ne $rdef.header.resource_count){throw "STAT_RESOURCE_COUNTS:$($fixture.id)"}
- if($stat.values[4].value -ne $isgn.count -or $stat.values[5].value -ne $osgn.count){throw "STAT_SIGNATURE_COUNTS:$($fixture.id)"}
+ # STAT is an instruction/statistics ledger, not the RDEF target-version or resource/signature-count header.
+ # Version/stage are checked against the RDEF target-version DWORD and the SHEX phase is handled by #53.
+ if($stat.dword_count -ne 37 -or $stat.values.Count -ne 37){throw "STAT_DWORD_LEDGER_INCOMPLETE:$($fixture.id)"}
  $actualResources=@($rdef.resources|ForEach-Object{$_.name})
  $actualVariables=@($rdef.variables|ForEach-Object{$_.name})
  $actualInputs=@($isgn.records|ForEach-Object{$_.semantic_name})
@@ -273,7 +284,7 @@ $report=[ordered]@{
  phaseA_input_report_sha256=(Sha-File (Join-Path $root 'REA6.2-0A-PrimaryReport.json'))
  fixture_count=$fixtureResults.Count
  fixtures=$fixtureResults.ToArray()
- parser_limits=@('Only the exact three frozen SM5.0 RDEF/ISGN/OSGN/STAT payloads are accepted.','RD11 record widths and the five observed container chunks are exact-profile data.','Unknown/reserved DWORDs and signature unused fields are retained raw.','No SM5.1, DXIL, OSG5/ISG1 signature records, tessellation, geometry, compute, or other resource/type variants are accepted or claimed.','No SHEX instruction or operand semantics decoded; deferred to issue #53.','No HLSL parser, semantic analysis, typed IR, DXBC emitter, D3DCompiler invocation, D3D11 shader creation or rendering.')
+ parser_limits=@('Only the exact three frozen SM5.0 RDEF/ISGN/OSGN/STAT payloads are accepted.','RD11 record widths and the five observed container chunks are exact-profile data.','Unknown/reserved RDEF DWORDs, signature unused fields, STAT words 22/26/27 and all raw values are retained.','No SM5.1, DXIL, OSG5/ISG1 signature records, tessellation, geometry, compute, or other resource/type variants are accepted or claimed.','No SHEX instruction or operand semantics decoded; deferred to issue #53.','No HLSL parser, semantic analysis, typed IR, DXBC emitter, D3DCompiler invocation, D3D11 shader creation or rendering.')
 }
 $reportPath=Join-Path $outDir 'PrimaryReport.json'
 $report|ConvertTo-Json -Depth 60|Set-Content $reportPath -Encoding UTF8
@@ -281,7 +292,7 @@ $readme=@"
 REA6.2-0B RDEF, signature and STAT primary decoder.
 Input phase A report: $($report.phaseA_input_report_sha256)
 Decoded fixtures: $($fixtureResults.Count)
-RDEF, ISGN, OSGN and all 37 STAT DWORDs were decoded with bounded offsets.
+RDEF, ISGN and OSGN records were decoded with bounded offsets. STAT is recorded as a 37-DWORD ledger; unknown positions 22, 26 and 27 are preserved without semantic inference.
 Only the frozen three SM5.0 specimens are in scope. SHEX instruction decoding is deferred to phase 0C.
 "@
 [IO.File]::WriteAllText((Join-Path $outDir 'README.txt'),$readme,[Text.Encoding]::UTF8)

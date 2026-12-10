@@ -31,7 +31,8 @@
     "e4_c": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
     "separate_explicit_b3_authorization": "User explicitly authorized the complete B3 sequence on 2026-12-10; B3-A authorization is recorded, but execution cannot begin until B3-0 ACCEPT.",
     "b3_0_accept_required_before_b3_a": true,
-    "b3_a_separate_execution_authorization_required": true
+    "b3_a_separate_execution_authorization_required": false,
+    "b3_a_authorization_already_satisfied": true
   },
   "frozen_inputs": [
     {
@@ -380,9 +381,10 @@
     "shnp1_candidate": "ADDITIVE_TAGGED_MODE_ON_EXISTING_LEXER_EXPORT",
     "new_export": false,
     "abi_change": false,
-    "b3_a_separate_authorization_required": true,
+    "b3_a_separate_authorization_required": false,
     "b3_a_authorization_received": "2026-12-10 explicit user instruction",
-    "same_exact_source_head_required": true
+    "same_exact_source_head_required": true,
+    "b3_a_authorization_already_satisfied": true
   },
   "outcomes": [
     "ACCEPT",
@@ -668,5 +670,20 @@
     "review_issue": 58,
     "review_status": "B3-0-RE-C_NEXT_DEFER"
   },
-  "acceptance_population_status": "69_TAGGED_CORE_ONLY; B3RE-001..028 ARE PROPOSED REVIEW CANDIDATES AND ARE NOT FROZEN"
+  "acceptance_population_status": "69_TAGGED_CORE_ONLY; B3RE-001..028 ARE PROPOSED REVIEW CANDIDATES AND ARE NOT FROZEN",
+  "milestone_issue_map": {
+    "b3_0_re_c": 58,
+    "b3_0_aggregate": 59,
+    "b3_a0": 60,
+    "b3_a1": 61,
+    "b3_a2": 62,
+    "b3_a3": 63,
+    "b3_a4": 64,
+    "b3_a5": 65,
+    "b3_b": 46,
+    "b3_c": 47
+  },
+  "next_milestone": "B3-0-RE-C",
+  "next_milestone_issue": 58,
+  "b3_a_start_gate": "B3-0 aggregate ACCEPT; B3-A sequence authorization already satisfied"
 }

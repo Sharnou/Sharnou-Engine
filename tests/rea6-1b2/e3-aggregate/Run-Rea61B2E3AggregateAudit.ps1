@@ -160,7 +160,7 @@ function InspectZip([byte[]]$bytes,[string]$label,[int]$depth=0){
 }
 function CompareEdge([string]$repo,$edge){
   $edgeName=$repo
-  if($edge -is [System.Collections.IDictionary){if($edge.Contains('from')){$edgeName=[string]$edge['from']}}
+  if($edge -is [System.Collections.IDictionary]){if($edge.Contains('from')){$edgeName=[string]$edge['from']}}
   $c=Api "https://api.github.com/repos/$repo/compare/$($edge.base)...$($edge.head)"
   Check "$edgeName ahead count" ([int]$c.ahead_by-eq [int]$edge.ahead_by) "actual=$($c.ahead_by)"
   Check "$edgeName zero behind" ([int]$c.behind_by-eq 0) "actual=$($c.behind_by)"

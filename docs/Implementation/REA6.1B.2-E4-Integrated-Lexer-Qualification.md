@@ -50,6 +50,33 @@ The two positive source fixtures remain byte-for-byte frozen:
 - `tests/rea4/engine_shader.hlsl`: 603 bytes, SHA-256 `fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1`.
 - `tests/rea4/macro_probe.hlsl`: 357 bytes, SHA-256 `4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f`.
 
+### 2.2 Program independence and the exact runtime boundary
+
+For this milestone, **independent** means that the delivered lexer DLL has no external program or library dependency at runtime. It does not mean that a DLL can execute without an operating system or a calling process: a Windows DLL is a loadable module, not a process image. Windows must map the module into an AMD64 process, and a caller must invoke the exported function using the frozen ABI. E4-A must not misrepresent those unavoidable loader/caller requirements as zero-host execution.
+
+The product DLL must satisfy all of the following:
+
+- Exactly one named, executable-backed, non-forwarded export: `Lexer`, with the already frozen two-counted-String ABI.
+- Zero normal imports, zero delay imports, zero bound-import dependencies, and no CLR directory. The DLL must not import Windows APIs, the C/C++ runtime, .NET, a scripting runtime, a graphics compiler, or any Sharnou/third-party DLL.
+- No runtime calls or mechanisms that dynamically acquire another module or symbol, including `LoadLibrary`/`LdrLoadDll`/`GetProcAddress`-style resolution, manual loading, import-by-hash, or equivalent indirect dependency discovery.
+- No filesystem, network, registry, environment, process-creation, service, or external IPC access. The lexer operates only on the two caller-owned counted spans and its own bounded internal state.
+- No runtime requirement for `SharnouEngine.exe`, `SharnouIDE.exe`, the Sharnou Compiler executable, `SharnouRbxAbi.dll`, `D3DCompiler_47.dll`, a CRT/VC runtime, a .NET runtime, or any sidecar executable/DLL/data file.
+- No retained caller pointers, global mutable state shared between calls, hidden heap/runtime allocator, or dependency on process-global initialization outside the documented ABI.
+
+The actual emitted PE32+ import directories and an independent source/call-graph audit are decisive. A source statement or matrix flag is not proof. If any import, dynamic dependency path, or required sidecar is found, E4-A is REVISE/DEFER and the candidate is not a dependency-independent baseline.
+
+#### Build-time versus runtime
+
+The pinned Sharnou Compiler revision `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` is a **build-time Sharnou-owned source/tool dependency only**. It may be used to produce the candidate, but it must not be imported, loaded, invoked, or required after the candidate DLL has been produced. The inherited 93/93 compiler regressions qualify that pinned compiler baseline; they do not add a runtime dependency to the lexer DLL.
+
+No external or downloaded compiler, assembler, linker, SDK, wrapper, package, or local toolchain installation is permitted. In particular, do not install or invoke Visual Studio/MSVC, LLVM/Clang, MinGW, Python, Node.js, CMake, or a third-party PE utility. The pinned Sharnou Compiler path must be sufficient for the permitted build. If it cannot emit the required DLL and the minimal qualification host without those tools, stop and record DEFER; do not silently substitute another program.
+
+#### Qualification host
+
+A DLL cannot be called in a literal absence of a host process. E4-A therefore requires a minimal, temporary, Sharnou-owned AMD64 qualification host whose only purpose is to load the candidate, allocate/protect test spans, call `Lexer`, and capture results. It is qualification infrastructure only: it is not shipped, installed on the user's PC, or required by `SharnouEngine.exe` at runtime. Its use of the Windows loader is separate from the product DLL's import boundary. The host must itself be produced through the permitted Sharnou-native path; if this cannot be demonstrated, E4-A is DEFER.
+
+The independence claim is deliberately limited to the product runtime dependency boundary on the frozen Win64 target. It does not claim that the DLL is cross-platform, can run without Windows, or is a standalone executable.
+
 The implementation must use the previously accepted Sharnou Compiler revision `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` as its pinned Compiler dependency and re-run the inherited 93/93 Compiler regression population. No Compiler change is implied or authorized by this specification.
 
 ## 3. Frozen ABI and response invariants
@@ -132,17 +159,26 @@ The sequence below defines future gates only. None of E4-A/B/C is started or aut
 
 **State: BLOCKED pending explicit E4 execution authorization.**
 
-After authorization, E4-A may implement the integrated B.2 native lexer on a new exact descendant of the accepted base. It must:
-1. Bind the frozen inputs and prove ancestry from the exact base SHA.
-2. Preserve the accepted two-String ABI and SHL1 response envelope without widening the export or changing token record layout.
-3. Implement a deterministic two-pass lexer: first pass validates/counts and identifies the first lexical failure without output writes; preflight checks source, token, arithmetic and full-response capacity; second pass writes the full token stream; status-0 header commits last.
-4. Match the 22 frozen corpus cases and all 26 extension cases exactly.
-5. Check source immutability, caller-owned spans, fresh allocations, guard bytes, untouched tails, null-pointer precedence, exact/short capacity, high addresses, EOF placement, diagnostic tuples and no-partial-success behavior.
-6. Re-run the pinned Compiler suites 93/93.
-7. Inspect the actual emitted AMD64 PE32+ DLL, not a source-level claim: exact export count/name/signature, executable-backed non-forwarded export, normal/delay/CLR import directories, section bounds and every applicable runtime-function/unwind record.
-8. Prove that the DLL does not delegate lexical work to D3DCompiler_47.dll, another compiler, a third-party parser, or a downloaded toolchain.
-9. Emit a closed candidate package, source/input register, call ledger, discrepancy ledger, PE/unwind report, response/record digests and SHA-256/byte-size manifest.
-10. Upload the candidate evidence as a GitHub Actions artifact and record its exact artifact ID, name, run ID, source SHA and digest.
+After authorization, E4-A may implement the integrated B.2 native lexer on a new exact descendant of the accepted base. E4-A is one parent acceptance gate with the following strictly ordered internal milestones; no later phase can compensate for a failed or skipped earlier phase:
+
+| Internal milestone | Required result | Stop condition |
+|---|---|---|
+| **E4-A.0 — Independent baseline feasibility** | Bind every frozen input; prove exact E3 ancestry and Compiler pin; demonstrate that the pinned Sharnou Compiler path can produce the AMD64 PE32+ candidate and the temporary Sharnou-owned qualification host without an external toolchain; freeze the no-runtime-dependency contract in the source review checklist. | If the compiler/host path requires an external compiler, assembler, linker, SDK, downloaded utility or local toolchain installation, stop with DEFER. |
+| **E4-A.1 — Self-contained native implementation** | Implement the integrated two-pass byte lexer using only the frozen ABI, caller-owned spans, bounded internal state and Sharnou-native code generation. No dependency on the Engine, IDE, runtime library, external parser or sidecar. | Any ABI/envelope change, hidden runtime service, unbounded allocation or dependency path stops the lane. |
+| **E4-A.2 — Primary native behavior qualification** | Use the temporary Sharnou-owned host to execute all 48 exact cases: 22 frozen corpus vectors plus 26 extensions. Re-run the pinned Compiler regression suites 93/93 and capture exact returns, headers, token bytes/digests, diagnostics, canaries and source immutability. | Any missing vector, result mismatch, partial output, unexplained discrepancy or unavailable host defers acceptance. |
+| **E4-A.3 — Product runtime independence and PE qualification** | Independently inspect the actual candidate PE32+ export, import/delay-import/bound-import/CLR directories, sections, RVAs and unwind records; prove zero imported modules, no dynamic module/symbol acquisition, no sidecars, and no filesystem/network/registry/environment/process dependency. Audit source and reachable call paths against the same policy. | Any non-zero import, dynamic dependency, unsupported host requirement, or mismatch between source audit and emitted binary is REVISE/DEFER. |
+| **E4-A.4 — Closed evidence artifact** | Emit the closed candidate package, source/input register, 48-row call ledger, discrepancy ledger, host/build provenance, PE/unwind/dependency report, response/record digests and SHA-256/byte-size manifest; upload the artifact and record exact artifact ID, name, run ID, source SHA and digest. | Missing/unmanifested bytes, an open package, wrong source SHA, unverifiable provenance or incomplete ledger blocks E4-A. |
+
+The required implementation and behavior remain:
+- Preserve the accepted two-String ABI and SHL1 response envelope without widening the export or changing token-record layout.
+- Implement deterministic two-pass behavior: first pass validates/counts and identifies the first lexical failure without output writes; preflight checks source, token, arithmetic and complete-response capacity; second pass writes the full token stream; status-0 header commits last.
+- Match all 22 frozen corpus cases and all 26 extension cases exactly.
+- Check source immutability, caller-owned spans, guard bytes, untouched tails, null-pointer precedence, exact/short capacity, high addresses, EOF placement, diagnostic tuples and no-partial-success behavior.
+- Use only the pinned Sharnou Compiler for the permitted build and re-run its inherited 93/93 regressions. It is build-time only, never a product runtime dependency.
+- No external toolchain, compiler, assembler, linker, SDK, wrapper, scripting runtime, downloaded program, local toolchain installation or third-party PE utility.
+- No `D3DCompiler_47.dll`, another compiler, third-party parser, `SharnouRbxAbi.dll`, CRT/VC runtime, .NET runtime, or any other imported/dynamically resolved runtime dependency.
+- The product DLL must have zero normal/delay/bound imports and no CLR directory. A temporary Sharnou-owned host may use the Windows loader for qualification, but it is not shipped or required by the product.
+- Inspect the actual emitted AMD64 PE32+ DLL, not a source-level claim: exact export count/name/signature, executable-backed non-forwarded export, import directories, sections, and every applicable runtime-function/unwind record.
 
 A primary result is provisional. It cannot set B.2 acceptance or authorize B.3.
 

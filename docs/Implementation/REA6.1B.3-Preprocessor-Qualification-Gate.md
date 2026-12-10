@@ -9,6 +9,12 @@
 **Future B.3 engineering base:** the exact Engine SHA accepted by E4-C, not this planning branch head.
 **Tracking issue:** [#43 — B.3 Preprocessor Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/43).
 
+**Sequential tracking:**
+- [#44 — B3-0 Interface, Phase-Order and Test-Oracle Closure](https://github.com/Sharnou/Sharnou-Engine/issues/44).
+- [#45 — B3-A Primary Native Preprocessor Qualification](https://github.com/Sharnou/Sharnou-Engine/issues/45).
+- [#46 — B3-B Independent Downloaded-Package Review](https://github.com/Sharnou/Sharnou-Engine/issues/46).
+- [#47 — B3-C Exact-Head Final Reconciliation](https://github.com/Sharnou/Sharnou-Engine/issues/47).
+
 ## 1. Purpose and strict boundary
 
 B.3 owns the limited V1 HLSL preprocessor semantics frozen by REA6.1. It processes the external counted macro table and exactly these directives:

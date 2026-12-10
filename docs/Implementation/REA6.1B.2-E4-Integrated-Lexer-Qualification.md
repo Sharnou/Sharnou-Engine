@@ -61,7 +61,7 @@ The native export contract remains exactly:
 The two counted Strings occupy four Win64 GP argument slots in this order: input pointer, input byte length, output pointer, output capacity. There are no extra arguments. Both spans are caller-owned; source bytes are immutable during the call; neither pointer may be retained. Input is counted bytes, not NUL-terminated text.
 
 The SHL1 envelope is frozen:
-- Header: 36 bytes, six little-endian u32 fields.
+- Header: 36 bytes, nine consecutive little-endian u32 fields.
 - Magic: `0x314C4853` (`SHL1`).
 - Token record: 24 bytes, six little-endian u32 fields in the frozen order `kind, flags, source_byte_offset, source_byte_length, line, column`.
 - Token-record maximum: 100,000 records including the single EOF.

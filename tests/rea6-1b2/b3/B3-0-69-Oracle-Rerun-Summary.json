@@ -1,0 +1,43 @@
+{
+  "schema": "sharnou-rea61b3-b3-0-69-vector-rerun-summary/1",
+  "disposition": "PASS_69_CASE_EXPECTED_VALUE_RECONSTRUCTION_ONLY_EXTERNAL_REVIEW_AND_NATIVE_RUNTIME_QUALIFICATION_NOT_ESTABLISHED",
+  "input": {
+    "path": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
+    "bytes": 114537,
+    "sha256": "73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c",
+    "tagged_vectors": 69,
+    "excluded_legacy_controls": [
+      "B3O-072_LEGACY_B2_EMPTY_SHL1",
+      "B3O-045_PREFIX_NEAR_MISS_LEGACY_DISPATCH"
+    ]
+  },
+  "verifier": {
+    "path": "tests/rea6-1b2/b3/independent_review.py",
+    "bytes": 24747,
+    "sha256": "09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92",
+    "executed_command": "python independent_review.py",
+    "interpreter": "Python 3.13.5"
+  },
+  "execution": {
+    "environment": "Assistant-controlled container; separate verifier process; not an external reviewer environment.",
+    "result": "PASS",
+    "passed": 69,
+    "failed": 0,
+    "errors": [],
+    "native_execution": false,
+    "external_reviewer": false
+  },
+  "generated_report": {
+    "path": "Independent-Review-Reconstruction.json (direct local rerun output)",
+    "bytes": 48636,
+    "sha256": "82c2062cea40f35b8e5fa82b86c60487ae06cde073180094a1ee270bcd992b96",
+    "note": "This run output is available in the current conversation artifact store; the repository's detailed report retains the per-vector reconstruction rows from the earlier separate-process 71-case run filtered to the same 69 tagged population."
+  },
+  "limits": [
+    "Does not qualify SHNP1/SHP1 runtime behavior.",
+    "Does not constitute third-party or external independent review.",
+    "Does not execute the accepted or a modified Sharnou DLL.",
+    "Does not resolve the missing 28-case candidate manifest.",
+    "Does not establish B3-0 ACCEPT or permit B3-A to start."
+  ]
+}

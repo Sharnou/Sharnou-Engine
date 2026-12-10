@@ -235,7 +235,7 @@ function Invoke-MutationCorpus([byte[]]$Baseline){
  $m=New-DxbcFromChunks $extra.ToArray();$r.Add((Test-DxbcMutation 'unknown-extra-chunk-preserved-opaque' $m 'ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE'))
  $dup=New-Object 'System.Collections.Generic.List[object]';foreach($ch in $chunks){$dup.Add($ch)};$dup.Add([pscustomobject]@{fourcc='RDEF';data=[byte[]]@(1,2,3,4)})
  $m=New-DxbcFromChunks $dup.ToArray();$r.Add((Test-DxbcMutation 'duplicate-required-fourcc-is-structural-only' $m 'ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE'))
- $m=[byte[]]$Baseline.Clone();$a=Read-U32 $m 32;$b=Read-U32 $m 36;Write-U32 $m 32 $b;Write-U32 $m 36 $a;$r.Add((Test-DxbcMutation 'offset-table-order-differs-from-physical-order' $m 'ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE'))
+ $m=[byte[]]$Baseline.Clone();$a=Read-U32 $m 32;$b=Read-U32 $m 36;Write-U32 $m 32 $b;Write-U32 $m 36 $a;Write-Checksum $m;$r.Add((Test-DxbcMutation 'offset-table-order-differs-from-physical-order' $m 'ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE'))
  $m=[byte[]]$Baseline.Clone();Write-U32 $m 20 2;Write-Checksum $m;$r.Add((Test-DxbcMutation 'unsupported-container-version' $m 'REJECT'))
  return ,$r.ToArray()
 }

@@ -50,6 +50,25 @@ jobs:
           Write-Host "E4 product base $base is an ancestor of gate head $head."
           Write-Host "Allowlisted changed files: $($changed -join ', ')"
 
+      - name: Parse PowerShell sources and validate matrix JSON
+        shell: pwsh
+        run: |
+          $paths = @(
+            'tests/rea6/Invoke-Rea62A.ps1',
+            'tests/rea6/Inspect-Rea62APackage.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path), [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -ne 0) {
+              $parseErrors | Format-List | Out-String | Write-Host
+              throw "PowerShell parser rejected $path"
+            }
+          }
+          $matrix = Get-Content 'tests/rea6/REA6.2-0A-Qualification-Matrix.json' -Raw | ConvertFrom-Json
+          if ($matrix.schema -ne 'sharnou-rea6-2-0a-container-checksum-qualification-matrix/1') { throw 'Qualification matrix schema mismatch.' }
+
       - name: Download immutable REA.4 source evidence artifact
         shell: pwsh
         env:

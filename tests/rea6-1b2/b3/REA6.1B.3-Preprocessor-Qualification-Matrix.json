@@ -683,7 +683,21 @@
     "b3_b": 46,
     "b3_c": 47
   },
-  "next_milestone": "B3-0-RE-C",
-  "next_milestone_issue": 58,
-  "b3_a_start_gate": "B3-0 aggregate ACCEPT; B3-A sequence authorization already satisfied"
+  "next_milestone": "B3-0-RE-C1",
+  "next_milestone_issue": 66,
+  "b3_a_start_gate": "B3-0 aggregate ACCEPT; B3-A sequence authorization already satisfied",
+  "b3_0_re_c_status": "DEFER_PARTIAL_TECHNICAL_ADJUDICATION",
+  "b3_0_re_c_candidate_dispositions": {
+    "accept_for_candidate_retention": 27,
+    "defer": 1,
+    "revise": 0,
+    "exclude": 0,
+    "deferred_case": "B3RE-026"
+  },
+  "b3_0_re_c_closure_issues": {
+    "canonical_exact_byte_corpus": 66,
+    "separate_independent_review": 67
+  },
+  "b3_0_frozen_case_count": null,
+  "b3_0_frozen_case_count_note": "Do not claim 97; B3RE corpus is not yet canonical/frozen and B3RE-026 is deferred."
 }

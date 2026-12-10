@@ -109,10 +109,6 @@ public static class SharnouRea62AReference
         for(int i=0;i<4;i++) Buffer.BlockCopy(BitConverter.GetBytes(h[i]),0,result,i*4,4);
         return result;
     }
-    static uint U32(byte[] b,int o) {
-        if(o<0 || o>b.Length-4) throw new InvalidDataException("U32 bounds");
-        return BitConverter.ToUInt32(b,o);
-    }
     public static string[] Inspect(byte[] b) {
         if(b==null || b.Length<32) throw new InvalidDataException("DXBC truncated header");
         if(Encoding.ASCII.GetString(b,0,4)!="DXBC") throw new InvalidDataException("DXBC bad magic");

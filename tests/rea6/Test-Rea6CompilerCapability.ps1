@@ -301,7 +301,7 @@ export fn ShnGetShaderCompilerCapabilitiesV1(string request, string response) {
 }
 '@
 try {
-    $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\\..'))
+    $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     $actualEngineHead = (& git -C $engineRoot rev-parse HEAD).Trim()
     if ($actualEngineHead -ne $EngineHead) { $errors.Add("Engine checkout HEAD mismatch: $actualEngineHead") }
     & git -C $engineRoot merge-base --is-ancestor $expectedEngineProductBaseSha $EngineHead

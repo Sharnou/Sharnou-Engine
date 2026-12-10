@@ -466,12 +466,54 @@
     {
       "id": "HIGH_SOURCE_POINTER",
       "count": 1,
-      "rule": "Valid non-null counted input span is allocated above UINT32_MAX; output span is ordinary; empty-input semantics otherwise apply; no pointer truncation."
+      "rule": "A one-byte ASCII `a` source span is allocated above UINT32_MAX; output span is ordinary; expect Identifier [1,0,0,1,1,1] and EOF [0,0,1,0,1,2], token-record SHA-256 b91ae7aa80fa760f1dcdbffb3dcb45e3dcf67a351f88aca3b6fef38f3cf39a91; no pointer truncation.",
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 2,
+        "response_bytes": 84,
+        "records": [
+          [
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            1,
+            2
+          ]
+        ],
+        "token_record_sha256": "b91ae7aa80fa760f1dcdbffb3dcb45e3dcf67a351f88aca3b6fef38f3cf39a91"
+      }
     },
     {
       "id": "HIGH_OUTPUT_POINTER",
       "count": 1,
-      "rule": "Valid non-null output span is allocated above UINT32_MAX; input span is ordinary and zero length; output must contain exact 60-byte empty-input response."
+      "rule": "A non-null zero-length input span with an ordinary pointer and a 60-byte output span allocated above UINT32_MAX; exact empty-input response, one EOF, no pointer truncation.",
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 1,
+        "response_bytes": 60,
+        "records": [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1
+          ]
+        ],
+        "token_record_sha256": "55188f7d73570ebaec6fc72f120f1fb7192ca456171a3c7ff43aaf3ced6077f9"
+      }
     }
   ],
   "planned_native_observations": {
@@ -581,5 +623,9 @@
     "No D3DCompiler_47.dll delegation or third-party compiler/parser.",
     "No external or downloaded toolchain or local toolchain installation.",
     "No PR, merge, release, default-branch promotion or branch promotion."
-  ]
+  ],
+  "tracking_issue": {
+    "number": 39,
+    "url": "https://github.com/Sharnou/Sharnou-Engine/issues/39"
+  }
 }

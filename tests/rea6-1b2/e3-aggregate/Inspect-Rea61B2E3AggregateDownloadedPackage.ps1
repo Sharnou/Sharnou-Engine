@@ -242,7 +242,7 @@ $e35ReviewPass=($e35ReviewDoc.schema-eq 'sharnou-rea61b2-e35d-downloaded-aggrega
 RCheck 'E3.5-D independent downloaded acceptance: exact report digests, 221 pairs, zero mismatch, 93/93 compiler lanes and E3/E4 safety flags' $e35ReviewPass "disposition=$($e35ReviewDoc.disposition) pairs=$($e35ReviewNative.one_to_one_pairs) total=$($e35ReviewNative.total_native_invocations) mismatches=$($e35ReviewNative.mismatches) review_zip_matches=$($e35ReviewZipMatches.Count)"
 $edges=[Collections.Generic.List[object]]::new();foreach($edge in $matrix.engine_ancestry){$edges.Add((RCompare $Repository $edge))}
 $cp=$matrix.compiler_pins.ancestry;$compiler=RCompare 'Sharnou/Sharnou-Compiler' $cp
-$inv=$matrix.invocation_ledger;$p=0;$i=0;foreach($k in @('E3_1','E3_2','E3_3','E3_4')){$p+=[int]$inv[$k].primary;$i+=[int]$inv[$k].independent};$p+=[int]$inv.E3_5.B_primary;$i+=[int]$inv.E3_5.C_independent
+$inv=$matrix.invocation_ledger;$p=0;$i=0;foreach($k in @('E3_1','E3_2','E3_3','E3_4','E3_5')){$p+=[int]$inv[$k].primary;$i+=[int]$inv[$k].independent}
 RCheck 'Independent primary count equals 547' ($p-eq 547-and $inv.aggregate.primary-eq 547) "$p"
 RCheck 'Independent reviewer count equals 547' ($i-eq 547-and $inv.aggregate.independent-eq 547) "$i"
 RCheck 'Independent reconstructed total equals 1,094' ($p+$i-eq 1094-and $inv.aggregate.total-eq 1094) "$($p+$i)"

@@ -10,7 +10,7 @@
     "e4c_artifact_id": 16421122136,
     "e4c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f"
   },
-  "oracle_sha256": "78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09",
+  "oracle_sha256": "73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c",
   "oracle_bytes": 114537,
   "vector_count": 69,
   "passed": 69,

@@ -204,7 +204,7 @@ B3-0 ACCEPT does not implement B.3, dispatch B3-A, or grant B3-A authorization. 
 
 ## 9. Current disposition
 
-This is a concrete protocol candidate supported by the actual E4-C ABI and source inspection. **It is not yet accepted.** The remaining B3-0 work is to populate and independently reconstruct the complete exact-byte vector/oracle package, prove protocol/header/range consistency, and record an independent review. No production source, DLL, ABI, export, dependency or accepted B.2 contract has been changed.
+This is a concrete protocol candidate supported by the actual E4-C ABI and source inspection. **It is not yet accepted.** The 69 tagged core vectors exist as a candidate oracle; the new 28-case RE delta is proposed only. B3-0 still requires separate review of the accepted E4-C source/PE boundary, exact-byte definitions, protocol semantics and complete candidate coverage. No production source, DLL, ABI, export, dependency or accepted B.2 contract has been changed.
 
 
 ## 10. Dispatch ordering, exact-byte oracle correction and review status
@@ -214,12 +214,34 @@ The first independent reconstruction attempt exposed a fixture defect in the pri
 The existing E4-C export performs its B.2 1 MiB source-length check after null-pointer and output-capacity checks. The tagged dispatch must be inserted after those shared transport checks but before that legacy B.2 size check; the SHNP request has its own larger outer-envelope bound and independent 1 MiB embedded source bound. This is necessary for the exact-source-limit vector, whose complete SHNP envelope is larger than 1 MiB. Non-tagged requests continue into the old B.2 branch at the original size-check point. The exact-byte matrix now contains 71 vectors. Two different reconstruction programs were executed as separate processes: one verifies canonical request serialization plus SHP1 response hashes; the second independently decodes the packed request, re-derives preprocessing output/diagnostics and reconstructs the response without importing the first generator or auditor. Both report zero failures. They are same-environment checks, not an external reviewer or native runtime execution. **B3-0 therefore remains DEFER pending a genuine separate independent reviewer of the frozen matrix and the protocol document.**
 
 
-## 8. B3-0 supplemental reverse-engineering closure
+## 11. Independent reverse-engineering reassessment — 2026-12-11
 
-The primary independent core remains 69 tagged SHNP1 vectors; the two legacy B.2 controls remain excluded from B.3. The independently recovered supplement is a separate 28-case suite, B3G-001 through B3G-028. Together they define 97 tagged B3 protocol observations without altering or rehashing the 69-case core.
+The previously stated B3G-001..B3G-028 supplement and its 4,433,875-byte generated artifact are **withdrawn from the current B3-0 acceptance basis**. Do not use that earlier supplement hash, verifier, or claimed 97-case total as frozen qualification evidence. The repository was restored to pre-update commit `ed5ded0d25534433ee742932fddd0f281e1805b9` before this reassessment.
 
-The 28-case supplement covers fixed-header validation, checked request/macro/source ranges, canonical table layout, inclusive structural limits, signed-32-bit decimal edges, undefined identifier semantics, ASCII directive whitespace and LF-only logical lines, exact `#error` message/diagnostic behavior, `#else`/`#endif` trailing-token rejection, byte-column mapping, validation precedence, request/source ceilings, absent `#if` identifier handling, and EOF without a final LF.
+A new source-and-binary reverse-engineering pass was performed against the exact accepted E4-C baseline. Its report and fresh 28-case delta are recorded in:
 
-The full exact supplement is 4,433,875 bytes, SHA-256 `7ee489e2284fbc4c75f921fff0f029122aaa50f8945485b3a14d5d0f62914491`. The compact exact-input manifest is `tests/rea6-1b2/b3/B3-0-Gap-Supplement-Compact.json`; it retains literal request bytes for ordinary cases and a deterministic exact header/tail recipe for the two >1 MiB cases. Its source identity and every request/response digest are bound in the accompanying adjudication record.
+`docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md`
 
-A separately authored verifier, which imports neither the supplement generator nor the 69-case verifier, reconstructed all 28 request/response outcomes: 28 PASS, zero discrepancies. This is same-environment independent reference reconstruction only; it is not an external reviewer and it does not invoke a native Sharnou DLL. The 28 item-level technical decisions are recorded in `docs/Implementation/REA6.1B.3-B3-0-28-Case-Supplement-Review.md`. The B3-0 aggregate remains DEFER until the separate external reviewer independently reviews the 69 core, 28 supplement, exact E4-C baseline and the amended protocol.
+The new cases use the distinct IDs B3RE-001 through B3RE-028. Their byte requests and candidate SHP1 responses have deterministic lengths and SHA-256 identities. The source/header and structural mutation recipes are included in the report. They have no ID overlap with the existing 69 tagged core vector IDs.
+
+### Findings established from the accepted product
+
+- The accepted product is AMD64 PE32+ `Sharnou.dll`, 73,216 bytes, SHA-256 `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`.
+- It exposes only `Lexer` at RVA `0x1076e`, with ABI `int32 Lexer(String input_source, String output_response)`.
+- The actual source at `tests/rea6-1b2/e4/Sharnou-E4A-Lexer.sharnou` has blob `4f7fa39c7ee53861134f3150905aad449a46acf5` and SHA-256 `9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed`.
+- Source-level control flow observes both pointer-null states, returns `-1` for either null pointer, checks output capacity `>=36` and returns `-2` before reading input length, then applies the legacy B.2 1 MiB limit.
+- The accepted export runs lexical preflight, diagnostic handling or a second emit pass; it commits the SHL1 success header after token emission.
+- The binary has zero normal/delay/bound imports, zero Import/IAT/TLS/CLR directories, no TLS callbacks, an inert entrypoint per the PE audit, and 13 runtime-function records.
+- The source contains no SHNP, SHP1, SHN_PP, REA4_TINT_MODE, SHNQ1, or SHNR1 implementation. Its `preprocessor_mode` is a lexer scanner state: it reads a directive identifier and then the remaining line; it does not implement the proposed macro table, conditional stack or source projection.
+
+These are static source/PE observations. No native DLL call was executed. Therefore the current E4-C product does **not** demonstrate SHNP1 behavior; SHNP1 remains a future Sharnou-native B3-A production change after B3-0 ACCEPT.
+
+### Status of the fresh 28-case delta
+
+The B3RE-001..028 inputs and expected response bytes are protocol-derived candidates. Their hashes demonstrate deterministic local serialization only. They are not results observed from a native SHNP1 implementation, not external review, and not acceptance. The existing 69-case tagged core remains unchanged; the two legacy B.2 controls remain excluded. Do not describe the candidate delta plus core as a frozen 97-case acceptance population until the independent reviewer has adjudicated the complete set.
+
+### Native implementation rule
+
+All production implementation and the primary product-facing qualification harness for Sharnou projects must be authored in Sharnou-native source and built through the pinned Sharnou Compiler. Python/JavaScript/C/C++ or generated wrappers may not replace the production implementation or be shipped as runtime dependencies. Analysis scripts used outside the product are not implementation evidence. The native B3-A work remains blocked until B3-0 ACCEPT.
+
+**Current disposition: B3-0 DEFER. B3-A remains explicitly authorized but blocked until B3-0 ACCEPT.** No B3-A production source, compiler invocation, DLL call, or workflow dispatch was performed in this reassessment.

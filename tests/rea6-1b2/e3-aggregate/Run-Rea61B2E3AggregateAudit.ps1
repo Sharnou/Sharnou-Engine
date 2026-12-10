@@ -224,7 +224,10 @@ foreach($sn in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
     Check 'E3.5-D independent acceptance disposition is present' ($group.Contains('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW')) 'exact downloaded acceptance report'
   }
   $n=$s.native_invocations;$pri=if($sn-eq 'E3.5'){$n.B_primary}else{$n.primary};$ind=if($sn-eq 'E3.5'){$n.C_independent}else{$n.independent}
-  $stageRows.Add([pscustomobject]@{stage=$sn;accepted_head=$s.accepted_head;tested_head=$s.tested_head;acceptance_record_head=$s.acceptance_record_head;compiler=$pin;primary=[int]$pri;independent=[int]$ind;total=[int]$n.total})
+  $testedHead=$null;$acceptanceRecordHead=$null
+  if($s.ContainsKey('tested_head')){$testedHead=[string]$s.tested_head}
+  if($s.ContainsKey('acceptance_record_head')){$acceptanceRecordHead=[string]$s.acceptance_record_head}
+  $stageRows.Add([pscustomobject]@{stage=$sn;accepted_head=$s.accepted_head;tested_head=$testedHead;acceptance_record_head=$acceptanceRecordHead;compiler=$pin;primary=[int]$pri;independent=[int]$ind;total=[int]$n.total})
 }
 $e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 Check 'E3.4-D 192/192 checks present' ($e34.Contains('192/192')) 'D aggregate report'

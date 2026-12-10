@@ -1,0 +1,75 @@
+{
+  "schema": "sharnou-rea6-2-0b-qualification-matrix/1",
+  "gate": "REA6.2-0B",
+  "title": "Frozen SM5.0 RDEF, classic signature, and STAT reflection decoding",
+  "disposition": "IMPLEMENTATION_CANDIDATE_PENDING_PRIMARY_AND_INDEPENDENT_EXECUTION",
+  "engine_product_base": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+  "compiler_pin": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+  "phase_a": {
+    "gate": "REA6.2-0A",
+    "accepted_gate_head": "0c2196176b0d85e4d3d68d5ee86feea78a2971a0",
+    "immutable_artifact_id": 16428164852,
+    "bytes": 105260,
+    "sha256": "57c8cd4ceb779396e51c5fca7602b73a2415bf1a2ba05658f793cc58d2a30a33",
+    "inner_rea4_archive_bytes": 44111,
+    "inner_rea4_archive_sha256": "52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5"
+  },
+  "fixtures": [
+    {
+      "id": "baseline-vs-001",
+      "bytes": 1152,
+      "sha256": "7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0",
+      "stage": "vertex-shader-model-5.0"
+    },
+    {
+      "id": "baseline-ps-001",
+      "bytes": 1336,
+      "sha256": "7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2",
+      "stage": "pixel-shader-model-5.0"
+    },
+    {
+      "id": "macro-ps-001",
+      "bytes": 488,
+      "sha256": "e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa",
+      "stage": "pixel-shader-model-5.0"
+    }
+  ],
+  "scope": {
+    "rdef": "60-byte observed RD11 header; cbuffer 24-byte records; resource 32-byte records; variable 40-byte records; type 36-byte records; member 12-byte records. All offsets are chunk-relative and bounded; structural overlap, unterminated/non-ASCII strings, hostile counts, invalid alignment, and type recursion cycles reject.",
+    "signatures": "Only classic ISGN/OSGN records with 24-byte stride. Preserve name, semantic index, system-value code, component type, register, masks, and final two raw bytes. ISG1/OSG1/OSG5/PCSG/PSG1 and extended stream/min-precision interpretations are excluded.",
+    "stat": "Exactly 148 bytes / 37 little-endian DWORDs for the three frozen specimens. Preserve every word by index and raw_le_hex. Descriptive labels are source-derived field labels only, not claimed as a complete normative semantic interpretation.",
+    "container": "Consume the already-accepted REA6.2-0A input and revalidate exact fixture byte size, SHA-256, DXBC framing, required chunk set, unique chunk IDs, alignment, bounds, and non-overlapping complete chunk coverage."
+  },
+  "acceptance": {
+    "primary_execution": [
+      "Downloaded Phase A artifact matches immutable artifact ID, size, SHA-256, report pins, and closed evidence manifest.",
+      "Phase A report is bound to accepted REA6.2-0A gate head 0c2196176b0d85e4d3d68d5ee86feea78a2971a0, not the newer Phase B gate head.",
+      "Three fixtures match frozen byte counts and SHA-256 identities.",
+      "RDEF headers, records, type graphs, names, tables, and variable extents decode without out-of-range reads or structural overlap.",
+      "Shared type references are handled without duplicate decoding; active recursive type cycles reject.",
+      "Every classic ISGN/OSGN field and both tail bytes are preserved and cross-checked against frozen expected rows.",
+      "All 37 STAT DWORD values and raw little-endian bytes are preserved; fixture known-answer vectors match.",
+      "Ten malformed RDEF/signature/STAT mutation cases reject with their expected error categories.",
+      "Primary output carries full Phase A evidence, scripts, matrix, report, and a closed SHA-256/byte-count manifest."
+    ],
+    "independent_review": [
+      "Independent Windows job downloads the immutable primary artifact by artifact ID.",
+      "Separate C# parser re-decodes all three frozen binaries; every canonical record agrees with the primary output.",
+      "Independent reviewer reruns all ten malformed-input cases.",
+      "Primary, Phase A, and reviewer manifests have exact file closure and matching digests.",
+      "Exact same Engine gate head is recorded; independent reviewer source identity is separately recorded."
+    ],
+    "aggregate": [
+      "Primary and independent executions both succeed.",
+      "Three fixtures reconciled; ten primary and ten independent mutation replays pass.",
+      "Zero decoded-field discrepancies, zero missing/extra package files, and zero integrity failures.",
+      "Aggregate acceptance report identifies immutable primary, independent, and final artifacts by ID, byte size, and SHA-256."
+    ]
+  },
+  "explicit_exclusions": [
+    "No SHEX instruction/token/operand decoding; reserved for REA6.2-0C / issue #53.",
+    "No HLSL parsing, macro/preprocessor parsing, AST, semantic analysis, typed IR, or code generation.",
+    "No D3DCompile/D3DReflect invocation, D3D11 shader creation, graphics runtime, or rendering qualification.",
+    "No production Engine source or DLL modification, no PR, merge, release, default-branch promotion, or B.3 execution."
+  ]
+}

@@ -3,7 +3,7 @@
   "disposition": "B3_0_69_CORE_RECONCILED_AND_FRESH_28_CASE_RE_DELTA_PROPOSED_REVIEW_PENDING",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
-  "planning_branch": "rea6-1b3-b3-0-69-reconciliation-20261210",
+  "planning_branch": "rea6-1b3-b3-0-reverse-engineering-20261211",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
     "current_authority": "User explicitly authorized the complete sequential B3-0 -> B3-A -> B3-B -> B3-C work on 2026-12-10. Predecessor acceptance gates remain mandatory.",
@@ -542,6 +542,21 @@
       "failed": 0,
       "external_reviewer": false,
       "native_execution": false
+    },
+    "coverage_gap_supplement": {
+      "disposition": "REASSESSMENT_REPLACED_WITH_FRESH_RE_DERIVED_CANDIDATE_NOT_FROZEN",
+      "proposed_case_count": 28,
+      "case_id_range": "B3RE-001..B3RE-028",
+      "concrete_case_document": "docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md",
+      "origin": "Fresh static reverse-engineering pass over exact E4-C source/PE/disassembly and the separate 69-case core ID set.",
+      "previous_generated_supplement": "WITHDRAWN_FROM_CURRENT_ACCEPTANCE_BASIS",
+      "item_level_candidate_cases": 28,
+      "native_execution": false,
+      "independent_external_review": false,
+      "frozen": false,
+      "acceptance_population": "69 tagged core cases only until B3-0 review freezes any additional cases",
+      "core_overlap": 0,
+      "rule": "The 28 B3RE cases are protocol-derived candidates and must be separately adjudicated, amended or excluded before native implementation. Do not claim the combined 97 as frozen or qualified."
     }
   },
   "coverage_gap_supplement": {
@@ -566,5 +581,6 @@
     "external_runtime_or_wrapper": false,
     "python_javascript_c_cpp_as_product_implementation": false,
     "status": "REQUIRED_FOR_B3_A_AFTER_B3_0_ACCEPT"
-  }
+  },
+  "review_branch": "rea6-1b3-b3-0-reverse-engineering-20261211"
 }

@@ -486,7 +486,7 @@
     "local_artifacts": [
       {
         "file": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
-        "sha256": "78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09",
+        "sha256": "73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c",
         "bytes": 114537,
         "vector_count": 69,
         "disposition": "69_TAGGED_SHNP1_CASES_ONLY_EXTERNAL_REVIEW_PENDING"
@@ -499,7 +499,7 @@
       },
       {
         "file": "tests/rea6-1b2/b3/Independent-Review-Reconstruction.json",
-        "sha256": "be249d00972c92e1c4307523169218de2023b79591ff0ccbbee88bf234b8d898",
+        "sha256": "0f38bfbeeeb86ed8f4c85f61eed094b64b18c2709393a2befeea6f2530e39183",
         "bytes": 48813,
         "disposition": "69_OF_69_PASS_SEPARATE_PROCESS_EXTERNAL_REVIEW_FALSE_NATIVE_EXECUTION_FALSE"
       }
@@ -520,8 +520,8 @@
     "acceptance": "DEFER",
     "historical_71_vector_oracle_sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
     "historical_71_vector_integrity_audit_sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
-    "tagged_69_oracle_sha256": "78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09",
-    "separate_process_reconstruction_sha256": "be249d00972c92e1c4307523169218de2023b79591ff0ccbbee88bf234b8d898",
+    "tagged_69_oracle_sha256": "73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c",
+    "separate_process_reconstruction_sha256": "0f38bfbeeeb86ed8f4c85f61eed094b64b18c2709393a2befeea6f2530e39183",
     "verifier_sha256": "09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92",
     "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT",
     "tagged_only_disposition": "69_CASE_ACCEPTANCE_POPULATION; TWO_LEGACY_CONTROLS_EXCLUDED"

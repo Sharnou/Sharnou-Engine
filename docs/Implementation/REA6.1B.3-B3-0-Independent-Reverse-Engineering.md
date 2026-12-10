@@ -227,21 +227,21 @@ The discriminator is the leading NUL byte at outer offset 0. The four `SHNP` byt
 
 ### B3RE-017 — Request body exactly at ceiling with unreferenced padding
 - Input bytes: 1100001; SHA-256: `cc866bf6aae19c03ff935f8ac17e6606ed0209eb4aca3d483968df4f73b6e051`; output capacity: 57.
-- Deterministic input recipe: Construct a 1,100,000-byte body with valid header and empty source but trailing unreferenced bytes. Exact ceiling is admitted to structural parsing; canonical packing then rejects the tail.
+- Deterministic request recipe: outer tag `00` || body header `53484e50400000000000010000000000e0c810004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000` || byte `0x00` repeated 1099936 times; body length 1100000 bytes.
 - Expected response bytes: 57; SHA-256: `895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee`.
 - Expected: SHP_INVALID_REQUEST.
 - SHP1 fields: code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.
 - Exact expected response bytes (hex): `53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374`.
-- Construction: Construct a 1,100,000-byte body with valid header and empty source but trailing unreferenced bytes. Exact ceiling is admitted to structural parsing; canonical packing then rejects the tail.
+- Construction: Construct outer bytes as 00 || canonical empty-request 64-byte body header (RequestBytes=1,100,000) || 0x00 repeated 1,099,936 times. The body is exactly 1,100,000 bytes; the zero tail is unreferenced and canonical packing rejects it after the body ceiling check.
 
 ### B3RE-018 — Request body one byte above hard ceiling
 - Input bytes: 1100002; SHA-256: `58425b6b5161af6eaf49e1dea882fe7d3ef6fda3877374cefaa33fcda2f59433`; output capacity: 36.
-- Deterministic input recipe: Construct body size 1,100,001; hard request ceiling is checked before header/layout parsing.
+- Deterministic request recipe: outer tag `00` || body header `53484e50400000000000010000000000e1c810004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000` || byte `0x00` repeated 1099937 times; body length 1100001 bytes.
 - Expected response bytes: 36; SHA-256: `7974d7ececd284b286d24a64c1c4cd535d8bb63abd8e379199f22f5aeee123ce`.
 - Expected: SHP_RESOURCE_OR_CAPACITY.
 - SHP1 fields: code=1, diagnostic=(0, 0, line 0, column 0), payload_bytes=0, required_bytes=0.
 - Exact expected response bytes (hex): `534850312400000001000000000000000000000000000000000000000000000000000000`.
-- Construction: Construct body size 1,100,001; hard request ceiling is checked before header/layout parsing.
+- Construction: Construct outer bytes as 00 || canonical empty-request 64-byte body header (RequestBytes=1,100,001) || 0x00 repeated 1,099,937 times. The body exceeds the 1,100,000-byte ceiling by one; resource rejection precedes header/layout parsing.
 
 ### B3RE-019 — NameBytes exactly 256 reaches semantic macro check
 - Input bytes: 338; SHA-256: `770f2d51e57c6758a3b8c5e42e55a3c8b59c53b99d9d6ef5e7bcbc9294d0b103`; output capacity: 55.

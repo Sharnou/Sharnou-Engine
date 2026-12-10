@@ -1,8 +1,8 @@
 # REA6.1B.3 — Preprocessor Qualification Gate
 
-**Disposition: FUTURE GATE DEFINED — BLOCKED / NOT STARTED / NOT AUTHORIZED.**  
+**Disposition: FUTURE GATE DEFINED — E4-C ACCEPTED; B.3 BLOCKED / NOT STARTED / NOT AUTHORIZED.**  
 **Preparation scope:** this document defines a future gate only. It does not authorize B.3 implementation, tests, native calls, workflow execution, or downstream work.  
-**Required prerequisite:** REA6.1B.2 must first be ACCEPTED by E4-C on one exact source head.  
+**Required prerequisite:** REA6.1B.2 has been ACCEPTED by E4-C on Engine source SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`.  
 **Separate authorization:** an explicit B.3 execution authorization is required after E4-C ACCEPT.  
 **Current E4 planning branch:** qualification/rea6-1b2-e4-gate-20261210.  
 **Planning reference:** the E4 qualification branch is specification storage only; its moving HEAD is not a future B.3 engineering base.  
@@ -168,10 +168,10 @@ Keep the accepted REA6.1 source specification, original corpus, original HLSL fi
 
 ## 8. Current disposition
 
-- E4-A/B/C: BLOCKED / NOT STARTED / NOT AUTHORIZED until their own gates and explicit authorization conditions are satisfied.
-- E4-C acceptance: NOT YET AVAILABLE.
+- E4-A/B/C: **ACCEPTED** on Engine source SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`.
+- E4-C acceptance artifact: ID `16421122136`; SHA-256 `321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f`.
 - B.3 gate definition: PREPARED FOR FUTURE REVIEW ONLY.
-- B3-0 interface/phase/oracle closure: BLOCKED.
+- B3-0 interface/phase/oracle closure: **BLOCKED — separate B.3 execution authorization not granted**.
 - B3-A primary: BLOCKED.
 - B3-B independent: BLOCKED.
 - B3-C final: BLOCKED.

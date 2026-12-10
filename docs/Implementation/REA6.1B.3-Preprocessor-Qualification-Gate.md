@@ -39,7 +39,7 @@ B.3 must preserve the distinction between preprocessing diagnostics and lexical/
 B.3 must not start until:
 1. E4-A primary qualification is ACCEPTED.
 2. E4-B independently downloaded-package review is ACCEPTED.
-3. E4-C final exact-head reconciliation is ACCEPTED.
+3. E4-C final exact-head reconciliation is ACCEPTED after reconciling the separate E4-A primary and E4-B independent workflow runs on the same exact Engine source SHA.
 4. E4-C records one immutable accepted Engine source SHA and the exact accepted DLL and evidence artifact identities.
 5. A separate explicit B.3 authorization is recorded.
 
@@ -146,7 +146,7 @@ A separate Windows Server 2022 AMD64 job and process must:
 - Emit an independent closed review package and explicit discrepancy ledger.
 
 ### B3-C — Exact-head final reconciliation
-A finalizer may run only after B3-A and B3-B both pass on the same immutable source SHA, in the same workflow run. It must download and re-open both artifacts by exact ID, rehash every manifest entry, reconcile every vector one-to-one, and require zero failures and zero discrepancies.
+A finalizer may run only after B3-A and B3-B both pass in their separate primary and independent workflow runs on the same immutable Engine source SHA. The primary and reviewer run IDs and job IDs must be recorded separately. The B3-B reviewer-code SHA is provenance only and must not be confused with the Engine source SHA under review. The finalizer must download and re-open both artifacts by exact ID, rehash every manifest entry, reconcile every vector one-to-one, and require zero failures and zero discrepancies.
 
 Only B3-C may set b3_aggregate_accepted=true. Even B3-C ACCEPT does not authorize B.4; B.4 requires its own separate gate and explicit authorization.
 

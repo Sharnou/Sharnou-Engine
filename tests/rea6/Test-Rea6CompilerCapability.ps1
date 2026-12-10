@@ -303,6 +303,8 @@ export fn ShnGetShaderCompilerCapabilitiesV1(string request, string response) {
 try {
     $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     $actualEngineHead = (& git -C $engineRoot rev-parse HEAD).Trim()
+    $engineOrigin = (& git -C $engineRoot remote get-url origin 2>$null).Trim()
+    if ($engineOrigin -notmatch 'Sharnou/Sharnou-Engine') { $errors.Add("Unexpected Engine origin: $engineOrigin") }
     if ($actualEngineHead -ne $EngineHead) { $errors.Add("Engine checkout HEAD mismatch: $actualEngineHead") }
     & git -C $engineRoot merge-base --is-ancestor $expectedEngineProductBaseSha $EngineHead
     if ($LASTEXITCODE -ne 0) { $errors.Add("Accepted E4 product base is not an ancestor of the exact gate head.") }
@@ -434,6 +436,7 @@ $report = [ordered]@{
     disposition='PENDING_INDEPENDENT_PACKAGE_REVIEW'
     engine_repository='Sharnou/Sharnou-Engine'
     engine_source_head=$EngineHead
+    engine_origin=$engineOrigin
     engine_product_base_sha=$expectedEngineProductBaseSha
     engine_qualification_delta_files=$engineChangedFiles
     engine_qualification_delta_allowlist_passed=$engineScopePass

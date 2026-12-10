@@ -1318,7 +1318,7 @@
   },
   "exact_69_vector_rerun": {
     "summary_file": "tests/rea6-1b2/b3/B3-0-69-Oracle-Rerun-Summary.json",
-    "summary_sha256": "db931c9644cb4a85d51152f1dc75c36a4e6c5ee63cd0aa48990b7e78c37c8b71",
+    "summary_sha256": "de39a3d46656cc04da1c3a7065c585a2b21fc6922bf096a2171ecc655e817ab3",
     "direct_report_sha256": "82c2062cea40f35b8e5fa82b86c60487ae06cde073180094a1ee270bcd992b96",
     "direct_report_bytes": 48636,
     "oracle_sha256": "73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c",

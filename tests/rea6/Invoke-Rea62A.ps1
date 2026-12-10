@@ -44,7 +44,7 @@ function Get-CRC32([byte[]]$Bytes) {
    else{$crc=[uint32]($crc -shr 1)}
   }
  }
- return [uint32]([uint64]$crc -bxor [uint64]::MaxValue)
+ return [uint32]([uint64]$crc -bxor [uint64]4294967295)
 }
 function Get-ZipCentralCrcMap([byte[]]$ZipBytes) {
  if($ZipBytes.Length -lt 22){throw 'ZIP_EOCD_MISSING'}

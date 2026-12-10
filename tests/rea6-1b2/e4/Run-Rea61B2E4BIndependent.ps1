@@ -198,6 +198,7 @@ function GetArtifact([long]$Id,[string]$ExpectedName,[string]$ExpectedSha,[long]
  if($b.Length-ne $ExpectedBytes -or (HashBytes $b)-ne $ExpectedSha){throw "Downloaded artifact bytes mismatch for $Id"}
  return [pscustomobject]@{id=$Id;name=$ExpectedName;bytes=$b.Length;sha256=(HashBytes $b);path=$OutputPath}
 }
+
 function ReadU32Header([byte[]]$B){if($B.Length-lt 36){throw 'Expected SHL1 header shorter than 36 bytes.'};[uint32[]]$h=[uint32[]]::new(9);for($i=0;$i-lt 9;$i++){$h[$i]=[BitConverter]::ToUInt32($B,$i*4)};return ,$h}
 function RvaToOffset([uint32]$Rva,[object[]]$Sections,[int]$Headers){
  if($Rva-lt $Headers){return [int]$Rva}
@@ -294,7 +295,7 @@ function AuditPe([byte[]]$Image){
                 $name='UWOP_PUSH_NONVOL'
             }elseif($opcode-eq 1){
                 if($opInfo-ne 0 -or $cursor+1-ge $codeCount){throw "UWOP_ALLOC_LARGE form/operand malformed $i"}
-                $slots=2;$extra=([int](ReadU16 $Image ($uo+4+2*($cursor+1)))*8)
+                $slots=2;$extra=ReadU16 $Image ($uo+4+2*($cursor+1))*8
                 if($extra-eq 0){throw "UWOP_ALLOC_LARGE has zero stack allocation $i"}
                 $name='UWOP_ALLOC_LARGE'
             }elseif($opcode-eq 3){
@@ -470,7 +471,7 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
   $script:progress.Add((ConvertTo-Json -Compress ([ordered]@{event='passed';index=$Index})))
   return $row
  }finally{
-  # Keep every allocation live through the complete 221-call lane. This prevents
+  # Keep every allocation live through the complete 48-call lane. This prevents
   # allocator address reuse and makes the global 438-pointer uniqueness assertion meaningful.
  }
 }
@@ -495,6 +496,171 @@ function RunSuites{
  if($total-ne 93 -or $script:suites.Count-ne 4){throw "Compiler regressions not 93/93: $total"}
  return $total
 }
+
+function AddCase([Collections.Generic.List[object]]$List,[string]$Lane,[string]$Id,[string]$Mode,[byte[]]$Source,[int]$Capacity,[int]$Return,[object]$Expected,[int]$Written,[string]$Class,[int]$Count=0,[string]$TokenDigest='',[uint32[]]$Header=$null,[string]$SourcePath=''){
+ [byte[]]$expectedBytes=[byte[]]::new(0)
+ if($null-ne $Expected){
+  if($Expected -is [byte[]]){$expectedBytes=$Expected}
+  elseif($null-ne $Expected.PSObject.Properties['bytes'] -and $Expected.bytes -is [byte[]]){$expectedBytes=[byte[]]$Expected.bytes}
+  else{throw "Expected response for $Lane/$Id/$Mode must be raw bytes or an envelope object with a byte[] bytes property."}
+ }
+ $List.Add([pscustomobject]@{lane=$Lane;case_id=$Id;mode=$Mode;source=$Source;source_length=$Source.Length;source_sha256=(HashBytes $Source);capacity=$Capacity;expected_return=$Return;expected_bytes=$expectedBytes;expected_written_length=$Written;expected_class=$Class;expected_token_count=$Count;expected_token_sha256=$TokenDigest;expected_header=$Header;source_path=$SourcePath;null_input=$false;null_output=$false})
+}
+
+function BuildE4BMatrix([string]$Root,[object]$Matrix){
+    foreach($dir in @('inputs/b2','inputs/extensions','inputs/transport','responses','memory')){
+        New-Item -ItemType Directory -Path (Join-Path $Root $dir) -Force|Out-Null
+    }
+    $cases=[Collections.Generic.List[object]]::new()
+    $corpus=ReadJson (Join-Path $EngineRoot 'tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json')
+    if($corpus.schema-ne 'sharnou-rea6-1b2-byte-lexer-corpus/1' -or $corpus.cases.Count-ne 22){
+        throw 'Independent B reconstruction found frozen B2 corpus schema/count mismatch.'
+    }
+    foreach($v in $corpus.cases){
+        switch([string]$v.source.kind){
+            'frozen'{
+                if($v.source.id-eq 'engine_hlsl'){
+                    $path='tests/rea4/engine_shader.hlsl';$length=603;$sha='fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1'
+                }elseif($v.source.id-eq 'macro_hlsl'){
+                    $path='tests/rea4/macro_probe.hlsl';$length=357;$sha='4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f'
+                }else{throw "Unknown frozen B2 fixture identifier $($v.source.id)"}
+                [byte[]]$src=ReadBytes (Join-Path $EngineRoot $path)
+                if($src.Length-ne $length -or (HashBytes $src)-ne $sha){throw "B2 source fixture size/hash mismatch: $path"}
+            }
+            'inline_ascii'{
+                $txt=[string]$v.source.text
+                foreach($ch in $txt.ToCharArray()){if([int]$ch-gt 127){throw "Non-ASCII frozen inline case $($v.id)"}}
+                [byte[]]$src=[Text.Encoding]::ASCII.GetBytes($txt)
+            }
+            'hex_bytes'{[byte[]]$src=FromHex ([string]$v.source.hex)}
+            default{throw "Unknown B2 input kind: $($v.source.kind)"}
+        }
+        $rel="inputs/b2/$($v.id).bin";WriteBytes (Join-Path $Root $rel) $src
+        if($v.class-eq 'token_success'){
+            $count=[int]$v.expected.token_count_including_eof;$length=36+24*$count
+            [uint32[]]$h=@(827082835,36,0,$count,0,0,0,0,0)
+            AddCase $cases 'B2_CORPUS' ([string]$v.id) 'exact' $src $length 0 $null $length 'b2_success' $count ([string]$v.expected.token_record_sha256) $h $rel
+        }elseif($v.class-eq 'lexical_rejection'){
+            $dm=@{'SHN_LEX_INVALID_CHARACTER'=1;'SHN_LEX_INVALID_NUMBER'=2;'SHN_LEX_UNTERMINATED_COMMENT'=3;'SHN_LEX_NON_ASCII_SOURCE'=4}
+            $diagnostic=[string]$v.expected.diagnostic
+            if(-not $dm.ContainsKey($diagnostic)){throw "Unknown corpus diagnostic $diagnostic"}
+            $status=MakeStatus 1 ([int]$dm[$diagnostic]) ([int]$v.expected.byte_offset) ([int]$v.expected.byte_length) ([int]$v.expected.line) ([int]$v.expected.column)
+            AddCase $cases 'B2_CORPUS' ([string]$v.id) 'exact' $src 36 0 $status.bytes 36 'header' 0 '' $status.header $rel
+        }else{throw "Unknown B2 corpus class $($v.class)"}
+    }
+
+    [byte[]]$status2=(MakeStatus 2).bytes
+    $positive=@($cases|Where-Object{$_.lane-eq 'B2_CORPUS' -and $_.expected_class-eq 'b2_success'})
+    foreach($p in $positive){
+        $shortHeader=MakeStatus 2
+        AddCase $cases 'B2_SHORT_CAPACITY' $p.case_id 'one-byte-short' $p.source ($p.capacity-1) 0 $shortHeader.bytes 36 'header' 0 '' $shortHeader.header $p.source_path
+    }
+
+    foreach($x in $Matrix.extension_vectors){
+        switch([string]$x.input.kind){
+            'zero_length_counted_span'{[byte[]]$src=[byte[]]::new(0)}
+            'ascii_hex'{[byte[]]$src=FromHex ([string]$x.input.hex)}
+            'generated_comment'{
+                [byte[]]$prefix=FromHex ([string]$x.input.prefix_hex)
+                [byte]$fill=[Convert]::ToByte([string]$x.input.filler_byte_hex,16)
+                [byte[]]$src=[byte[]]::new($prefix.Length+[int]$x.input.filler_count)
+                [Array]::Copy($prefix,0,$src,0,$prefix.Length)
+                for($i=$prefix.Length;$i-lt $src.Length;$i++){$src[$i]=$fill}
+            }
+            'generated_identifiers'{[byte[]]$src=[Text.Encoding]::ASCII.GetBytes(([string]$x.input.repeated_ascii*[int]$x.input.repeat_count))}
+            default{throw "Unknown extension generator $($x.input.kind)"}
+        }
+        $total=$x.input.PSObject.Properties['total_bytes']
+        if($null-ne $total -and $src.Length-ne [int]$x.input.total_bytes){throw "Extension input byte count mismatch $($x.id)"}
+        $rel="inputs/extensions/$($x.id).bin";WriteBytes (Join-Path $Root $rel) $src
+        if([int]$x.expected.status-eq 0){
+            if($null-ne $x.expected.PSObject.Properties['records']){
+                $tokens=[Collections.Generic.List[object]]::new()
+                foreach($r in $x.expected.records){
+                    $tokens.Add([pscustomobject]@{kind=[int]$r[0];offset=[int]$r[2];length=[int]$r[3];line=[int]$r[4];column=[int]$r[5]})
+                }
+                $response=MakeSuccess $tokens.ToArray()
+                if($response.token_sha256-ne [string]$x.expected.token_record_sha256 -or $response.bytes.Length-ne [int]$x.expected.response_bytes){
+                    throw "Independent extension record fixture digest/length mismatch: $($x.id)"
+                }
+                AddCase $cases 'EXTENSION' ([string]$x.id) 'exact' $src ([int]$x.expected.response_bytes) 0 $response.bytes $response.bytes.Length 'full' $response.token_count $response.token_sha256 $response.header $rel
+            }elseif($x.id-eq 'MAX_TOKEN_COUNT_EXACT'){
+                $count=[int]$x.expected.token_count
+                [uint32[]]$h=@(827082835,36,0,$count,0,0,0,0,0)
+                AddCase $cases 'EXTENSION' ([string]$x.id) 'exact' $src 2400036 0 $null 2400036 'b2_success' $count ([string]$x.expected.token_record_sha256) $h $rel
+            }else{throw "Positive extension lacks independent expected records: $($x.id)"}
+        }else{
+            $s=MakeStatus 2
+            AddCase $cases 'EXTENSION' ([string]$x.id) 'exact' $src 36 0 $s.bytes 36 'header' 0 '' $s.header $rel
+        }
+    }
+
+    foreach($t in $Matrix.capacity_and_transport_cases){
+        switch([string]$t.id){
+            'NULL_INPUT_POINTER'{
+                [byte[]]$src=[byte[]]::new(0);$rel='inputs/transport/NULL_INPUT_POINTER.bin';WriteBytes (Join-Path $Root $rel) $src
+                AddCase $cases 'TRANSPORT' $t.id 'single' $src 60 -1 $null 0 'no-write' 0 '' $null $rel
+                $cases[$cases.Count-1].null_input=$true
+            }
+            'NULL_OUTPUT_POINTER'{
+                [byte[]]$src=[Text.Encoding]::ASCII.GetBytes('a');$rel='inputs/transport/NULL_OUTPUT_POINTER.bin';WriteBytes (Join-Path $Root $rel) $src
+                AddCase $cases 'TRANSPORT' $t.id 'single' $src 60 -1 $null 0 'no-write' 0 '' $null $rel
+                $cases[$cases.Count-1].null_output=$true
+            }
+            'BOTH_POINTERS_NULL'{
+                [byte[]]$src=[byte[]]::new(0);$rel='inputs/transport/BOTH_POINTERS_NULL.bin';WriteBytes (Join-Path $Root $rel) $src
+                AddCase $cases 'TRANSPORT' $t.id 'single' $src 35 -1 $null 0 'no-write' 0 '' $null $rel
+                $cases[$cases.Count-1].null_input=$true;$cases[$cases.Count-1].null_output=$true
+            }
+            'CAPACITY_BELOW_HEADER'{
+                [byte[]]$src=[Text.Encoding]::ASCII.GetBytes('a');$rel='inputs/transport/CAPACITY_BELOW_HEADER.bin';WriteBytes (Join-Path $Root $rel) $src
+                AddCase $cases 'TRANSPORT' $t.id 'single' $src 35 -2 $null 0 'no-write' 0 '' $null $rel
+            }
+            'CAPACITY_HEADER_ONLY_FOR_SUCCESS'{
+                [byte[]]$src=[Text.Encoding]::ASCII.GetBytes('a');$rel='inputs/transport/CAPACITY_HEADER_ONLY_FOR_SUCCESS.bin';WriteBytes (Join-Path $Root $rel) $src
+                $s=MakeStatus 2
+                AddCase $cases 'TRANSPORT' $t.id 'single' $src 36 0 $s.bytes 36 'header' 0 '' $s.header $rel
+            }
+            default{throw "Unknown frozen transport case $($t.id)"}
+        }
+    }
+
+    foreach($hcase in $Matrix.high_address_cases){
+        if($hcase.id-eq 'HIGH_SOURCE_POINTER'){[byte[]]$src=[Text.Encoding]::ASCII.GetBytes('a')}
+        elseif($hcase.id-eq 'HIGH_OUTPUT_POINTER'){[byte[]]$src=[byte[]]::new(0)}
+        else{throw "Unknown high-address case $($hcase.id)"}
+        $rel="inputs/extensions/$($hcase.id).bin";WriteBytes (Join-Path $Root $rel) $src
+        $tokens=[Collections.Generic.List[object]]::new()
+        foreach($r in $hcase.expected.records){
+            $tokens.Add([pscustomobject]@{kind=[int]$r[0];offset=[int]$r[2];length=[int]$r[3];line=[int]$r[4];column=[int]$r[5]})
+        }
+        $response=MakeSuccess $tokens.ToArray()
+        if($response.token_sha256-ne [string]$hcase.expected.token_record_sha256 -or $response.bytes.Length-ne [int]$hcase.expected.response_bytes){
+            throw "Independent high-address expected record mismatch: $($hcase.id)"
+        }
+        AddCase $cases 'HIGH_ADDRESS' ([string]$hcase.id) 'exact' $src $response.bytes.Length 0 $response.bytes $response.bytes.Length 'full' $response.token_count $response.token_sha256 $response.header $rel
+    }
+
+    $max=$cases|Where-Object{$_.case_id-eq 'MAX_TOKEN_COUNT_EXACT'}|Select-Object -First 1
+    if($null-eq $max){throw 'The exact maximum-token input was not reconstructed.'}
+    $shortRel='inputs/extensions/MAX_TOKEN_ONE_BYTE_SHORT.bin';WriteBytes (Join-Path $Root $shortRel) ([byte[]]$max.source)
+    $s2=MakeStatus 2
+    AddCase $cases 'MAX_TOKEN_SHORT_CAPACITY' 'MAX_TOKEN_ONE_BYTE_SHORT' 'single' ([byte[]]$max.source) 2400035 0 $s2.bytes 36 'header' 0 '' $s2.header $shortRel
+
+    if($cases.Count-ne 48){throw "Independent E4 case reconstruction count differs from 48: $($cases.Count)"}
+    $rows=@($cases|ForEach-Object{[pscustomobject]@{
+        lane=$_.lane;case_id=$_.case_id;mode=$_.mode;source_path=$_.source_path
+        source_sha256=$_.source_sha256;source_bytes=$_.source_length;capacity=$_.capacity
+        expected_return=$_.expected_return;expected_written_length=$_.expected_written_length
+        expected_class=$_.expected_class;expected_token_count=$_.expected_token_count
+        expected_token_sha256=$_.expected_token_sha256;expected_header=$_.expected_header
+        null_input=$_.null_input;null_output=$_.null_output
+    }})
+    WriteJson (Join-Path $Root 'independent-expected-48.json') $rows
+    return $cases.ToArray()
+}
+
+
 function RunE4B{
     if($env:RUNNER_OS-ne 'Windows' -or $env:RUNNER_ARCH-ne 'X64' -or -not [Environment]::Is64BitProcess -or [Environment]::OSVersion.Version.Build-ne 20348){throw 'E4-B must run in a separate Windows Server 2022 AMD64 process.'}
     if(-not $env:GITHUB_TOKEN){throw 'E4-B requires repository-scoped GITHUB_TOKEN actions:read for immutable artifact retrieval.'}
@@ -530,7 +696,7 @@ function RunE4B{
         throw 'Primary report/source/compiler/DLL identity does not match the exact downloaded candidate.'
     }
     $candidateHead=[string]$primary.engine_head
-    if($candidateHead-notmatch '^[a-f0-9]{40}$'){throw 'Primary report does not contain a full immutable Engine source SHA.'}
+    if($candidateHead -notmatch '^[a-f0-9]{40}$'){throw 'Primary report does not contain a full immutable Engine source SHA.'}
     & git -C $EngineRoot merge-base --is-ancestor $script:base $candidateHead
     if($LASTEXITCODE-ne 0){throw 'Primary candidate source is not a descendant of accepted E3 Aggregate.'}
     & git -C $EngineRoot merge-base --is-ancestor $candidateHead $script:head
@@ -538,7 +704,8 @@ function RunE4B{
     Check 'Downloaded candidate has exact source SHA; reviewer harness is a descendant checkout' $true ($candidateHead + ' / ' + $script:head)
     if($primary.source_audit.source_sha256-ne (HashBytes $candidateMap['source/Sharnou-E4A-Lexer.sharnou'])){
         throw 'Primary report source SHA does not match the downloaded Sharnou source.'
-    }    $dllPath=Join-Path $EvidenceRoot 'Sharnou.dll'
+    }
+    $dllPath=Join-Path $EvidenceRoot 'Sharnou.dll'
     WriteBytes $dllPath ([byte[]]$candidateMap['Sharnou.dll'])
     $pe=AuditPe ([byte[]]$candidateMap['Sharnou.dll'])
     if($pe.dll_sha256-ne '00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f'){
@@ -552,22 +719,19 @@ function RunE4B{
         throw 'Independent downloaded source/canonical-seed audit does not reconcile with primary source provenance.'
     }
     Check 'Downloaded source independently canonicalizes to the immutable E3.5 scanner seed' $true $sourceAudit.canonical_seed_sha256
-
     $matrixPath='tests/rea6-1b2/e4/REA6.1B.2-E4-Qualification-Matrix.json'
     [byte[]]$candidateMatrixBytes=[byte[]]$candidateMap['E4-Qualification-Matrix.json']
-    [byte[]]$gitMatrixBytes=ReadGitBlobBytes $candidateHead $matrixPath
-    if((HashBytes $gitMatrixBytes)-ne (HashBytes $candidateMatrixBytes)){
-        throw 'Downloaded E4-A matrix bytes do not match the matrix blob at the exact candidate Engine SHA.'
-    }
-    $matrix=[Text.Encoding]::UTF8.GetString($candidateMatrixBytes)|ConvertFrom-Json
+    [byte[]]$matrixBytes=ReadGitBlobBytes $candidateHead $matrixPath
+    if((HashBytes $matrixBytes)-ne (HashBytes $candidateMatrixBytes)){throw 'Packaged E4 matrix differs from the exact candidate-commit matrix blob.'}
     $matrixBlob=(& git -C $EngineRoot rev-parse ($candidateHead + ':' + $matrixPath)).Trim()
+    $matrix=[Text.Encoding]::UTF8.GetString($candidateMatrixBytes)|ConvertFrom-Json
     if($matrix.authority.e4_authorized-ne $true -or $matrix.base.engine_commit-ne $script:base -or
        $matrix.schema-ne 'sharnou-rea61b2-e4-qualification-matrix/1' -or
        $matrix.planned_native_observations.primary_calls-ne 48 -or
        $matrix.planned_native_observations.independent_downloaded_dll_replays-ne 48){
-        throw 'Candidate E4 matrix authority/base/schema/48+48 arithmetic is inconsistent.'
+        throw 'E4 matrix authority/base/schema/48+48 arithmetic is inconsistent.'
     }
-    Check 'Exact candidate-commit E4 matrix matches the matrix packaged by E4-A' $true $matrixBlob
+    Check 'Exact candidate-commit E4 matrix matches the packaged matrix bytes' $true $matrixBlob
 
     $root=Join-Path $EvidenceRoot 'independent-review'
     if(Test-Path $root){Remove-Item $root -Recurse -Force}
@@ -650,19 +814,26 @@ function RunE4B{
     Write-Host "E4-B independent review PASS: 48/48; Compiler 93/93; review SHA $($package.sha256)"
 }
 
+
 function ReadGitBlobBytes([string]$Commit,[string]$Path){
     $spec=$Commit + ':' + $Path
     $blob=(& git -C $EngineRoot rev-parse $spec).Trim()
     if($LASTEXITCODE-ne 0 -or $blob-notmatch '^[0-9a-f]{40}$'){throw "Unable to resolve Git blob $spec"}
     $psi=[Diagnostics.ProcessStartInfo]::new()
     $psi.FileName=(Get-Command git -ErrorAction Stop).Source
-    $psi.UseShellExecute=$false;$psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true;$psi.CreateNoWindow=$true
+    $psi.UseShellExecute=$false
+    $psi.RedirectStandardOutput=$true
+    $psi.RedirectStandardError=$true
+    $psi.CreateNoWindow=$true
     foreach($arg in @('-C',$EngineRoot,'cat-file','blob',$blob)){[void]$psi.ArgumentList.Add($arg)}
-    $process=[Diagnostics.Process]::new();$process.StartInfo=$psi
+    $process=[Diagnostics.Process]::new()
+    $process.StartInfo=$psi
     if(-not $process.Start()){throw 'Git cat-file process failed to start.'}
     $memory=[IO.MemoryStream]::new()
     try{
-        $process.StandardOutput.BaseStream.CopyTo($memory);$stderr=$process.StandardError.ReadToEnd();$process.WaitForExit()
+        $process.StandardOutput.BaseStream.CopyTo($memory)
+        $stderr=$process.StandardError.ReadToEnd()
+        $process.WaitForExit()
         if($process.ExitCode-ne 0){throw "git cat-file failed for $Path : $stderr"}
         return ,($memory.ToArray())
     }finally{$memory.Dispose();$process.Dispose()}
@@ -724,6 +895,7 @@ function AuditE4BSource([byte[]]$SourceBytes){
 }
 
 
+
 try{
     RunE4B
 }catch{
@@ -731,7 +903,7 @@ try{
         schema='sharnou-rea61b2-e4b-failure/1';disposition='REVISE_OR_DEFER';phase='E4-B'
         error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName
         script_line=[int]$_.InvocationInfo.ScriptLineNumber;position_message=[string]$_.InvocationInfo.PositionMessage
-        script_stack_trace=[string]$_.ScriptStackTrace;reviewer_harness_head=$script:head
+        script_stack_trace=[string]$_.ScriptStackTrace;engine_head=$script:head
         native_calls=$script:ledger.Count;checks=$script:checks.ToArray()
     }
     try{WriteJson (Join-Path $EvidenceRoot 'E4B-Failure.json') $failure}catch{}

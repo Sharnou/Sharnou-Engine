@@ -2,7 +2,7 @@
 
 **Status: PROPOSED; not frozen; not native-runtime-qualified.**
 
-This delta was generated afresh from the exact E4-C source/disassembly/PE boundary and the 69-case tagged core. It does not consume the earlier 28-case supplement generator, full supplement, verifier, or adjudication files. The production implementation remains Sharnou-native; this document is a test-design artifact only.
+This delta was designed afresh after inspecting the exact E4-C source/disassembly/PE boundary and the 69-case tagged core. It does not consume the earlier 28-case supplement generator, full supplement, verifier, or adjudication files. The 28 inputs and expected SHP1 responses are newly generated from the proposed SHNP1 contract. They are not historical records, not bytes recovered from E4-C behavior, and not observations from a native SHNP1 implementation. The production implementation remains Sharnou-native; this document is a test-design artifact only.
 
 ## Immutable E4-C evidence pins
 
@@ -19,8 +19,8 @@ This delta was generated afresh from the exact E4-C source/disassembly/PE bounda
 2. A null pointer condition returns `-1`. Only after both pointer checks does the code query output length; capacity below 36 returns `-2` before reading input length.
 3. The legacy raw-source bound is `source_length > 1,048,576`; this check occurs before the B.2 preflight/diagnostic/emit functions. There is no SHNP discriminator branch in the accepted export.
 4. The accepted export executes `ReaE35ScanPreflight` (source line 231), then diagnostic handling or a second `ReaE35ScanEmit` pass. It computes the complete response size before emitting tokens and writes the SHL1 success header after token emission.
-5. The product PE has one public export, no imported modules, zero import/IAT/TLS/CLR directories, inert entrypoint according to the PE audit, and 13 unwind records. This is a strict runtime boundary to preserve.
-6. The source tree contains no SHNP/SHP1/SHN_PP/REA4_TINT_MODE or SHNQ1/SHNR1 product implementation markers. The current preprocessor proposal is therefore not an observed E4-C capability.
+5. The exact accepted DLL bytes were re-hashed locally and match the E4-C SHA-256. A fresh PE inspection confirms AMD64 PE32+, one named export, zero normal imports and zero Import/IAT/TLS/CLR/delay/bound directories, plus 13 runtime-function records. The entrypoint at RVA `0x11c1e` disassembles as `mov eax,1; ret` followed by `xor eax,eax; ret`; there is no visible initialization sequence. This strict dependency/runtime boundary must be preserved.
+6. The complete Engine tree at the accepted source SHA contains 252 entries (not truncated) and eight `.sharnou` source files. All eight were fetched and scanned; none contains SHNP, SHP1, SHN_PP_, REA4_TINT_MODE, SHNQ1, or SHNR1 markers. The current preprocessor proposal is therefore not an observed E4-C capability.
 7. The identifier `preprocessor_mode` is a lexer scanner state: mode 1 consumes horizontal whitespace and an identifier after a line-leading hash; mode 2 consumes the remainder of that line through LF. The source has no macro table or conditional stack, and no `#ifndef`/`#endif`/SHNP/SHP1 protocol identifiers.
 
 ## Consequence for implementation
@@ -340,3 +340,21 @@ The discriminator is the leading NUL byte at outer offset 0. The four `SHNP` byt
 - E4-C contains no SHNP1 implementation, so expected SHNP1 responses are protocol-derived and must remain labelled candidate until independently reviewed.
 - The final native harness and product implementation must be authored in Sharnou source and compiled by the pinned Sharnou Compiler. No Python runtime, wrapper, C/C++ implementation, external compiler, or third-party preprocessor may be shipped.
 - B3-0 remains DEFER pending independent review and exact-head qualification. B3-A remains authorized but blocked until B3-0 ACCEPT.
+
+
+## Independent consistency audit of the fresh delta
+
+The fresh candidate data was reprocessed by a separately authored analysis verifier that does not import or call the candidate generator. It independently rebuilds each input byte string (including the two large request recipes), parses the SHNP1 request, re-applies the documented validation/projection rules, reconstructs the SHP1 response, and checks the exact response bytes against the candidate fixture.
+
+- Candidate vector file SHA-256: `30108575ba29de17d4ffba9136d3ee321df2523bc5fcfb0761e183c04c2e76e3` (41,398 bytes).
+- Independent verifier SHA-256: `68092d24d3b6802cca64b9e5a48607ca747d94dab1ac4e11f048486cbf302f0f`.
+- Independent audit output SHA-256: `03ff579ebf65ac8b80ff1a87f9345869dfc2a518eed160b00b34180a0ab4ef48`.
+- 28/28 candidate cases reconstructed; zero fixture/hash/header/response discrepancies.
+- 28 unique B3RE IDs; zero overlap with the existing 69 core IDs.
+- The candidate generator was rerun; candidate JSON and report hashes remained identical, confirming deterministic regeneration.
+
+This is a same-environment reference/fixture consistency check. It is not an external independent reviewer, does not execute the accepted E4-C DLL for SHNP1 (which it cannot do because that product has no SHNP1 implementation), and does not qualify native behavior. Consequently the candidate 28-case delta remains PROPOSED and unfrozen. B3-0 remains DEFER.
+
+## Corrected evidence language
+
+Observed facts are limited to the immutable E4-C source, source-tree scan, disassembly and accepted DLL/PE bytes listed above. The B3RE case bytes and expected SHP1 responses are generated protocol test data. The expected outputs are hypotheses derived from the candidate contract; they must never be described as recovered E4-C behavior. An independent reviewer must ACCEPT, REVISE, DEFER or EXCLUDE each B3RE case against the normative contract before the case can enter the frozen B3-0 acceptance population.

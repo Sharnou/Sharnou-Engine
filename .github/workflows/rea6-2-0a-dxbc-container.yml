@@ -97,6 +97,7 @@ jobs:
         with:
           name: REA6.2-0A-primary-evidence
           path: ${{ runner.temp }}/rea62a-primary-evidence
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
 

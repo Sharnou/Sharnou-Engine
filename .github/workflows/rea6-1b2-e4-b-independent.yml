@@ -1,0 +1,101 @@
+name: REA6.1B.2 E4-B Independent Downloaded-Package Review
+
+on:
+  push:
+    branches:
+      - e4/rea6-1b2-e4-b-20261210
+    paths:
+      - .github/workflows/rea6-1b2-e4-b-independent.yml
+      - tests/rea6-1b2/e4/Run-Rea61B2E4BIndependent.ps1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rea6-1b2-e4-b-independent
+  cancel-in-progress: false
+
+jobs:
+  independent-downloaded-package-review:
+    name: E4-B separate Windows AMD64 downloaded-DLL replay
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      E4A_SOURCE_SHA: 2d96f2525d7d57cb4ba0a141af34af666472c701
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PRIMARY_ARTIFACT_ID: '16411349477'
+      PRIMARY_ARTIFACT_NAME: REA6.1B.2-E4-A-primary-48562144600
+      PRIMARY_ARTIFACT_DIGEST: 1533def7e10f798c3d075c1746355ea0f99f450240ecf67d6cb2ebd8d138d7d5
+      PRIMARY_ARTIFACT_BYTES: '119464'
+      PRIMARY_PACKAGE_SHA256: ec79724f1c8d64e3ffe1e6f3ae38d9087f4ee286b5dff0829cf4a3b7032667d2
+      PRIMARY_PACKAGE_BYTES: '503047'
+
+    steps:
+      - name: Checkout independent reviewer harness at exact workflow commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout exact E4-A source under review
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: ${{ env.E4A_SOURCE_SHA }}
+          path: engine-src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run independent artifact, PE/unwind, source and 48-call replay
+        id: review
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git.exe rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) {
+            throw 'Reviewer harness checkout differs from the workflow code SHA.'
+          }
+          & "$env:GITHUB_WORKSPACE\tests\rea6-1b2\e4\Run-Rea61B2E4BIndependent.ps1" `
+            -PrimaryArtifactId ([long]$env:PRIMARY_ARTIFACT_ID) `
+            -PrimaryArtifactName $env:PRIMARY_ARTIFACT_NAME `
+            -PrimaryArtifactDigest $env:PRIMARY_ARTIFACT_DIGEST `
+            -PrimaryArtifactBytes ([long]$env:PRIMARY_ARTIFACT_BYTES) `
+            -PrimaryPackageSha256 $env:PRIMARY_PACKAGE_SHA256 `
+            -PrimaryPackageBytes ([long]$env:PRIMARY_PACKAGE_BYTES) `
+            -EngineRoot "$env:GITHUB_WORKSPACE\engine-src" `
+            -CompilerRoot "$env:GITHUB_WORKSPACE\compiler-src" `
+            -EvidenceRoot "$env:GITHUB_WORKSPACE\Build\Evidence\REA6.1B.2-E4-B"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Upload independent E4-B review package and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-B-independent-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: Build/Evidence/REA6.1B.2-E4-B/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Require independent review success
+        if: always()
+        shell: powershell
+        env:
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+        run: |
+          if ($env:REVIEW_OUTCOME -ne 'success') {
+            Write-Error "E4-B independent review failed: $env:REVIEW_OUTCOME"
+            exit 1
+          }

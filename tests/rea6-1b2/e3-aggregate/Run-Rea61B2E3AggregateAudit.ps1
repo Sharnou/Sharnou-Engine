@@ -198,8 +198,14 @@ $stageRows=[Collections.Generic.List[object]]::new()
 foreach($sn in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
   $s=$matrix.accepted_stages[$sn];$ids=@($matrix.artifact_register|Where-Object{$_.stage-eq $sn}|ForEach-Object{[string]$_.id});$pattern='^artifact:('+($ids -join '|')+')(!|$)';$group=($script:json|Where-Object{$_.archive -match $pattern}|ForEach-Object{$_.text})-join [Environment]::NewLine
   $pin=if($sn-eq 'E3.5'){$matrix.compiler_pins.E3_5}else{$matrix.compiler_pins.E3_1_through_E3_4}
-  $headPass=if($sn-eq 'E3.5'){$group.Contains($s.tested_head)-and $group.Contains($s.acceptance_record_head)}else{$group.Contains($s.accepted_head)}
-  Check "$sn reports contain exact head(s)" $headPass "stage=$sn"
+  if($sn-eq 'E3.5'){
+    $testedEvidencePresent=$group.Contains($s.tested_head)
+    Check "$sn evidence reports contain exact tested head" $testedEvidencePresent "tested_head=$($s.tested_head)"
+    $recordEdges=@($matrix.engine_ancestry|Where-Object{$_.from-eq 'E3.5 D tested'-and $_.base-eq $s.tested_head-and $_.head-eq $s.acceptance_record_head})
+    Check "$sn acceptance-record head is pinned by exact ancestry edge" ($recordEdges.Count-eq 1) "tested=$($s.tested_head) record=$($s.acceptance_record_head) matches=$($recordEdges.Count)"
+  }else{
+    Check "$sn reports contain exact accepted head" ($group.Contains($s.accepted_head)) "accepted_head=$($s.accepted_head)"
+  }
   Check "$sn reports contain exact Compiler pin" ($group.Contains($pin)) $pin
   if($sn -in @('E3.1','E3.2','E3.3')){
     $primaryArtifact=@($matrix.artifact_register|Where-Object{$_.stage-eq $sn-and $_.role-eq 'primary_candidate'})[0]

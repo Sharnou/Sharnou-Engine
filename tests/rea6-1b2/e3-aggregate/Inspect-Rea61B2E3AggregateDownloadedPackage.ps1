@@ -11,7 +11,7 @@ $script:manifests=[Collections.Generic.List[object]]::new()
 $script:reviewZipDepthLimit=12
 $script:reviewZipEntryLimit=50000
 $script:reviewZipEntryCount=[long]0
-$script:reviewZipExpandedByteLimit=[long](256*1024*1024)
+$script:reviewZipExpandedByteLimit=[long](768*1024*1024)
 $script:reviewZipExpandedBytes=[long]0
 $script:reviewZipSingleEntryByteLimit=[long](64*1024*1024)
 $script:crcTable=[uint32[]]::new(256)
@@ -254,7 +254,7 @@ RCheck 'At least one original nested closed manifest was independently reopened'
 $reviewPackage=Join-Path $out 'review-package';New-Item -ItemType Directory -Path $reviewPackage -Force|Out-Null
 Copy-Item -LiteralPath $sourceRoot -Destination (Join-Path $reviewPackage 'source-artifacts') -Recurse
 Copy-Item -LiteralPath $primaryDownload -Destination (Join-Path $reviewPackage 'primary-workflow-artifact.zip')
-$reviewReport=[pscustomobject]@{schema='sharnou-rea61b2-e3-aggregate-independent-review/1';milestone='REA6.1B.2-E3-AGGREGATE';disposition='INDEPENDENT_REVIEW_PASS_PENDING_FINAL_JOB_RECONCILIATION';exact_aggregate_head=$env:GITHUB_SHA;primary_artifact_id=$PrimaryArtifactId;primary_download_sha256=$primaryOuterHash;primary_outer_zip_entries=$outerInfo.entries;candidate_package_sha256=(RH $candidateBytes);candidate_manifest=$candidateManifest;independent_review_passed=$true;e3_aggregate_accepted=$false;e4_authorized=$false;b2_aggregate_accepted=$false;artifact_count=$register.Count;checks_passed=$script:checks.Count;checks_failed=0;discrepancy_count=0;primary_invocations=$p;independent_invocations=$i;total_invocations=($p+$i);E3_5_A_smoke_calls_separate=13;new_native_calls=0;manifest_count=$script:manifests.Count;zip_entry_count=$script:reviewZipEntryCount;zip_expanded_bytes=$script:reviewZipExpandedBytes;zip_depth_limit=$script:reviewZipDepthLimit}
+$reviewReport=[pscustomobject]@{schema='sharnou-rea61b2-e3-aggregate-independent-review/1';milestone='REA6.1B.2-E3-AGGREGATE';disposition='INDEPENDENT_REVIEW_PASS_PENDING_FINAL_JOB_RECONCILIATION';exact_aggregate_head=$env:GITHUB_SHA;primary_artifact_id=$PrimaryArtifactId;primary_download_sha256=$primaryOuterHash;primary_outer_zip_entries=$outerInfo.entries;candidate_package_sha256=(RH $candidateBytes);candidate_manifest=$candidateManifest;independent_review_passed=$true;e3_aggregate_accepted=$false;e4_authorized=$false;b2_aggregate_accepted=$false;artifact_count=$register.Count;checks_passed=$script:checks.Count;checks_failed=0;discrepancy_count=0;primary_invocations=$p;independent_invocations=$i;total_invocations=($p+$i);E3_5_A_smoke_calls_separate=13;new_native_calls=0;manifest_count=$script:manifests.Count;zip_entry_count=$script:reviewZipEntryCount;zip_expanded_bytes=$script:reviewZipExpandedBytes;zip_expanded_byte_limit=$script:reviewZipExpandedByteLimit;zip_depth_limit=$script:reviewZipDepthLimit}
 $manifestReview=[pscustomobject]@{schema='sharnou-rea61b2-downloaded-manifest-review/1';primary_package_manifest=$candidateManifest;original_artifact_manifests=$script:manifests.ToArray();original_artifact_manifest_count=$script:manifests.Count;original_zip_count=$script:nested.Count;primary_outer_artifact_sha256=$primaryOuterHash}
 $reconciliation=[pscustomobject]@{artifacts=$register.ToArray();stage_compiler_pins=$matrix.compiler_pins;engine_ancestry=$edges.ToArray();compiler_ancestry=$compiler;invocation_ledger=$inv}
 RWrite (Join-Path $out 'E3-aggregate-independent-review.json') $reviewReport

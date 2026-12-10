@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - qualification/rea6-1b2-e3-aggregate-20261209
+      - fix/rea6-1b2-e3-aggregate-parser-closure-20261210
     paths:
       - .github/workflows/dg-0-2c1-rea6-1b2-e3-aggregate.yml
       - tests/rea6-1b2/e3-aggregate/**

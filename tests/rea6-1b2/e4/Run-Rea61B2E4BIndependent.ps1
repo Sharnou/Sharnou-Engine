@@ -462,6 +462,10 @@ function BuildE4BMatrix([string]$Root,[object]$Matrix){
 
     foreach($t in $Matrix.capacity_and_transport_cases){
         switch([string]$t.id){
+            # Aggregate family descriptors are already expanded above from the
+            # positive corpus rows and below from the maximum-token boundary.
+            'POSITIVE_CORPUS_ONE_BYTE_SHORT'{ continue }
+            'MAX_TOKEN_ONE_BYTE_SHORT'{ continue }
             'NULL_INPUT_POINTER'{
                 [byte[]]$src=[byte[]]::new(0);$rel='inputs/transport/NULL_INPUT_POINTER.bin';WriteBytes (Join-Path $Root $rel) $src
                 AddCase $cases 'TRANSPORT' $t.id 'single' $src 60 -1 $null 0 'no-write' 0 '' $null $rel

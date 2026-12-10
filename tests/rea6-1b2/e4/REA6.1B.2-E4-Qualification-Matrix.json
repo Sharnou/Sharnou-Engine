@@ -550,7 +550,8 @@
     "bound_import_directory_must_be_absent": true,
     "tls_callbacks_must_be_absent": true,
     "dll_entrypoint_must_be_inert": true,
-    "candidate_filename": "Sharnou.dll"
+    "candidate_filename": "Sharnou.dll",
+    "tls_directory_must_be_absent": true
   },
   "sequential_gates": [
     {
@@ -668,6 +669,7 @@
       "caller_owned_counted_spans_only": true,
       "pe_data_directory_zero_indices": [
         1,
+        9,
         11,
         12,
         13,
@@ -681,7 +683,8 @@
       "dll_entrypoint": "canonical inert loader-safe stub",
       "direct_syscalls_allowed": false,
       "peb_teb_loader_list_resolution_allowed": false,
-      "windows_kernel_service_calls_allowed": false
+      "windows_kernel_service_calls_allowed": false,
+      "tls_directory_present": false
     },
     "unavoidable_execution_premises": {
       "platform": "Windows AMD64",

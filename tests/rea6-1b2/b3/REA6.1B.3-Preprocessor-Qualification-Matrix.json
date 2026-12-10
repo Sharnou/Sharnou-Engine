@@ -372,5 +372,27 @@
   "tracking_issue": {
     "number": 43,
     "url": "https://github.com/Sharnou/Sharnou-Engine/issues/43"
-  }
+  },
+  "sequential_tracking_issues": [
+    {
+      "gate": "B3-0",
+      "issue": 44,
+      "url": "https://github.com/Sharnou/Sharnou-Engine/issues/44"
+    },
+    {
+      "gate": "B3-A",
+      "issue": 45,
+      "url": "https://github.com/Sharnou/Sharnou-Engine/issues/45"
+    },
+    {
+      "gate": "B3-B",
+      "issue": 46,
+      "url": "https://github.com/Sharnou/Sharnou-Engine/issues/46"
+    },
+    {
+      "gate": "B3-C",
+      "issue": 47,
+      "url": "https://github.com/Sharnou/Sharnou-Engine/issues/47"
+    }
+  ]
 }

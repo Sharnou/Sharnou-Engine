@@ -1,13 +1,13 @@
 {
   "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
-  "disposition": "FUTURE_GATE_SPECIFICATION_ONLY_NOT_IMPLEMENTED_NOT_EXECUTED_NOT_ACCEPTED",
+  "disposition": "E4_C_ACCEPTED_B3_FUTURE_GATE_ONLY",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
     "current_authority": "Define and track the future B.3 gate only.",
-    "b2_e4_c_accepted": false,
+    "b2_e4_c_accepted": true,
     "b3_execution_authorized": false,
     "b3_0_authorized": false,
     "b3_a_authorized": false,
@@ -21,9 +21,9 @@
     "production_changes": false
   },
   "prerequisites": {
-    "e4_a": "ACCEPT required",
-    "e4_b": "ACCEPT required",
-    "e4_c": "ACCEPT required on one exact Engine source SHA; E4-A and E4-B evidence may be from separate workflow runs.",
+    "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "e4_b": "ACCEPTED on same Engine SHA in separate independent workflow run",
+    "e4_c": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
     "separate_explicit_b3_authorization": true,
     "b3_0_accept_required_before_b3_a": true
   },
@@ -318,7 +318,7 @@
     {
       "id": "B3-0",
       "title": "Actual interface, phase-order and exact test-oracle closure",
-      "state": "BLOCKED_UNTIL_E4_C_ACCEPT_AND_SEPARATE_B3_AUTHORIZATION",
+      "state": "BLOCKED_PENDING_SEPARATE_EXPLICIT_B3_AUTHORIZATION",
       "implementation": false
     },
     {
@@ -352,7 +352,12 @@
     "b4_authorized_after_accept": false,
     "separate_b4_authorization_required": true,
     "same_workflow_run_required": false,
-    "same_exact_engine_source_sha_required": true
+    "same_exact_engine_source_sha_required": true,
+    "e4_c_accepted_engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "e4_c_artifact_id": 16421122136,
+    "e4_c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
+    "b3_authorized": false,
+    "b3_0_started": false
   },
   "outcomes": [
     "ACCEPT",

@@ -122,10 +122,12 @@ function RInspect([byte[]]$data,[string]$label,[int]$depth=0){
   [pscustomobject]@{entries=$total;files=$map.Count}
 }
 function RCompare([string]$repo,$edge){
+  $edgeName=$repo
+  if($edge -is [System.Collections.IDictionary]){if($edge.Contains('from')){$edgeName=[string]$edge['from']}}
   $v=RApi "https://api.github.com/repos/$repo/compare/$($edge.base)...$($edge.head)"
-  RCheck "Lineage $($edge.from) count" ([int]$v.ahead_by-eq [int]$edge.ahead_by-and [int]$v.behind_by-eq 0) "ahead=$($v.ahead_by) behind=$($v.behind_by)"
-  RCheck "Lineage $($edge.from) merge base" ($v.merge_base_commit.sha-eq $edge.merge_base) $v.merge_base_commit.sha
-  [pscustomobject]@{from=$edge.from;base=$edge.base;head=$edge.head;ahead_by=$v.ahead_by;behind_by=$v.behind_by;merge_base=$v.merge_base_commit.sha}
+  RCheck "Lineage $edgeName count" ([int]$v.ahead_by-eq [int]$edge.ahead_by-and [int]$v.behind_by-eq 0) "ahead=$($v.ahead_by) behind=$($v.behind_by)"
+  RCheck "Lineage $edgeName merge base" ($v.merge_base_commit.sha-eq $edge.merge_base) $v.merge_base_commit.sha
+  [pscustomobject]@{from=$edgeName;base=$edge.base;head=$edge.head;ahead_by=$v.ahead_by;behind_by=$v.behind_by;merge_base=$v.merge_base_commit.sha}
 }
 function RWrite([string]$file,$data){[IO.File]::WriteAllText($file,($data|ConvertTo-Json -Depth 80),[Text.UTF8Encoding]::new($false))}
 function RClosedManifest([string]$root){

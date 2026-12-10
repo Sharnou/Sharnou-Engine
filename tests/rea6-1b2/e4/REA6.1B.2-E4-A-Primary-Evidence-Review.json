@@ -1,0 +1,158 @@
+{
+  "schema": "sharnou-rea61b2-e4a-primary-evidence-review/1",
+  "disposition": "ACCEPT",
+  "lane": "E4-A_PRIMARY_ONLY",
+  "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+  "accepted_e3_base": "8913099892c2e88aeb18813b726f5a2a7f5990b6",
+  "compiler_pin": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+  "workflow": {
+    "run_id": 48562144600,
+    "job_id": 149207079063,
+    "conclusion": "success",
+    "url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48562144600"
+  },
+  "compiler_regressions": {
+    "required": 93,
+    "passed": 93,
+    "failed": 0
+  },
+  "native_calls": {
+    "required": 48,
+    "passed": 48,
+    "failed": 0,
+    "independent_replays": 0
+  },
+  "populations": {
+    "B2_CORPUS": 22,
+    "B2_SHORT_CAPACITY": 10,
+    "EXTENSION": 8,
+    "TRANSPORT": 5,
+    "HIGH_ADDRESS": 2,
+    "MAX_TOKEN_SHORT_CAPACITY": 1
+  },
+  "response_distribution": {
+    "success_status": 18,
+    "lexical_diagnostic_status": 12,
+    "resource_capacity_status": 14
+  },
+  "transport_returns": {
+    "zero": 44,
+    "null_pointer_minus_one": 3,
+    "header_capacity_minus_two": 1
+  },
+  "primary_checks": {
+    "count": 8,
+    "passed": 8,
+    "failed": 0,
+    "discrepancies": 0
+  },
+  "implementation": {
+    "seed_path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
+    "seed_blob": "e378cfb55afb80235c96c005eb5993a8992a658c",
+    "canonical_seed_sha256": "7af321afac465b0813e9e51da450effc219209fa953afc2c13d18038cf622dbc",
+    "e4_source_sha256": "9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed",
+    "public_export": "Lexer",
+    "signature": "int32 Lexer(String input_source, String output_response)",
+    "builtin_calls": [
+      "sh_span_read_u8_at",
+      "sh_span_write_u8",
+      "sh_string_is_null",
+      "sh_string_length"
+    ],
+    "unresolved_external_calls": [],
+    "source_is_read_only": true,
+    "caller_pointers_retained": false,
+    "null_precedence_verified": true,
+    "two_pass_behavior_present": true,
+    "dynamic_loading_absent": true,
+    "direct_syscalls_absent": true
+  },
+  "product_dll": {
+    "filename": "Sharnou.dll",
+    "bytes": 73216,
+    "sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
+    "machine": "AMD64",
+    "format": "PE32+",
+    "export_module": "Sharnou.dll",
+    "export_count": 1,
+    "export_name": "Lexer",
+    "normal_imports": 0,
+    "delay_imports": 0,
+    "bound_imports": 0,
+    "imported_modules": [],
+    "directories_zero": [
+      "Import",
+      "TLS",
+      "Bound Import",
+      "IAT",
+      "Delay Import",
+      "CLR"
+    ],
+    "idata_present": true,
+    "idata_all_zero": true,
+    "tls_callbacks_absent": true,
+    "inert_dll_entrypoint": true,
+    "runtime_function_count": 13,
+    "unwind_records_decoded_and_reconciled": 13,
+    "pe_verifier_result": "PASS"
+  },
+  "runner": {
+    "os": "Windows Server 2022",
+    "build": 20348,
+    "architecture": "AMD64",
+    "powershell": "7.6.10",
+    "dotnet": ".NET 10.0.15",
+    "preinstalled_runtimes_only": true,
+    "downloads_or_installs": 0,
+    "external_toolchain_used": false
+  },
+  "primary_artifact": {
+    "id": 16411349477,
+    "name": "REA6.1B.2-E4-A-primary-48562144600",
+    "bytes": 119464,
+    "outer_sha256": "1533def7e10f798c3d075c1746355ea0f99f450240ecf67d6cb2ebd8d138d7d5",
+    "url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48562144600/artifacts/16411349477",
+    "expires_at": "2027-03-10T13:57:48Z"
+  },
+  "inner_candidate_package": {
+    "bytes": 503047,
+    "sha256": "ec79724f1c8d64e3ffe1e6f3ae38d9087f4ee286b5dff0829cf4a3b7032667d2",
+    "entries": 110,
+    "manifest_rows": 109,
+    "zip_crc": "PASS",
+    "manifest_hash_and_size_validation": "PASS",
+    "closed_membership": "PASS",
+    "missing_entries": 0,
+    "unlisted_entries": 0
+  },
+  "artifact_register": {
+    "id": 16413880253,
+    "name": "REA6.1B.2-E4-A-register-48562144600",
+    "bytes": 536,
+    "outer_sha256": "c5ba31daafbb3d483fea88729823e321857b20e80080e75da54d51ed3ea1e636",
+    "url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48562144600/artifacts/16413880253"
+  },
+  "postrun_independent_inspection": {
+    "type": "supplementary downloaded artifact verification, not E4-B",
+    "artifact_redownloaded": true,
+    "outer_sha256_verified": true,
+    "inner_sha256_verified": true,
+    "zip_crc_checked": true,
+    "manifest_rows_reverified": 109,
+    "response_files_rehashed": 48,
+    "native_ledger_rows_checked": 48,
+    "expected_headers_checked": 30,
+    "token_record_digests_checked": 18,
+    "high_address_vectors_checked": 2,
+    "unwind_runtime_functions_decoded": 13,
+    "unwind_linkmap_sha_and_ranges_reconciled": 13,
+    "dll_identity_reconciled": true
+  },
+  "acceptance": {
+    "e4_a": "ACCEPT",
+    "e4_b": "READY_NEXT_NOT_STARTED",
+    "e4_c": "BLOCKED",
+    "b2_aggregate_accepted": false,
+    "b3_authorized": false
+  }
+}

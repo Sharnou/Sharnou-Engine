@@ -201,7 +201,28 @@ foreach($sn in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
   $headPass=if($sn-eq 'E3.5'){$group.Contains($s.tested_head)-and $group.Contains($s.acceptance_record_head)}else{$group.Contains($s.accepted_head)}
   Check "$sn reports contain exact head(s)" $headPass "stage=$sn"
   Check "$sn reports contain exact Compiler pin" ($group.Contains($pin)) $pin
-  Check "$sn reports preserve ACCEPT disposition" ($group-match '"state"\s*:\s*"ACCEPT"|ACCEPT_E3_|"disposition"\s*:\s*"ACCEPT') "stage=$sn"
+  if($sn -in @('E3.1','E3.2','E3.3')){
+    $primaryArtifact=@($matrix.artifact_register|Where-Object{$_.stage-eq $sn-and $_.role-eq 'primary_candidate'})[0]
+    $independentArtifact=@($matrix.artifact_register|Where-Object{$_.stage-eq $sn-and $_.role-eq 'independent_review'})[0]
+    $primaryRows=@($script:json|Where-Object{$_.archive -match ('^artifact:'+([string]$primaryArtifact.id)+'(!|$)')-and $_.path-eq 'PrimaryReport.json'})
+    $independentRows=@($script:json|Where-Object{$_.archive -match ('^artifact:'+([string]$independentArtifact.id)+'(!|$)')-and $_.path-eq 'IndependentReview.json'})
+    Check "$sn exact primary report is present once" ($primaryRows.Count-eq 1) "matches=$($primaryRows.Count)"
+    Check "$sn exact independent report is present once" ($independentRows.Count-eq 1) "matches=$($independentRows.Count)"
+    $primaryDoc=$primaryRows[0].text|ConvertFrom-Json -AsHashtable
+    $independentDoc=$independentRows[0].text|ConvertFrom-Json -AsHashtable
+    $primaryPass=($primaryDoc.disposition -match '^PASS_PRIMARY_NATIVE_')-and ($primaryDoc.engine_head-eq $s.accepted_head)-and ($primaryDoc.compiler_head-eq $pin)-and ([int]$primaryDoc.failed-eq 0)-and ([int]$primaryDoc.passed-eq [int]$primaryDoc.check_count)
+    $independentPass=($independentDoc.disposition -match '^PASS_INDEPENDENT_DOWNLOADED_')-and ($independentDoc.engine_head-eq $s.accepted_head)-and ($independentDoc.compiler_head-eq $pin)-and ([int]$independentDoc.failed-eq 0)-and ([int]$independentDoc.passed-eq [int]$independentDoc.check_count)
+    Check "$sn primary report disposition, head, compiler and checks" $primaryPass "disposition=$($primaryDoc.disposition) passed=$($primaryDoc.passed)/$($primaryDoc.check_count) failed=$($primaryDoc.failed)"
+    Check "$sn independent report disposition, head, compiler and checks" $independentPass "disposition=$($independentDoc.disposition) passed=$($independentDoc.passed)/$($independentDoc.check_count) failed=$($independentDoc.failed)"
+  }elseif($sn-eq 'E3.4'){
+    $aggregateRows=@($script:json|Where-Object{$_.archive -match '^artifact:16212461451(!|$)'-and $_.path-eq 'AggregateReport.json'})
+    Check 'E3.4-D exact aggregate report is present once' ($aggregateRows.Count-eq 1) "matches=$($aggregateRows.Count)"
+    $aggregateDoc=$aggregateRows[0].text|ConvertFrom-Json -AsHashtable
+    $aggregatePass=($aggregateDoc.disposition-eq 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE')-and ($aggregateDoc.d_engine_head-eq $s.accepted_head)-and ($aggregateDoc.exact_compiler_head-eq $pin)-and ($aggregateDoc.e3_4_d_accepted-eq $true)-and ($aggregateDoc.e3_4_accepted-eq $true)-and ([int]$aggregateDoc.check_count-eq 192)-and ([int]$aggregateDoc.passed-eq 192)-and ([int]$aggregateDoc.failed-eq 0)
+    Check 'E3.4-D exact accepted aggregate disposition and 192/192' $aggregatePass "disposition=$($aggregateDoc.disposition) accepted=$($aggregateDoc.e3_4_accepted) passed=$($aggregateDoc.passed)/$($aggregateDoc.check_count) failed=$($aggregateDoc.failed)"
+  }else{
+    Check 'E3.5-D independent acceptance disposition is present' ($group.Contains('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW')) 'exact downloaded acceptance report'
+  }
   $n=$s.native_invocations;$pri=if($sn-eq 'E3.5'){$n.B_primary}else{$n.primary};$ind=if($sn-eq 'E3.5'){$n.C_independent}else{$n.independent}
   $stageRows.Add([pscustomobject]@{stage=$sn;accepted_head=$s.accepted_head;tested_head=$s.tested_head;acceptance_record_head=$s.acceptance_record_head;compiler=$pin;primary=[int]$pri;independent=[int]$ind;total=[int]$n.total})
 }

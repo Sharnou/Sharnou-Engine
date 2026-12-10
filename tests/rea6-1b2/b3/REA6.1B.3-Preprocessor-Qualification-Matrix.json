@@ -572,7 +572,11 @@
     "external_independent_review": "NOT_PERFORMED",
     "native_shnp_execution": "NOT_PERFORMED",
     "acceptance_population": "Only the existing 69-case tagged core remains the current candidate population. The 28 B3RE cases are not added to the frozen B3 acceptance set until independent review and B3-0 freeze.",
-    "reason": "The accepted E4-C product has no SHNP/SHP1/macro/conditional-preprocessor implementation. The B3RE expected responses are contract-derived candidate expectations, not observed native behavior."
+    "reason": "The accepted E4-C product has no SHNP/SHP1/macro/conditional-preprocessor implementation. The B3RE expected responses are contract-derived candidate expectations, not observed native behavior.",
+    "report_sha256": "bfca7cf0474387d179d1d0be7f02ea4033d97a907d1a3e2ddcc634c777788ae0",
+    "report_bytes": 40651,
+    "case_count": 28,
+    "request_and_response_hashes": "Recomputed and checked locally for all 28 candidate cases; large requests include exact deterministic header + zero-filled tail recipes in the report."
   },
   "production_language_policy": {
     "product_implementation": "Sharnou-native source only",

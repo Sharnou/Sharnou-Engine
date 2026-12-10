@@ -290,7 +290,7 @@ Write-Host ('REA6.0 independent review: ' + $disposition + '; checks=' + $checks
 if ($failures.Count -ne 0) { exit 1 }
 )
         $expectedEngineProductBaseSha = '2d96f2525d7d57cb4ba0a141af34af666472c701'
-        $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\\..'))
+        $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
         $actualEngineHead = (& git -C $engineRoot rev-parse HEAD).Trim()
         Add-Check 'Independent verifier checked exact Engine gate checkout' ($actualEngineHead -eq $EngineHead)
         & git -C $engineRoot merge-base --is-ancestor $expectedEngineProductBaseSha $EngineHead

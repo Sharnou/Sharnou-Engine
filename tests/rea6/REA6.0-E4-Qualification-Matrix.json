@@ -102,12 +102,13 @@
   "future_sequence": [
     {
       "milestone": "REA6.0 E4 requalification",
-      "issue": null,
+      "issue": 48,
       "state": "CURRENT_PENDING"
     },
     {
       "milestone": "REA6.2-0 DXBC format and oracle closure",
-      "state": "PROPOSED_NEXT_AFTER_REA6.0_ACCEPT"
+      "state": "BLOCKED_PENDING_REA6_0_E4_ACCEPT",
+      "issue": 49
     },
     {
       "milestone": "B3-0 actual macro interface and phase-order closure",

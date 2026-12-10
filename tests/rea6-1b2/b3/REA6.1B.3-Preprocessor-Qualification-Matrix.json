@@ -1,12 +1,12 @@
 {
   "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
-  "disposition": "B3_0_EXECUTED_DEFER_INTERFACE_UNQUALIFIED",
+  "disposition": "B3_0_SHNP1_BACKWARD_COMPATIBLE_INTERFACE_CANDIDATE_ORACLE_READY_INDEPENDENT_REVIEW_PENDING",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
-    "current_authority": "B3-0 evidence audit only; no B3-A implementation, native calls, tests, or workflow dispatch.",
+    "current_authority": "B3-0 protocol qualification/design and independent oracle review only. B3-A implementation, native calls, tests and workflow dispatch remain unauthorized/blocked.",
     "b2_e4_c_accepted": true,
     "b3_execution_authorized": false,
     "b3_0_authorized": true,
@@ -21,13 +21,13 @@
     "production_changes": false,
     "b3_0_started": true,
     "b3_0_accepted": false,
-    "b3_0_disposition": "DEFER"
+    "b3_0_disposition": "DEFER_INDEPENDENT_REVIEW_PENDING"
   },
   "prerequisites": {
     "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
     "e4_b": "ACCEPTED on same Engine SHA in separate independent workflow run",
     "e4_c": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
-    "separate_explicit_b3_authorization": true,
+    "separate_explicit_b3_authorization": "User explicitly authorized B3-0 only; this does not authorize B3-A.",
     "b3_0_accept_required_before_b3_a": true,
     "b3_a_separate_execution_authorization_required": true
   },
@@ -322,20 +322,20 @@
     {
       "id": "B3-0",
       "title": "Actual interface, phase-order and exact test-oracle closure",
-      "state": "DEFERRED_INTERFACE_UNQUALIFIED",
+      "state": "DEFERRED_SHNP1_INTERFACE_CANDIDATE_READY_FOR_EXTERNAL_INDEPENDENT_REVIEW",
       "implementation": false,
       "execution": {
         "authorized": true,
         "started": true,
-        "disposition": "DEFER",
+        "disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
         "accepted": false,
-        "blocking_reason": "No qualified macro-table request or SHN_PP preprocessing-diagnostic transport exists at the E4-C accepted runtime."
+        "blocking_reason": "A concrete additive SHNP1/SHP1 tagged mode is specified on the existing Lexer(String,String) export, and a 71-vector exact-byte oracle has two same-environment reconstruction passes. A genuinely separate independent review of the interface and expected-byte oracle has not been performed."
       }
     },
     {
       "id": "B3-A",
       "title": "Primary native preprocessor implementation and exact-head qualification",
-      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_SEPARATE_B3_AUTHORIZATION",
+      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_SEPARATE_B3_A_AUTHORIZATION",
       "required_inherited_runtime_boundary": "Preserve the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile."
     },
     {
@@ -369,11 +369,15 @@
     "e4_c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
     "b3_authorized": false,
     "b3_0_started": true,
-    "b3_0_disposition": "DEFER",
+    "b3_0_disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
     "b3_0_accepted": false,
     "actual_e4c_export": "Lexer",
     "actual_e4c_dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
-    "rea5_shnq1_status": "DESIGN_CANDIDATE_NOT_QUALIFIED"
+    "rea5_shnq1_status": "DESIGN_CANDIDATE_NOT_QUALIFIED",
+    "shnp1_candidate": "ADDITIVE_TAGGED_MODE_ON_EXISTING_LEXER_EXPORT",
+    "new_export": false,
+    "abi_change": false,
+    "b3_a_separate_authorization_required": true
   },
   "outcomes": [
     "ACCEPT",
@@ -441,5 +445,56 @@
     "if_interface_needs_new_dependency_or_export": "DEFER at B3-0; do not modify or widen E4-C accepted boundary",
     "tls_directory": 0,
     "b3_primary_reviewer_run_rule": "B3-A primary and B3-B independent review are separate workflow runs; both must bind the same immutable Engine source SHA. Record both run IDs/job IDs and keep reviewer-code SHA separate."
+  },
+  "interface_candidate": {
+    "path": "docs/Implementation/REA6.1B.3-B3-0-Backward-Compatible-SHNP1-Interface.md",
+    "blob_sha": "1a83f2ee5aa28c8c56da5a81b911c88dfb694954",
+    "disposition": "DESIGN_CANDIDATE_NOT_ACCEPTED",
+    "protocol": "Additive tagged request mode on existing Lexer(String input_source, String output_response) export.",
+    "discriminator_hex": "0053484e50",
+    "request_magic": "SHNP",
+    "request_header_bytes": 64,
+    "response_magic": "SHP1",
+    "response_header_bytes": 36,
+    "legacy_b2_behavior": "All non-tagged valid B.2 counted source inputs use unchanged SHL1 path.",
+    "legacy_response": "SHL1 unchanged",
+    "same_export": true,
+    "new_export": false,
+    "abi_change": false,
+    "new_dll": false,
+    "external_dependency": false,
+    "sidecar": false,
+    "dynamic_loading": false,
+    "preprocessor_result": "Same-length source projection; caller then invokes legacy Lexer to obtain SHL1 tokens.",
+    "exact_diagnostic_domains": "Request macro-table fields use SHNP1 body offsets; #if unresolved macro is source-domain with original-source span."
+  },
+  "oracle_package": {
+    "local_artifacts": [
+      {
+        "file": "REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
+        "sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
+        "vector_count": 71,
+        "disposition": "FROZEN_CANDIDATE_SAME_SESSION_RECONSTRUCTED_NOT_INDEPENDENTLY_ACCEPTED"
+      },
+      {
+        "file": "REA6.1B.3-B3-0-SHNP1-Oracle-Integrity-Audit.json",
+        "sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
+        "disposition": "71_OF_71_REQUEST_AND_RESPONSE_HASHES_RECOMPUTED_ZERO_FAILURES_SAME_SESSION_ONLY"
+      },
+      {
+        "file": "REA6.1B.3-B3-0-SHNP1-Independent-Reconstruction.json",
+        "sha256": "7c85b0bc610e4c1ee3582c571d3a0c5d09f672297f5984f2f6df48f7a215b815",
+        "disposition": "71_OF_71_SEPARATE_PROCESS_RECONSTRUCTION_ZERO_FAILURES_NOT_EXTERNAL_REVIEW"
+      }
+    ],
+    "vector_count": 71,
+    "tagged_vectors": 69,
+    "legacy_b2_controls": 2,
+    "same_process_integrity_failures": 0,
+    "separate_process_reconstruction_failures": 0,
+    "native_calls": 0,
+    "workflow_dispatches": 0,
+    "independent_external_review": "NOT_PERFORMED",
+    "acceptance": "DEFER"
   }
 }

@@ -321,5 +321,8 @@ $review=[ordered]@{
 }
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ReviewOutput)))|Out-Null
 $review|ConvertTo-Json -Depth 30|Set-Content -LiteralPath $ReviewOutput -Encoding UTF8
+foreach($failedCheck in @($checks | Where-Object { -not $_.passed })) {
+ Write-Host ("INDEPENDENT REVIEW FAILURE: {0} :: {1}" -f $failedCheck.name,$failedCheck.detail)
+}
 Write-Host ("REA6.2-0A independent package review: {0}; checks={1}; failures={2}" -f $review.review_disposition,$checks.Count,$failures.Count)
-if($failures.Count-ne 0){exit 1}
+if($failures.Count -ne 0){exit 1}

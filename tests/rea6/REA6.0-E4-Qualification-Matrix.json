@@ -14,7 +14,14 @@
       "build": 20348,
       "process_bits": 64
     },
-    "branch": "implementation/rea6-0-e4-baseline-20261210"
+    "branch": "implementation/rea6-0-e4-baseline-20261210",
+    "engine_product_base_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "engine_gate_checkout_policy": "Exact E4 product base must be an ancestor; compare base..gate HEAD and permit only the REA6 qualification workflow, REA6 specification, and tests/rea6 files.",
+    "allowed_engine_gate_delta": [
+      ".github/workflows/dg-0-2c1-rea6-compiler-capability.yml",
+      "docs/Implementation/REA6-Sharnou-Shader-Compiler-Implementation.md",
+      "tests/rea6/**"
+    ]
   },
   "inherited_regressions": [
     {

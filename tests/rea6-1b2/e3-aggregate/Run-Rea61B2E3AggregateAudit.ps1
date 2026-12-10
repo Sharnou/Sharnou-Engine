@@ -159,11 +159,13 @@ function InspectZip([byte[]]$bytes,[string]$label,[int]$depth=0){
   return [pscustomobject]@{entry_count=$count;file_count=$map.Count}
 }
 function CompareEdge([string]$repo,$edge){
+  $edgeName=$repo
+  if($edge -is [System.Collections.IDictionary){if($edge.Contains('from')){$edgeName=[string]$edge['from']}}
   $c=Api "https://api.github.com/repos/$repo/compare/$($edge.base)...$($edge.head)"
-  Check "$($edge.from) ahead count" ([int]$c.ahead_by-eq [int]$edge.ahead_by) "actual=$($c.ahead_by)"
-  Check "$($edge.from) zero behind" ([int]$c.behind_by-eq 0) "actual=$($c.behind_by)"
-  Check "$($edge.from) merge base" ($c.merge_base_commit.sha-eq $edge.merge_base) "actual=$($c.merge_base_commit.sha)"
-  [pscustomobject]@{from=$edge.from;base=$edge.base;head=$edge.head;ahead_by=$c.ahead_by;behind_by=$c.behind_by;merge_base=$c.merge_base_commit.sha}
+  Check "$edgeName ahead count" ([int]$c.ahead_by-eq [int]$edge.ahead_by) "actual=$($c.ahead_by)"
+  Check "$edgeName zero behind" ([int]$c.behind_by-eq 0) "actual=$($c.behind_by)"
+  Check "$edgeName merge base" ($c.merge_base_commit.sha-eq $edge.merge_base) "actual=$($c.merge_base_commit.sha)"
+  [pscustomobject]@{from=$edgeName;base=$edge.base;head=$edge.head;ahead_by=$c.ahead_by;behind_by=$c.behind_by;merge_base=$c.merge_base_commit.sha}
 }
 function WriteJson([string]$p,$v){[IO.File]::WriteAllText($p,($v|ConvertTo-Json -Depth 80),[Text.UTF8Encoding]::new($false))}
 function NewManifest([string]$root){

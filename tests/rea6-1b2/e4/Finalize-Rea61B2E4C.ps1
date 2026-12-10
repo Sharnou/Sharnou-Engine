@@ -229,7 +229,9 @@ try {
     $PlanHead=(git.exe -C $PlanningRoot rev-parse HEAD).Trim()
     Check 'E4-A source checkout is the exact accepted E4-A Engine SHA' ($Head-ceq $EngineSha) $Head
     Check 'Planning snapshot is the exact reviewed planning commit' ($PlanHead-ceq $PlanSha) $PlanHead
-    Check 'Accepted E3 base is an ancestor of the source under review' ((git.exe -C $EngineRoot merge-base --is-ancestor $EngineBase $Head; $LASTEXITCODE)-eq 0) $EngineBase
+    git.exe -C $EngineRoot merge-base --is-ancestor $EngineBase $Head
+    $MergeBaseExit=$LASTEXITCODE
+    Check 'Accepted E3 base is an ancestor of the source under review' ($MergeBaseExit-eq 0) $EngineBase
     Check 'E4 specification blob identity is pinned in planning checkout' ((git.exe -C $PlanningRoot rev-parse HEAD:docs/Implementation/REA6.1B.2-E4-Integrated-Lexer-Qualification.md).Trim()-ceq $E4SpecBlob) $E4SpecBlob
     Check 'E4 machine matrix blob identity is pinned in planning checkout' ((git.exe -C $PlanningRoot rev-parse HEAD:tests/rea6-1b2/e4/REA6.1B.2-E4-Qualification-Matrix.json).Trim()-ceq $E4MatrixBlob) $E4MatrixBlob
     Check 'B3 future spec and matrix identities are pinned in planning checkout' (((git.exe -C $PlanningRoot rev-parse HEAD:docs/Implementation/REA6.1B.3-Preprocessor-Qualification-Gate.md).Trim()-ceq $B3SpecBlob) -and ((git.exe -C $PlanningRoot rev-parse HEAD:tests/rea6-1b2/b3/REA6.1B.3-Preprocessor-Qualification-Matrix.json).Trim()-ceq $B3MatrixBlob)) "$B3SpecBlob/$B3MatrixBlob"

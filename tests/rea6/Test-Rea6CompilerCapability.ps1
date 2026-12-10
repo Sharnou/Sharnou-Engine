@@ -7,6 +7,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $expectedCompilerHead = '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
+$expectedEngineProductBaseSha = '2d96f2525d7d57cb4ba0a141af34af666472c701'
 $expectedBlobs = [ordered]@{
     'Stage0/SharnouCompiler.ps1' = '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
     'Tools/SharnouPEVerify.ps1' = '42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
@@ -281,6 +282,8 @@ $response = [IntPtr]::Zero
 $capRequest = [IntPtr]::Zero
 $capResponse = [IntPtr]::Zero
 $compilerBlobResults = New-Object 'System.Collections.Generic.List[object]'
+$engineChangedFiles = @()
+$engineScopePass = $false
 $runtime = [ordered]@{
     loaded=$false; compileExportResolved=$false; capabilitiesExportResolved=$false
     compileResult=$null; capabilitiesResult=$null; zeroCapacityResult=$null; outputByteAfterWrite=$null
@@ -298,6 +301,22 @@ export fn ShnGetShaderCompilerCapabilitiesV1(string request, string response) {
 }
 '@
 try {
+    $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\\..'))
+    $actualEngineHead = (& git -C $engineRoot rev-parse HEAD).Trim()
+    if ($actualEngineHead -ne $EngineHead) { $errors.Add("Engine checkout HEAD mismatch: $actualEngineHead") }
+    & git -C $engineRoot merge-base --is-ancestor $expectedEngineProductBaseSha $EngineHead
+    if ($LASTEXITCODE -ne 0) { $errors.Add("Accepted E4 product base is not an ancestor of the exact gate head.") }
+    $engineChangedFiles = @(& git -C $engineRoot diff --name-only ($expectedEngineProductBaseSha + '...' + $EngineHead))
+    if ($LASTEXITCODE -ne 0) { $errors.Add("Could not enumerate the E4-to-gate source delta.") }
+    $engineScopePass = $true
+    foreach ($changedPath in $engineChangedFiles) {
+        $allowed = ($changedPath -eq '.github/workflows/dg-0-2c1-rea6-compiler-capability.yml' -or $changedPath -eq 'docs/Implementation/REA6-Sharnou-Shader-Compiler-Implementation.md' -or $changedPath.StartsWith('tests/rea6/'))
+        if (-not $allowed) {
+            $engineScopePass = $false
+            $errors.Add("Unexpected Engine product-source delta outside REA6 qualification files: $changedPath")
+        }
+    }
+    if (-not $engineScopePass) { $errors.Add("Engine qualification branch changed files outside the approved harness/documentation-only allowlist.") }
     $compilerHead = (& git -C $compilerRoot rev-parse HEAD).Trim()
     if ($compilerHead -ne $expectedCompilerHead) { $errors.Add("Compiler HEAD mismatch: $compilerHead") }
     $remote = (& git -C $compilerRoot remote get-url origin 2>$null).Trim()
@@ -415,6 +434,9 @@ $report = [ordered]@{
     disposition='PENDING_INDEPENDENT_PACKAGE_REVIEW'
     engine_repository='Sharnou/Sharnou-Engine'
     engine_source_head=$EngineHead
+    engine_product_base_sha=$expectedEngineProductBaseSha
+    engine_qualification_delta_files=$engineChangedFiles
+    engine_qualification_delta_allowlist_passed=$engineScopePass
     compiler_repository='Sharnou/Sharnou-Compiler'
     compiler_source_head=$compilerHead
     expected_compiler_source_head=$expectedCompilerHead

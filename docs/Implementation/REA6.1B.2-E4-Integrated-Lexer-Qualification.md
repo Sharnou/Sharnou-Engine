@@ -28,8 +28,8 @@ The R1, R2 and R3 jobs in run #38 all succeeded on that exact source head. E3.1�
 
 E4 must verify, not merely trust, the accepted final artifact and the frozen E3 records. It must preserve the distinction between:
 - E3 Aggregate: ACCEPTED.
-- B.2 integrated lexer: NOT ACCEPTED until E4-C passes.
-- E4-A execution authorization: true; E4-B/E4-C are not started.
+- B.2 integrated lexer: **ACCEPTED by E4-C** at exact Engine source SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`.
+- E4-A, E4-B and E4-C: **ACCEPTED** with independent exact-source evidence.
 - B.3 and later stages: blocked.
 
 ### 2.1 Immutable inputs
@@ -167,9 +167,9 @@ The sequence below defines future gates only. None of E4-A/B/C is started or aut
 
 ### E4-A — Primary integrated implementation and exact-head Windows qualification
 
-**State: BLOCKED pending explicit E4 execution authorization.**
+**State: ACCEPT — primary implementation and exact-head Windows qualification complete.**
 
-After authorization, E4-A may implement the integrated B.2 native lexer on a new exact descendant of the accepted base. E4-A is one parent acceptance gate with the following strictly ordered internal milestones; no later phase can compensate for a failed or skipped earlier phase:
+E4-A executed on exact Engine source SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. Its five internal milestones were completed and accepted against the actual Windows artifact and evidence package:
 
 | Internal milestone | Required result | Stop condition |
 |---|---|---|
@@ -194,7 +194,7 @@ A primary result is provisional. It cannot set B.2 acceptance or authorize B.3.
 
 ### E4-B — Separate independent downloaded-package review
 
-**State: BLOCKED until E4-A passes.**
+**State: ACCEPT — independent downloaded-package review complete (run #48574959899).**
 
 A separate Windows Server 2022 AMD64 job and process must:
 1. Download E4-A's exact candidate artifact by immutable artifact ID, not by "latest" name selection.
@@ -209,7 +209,7 @@ A primary-only pass, a reviewer using the primary in-memory DLL, or a copied `PA
 
 ### E4-C — Exact-head final reconciliation and B.2 disposition
 
-**State: BLOCKED until E4-A and E4-B pass on the same exact Engine source SHA.**
+**State: ACCEPT — final exact-source reconciliation complete (run #48578931379).**
 
 A finalizer must download both exact artifacts by recorded IDs and require:
 - E4-A and E4-B completed successfully in their separate, independently identified workflow runs. The E4-A primary report and E4-B independent report must both identify the same immutable Engine source SHA (`source_under_review_sha` in E4-B); the E4-B reviewer-code SHA is recorded separately and must never be confused with the Engine source SHA. Record both workflow run IDs, job IDs, attempts and immutable artifact IDs. Requiring one shared workflow run is incorrect because E4-B is deliberately a separate reviewer process that downloads E4-A's completed artifact.
@@ -220,7 +220,7 @@ A finalizer must download both exact artifacts by recorded IDs and require:
 - No production DLL identity drift, unapproved ABI change, third-party compiler delegation, external toolchain, or excluded feature is present.
 - The final acceptance artifact records exact source SHA, workflow/job IDs, artifact IDs, hashes, 96-call ledger, and the explicit scope flags.
 
-Only E4-C may set `b2_aggregate_accepted=true`. Before E4-C ACCEPT, B.2 remains NOT ACCEPTED. Even after E4-C ACCEPT, `b3_authorized=false`; B.3 requires its own separately defined and explicitly authorized qualification gate.
+Only E4-C may set `b2_aggregate_accepted=true`. E4-C has now set that decision to true after reconciling 48 primary and 48 independent observations on the same Engine source SHA. `b3_authorized=false` remains mandatory; B.3 requires its own separately defined and explicitly authorized qualification gate.
 
 ## 6. Objective outcomes and stop rules
 
@@ -232,7 +232,7 @@ Use only evidence-based outcomes:
 
 Immediate stop conditions include any change to the accepted ABI, SHL1 header, 24-byte token layout, frozen fixtures/corpus, Compiler pin, or E3 evidence; primary/reviewer source-head mismatch; missing/expired artifact; unsafe or unmanifested ZIP member; checksum/size mismatch; incorrect pointer precedence; partial token output on failure; nondeterministic diagnostic; hidden dependency/toolchain; unexpected import; or unexplained native-call result.
 
-No native call, production DLL rebuild, production DLL replacement, Engine executable change, Compiler change, third-party dependency, PR, merge, release, or branch promotion is authorized by the gate specification.
+This gate specification alone does not authorize execution or production replacement. E4-A/B/C were separately authorized and executed on temporary candidate artifacts. No production DLL replacement, Engine executable change, Compiler change, third-party dependency, PR, merge, release, or branch promotion was performed.
 
 ## 7. Explicit exclusions and downstream boundaries
 

@@ -48,6 +48,27 @@ $Utf8=[Text.UTF8Encoding]::new($false)
 $Checks=[Collections.Generic.List[object]]::new()
 New-Item -ItemType Directory -Path $ArtifactsRoot,$PackageRoot -Force | Out-Null
 
+if (-not ('SharnouE4CByteArray' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+public static class SharnouE4CByteArray {
+    public static bool Equal(byte[] a, byte[] b) {
+        if (Object.ReferenceEquals(a,b)) return true;
+        if (a == null || b == null || a.Length != b.Length) return false;
+        for (int i=0;i<a.Length;i++) if (a[i] != b[i]) return false;
+        return true;
+    }
+}
+'@
+}
+function WriteJsonFile([string]$Directory,[string]$Name,[object]$Value) {
+    $Target=Join-Path $Directory $Name
+    [IO.File]::WriteAllText($Target,($Value|ConvertTo-Json -Depth 48),$Utf8)
+}
+function WriteBytes([string]$Target,[byte[]]$Bytes) {
+    [IO.File]::WriteAllBytes($Target,$Bytes)
+}
+
 function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
     $Checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail})
     if(-not $Passed){throw "E4-C check failed: $Name :: $Detail"}
@@ -139,15 +160,15 @@ function VerifyClosedManifest([hashtable]$Map,[string]$ManifestName,[int]$Requir
     foreach($Name in $Payload){if(-not $Seen.ContainsKey($Name)){throw "Unmanifested payload file: $Name"}}
     return $Rows.Count
 }
-function FetchArtifact([long]$Id,[string]$Name,[long]$Bytes,[string]$Sha,[string]$Target) {
+function FetchArtifact([long]$Id,[string]$Name,[long]$Bytes,[string]$Sha,[long]$ExpectedRunId,[string]$Target) {
     if(-not $env:GITHUB_TOKEN){throw 'GITHUB_TOKEN required for exact artifact retrieval.'}
     $Headers=@{Authorization="Bearer $env:GITHUB_TOKEN";Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'}
     $Base='https://api.github.com/repos/'+$Repo
     $Meta=Invoke-RestMethod -Uri "$Base/actions/artifacts/$Id" -Headers $Headers
-    if($Meta.id-ne $Id -or $Meta.name-cne $Name -or $Meta.expired -or $Meta.size_in_bytes-ne $Bytes -or (($Meta.digest-replace '^sha256:','')-cne $Sha)){throw "Artifact metadata identity mismatch: $Id"}
+    if($Meta.id-ne $Id -or $Meta.name-cne $Name -or $Meta.expired -or $Meta.size_in_bytes-ne $Bytes -or (($Meta.digest-replace '^sha256:','')-cne $Sha) -or $Meta.workflow_run.id-ne $ExpectedRunId){throw "Artifact metadata identity mismatch: $Id"}
     Invoke-WebRequest -Uri $Meta.archive_download_url -Headers $Headers -OutFile $Target
     if((Get-Item -LiteralPath $Target).Length-ne $Bytes -or (HashFile $Target)-cne $Sha){throw "Downloaded outer artifact digest/size mismatch: $Id"}
-    return [pscustomobject]@{id=$Id;name=$Name;bytes=$Bytes;sha256=$Sha;expires_at=$Meta.expires_at}
+    return [pscustomobject]@{id=$Id;name=$Name;bytes=$Bytes;sha256=$Sha;expires_at=$Meta.expires_at;workflow_run_id=$Meta.workflow_run.id;workflow_head_sha=$Meta.workflow_run.head_sha}
 }
 function GetWorkflowRun([long]$RunId,[string]$ExpectedHead,[long]$ExpectedJobId) {
     $Headers=@{Authorization="Bearer $env:GITHUB_TOKEN";Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'}
@@ -220,8 +241,10 @@ try {
 
     $PrimaryArtifactPath=Join-Path $ArtifactsRoot 'E4-A-primary.zip'
     $IndependentArtifactPath=Join-Path $ArtifactsRoot 'E4-B-independent.zip'
-    $PrimaryArtifactEvidence=FetchArtifact $PrimaryArtifact $PrimaryArtifactName $PrimaryArtifactBytes $PrimaryArtifactSha $PrimaryArtifactPath
-    $IndependentArtifactEvidence=FetchArtifact $IndependentArtifact $IndependentArtifactName $IndependentArtifactBytes $IndependentArtifactSha $IndependentArtifactPath
+    $PrimaryArtifactEvidence=FetchArtifact $PrimaryArtifact $PrimaryArtifactName $PrimaryArtifactBytes $PrimaryArtifactSha $PrimaryRun $PrimaryArtifactPath
+    $IndependentArtifactEvidence=FetchArtifact $IndependentArtifact $IndependentArtifactName $IndependentArtifactBytes $IndependentArtifactSha $IndependentRun $IndependentArtifactPath
+    [byte[]]$RawPrimaryArtifact=[IO.File]::ReadAllBytes($PrimaryArtifactPath)
+    [byte[]]$RawIndependentArtifact=[IO.File]::ReadAllBytes($IndependentArtifactPath)
     $PrimaryOuter=ReadZip $PrimaryArtifactPath
     Check 'E4-A Actions artifact outer ZIP contains only its expected candidate package' ($PrimaryOuter.entries.Count-eq 1 -and $PrimaryOuter.entries.ContainsKey('E4A-Primary-Candidate.zip')) ("files="+$PrimaryOuter.entries.Count)
     [byte[]]$PrimaryPackageBytes=[byte[]]$PrimaryOuter.entries['E4A-Primary-Candidate.zip']
@@ -309,8 +332,8 @@ try {
             written_length=($A.expected_written_length-eq $B.expected_written_length)
             actual_output_length=($OutputBytes.Length-eq $B.output_bytes -and $OutputBytes.Length-eq $A.output_file_bytes)
             output_sha256=((HashBytes $OutputBytes)-ceq $A.output_sha256 -and $A.output_sha256-ceq $B.output_sha256)
-            input_bytes_identical=([Linq.Enumerable]::SequenceEqual([byte[]]$InputBytes,[byte[]]$IndependentInput))
-            response_bytes_identical=([Linq.Enumerable]::SequenceEqual([byte[]]$OutputBytes,[byte[]]$IndependentOutput))
+            input_bytes_identical=([SharnouE4CByteArray]::Equal([byte[]]$InputBytes,[byte[]]$IndependentInput))
+            response_bytes_identical=([SharnouE4CByteArray]::Equal([byte[]]$OutputBytes,[byte[]]$IndependentOutput))
             source_immutable=([bool]$A.source_immutable -and [bool]$B.source_immutable)
             input_guards=([bool]$A.input_guard_preserved -and [bool]$B.input_guard_untouched)
             output_guards=([bool]$A.output_guard_preserved -and [bool]$B.output_guard_untouched)

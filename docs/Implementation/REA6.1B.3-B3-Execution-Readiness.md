@@ -14,7 +14,7 @@ The first implementation commit for B3-A must descend directly from the accepted
 - E4-C artifact SHA-256: `321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f`
 - Accepted product DLL SHA-256: `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`
 
-The B3-0 planning/reconciliation branch is documentation and evidence storage only. It is not an implementation base. B3-A's implementation branch must be created from the E4-C Engine SHA after B3-0 ACCEPT.
+The restored B3-0 reconciliation branch is documentation/evidence state only. The fresh reverse-engineering branch is also review material, not an implementation base. B3-A's implementation branch must be created from the E4-C Engine SHA after B3-0 ACCEPT.
 
 ## 2. B3-A authorization and hard start gate
 
@@ -25,19 +25,19 @@ B3-A must not begin source implementation, compile, call the native DLL, or disp
 ## 3. B3-A implementation envelope after B3-0 ACCEPT
 
 1. Reopen the exact E4-C source, compiler pin, and product artifact by immutable identity.
-2. Implement the frozen SHNP1 parser and SHP1 response path only within the existing `Lexer(String input_source, String output_response)` export and accepted Sharnou source/runtime model.
+2. Implement the B3-0 reviewer-frozen SHNP1 parser and SHP1 response path only in Sharnou-native source, within the existing `Lexer(String input_source, String output_response)` export and accepted Sharnou runtime model. Do not substitute Python, JavaScript, C, C++, external wrappers, or third-party runtime components for production code.
 3. Preserve the established call entry ordering: observe both pointer-null states; return on null; check output capacity before input reads; detect the exact five-byte tag; route tagged payload before the legacy 1 MiB raw-source bound; preserve the non-tagged B.2 path and SHL1 bytes unchanged.
 4. Validate all header fields, version, flags, checked arithmetic, canonical offsets, source range, macro record layout/count/value, source encoding, conditional grammar, nesting, and response capacity in the frozen B3-0 precedence.
 5. Build a private same-length projection only if B3-0 reviewer evidence accepts the exact semantics. Preserve CR/LF, every active source byte, and caller-owned source memory; mask directive/inactive lines without shifting source offsets.
-6. Execute the exact 69 tagged cases against the emitted native DLL, plus all inherited compiler regression suites pinned by the E4-C boundary. The two legacy B.2 controls remain B.2 regression provenance, not B3 acceptance cases.
+6. Execute every tagged case frozen by B3-0 against the emitted native DLL, plus all inherited compiler regression suites pinned by the E4-C boundary. The current accepted candidate core is 69 tagged cases. The new B3RE-001..028 reverse-engineering delta is proposed, not frozen; B3-0 review must decide case by case whether each is ACCEPTED into the suite, REVISED, or EXCLUDED before implementation. The two legacy B.2 controls remain B.2 regression provenance, not B3 acceptance cases.
 7. Inspect actual AMD64 PE32+ bytes: exports, normal/delay/bound imports, IAT, TLS, CLR, sections, entry point, unwind metadata, and any code path for dynamic module/symbol loading or direct syscalls. The E4-C zero-import/no-sidecar boundary is a hard invariant.
 8. Produce a closed artifact with source SHA, compiler pin, runner SHA, workflow/job IDs, artifact ID, PE evidence, vector call ledger, projection/diagnostic hashes, manifest and discrepancy ledger.
 
-**B3-A ACCEPT:** all 69 tagged cases pass on one exact Engine source SHA; compiler regressions pass; product DLL and package are manifest-closed; the zero-import runtime boundary is preserved; there are no unexplained discrepancies.
+**B3-A ACCEPT:** every B3-0-frozen tagged case passes on one exact Engine source SHA; compiler regressions pass; product DLL and package are manifest-closed; the zero-import runtime boundary is preserved; there are no unexplained discrepancies.
 
 ## 4. B3-B independent downloaded-package review
 
-B3-B runs only after B3-A ACCEPT. It must use a separate Windows Server 2022 AMD64 workflow run/process, download the exact artifact by immutable ID, independently verify package closure and PE/unwind evidence, and replay all 69 cases against the downloaded DLL.
+B3-B runs only after B3-A ACCEPT. It must use a separate Windows Server 2022 AMD64 workflow run/process, download the exact artifact by immutable ID, independently verify package closure and PE/unwind evidence, and replay every B3-0-frozen tagged case against the downloaded DLL.
 
 The independent reviewer must not load or import the primary in-memory DLL, primary oracle generator, primary test driver, or primary process state. It must independently reconstruct expected bytes and diagnostic tuples from the frozen contract and emit its own evidence package. Reviewer workflow-code SHA is separate provenance and must never be confused with the Engine source SHA.
 
@@ -55,8 +55,17 @@ No general macro expansion, `#define`, `#undef`, `#include`, `#elif`, `#pragma`,
 
 | Gate | Authorization | State | What unblocks it |
 |---|---|---|---|
-| B3-0 | Authorized | **DEFER** | External independent review + 28-case itemized disposition |
+| B3-0 | Authorized | **DEFER** | Independent review of E4-C source/PE evidence, 69-case core, and fresh B3RE candidate delta; case-by-case freeze |
 | B3-A | Explicitly authorized | **AUTHORIZED / BLOCKED** | B3-0 ACCEPT |
 | B3-B | Sequence-authorized | **BLOCKED** | B3-A ACCEPT |
 | B3-C | Sequence-authorized | **BLOCKED** | B3-A and B3-B ACCEPT on identical Engine SHA |
 | B.4 | Not authorized | **BLOCKED** | Separate B.4 gate and authorization after B3-C ACCEPT |
+
+
+## 8. Native implementation policy and fresh reverse-engineering candidate
+
+Sharnou project production implementation is to be authored in the Sharnou-native language and built by the pinned Sharnou Compiler. The primary product-facing qualification harness must also be Sharnou-native. No Python/JavaScript/C/C++ implementation, generated wrapper, interpreter, sidecar or external runtime is to be shipped or substituted for native product code. Auxiliary off-target analysis may be used only for evidence inspection and must never be represented as production implementation or native qualification.
+
+The accepted E4-C product is B.2 only: one `Lexer` export, SHL1 responses, no SHNP/SHP1 implementation. The fresh reverse-engineering report `docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md` documents the immutable E4-C source and PE findings and a separate B3RE-001..028 candidate delta. Those 28 candidates are not frozen and are not native-runtime-qualified. They do not silently increase the 69-case core population. B3-0 review must adjudicate them individually before B3-A.
+
+B3-0 remains DEFER. B3-A remains explicitly authorized but blocked until B3-0 ACCEPT. No production source implementation, compiler invocation, DLL call, or workflow dispatch may begin before that acceptance.

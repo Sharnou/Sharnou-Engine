@@ -51,10 +51,21 @@ function RManifest([string]$label,[hashtable]$map){
       $matches=@($map.Keys|Where-Object{$_.ToLowerInvariant()-eq $resolved.ToLowerInvariant()});if($matches.Count-ne 1){throw "Reviewer manifest missing/ambiguous payload $label::$p"}
       $data=[byte[]]$map[$matches[0]];if((RH $data)-ne ([string]$row.sha256).ToLowerInvariant()-or $data.Length-ne [long]$row.bytes){throw "Reviewer manifest digest/size mismatch $p"}
     }
+    # Independently enforce exact closure of this manifest's directory.
     $payloads=@($map.Keys|Where-Object{
-      $inside=if($prefix){$_.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)}else{$true}
-      $leaf=Split-Path -Leaf $_
-      $inside -and $leaf -notmatch '^(evidence-manifest\.tsv|manifest\.sha256\.json|review-manifest\.sha256\.json)
+      $inside=if($prefix){([string]$_).StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)}else{$true}
+      $inside -and -not [string]::Equals([string]$_,$manifest,[StringComparison]::OrdinalIgnoreCase)
+    })
+    $actualRelative=@{}
+    foreach($payloadPath in $payloads){
+      $relativePayload=if($prefix){([string]$payloadPath).Substring($prefix.Length+1)}else{[string]$payloadPath}
+      $actualKey=$relativePayload.ToLowerInvariant()
+      if($actualRelative.ContainsKey($actualKey)){throw "Reviewer duplicate/case-colliding payload $label::$relativePayload"}
+      $actualRelative[$actualKey]=$true
+    }
+    if($actualRelative.Count-ne $included.Count){throw "Reviewer manifest file-set count mismatch $label::$manifest listed=$($included.Count) actual=$($actualRelative.Count)"}
+    foreach($actualKey in $actualRelative.Keys){if(-not $included.ContainsKey($actualKey)){throw "Reviewer unmanifested payload $label::$actualKey"}}
+    foreach($listedKey in $included.Keys){if(-not $actualRelative.ContainsKey($listedKey)){throw "Reviewer listed payload absent $label::$listedKey"}}
     $script:manifests.Add([pscustomobject]@{archive=$label;manifest=$manifest;rows=$rows.Count;closed=$true;sha256=(RH $raw)})
   }
 }

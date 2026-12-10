@@ -424,6 +424,34 @@ foreach($v in $goldens){
  if($actual-ne $v.sha){$goldenGood=$false}
 }
 Add-Check 'Independent C# DXBC checksum implementation passes short-tail and long-tail known-answer vectors' $goldenGood
+
+$independentMutationResults=New-Object 'System.Collections.Generic.List[object]'
+$mutationFixturePath=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/child/outputs/baseline-vs-001.code.bin'
+$independentMutationGood=$false
+if(Test-Path $mutationFixturePath -PathType Leaf) {
+ [byte[]]$mutationFixture=[IO.File]::ReadAllBytes($mutationFixturePath)
+ $independentRows=[SharnouRea62AReference]::MutationOutcomes($mutationFixture)
+ $primaryByName=@{}
+ foreach($row in $primary.mutation_corpus){$primaryByName[[string]$row.name]=$row}
+ $independentMutationGood=($independentRows.Count -eq 13 -and $primary.mutation_corpus.Count -eq 13)
+ foreach($line in $independentRows) {
+  $parts=$line.Split('|')
+  if($parts.Length -ne 3){$independentMutationGood=$false;continue}
+  $name=$parts[0];$expected=$parts[1];$actual=$parts[2]
+  $matches=$primaryByName.ContainsKey($name)
+  if($matches) {
+   $primaryRow=$primaryByName[$name]
+   $matches=($primaryRow.expected -eq $expected -and $primaryRow.actual -eq $actual -and [bool]$primaryRow.passed)
+  }
+  $passed=($matches -and $expected -eq $actual)
+  if(-not $passed){$independentMutationGood=$false}
+  $independentMutationResults.Add([pscustomobject]@{name=$name;expected=$expected;independent_actual=$actual;primary_matches=$matches;passed=$passed})
+  Add-Check "Independent C# mutation replay: $name" $passed ("expected=$expected; independent=$actual; primary_matches=$matches")
+ }
+} else {
+ Add-Check 'Independent mutation fixture exists' $false $mutationFixturePath
+}
+Add-Check 'Independent hostile-mutation replay matches all 13 primary outcomes' ($independentMutationGood -and $independentMutationResults.Count -eq 13)
 Add-Check 'Primary mutation corpus complete and passed' ($primary.mutation_cases -ge 12 -and $primary.mutation_failed -eq 0 -and $primary.mutation_passed -eq $primary.mutation_cases -and $primary.discrepancies -eq 0)
 $mutationNames=@($primary.mutation_corpus|ForEach-Object{$_.name})
 $requiredMutations=@('truncated-fixed-header','truncated-offset-table-count-overflow','chunk-offset-into-header','duplicate-chunk-offset','chunk-length-out-of-range','overlapping-chunk-ranges','declared-total-size-mismatch','trailing-byte-with-recomputed-total-checksum','invalid-stored-checksum','unknown-extra-chunk-preserved-opaque','duplicate-required-fourcc-is-structural-only','offset-table-order-differs-from-physical-order','unsupported-container-version')
@@ -437,7 +465,7 @@ $review=[ordered]@{
  primary_artifact_report_sha256=(Sha-File $primaryPath)
  original_rea4_artifact_sha256=$outerSha
  checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=$failures.Count;failures=$failures.ToArray()
- independently_reparsed_fixtures=3;independent_checksum_implementation='C# reference transform, independently compiled in Windows PowerShell runtime';milestone_acceptance=$false
+ independently_reparsed_fixtures=3;independent_checksum_implementation='C# reference transform, independently compiled in Windows PowerShell runtime';independent_mutation_cases=$independentMutationResults.ToArray();independent_mutation_count=$independentMutationResults.Count;independent_mutation_failures=@($independentMutationResults|Where-Object{-not $_.passed}).Count;milestone_acceptance=$false
 }
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ReviewOutput)))|Out-Null
 $review|ConvertTo-Json -Depth 30|Set-Content -LiteralPath $ReviewOutput -Encoding UTF8

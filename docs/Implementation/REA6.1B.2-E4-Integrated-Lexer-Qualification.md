@@ -251,8 +251,8 @@ Keep accepted REA6.1 and original REA.4 source bytes unchanged. Keep `SharnouRbx
 - E3 Aggregate: **ACCEPTED**.
 - B.2 integrated native lexer: **NOT ACCEPTED / E4 NOT EXECUTED**.
 - E4 gate specification: **PREPARED ON A SEPARATE QUALIFICATION BRANCH**.
-- E4-A/B/C: **DEFINED, NOT STARTED**.
-- E4 implementation/native execution/testing: **NOT AUTHORIZED**.
+- E4-A: **AUTHORIZED; E4-A.0 PREFLIGHT IMPLEMENTATION IN PROGRESS**. E4-B/C: **BLOCKED / NOT STARTED**.
+- E4-A implementation/native execution/testing: **AUTHORIZED; exact-head Windows evidence pending**. E4-B/C and B.3 execution: **NOT AUTHORIZED**.
 - B.3–B.6 and REA6.2: **BLOCKED**.
 - PR/merge/release/default-branch promotion: **NOT PERFORMED / NOT AUTHORIZED**.
 

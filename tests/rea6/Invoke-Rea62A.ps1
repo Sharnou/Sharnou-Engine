@@ -271,6 +271,15 @@ if($zipEntries.Count-ne 34){throw "REA4_ZIP_ENTRY_COUNT:$($zipEntries.Count)"}
 $summaryPath=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/child/runtime-summary.json'
 $summary=Get-Content $summaryPath -Raw|ConvertFrom-Json
 if($summary.status-ne 'PASS_RUNTIME_CORPUS'-or $summary.source_commit-ne $ExpectedSourceCommit-or $summary.case_count-ne 8){throw 'REA4_RUNTIME_SUMMARY_IDENTITY'}
+if(@($summary.expectation_failures).Count-ne 0-or @($summary.release_balance_violations).Count-ne 0-or @($summary.unstable_repeatability_stages).Count-ne 0){throw 'REA4_RUNTIME_SUMMARY_FAILURE_LEDGER'}
+if((@($summary.expected_case_ids|Sort-Object)-join '|')-ne (@($ExpectedCaseIds|Sort-Object)-join '|')){throw 'REA4_EXPECTED_CASE_SET_MISMATCH'}
+if((@($summary.observed_case_ids|Sort-Object)-join '|')-ne (@($ExpectedCaseIds|Sort-Object)-join '|')){throw 'REA4_OBSERVED_CASE_SET_MISMATCH'}
+if(@($summary.output_files).Count-ne 8){throw 'REA4_SUMMARY_OUTPUT_FILE_COUNT'}
+foreach($summaryOutput in $summary.output_files){
+ $summaryOutputPath=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$summaryOutput.path)
+ if(-not(Test-Path $summaryOutputPath -PathType Leaf)){throw "REA4_SUMMARY_OUTPUT_MISSING:$($summaryOutput.path)"}
+ if((Get-Item $summaryOutputPath).Length-ne $summaryOutput.size_bytes-or (Get-Sha256File $summaryOutputPath)-ne $summaryOutput.sha256){throw "REA4_SUMMARY_OUTPUT_IDENTITY:$($summaryOutput.path)"}
+}
 $caseFiles=Get-ChildItem (Join-Path $extract $CaseDirectory) -Filter '*.json' -File|Sort-Object Name
 if($caseFiles.Count-ne 8){throw "REA4_CASE_COUNT:$($caseFiles.Count)"}
 $cases=New-Object 'System.Collections.Generic.List[object]';$caseSeen=@{}

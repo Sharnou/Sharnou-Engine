@@ -219,7 +219,7 @@ try {
             Add-Check ('SHA-256 and byte count: ' + $relative) ((Get-Hash $file.FullName) -eq $expected.sha -and [int64]$file.Length -eq $expected.bytes) ('expected ' + $expected.sha + '/' + $expected.bytes)
         }
         $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
-        Add-Check 'Exact pinned Compiler HEAD in report' ($report.compiler_source_head -eq '3e7d0217ab40f48404d91a00fcd04c31c10c0e01')
+        Add-Check 'Exact pinned Compiler HEAD in report' ($report.compiler_source_head -eq '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67')
         Add-Check 'Compiler repository identity in report' ($report.compiler_repository -eq 'Sharnou/Sharnou-Compiler' -and $report.compiler_origin -match 'Sharnou/Sharnou-Compiler')
         Add-Check 'Exact Engine workflow head in report' ($report.engine_source_head -eq $EngineHead -and $EngineHead -match '^[0-9a-f]{40}$')
         Add-Check 'Windows Server 2022 AMD64 runner identity' ($report.runner.os -eq 'Windows' -and $report.runner.architecture -eq 'X64' -and $report.runner.windows_build -eq 20348 -and $report.runner.is64BitProcess)
@@ -246,9 +246,9 @@ try {
         Add-Check 'Independent normal and delay import tables exclude D3DCompiler' ($forbiddenImports.Count -eq 0) ('normal=' + ($pe.normalImports -join ',') + '; delay=' + ($pe.delayImports -join ','))
         Add-Check 'Primary import inventory agrees with independent PE parser' (($report.compiler_probe.pe.normalImports -join '|') -eq ($pe.normalImports -join '|') -and ($report.compiler_probe.pe.delayImports -join '|') -eq ($pe.delayImports -join '|'))
         $compilerHead = (& git -C $compiler rev-parse HEAD).Trim()
-        Add-Check 'Independent verifier checked pinned Compiler checkout' ($compilerHead -eq '3e7d0217ab40f48404d91a00fcd04c31c10c0e01')
+        Add-Check 'Independent verifier checked pinned Compiler checkout' ($compilerHead -eq '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67')
         $expectedBlobs = [ordered]@{
-            'Stage0/SharnouCompiler.ps1'='9e3e4ccf97fced2c93ce43a46db767ca624882ce'
+            'Stage0/SharnouCompiler.ps1'='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
             'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
             'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff'
             'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198'

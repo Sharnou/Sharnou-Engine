@@ -7,6 +7,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+$culture=[Globalization.CultureInfo]::InvariantCulture
+[Threading.Thread]::CurrentThread.CurrentCulture=$culture
+[Threading.Thread]::CurrentThread.CurrentUICulture=$culture
 
 $AcceptedPhaseAHead='0c2196176b0d85e4d3d68d5ee86feea78a2971a0'
 $AcceptedEngineProductBase='2d96f2525d7d57cb4ba0a141af34af666472c701'
@@ -19,7 +22,7 @@ $ExpectedInnerArchiveSha256='52fdefeb533268d85efde000eca3d64e8deeecd76466b41c098
 
 function Assert-Range([byte[]]$Data,[uint64]$Offset,[uint64]$Length,[string]$Label){
  if($Offset -gt [uint64]$Data.LongLength -or $Length -gt ([uint64]$Data.LongLength-$Offset)){
-  throw "BOUNDS:$Label:$Offset+$Length/$($Data.LongLength)"
+  throw "BOUNDS:${Label}:$Offset+$Length/$($Data.LongLength)"
  }
 }
 function Add-Range([System.Collections.Generic.List[object]]$Ranges,[byte[]]$Data,[uint64]$Start,[uint64]$Length,[string]$Label){
@@ -28,7 +31,7 @@ function Add-Range([System.Collections.Generic.List[object]]$Ranges,[byte[]]$Dat
  $end=$Start+$Length
  foreach($prior in $Ranges){
   if($Start -lt [uint64]$prior.end -and [uint64]$prior.start -lt $end){
-   throw "RDEF_OVERLAPPING_REGIONS:$Label:$($prior.label)"
+   throw "RDEF_OVERLAPPING_REGIONS:${Label}:$($prior.label)"
   }
  }
  $Ranges.Add([pscustomobject]@{start=$Start;end=$end;label=$Label})
@@ -64,14 +67,14 @@ function Sha-Bytes([byte[]]$Data){
  finally{$s.Dispose()}
 }
 function Read-AsciiZ([byte[]]$Data,[uint32]$Offset,[string]$Label){
- if($Offset -lt 60 -or $Offset -ge $Data.Length){throw "STRING_OFFSET:$Label:$Offset"}
+ if($Offset -lt 60 -or $Offset -ge $Data.Length){throw "STRING_OFFSET:${Label}:$Offset"}
  $end=[int]$Offset
  $limit=[Math]::Min($Data.Length,$end+512)
  while($end -lt $limit -and $Data[$end] -ne 0){
-  if($Data[$end] -gt 0x7f){throw "STRING_NON_ASCII:$Label:$Offset"}
+  if($Data[$end] -gt 0x7f){throw "STRING_NON_ASCII:${Label}:$Offset"}
   $end++
  }
- if($end -ge $limit){throw "STRING_TERMINATOR:$Label:$Offset"}
+ if($end -ge $limit){throw "STRING_TERMINATOR:${Label}:$Offset"}
  return [pscustomobject]@{value=[Text.Encoding]::ASCII.GetString($Data,[int]$Offset,$end-[int]$Offset);start=[uint64]$Offset;end=[uint64]($end+1)}
 }
 function Assert-StringsOutsideRecords([System.Collections.Generic.List[object]]$Strings,[System.Collections.Generic.List[object]]$Ranges){
@@ -274,7 +277,7 @@ function Parse-Signature([byte[]]$Data,[string]$Tag){
   $register=U32 $Data ($o+16) "$Tag.register"
   $mask=$Data[[int]($o+20)];$rwMask=$Data[[int]($o+21)]
   $tailRaw=[byte[]]@($Data[[int]($o+22)],$Data[[int]($o+23)])
-  if($nameOffset -lt $recordEnd){throw "SIGNATURE_STRING_OVERLAPS_RECORDS:$Tag:$i"}
+  if($nameOffset -lt $recordEnd){throw "SIGNATURE_STRING_OVERLAPS_RECORDS:${Tag}:$i"}
   $nameRecord=Read-AsciiZ $Data $nameOffset "$Tag.semanticName";$name=$nameRecord.value;$strings.Add($nameRecord)
   $tail=U16 $Data ($o+22) "$Tag.tail"
   $tailHex=([BitConverter]::ToString($tailRaw)).Replace('-','').ToLowerInvariant()
@@ -340,7 +343,7 @@ function Verify-PackageManifest([string]$Root,[string]$ManifestName){
 function Test-ParserReject([string]$Name,[scriptblock]$Action,[string]$ExpectedPrefix){
  $passed=$false;$reason=''
  try{$null=& $Action}catch{$reason=$_.Exception.Message;$passed=$reason.StartsWith($ExpectedPrefix,[StringComparison]::Ordinal)}
- if(-not $passed){throw "MUTATION_NOT_REJECTED_AS_EXPECTED:$Name:$reason"}
+ if(-not $passed){throw "MUTATION_NOT_REJECTED_AS_EXPECTED:${Name}:$reason"}
  return [pscustomobject]@{case_id=$Name;expected='REJECT';actual='REJECT';expected_error_prefix=$ExpectedPrefix;actual_error=$reason;passed=$true}
 }
 function New-CyclicRdef(){

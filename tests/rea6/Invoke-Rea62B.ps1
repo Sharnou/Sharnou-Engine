@@ -263,8 +263,9 @@ foreach($fixture in $fixtureDefs){
   $expectedVars=@(@{name='WVP';start=0;size=64;class=2;rows=4;cols=4},@{name='Tint';start=64;size=16;class=1;rows=1;cols=4},@{name='UseTexture';start=80;size=16;class=1;rows=1;cols=4})
   foreach($ev in $expectedVars){
    $v=$rdef.variables|Where-Object{$_.name -eq $ev.name}|Select-Object -First 1
+   if($null -eq $v){throw "FRAME_VARIABLE_MISSING:$($fixture.id):$($ev.name)"}
    $t=$rdef.types|Where-Object{$_.offset -eq $v.type_offset}|Select-Object -First 1
-   if($null -eq $v -or $null -eq $t -or $v.start_offset -ne $ev.start -or $v.size -ne $ev.size -or $t.class -ne $ev.class -or $t.rows -ne $ev.rows -or $t.columns -ne $ev.cols -or $t.type -ne 3){throw "FRAME_VARIABLE_TYPE_LAYOUT:$($fixture.id):$($ev.name)"}
+   if($null -eq $t -or $v.start_offset -ne $ev.start -or $v.size -ne $ev.size -or $t.class -ne $ev.class -or $t.rows -ne $ev.rows -or $t.columns -ne $ev.cols -or $t.type -ne 3){throw "FRAME_VARIABLE_TYPE_LAYOUT:$($fixture.id):$($ev.name)"}
   }
  }
  $allRows=New-Object 'System.Collections.Generic.List[string]'

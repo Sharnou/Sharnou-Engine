@@ -344,6 +344,9 @@ $mutations|ConvertTo-Json -Depth 20|Set-Content (Join-Path $root 'MutationResult
 $readme="REA6.2-0A primary evidence. Input REA4 artifact 16123193446: $archiveBytes bytes, SHA-256 $archiveSha. 33 manifest rows closed over 34 ZIP entries. Three distinct DXBC binaries parsed and checksummed. $($mutations.Count)/$($mutations.Count) mutations passed. RDEF/signature/STAT and SHEX decoding are deferred."
 [IO.File]::WriteAllText((Join-Path $root 'README.txt'),$readme,[Text.Encoding]::UTF8)
 [IO.File]::Copy($PSCommandPath,(Join-Path $root 'Invoke-Rea62A.ps1'),$true)
+$independentInspector=Join-Path $PSScriptRoot 'Inspect-Rea62APackage.ps1'
+if(-not(Test-Path -LiteralPath $independentInspector -PathType Leaf)){throw 'REA62A_INDEPENDENT_INSPECTOR_MISSING'}
+[IO.File]::Copy($independentInspector,(Join-Path $root 'Inspect-Rea62APackage.ps1'),$true)
 $packageRows=New-Object 'System.Collections.Generic.List[string]'
 Get-ChildItem $root -File -Recurse|Where-Object{$_.Name-ne 'evidence-manifest.tsv'}|Sort-Object FullName|ForEach-Object{
  $rel=$_.FullName.Substring($root.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')

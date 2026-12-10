@@ -23,7 +23,7 @@
   "prerequisites": {
     "e4_a": "ACCEPT required",
     "e4_b": "ACCEPT required",
-    "e4_c": "ACCEPT required on same exact source SHA and same workflow run",
+    "e4_c": "ACCEPT required on one exact Engine source SHA; E4-A and E4-B evidence may be from separate workflow runs.",
     "separate_explicit_b3_authorization": true,
     "b3_0_accept_required_before_b3_a": true
   },
@@ -331,13 +331,15 @@
       "id": "B3-B",
       "title": "Independent downloaded-package review and replay",
       "state": "BLOCKED_UNTIL_B3_A_ACCEPT",
-      "required_inherited_runtime_boundary": "Independently verify the downloaded product still preserves the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile."
+      "required_inherited_runtime_boundary": "Independently verify the downloaded product still preserves the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile.",
+      "same_primary_and_review_workflow_run_required": false
     },
     {
       "id": "B3-C",
       "title": "Exact-head final reconciliation and B.3 acceptance",
       "state": "BLOCKED_UNTIL_B3_A_AND_B3_B_ACCEPT",
-      "required_inherited_runtime_boundary": "Reconcile the runtime dependency boundary against E4-C evidence."
+      "required_inherited_runtime_boundary": "Reconcile the runtime dependency boundary against E4-C evidence.",
+      "same_primary_and_review_workflow_run_required": false
     }
   ],
   "acceptance": {
@@ -348,7 +350,9 @@
     "zero_failures": true,
     "zero_discrepancies": true,
     "b4_authorized_after_accept": false,
-    "separate_b4_authorization_required": true
+    "separate_b4_authorization_required": true,
+    "same_workflow_run_required": false,
+    "same_exact_engine_source_sha_required": true
   },
   "outcomes": [
     "ACCEPT",
@@ -414,6 +418,7 @@
     "no_sidecar_required": true,
     "new_export_or_abi_permitted_by_default": false,
     "if_interface_needs_new_dependency_or_export": "DEFER at B3-0; do not modify or widen E4-C accepted boundary",
-    "tls_directory": 0
+    "tls_directory": 0,
+    "b3_primary_reviewer_run_rule": "B3-A primary and B3-B independent review are separate workflow runs; both must bind the same immutable Engine source SHA. Record both run IDs/job IDs and keep reviewer-code SHA separate."
   }
 }

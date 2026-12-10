@@ -24,8 +24,8 @@ function Check([string]$Name,[bool]$Passed,[string]$Detail='') {
   $Checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail})
   if(-not $Passed){throw "E4-A.0 failed: $Name $Detail"}
 }
-function Git([string]$Root,[string[]]$Args) {
-  $V=& git -C $Root @Args
+function Get-GitValue([string]$Root,[string[]]$Args) {
+  $V=& git.exe -C $Root @Args
   if($LASTEXITCODE-ne 0){throw "git failed: $($Args -join ' ')"}
   return ([string]$V).Trim()
 }
@@ -96,8 +96,8 @@ function InspectDirectories([byte[]]$B) {
   return [pscustomobject]@{architecture='AMD64';pe32plus=$true;zero_data_directory_indices=$ZeroDirectories.ToArray();idata_section_zeroed=$true;section_count=$Count}
 }
 try {
-  $EngineHead=Git $EngineRoot @('rev-parse','HEAD')
-  $CompilerHead=Git $CompilerRoot @('rev-parse','HEAD')
+  $EngineHead=Get-GitValue $EngineRoot @('rev-parse','HEAD')
+  $CompilerHead=Get-GitValue $CompilerRoot @('rev-parse','HEAD')
   $Version=[Environment]::OSVersion.Version
   $Runtime=[ordered]@{
     runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;windows_version=$Version.ToString();windows_build=$Version.Build
@@ -106,7 +106,7 @@ try {
     no_runtime_setup_actions=$true;no_package_installations=$true
   }
   Check 'Engine checkout exactly matches GITHUB_SHA' ($EngineHead-eq $env:GITHUB_SHA) $EngineHead
-  & git -C $EngineRoot merge-base --is-ancestor $Base $EngineHead
+  & git.exe -C $EngineRoot merge-base --is-ancestor $Base $EngineHead
   Check 'Engine source descends from accepted E3 Aggregate base' ($LASTEXITCODE-eq 0) $Base
   Check 'Compiler checkout matches pinned commit' ($CompilerHead-eq $CompilerPin) $CompilerHead
   Check 'Pre-provisioned Windows Server 2022 AMD64 runner' ($env:RUNNER_OS-eq 'Windows' -and $env:RUNNER_ARCH-eq 'X64' -and $Version.Build-eq 20348 -and [Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSystem) ($Runtime|ConvertTo-Json -Compress)
@@ -129,7 +129,7 @@ try {
     'tests/rea4/macro_probe.hlsl'='778cbdb5e91ea18b4f92c50c772e7059941b3508'
   }
   foreach($Path in $EnginePins.Keys){
-    $Actual=Git $EngineRoot @('rev-parse',('HEAD:'+$Path))
+    $Actual=Get-GitValue $EngineRoot @('rev-parse',('HEAD:'+$Path))
     Check ("Frozen Engine blob "+$Path) ($Actual-eq $EnginePins[$Path]) $Actual
   }
   $CompilerPins=[ordered]@{
@@ -142,7 +142,7 @@ try {
     'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
   }
   foreach($Path in $CompilerPins.Keys){
-    $Actual=Git $CompilerRoot @('rev-parse',('HEAD:'+$Path))
+    $Actual=Get-GitValue $CompilerRoot @('rev-parse',('HEAD:'+$Path))
     Check ("Pinned Compiler blob "+$Path) ($Actual-eq $CompilerPins[$Path]) $Actual
   }
   $Source=Join-Path $EngineRoot $SourcePath
@@ -152,7 +152,7 @@ try {
   Check 'Accepted E3.5 source contains the single frozen export declaration' (([regex]::Matches($SourceText,'(?m)^\s*export\s+fn\s+')).Count-eq 1 -and $SourceText.Contains($Declaration)) $Export
   Check 'Both String null checks precede source reads and output writes' ($SourceText.IndexOf('sh_string_is_null(input_source)')-ge 0 -and $SourceText.IndexOf('sh_string_is_null(output_response)')-ge 0 -and $SourceText.IndexOf('sh_string_is_null(input_source)') -lt $SourceText.IndexOf('sh_span_read_u8_at') -and $SourceText.IndexOf('sh_string_is_null(output_response)') -lt $SourceText.IndexOf('sh_span_write_u8')) $SourceHash
 
-  $Changed=@(& git -C $EngineRoot diff --name-only $Base $EngineHead)
+  $Changed=@(& git.exe -C $EngineRoot diff --name-only $Base $EngineHead)
   if($LASTEXITCODE-ne 0){throw 'Could not inspect E3-to-E4-A change list'}
   $Unexpected=@($Changed|Where-Object{$_-notmatch '^(docs/Implementation/REA6\.1B\.[23]-|tests/rea6-1b2/(e4|b3)/|\.github/workflows/rea6-1b2-e4-a0-baseline\.yml$)'})
   Check 'Only E4/B3 planning and E4-A.0 harness/workflow files differ from E3 base' ($Unexpected.Count-eq 0) ($Unexpected -join ';')

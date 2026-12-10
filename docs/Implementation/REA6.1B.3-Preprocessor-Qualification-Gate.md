@@ -7,6 +7,7 @@
 **Current E4 planning branch:** qualification/rea6-1b2-e4-gate-20261210.  
 **Planning base at specification generation:** 6df1353243572cf19de6cbebe2b9c304cb22f0b2.  
 **Future B.3 engineering base:** the exact Engine SHA accepted by E4-C, not this planning branch head.
+**Tracking issue:** [#43 — B.3 Preprocessor Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/43).
 
 ## 1. Purpose and strict boundary
 

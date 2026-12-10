@@ -1,0 +1,143 @@
+name: REA6.1B.2 E4-A Primary Native Lexer Qualification
+run-name: E4-A primary qualification - ${{ github.sha }}
+
+on:
+  push:
+    branches:
+      - implementation/rea6-1b2-e4-a-20261210
+    paths:
+      - .github/workflows/rea6-1b2-e4-a-primary.yml
+      - tests/rea6-1b2/e4/**
+      - tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-B.Core.ps1
+      - tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-B.Matrix.ps1
+      - tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json
+      - tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json
+      - tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json
+      - tests/rea4/engine_shader.hlsl
+      - tests/rea4/macro_probe.hlsl
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rea61b2-e4a-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e4-a-primary:
+    name: E4-A exact-head Windows AMD64 qualification
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Engine source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Checkout exact Sharnou Compiler pin (source only)
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+
+      - name: Bind exact identities and record preinstalled runtimes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engine = (git rev-parse HEAD).Trim()
+          $compiler = (git -C .\compiler rev-parse HEAD).Trim()
+          if ($engine -ne $env:GITHUB_SHA) { throw 'Engine exact-head mismatch.' }
+          if ($compiler -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67') { throw 'Compiler pin mismatch.' }
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64' -or [Environment]::OSVersion.Version.Build -ne 20348) { throw 'Windows Server 2022 AMD64 runner required.' }
+          "Engine SHA: $engine" >> $env:GITHUB_STEP_SUMMARY
+          "Compiler SHA: $compiler" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Runtime: $([Runtime.InteropServices.RuntimeInformation]::FrameworkDescription)" >> $env:GITHUB_STEP_SUMMARY
+          'No runtime/toolchain setup actions or package installs are used.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse E4-A harness and frozen helper scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            '.\tests\rea6-1b2\e4\Run-Rea61B2E4APrimary.ps1',
+            '.\tests\rea6-1b2\e3-5\REA6.1B.2-E3.5-B.Core.ps1',
+            '.\tests\rea6-1b2\e3-5\REA6.1B.2-E3.5-B.Matrix.ps1'
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file),[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count -ne 0) {
+              $errors | Format-List * | Out-String | Write-Host
+              throw "PowerShell parser rejected $file"
+            }
+          }
+
+      - name: Build Sharnou.dll and run E4-A qualification
+        id: e4a
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'E4A'
+          & .\tests\rea6-1b2\e4\Run-Rea61B2E4APrimary.ps1 -EngineRoot $env:GITHUB_WORKSPACE -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EvidenceRoot $evidence
+
+      - name: Upload E4-A primary candidate package
+        if: always() && steps.e4a.outcome == 'success'
+        id: candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-A-primary-${{ github.run_id }}
+          path: ${{ runner.temp }}/E4A/E4A-Primary-Candidate.zip
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Register exact candidate artifact identity
+        if: always() && steps.candidate.outcome == 'success'
+        shell: pwsh
+        env:
+          E4A_ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id }}
+          E4A_ARTIFACT_URL: ${{ steps.candidate.outputs.artifact-url }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'E4A'
+          $package = Join-Path $evidence 'E4A-Primary-Candidate.zip'
+          $register = [ordered]@{
+            schema = 'sharnou-rea61b2-e4a-artifact-register/1'
+            workflow_run_id = [long]$env:GITHUB_RUN_ID
+            workflow_run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
+            engine_head = (git rev-parse HEAD).Trim()
+            compiler_pin = '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
+            artifact_id = [long]$env:E4A_ARTIFACT_ID
+            artifact_url = $env:E4A_ARTIFACT_URL
+            artifact_name = "REA6.1B.2-E4-A-primary-$env:GITHUB_RUN_ID"
+            package_bytes = (Get-Item $package).Length
+            package_sha256 = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
+            e4b_authorized = $false
+            e4c_authorized = $false
+            b3_authorized = $false
+          }
+          $register | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidence 'E4A-Artifact-Register.json') -Encoding utf8
+          $register | ConvertTo-Json -Depth 8 | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload E4-A exact artifact register
+        if: always() && steps.candidate.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-A-register-${{ github.run_id }}
+          path: ${{ runner.temp }}/E4A/E4A-Artifact-Register.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Preserve E4-A failure diagnostics
+        if: always() && steps.e4a.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-A-failure-${{ github.run_id }}
+          path: ${{ runner.temp }}/E4A/
+          if-no-files-found: ignore
+          retention-days: 30

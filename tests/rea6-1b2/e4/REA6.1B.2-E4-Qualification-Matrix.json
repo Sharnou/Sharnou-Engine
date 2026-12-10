@@ -1,0 +1,878 @@
+{
+  "schema": "sharnou-rea61b2-e4-qualification-matrix/1",
+  "disposition": "E4_A_IMPLEMENTATION_AUTHORIZED_PRIMARY_QUALIFICATION_PENDING",
+  "milestone": "REA6.1B.2-E4",
+  "title": "Integrated Native Lexer Qualification Gate",
+  "repository": "Sharnou/Sharnou-Engine",
+  "branch": "implementation/rea6-1b2-e4-a-20261210",
+  "base": {
+    "engine_commit": "8913099892c2e88aeb18813b726f5a2a7f5990b6",
+    "accepted_branch": "fix/rea6-1b2-e3-aggregate-parser-closure-20261210",
+    "e3_aggregate_workflow_run_id": 48538360635,
+    "e3_aggregate_primary_job_id": 149123620881,
+    "e3_aggregate_independent_job_id": 149124530920,
+    "e3_aggregate_final_job_id": 149126048387,
+    "e3_aggregate_final_artifact_id": 16402417407,
+    "e3_aggregate_final_artifact_sha256": "e651f2bc682d305303aa8cd39c3bed64ba13a64f9e29962d9a2f2d735cb0db3c",
+    "e3_stage_observations": {
+      "primary": 547,
+      "independent": 547,
+      "total": 1094
+    },
+    "e3_5_a_smoke_calls_separate": 13,
+    "e3_new_native_calls": 0,
+    "production_dll_rebuilt": false,
+    "production_dll_modified": false,
+    "b2_aggregate_accepted": false
+  },
+  "authority": {
+    "current_authorized_scope": "Implement and execute E4-A.0 through E4-A.4 only; E4-B, E4-C and all downstream milestones remain separately gated.",
+    "implementation_authorized": true,
+    "native_execution_authorized": true,
+    "testing_authorized": true,
+    "production_changes_authorized": false,
+    "compiler_changes_authorized": false,
+    "downstream_milestones_authorized": false,
+    "e4_authorized": true,
+    "b3_authorized": false,
+    "requires_separate_explicit_authorization_before_e4_a": false
+  },
+  "immutable_inputs": {
+    "lexer_specification": {
+      "path": "docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md",
+      "git_blob": "9dda2201278926827ca2eb70adc452b47baa0b13"
+    },
+    "lexer_contract": {
+      "path": "tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json",
+      "git_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2"
+    },
+    "lexical_corpus": {
+      "path": "tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json",
+      "git_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec"
+    },
+    "response_envelope": {
+      "path": "tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json",
+      "git_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92"
+    },
+    "parent_language_spec": {
+      "path": "docs/Implementation/REA6.1-HLSL-Subset-Specification.md",
+      "git_blob": "fee60c7f72d451c6480a6faa586cd744534c8882"
+    },
+    "engine_shader_fixture": {
+      "path": "tests/rea4/engine_shader.hlsl",
+      "bytes": 603,
+      "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1"
+    },
+    "macro_shader_fixture": {
+      "path": "tests/rea4/macro_probe.hlsl",
+      "bytes": 357,
+      "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f"
+    },
+    "compiler_pin": {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "inherited_regression_required": "93/93"
+    }
+  },
+  "abi": {
+    "export_signature": "int32 Lexer(String input_source, String output_response)",
+    "win64_gp_slots": [
+      "input_pointer",
+      "input_byte_length",
+      "output_pointer",
+      "output_capacity"
+    ],
+    "extra_arguments": 0,
+    "counted_bytes": true,
+    "nul_terminated_input": false,
+    "borrowed_input_and_output": true,
+    "source_must_remain_immutable_for_call": true,
+    "pointers_retained": false,
+    "null_pointer_transport_return": -1,
+    "capacity_below_header_transport_return": -2,
+    "unexpected_bounded_write_failure_transport_return": -3,
+    "output_header_bytes": 36,
+    "magic_hex": "0x314C4853",
+    "magic_ascii": "SHL1",
+    "header_fields": [
+      "magic",
+      "header_size_bytes",
+      "status",
+      "token_count",
+      "diagnostic_kind",
+      "diagnostic_byte_offset",
+      "diagnostic_byte_length",
+      "diagnostic_line",
+      "diagnostic_column"
+    ],
+    "token_record_bytes": 24,
+    "token_record_fields": [
+      "kind",
+      "flags",
+      "source_byte_offset",
+      "source_byte_length",
+      "line",
+      "column"
+    ],
+    "token_record_max_including_eof": 100000,
+    "source_bytes_max": 1048576,
+    "token_payload_bytes_max": 2400000,
+    "response_payload_bytes_max": 4194304,
+    "response_length_formula": "checked 36 + token_count * 24",
+    "success_status": 0,
+    "lexical_diagnostic_status": 1,
+    "resource_or_capacity_status": 2,
+    "precedence": [
+      "Required pointer null check before capacity check; -1 and no output writes.",
+      "Output capacity below 36; -2 and no output writes.",
+      "Source size above 1 MiB rejected before reading source bytes.",
+      "Read-only complete scan identifies first lexical diagnostic and exact token count.",
+      "Token count and checked complete-response byte arithmetic/capacity preflight before record writes.",
+      "Write all records, then commit status-0 header last."
+    ],
+    "no_partial_success": true,
+    "lexical_failure_token_count": 0,
+    "resource_failure_token_count": 0
+  },
+  "compiler_and_engine_invariants": {
+    "engine_base_exact": "8913099892c2e88aeb18813b726f5a2a7f5990b6",
+    "engine_work_must_be_an_exact_descendant": true,
+    "compiler_pin_exact": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_revision_change_allowed": false,
+    "compiler_regressions_required": 93,
+    "production_abi_change_allowed": false,
+    "accepted_e3_artifacts_are_immutable": true,
+    "sharnou_rbx_abi_dll_modification_allowed": false,
+    "d3dcompiler_delegation_allowed": false,
+    "external_toolchain_allowed": false
+  },
+  "corpus": {
+    "frozen_schema": "sharnou-rea6-1b2-byte-lexer-corpus/1",
+    "frozen_git_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec",
+    "total_cases": 22,
+    "positive_cases": 10,
+    "negative_cases": 12,
+    "positive_rule": "Every token_count_including_eof and token_record_sha256 must match exactly.",
+    "negative_rule": "Every diagnostic code/kind, source_byte_offset, source_byte_length, line and column must match exactly.",
+    "corpus_mutation_allowed": false,
+    "fixtures_mutation_allowed": false,
+    "unsupported_operators_preserved_as_tokens": true,
+    "preprocessor_bodies_remain_opaque": true,
+    "eof_exactly_once_on_success": true
+  },
+  "extension_vectors": [
+    {
+      "id": "EMPTY_INPUT_EOF",
+      "population": "resource_limit",
+      "input": {
+        "kind": "zero_length_counted_span",
+        "pointer_must_be_nonnull": true,
+        "byte_length": 0
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 1,
+        "response_bytes": 60,
+        "records": [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1
+          ]
+        ],
+        "token_record_sha256": "55188f7d73570ebaec6fc72f120f1fb7192ca456171a3c7ff43aaf3ced6077f9"
+      }
+    },
+    {
+      "id": "CRLF_TAB_POSITIONS",
+      "population": "position_whitespace",
+      "input": {
+        "kind": "ascii_hex",
+        "hex": "610d0a09623b",
+        "decoded": "a\\r\\n\\tb;"
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 4,
+        "response_bytes": 132,
+        "records": [
+          [
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            0,
+            4,
+            1,
+            2,
+            2
+          ],
+          [
+            12,
+            0,
+            5,
+            1,
+            2,
+            3
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            2,
+            4
+          ]
+        ],
+        "token_record_sha256": "521eb71c764fa292fbab81e051da2c7c29adb90545c0c8dddbe45ab78a57a745"
+      }
+    },
+    {
+      "id": "CR_VT_FF_BYTE_COLUMNS",
+      "population": "position_whitespace",
+      "input": {
+        "kind": "ascii_hex",
+        "hex": "610d620b630c64",
+        "decoded": "a\\rb\\vc\\fd"
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 5,
+        "response_bytes": 156,
+        "records": [
+          [
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            0,
+            2,
+            1,
+            1,
+            3
+          ],
+          [
+            1,
+            0,
+            4,
+            1,
+            1,
+            5
+          ],
+          [
+            1,
+            0,
+            6,
+            1,
+            1,
+            7
+          ],
+          [
+            0,
+            0,
+            7,
+            0,
+            1,
+            8
+          ]
+        ],
+        "token_record_sha256": "ac14274a96e839398b1be4ebfecf9fa70686a994cb3e02c4dff4e4ad62396951"
+      }
+    },
+    {
+      "id": "BLOCK_COMMENT_CRLF_POSITION",
+      "population": "position_whitespace",
+      "input": {
+        "kind": "ascii_hex",
+        "hex": "2f2a780d0a792a2f62",
+        "decoded": "/*x\\r\\ny*/b"
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 2,
+        "response_bytes": 84,
+        "records": [
+          [
+            1,
+            0,
+            8,
+            1,
+            2,
+            4
+          ],
+          [
+            0,
+            0,
+            9,
+            0,
+            2,
+            5
+          ]
+        ],
+        "token_record_sha256": "293db1fabc647b32deffe8d4597a89a702c952fb46b8c7f23b7d61e1e0eb4d54"
+      }
+    },
+    {
+      "id": "MAX_SOURCE_EXACT",
+      "population": "resource_limit",
+      "input": {
+        "kind": "generated_comment",
+        "prefix_hex": "2f2f",
+        "filler_byte_hex": "78",
+        "filler_count": 1048574,
+        "total_bytes": 1048576
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 1,
+        "response_bytes": 60,
+        "records": [
+          [
+            0,
+            0,
+            1048576,
+            0,
+            1,
+            1048577
+          ]
+        ],
+        "token_record_sha256": "1b9e11a8f5a3469dfcafe58851e5f8b182d0b218ac90cd51db672834c90644f0"
+      }
+    },
+    {
+      "id": "MAX_SOURCE_PLUS_ONE",
+      "population": "resource_limit",
+      "input": {
+        "kind": "generated_comment",
+        "prefix_hex": "2f2f",
+        "filler_byte_hex": "78",
+        "filler_count": 1048575,
+        "total_bytes": 1048577
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 2,
+        "token_count": 0,
+        "response_bytes": 36,
+        "diagnostic_fields_all_zero": true,
+        "source_scan_must_not_begin": true,
+        "no_token_records": true
+      }
+    },
+    {
+      "id": "MAX_TOKEN_COUNT_EXACT",
+      "population": "resource_limit",
+      "input": {
+        "kind": "generated_identifiers",
+        "repeated_ascii": "a ",
+        "repeat_count": 99999,
+        "source_bytes": 199998,
+        "identifier_records": 99999,
+        "including_eof": 100000
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 100000,
+        "response_bytes": 2400036,
+        "eof_record": [
+          0,
+          0,
+          199998,
+          0,
+          1,
+          199999
+        ],
+        "token_record_sha256": "942e2796694607a25a61e68faca7ce79f69140fc7adf04c47a4829c9d85ce6f6"
+      }
+    },
+    {
+      "id": "MAX_TOKEN_COUNT_PLUS_ONE",
+      "population": "resource_limit",
+      "input": {
+        "kind": "generated_identifiers",
+        "repeated_ascii": "a ",
+        "repeat_count": 100000,
+        "source_bytes": 200000,
+        "identifier_records": 100000,
+        "including_eof": 100001
+      },
+      "expected": {
+        "transport_return": 0,
+        "status": 2,
+        "token_count": 0,
+        "response_bytes": 36,
+        "diagnostic_fields_all_zero": true,
+        "no_token_records": true
+      }
+    }
+  ],
+  "capacity_and_transport_cases": [
+    {
+      "id": "POSITIVE_CORPUS_ONE_BYTE_SHORT",
+      "count": 10,
+      "rule": "For each of the 10 positive corpus vectors, capacity equals exact success response length minus one; transport 0, status 2, count 0, zero diagnostics, only 36-byte header written, all tail bytes unchanged."
+    },
+    {
+      "id": "MAX_TOKEN_ONE_BYTE_SHORT",
+      "count": 1,
+      "rule": "MAX_TOKEN_COUNT_EXACT with output capacity 2400035; transport 0, status 2, count 0, diagnostics zero, only 36-byte header written, tail unchanged."
+    },
+    {
+      "id": "NULL_INPUT_POINTER",
+      "count": 1,
+      "rule": "Input pointer null; output pointer non-null; transport -1; no output byte written, regardless of supplied capacity."
+    },
+    {
+      "id": "NULL_OUTPUT_POINTER",
+      "count": 1,
+      "rule": "Input pointer non-null; output pointer null; transport -1; no output byte written."
+    },
+    {
+      "id": "BOTH_POINTERS_NULL",
+      "count": 1,
+      "rule": "Both pointers null and capacity below header; transport -1 proves pointer validation precedence; no output byte written."
+    },
+    {
+      "id": "CAPACITY_BELOW_HEADER",
+      "count": 1,
+      "rule": "Both pointers non-null; output capacity 35; transport -2; no output byte written."
+    },
+    {
+      "id": "CAPACITY_HEADER_ONLY_FOR_SUCCESS",
+      "count": 1,
+      "rule": "Non-empty positive input; output capacity exactly 36; transport 0, status 2, count zero, no token records."
+    }
+  ],
+  "high_address_cases": [
+    {
+      "id": "HIGH_SOURCE_POINTER",
+      "count": 1,
+      "rule": "A one-byte ASCII `a` source span is allocated above UINT32_MAX; output span is ordinary; expect Identifier [1,0,0,1,1,1] and EOF [0,0,1,0,1,2], token-record SHA-256 b91ae7aa80fa760f1dcdbffb3dcb45e3dcf67a351f88aca3b6fef38f3cf39a91; no pointer truncation.",
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 2,
+        "response_bytes": 84,
+        "records": [
+          [
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            1,
+            2
+          ]
+        ],
+        "token_record_sha256": "b91ae7aa80fa760f1dcdbffb3dcb45e3dcf67a351f88aca3b6fef38f3cf39a91"
+      }
+    },
+    {
+      "id": "HIGH_OUTPUT_POINTER",
+      "count": 1,
+      "rule": "A non-null zero-length input span with an ordinary pointer and a 60-byte output span allocated above UINT32_MAX; exact empty-input response, one EOF, no pointer truncation.",
+      "expected": {
+        "transport_return": 0,
+        "status": 0,
+        "token_count": 1,
+        "response_bytes": 60,
+        "records": [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1
+          ]
+        ],
+        "token_record_sha256": "55188f7d73570ebaec6fc72f120f1fb7192ca456171a3c7ff43aaf3ced6077f9"
+      }
+    }
+  ],
+  "planned_native_observations": {
+    "primary_calls": 48,
+    "independent_downloaded_dll_replays": 48,
+    "total_calls": 96,
+    "arithmetic": "22 frozen corpus + 10 positive short-capacity + 5 resource + 3 position + 5 transport + 2 high-address + 1 maximum-token short-capacity",
+    "status": "PLANNED_ONLY_NOT_EXECUTED"
+  },
+  "checked_arithmetic": {
+    "formula": "36 + token_count * 24",
+    "checked_before_any_record_write": true,
+    "test_boundary": "exact 100000-record response (2400036 bytes), exact maximum payload, one-byte-short capacity and explicit source audit of checked multiply/add and 4 MiB response ceiling",
+    "production_count_injection_forbidden": true,
+    "rationale": "The public contract caps token_count at 100000; overflow checks must be proven in source, while runtime boundary calls exercise the largest legal arithmetic result."
+  },
+  "pe_and_unwind_requirements": {
+    "architecture": "AMD64 PE32+",
+    "export_count": 1,
+    "named_executable_backed_nonforwarded_export": true,
+    "signature_must_match_frozen_abi": true,
+    "normal_imports_must_be_absent": true,
+    "delay_imports_must_be_absent": true,
+    "clr_directory_must_be_absent": true,
+    "section_and_rva_bounds_checked": true,
+    "runtime_function_and_unwind_records_independently_decoded": true,
+    "downloaded_dll_must_be_the_exact_primary_dll": true,
+    "bound_import_dependencies_must_be_absent": true,
+    "dynamic_dependency_acquisition_must_be_absent": true,
+    "imported_module_count_must_equal": 0,
+    "iat_directory_must_be_absent": true,
+    "import_directory_must_be_absent": true,
+    "delay_import_directory_must_be_absent": true,
+    "bound_import_directory_must_be_absent": true,
+    "tls_callbacks_must_be_absent": true,
+    "dll_entrypoint_must_be_inert": true,
+    "candidate_filename": "Sharnou.dll",
+    "tls_directory_must_be_absent": true
+  },
+  "sequential_gates": [
+    {
+      "id": "E4-A",
+      "title": "Primary integrated implementation and exact-head Windows qualification",
+      "state": "AUTHORIZED_IN_PROGRESS",
+      "requirements": [
+        "exact descendant of accepted Engine base",
+        "exact Compiler pin and 93/93 inherited regressions",
+        "48 native calls",
+        "22 frozen vectors + 26 extensions",
+        "actual DLL PE/import/unwind inspection",
+        "closed candidate manifest and GitHub Actions artifact"
+      ]
+    },
+    {
+      "id": "E4-B",
+      "title": "Independent downloaded-package review",
+      "state": "BLOCKED_UNTIL_E4_A_ACCEPT",
+      "requirements": [
+        "separate Windows Server 2022 AMD64 job and process",
+        "download by exact artifact ID",
+        "recompute all hashes/sizes/CRCs and closed paths",
+        "independent PE/unwind inspection",
+        "independently rebuild oracle and replay all 48 cases",
+        "zero discrepancies"
+      ]
+    },
+    {
+      "id": "E4-C",
+      "title": "Exact-head final reconciliation and B.2 disposition",
+      "state": "BLOCKED_UNTIL_E4_A_AND_E4_B_ACCEPT",
+      "requirements": [
+        "same exact GITHUB_SHA",
+        "both jobs successful in one workflow",
+        "48 primary + 48 independent = 96",
+        "both reports and artifacts independently re-opened",
+        "zero discrepancies",
+        "final acceptance record with all exact identities"
+      ]
+    }
+  ],
+  "final_acceptance": {
+    "only_final_gate_may_set_b2_aggregate_accepted_true": "E4-C",
+    "required_disposition": "ACCEPT",
+    "required_primary_calls": 48,
+    "required_independent_calls": 48,
+    "required_total_calls": 96,
+    "discrepancies": 0,
+    "partial_success_allowed": false,
+    "primary_report_flag_alone_sufficient": false,
+    "b3_authorized_after_e4_accept": false,
+    "requires_separate_b3_qualification_authorization": true,
+    "no_pr_merge_release_or_branch_promotion": true
+  },
+  "outcomes": [
+    "ACCEPT",
+    "REVISE",
+    "DEFER",
+    "EXCLUDE"
+  ],
+  "downstream_exclusions": [
+    "B.3 preprocessor",
+    "B.4 parser/AST",
+    "B.5 semantic analysis",
+    "B.6 integration",
+    "REA6.2 backend",
+    "DXBC",
+    "SM5",
+    "D3D11",
+    "renderer",
+    "final SharnouEngine.exe import table"
+  ],
+  "explicit_prohibitions": [
+    "No production DLL rebuild/replace before explicit E4 authorization.",
+    "No native execution or test dispatch under the current specification-only authority.",
+    "No Compiler dependency change.",
+    "No change to accepted REA6.1, B.2 contract, original 22-vector corpus or original HLSL fixture bytes.",
+    "No SharnouRbxAbi.dll modification.",
+    "No D3DCompiler_47.dll delegation or third-party compiler/parser.",
+    "No external or downloaded toolchain or local toolchain installation.",
+    "No PR, merge, release, default-branch promotion or branch promotion.",
+    "No runtime dependency on SharnouEngine.exe, SharnouIDE.exe, Sharnou Compiler, SharnouRbxAbi.dll, D3DCompiler_47.dll, CRT/VC runtime, .NET, scripting runtime, or any sidecar.",
+    "No runtime dynamic module or symbol acquisition, operating-system service dependency, filesystem/network/registry/environment access, or external process/service dependency.",
+    "A DLL may only be exercised through a temporary Sharnou-owned AMD64 qualification host; that host is not shipped or required at product runtime.",
+    "If the pinned Sharnou Compiler path cannot produce the candidate DLL and qualification host without an external toolchain, E4-A must DEFER rather than substitute another program.",
+    "No product use of PowerShell/.NET, PowerShell.exe, Python, Node.js or any separate runtime program; those may appear only in the temporary hosted build/qualification environment.",
+    "No runtime direct syscall or PEB/TEB loader-list resolution, no TLS callbacks, no non-inert DLL initialization, and no OS service invocation from the Lexer call path.",
+    "No additional PowerShell/.NET/Python/Node/toolchain/runtime downloads, setup actions or package installations in CI; required runtimes must already exist on the Windows runner or the gate DEFERs."
+  ],
+  "tracking_issue": {
+    "number": 39,
+    "url": "https://github.com/Sharnou/Sharnou-Engine/issues/39"
+  },
+  "independence_profile": {
+    "claim_scope": "PRODUCT_RUNTIME_DEPENDENCY_INDEPENDENCE_ON_FROZEN_WIN64_TARGET",
+    "literal_programless_execution_claim": false,
+    "rationale": "A Windows DLL requires the Windows loader and a caller process. Those are unavoidable execution premises, not product-linked runtime dependencies.",
+    "product_runtime": {
+      "normal_imports": 0,
+      "delay_imports": 0,
+      "bound_import_dependencies": 0,
+      "clr_directory_present": false,
+      "imported_modules_allowed": false,
+      "imported_os_apis_allowed": false,
+      "c_runtime_or_vc_runtime_allowed": false,
+      "dotnet_or_scripting_runtime_allowed": false,
+      "sharnou_engine_or_ide_runtime_dependency_allowed": false,
+      "sharnou_compiler_runtime_dependency_allowed": false,
+      "sharnou_rbx_abi_or_d3dcompiler_runtime_dependency_allowed": false,
+      "sidecar_executable_dll_or_data_required": false,
+      "dynamic_module_or_symbol_acquisition_allowed": false,
+      "filesystem_network_registry_environment_ipc_allowed": false,
+      "process_creation_or_external_service_allowed": false,
+      "caller_owned_counted_spans_only": true,
+      "pe_data_directory_zero_indices": [
+        1,
+        9,
+        11,
+        12,
+        13,
+        14
+      ],
+      "zero_import_iat_and_delay_directories": true,
+      "idata_section_present_but_all_zero": true,
+      "pe_export_module_identity": "Sharnou.dll",
+      "candidate_filename": "Sharnou.dll",
+      "tls_callbacks_allowed": false,
+      "dll_entrypoint": "canonical inert loader-safe stub",
+      "direct_syscalls_allowed": false,
+      "peb_teb_loader_list_resolution_allowed": false,
+      "windows_kernel_service_calls_allowed": false,
+      "tls_directory_present": false
+    },
+    "unavoidable_execution_premises": {
+      "platform": "Windows AMD64",
+      "os_loader_required": true,
+      "caller_process_required": true,
+      "frozen_lexer_export_is_the_only_product_entrypoint": "Lexer",
+      "standalone_executable_claim": false,
+      "cross_platform_claim": false
+    },
+    "build_time": {
+      "permitted_sharnou_compiler_repository": "Sharnou/Sharnou-Compiler",
+      "pinned_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "use_is_build_time_only": true,
+      "compiler_is_a_product_runtime_dependency": false,
+      "external_compiler_assembler_linker_sdk_wrapper_or_pe_utility_allowed": false,
+      "downloaded_toolchain_allowed": false,
+      "local_toolchain_installation_allowed": false,
+      "if_not_possible": "DEFER; do not substitute an external program",
+      "permitted_build_path_must_emit_candidate_dll": true,
+      "qualification_harness_is_repository_owned_script": true,
+      "qualification_harness_runtime_is_runner_preinstalled_only": true
+    },
+    "qualification_host": {
+      "required": true,
+      "ownership": "Sharnou repository-owned qualification harness",
+      "architecture": "AMD64 process on Windows Server 2022 runner",
+      "purpose": "temporary test loader, ABI caller and observation collector",
+      "implementation": "PowerShell/.NET harness using preinstalled hosted-runner runtime",
+      "may_use_windows_loader": true,
+      "may_be_shipped_or_installed": false,
+      "product_runtime_dependency": false,
+      "must_be_compiled_as_separate_host_executable": false,
+      "if_separate_host_executable_becomes_necessary": "must be emitted by pinned Sharnou bootstrap; otherwise DEFER"
+    },
+    "proof_requirements": [
+      "Inspect actual emitted PE32+ import/export/CLR directories, section/RVA bounds and unwind metadata.",
+      "Audit source and reachable call paths for dynamic dependency acquisition and operating-system service dependencies.",
+      "Prove no runtime sidecar or separate installed program is needed after the DLL is loaded and Lexer is called.",
+      "Record every imported module and require the list to be empty; a self-reported dependency flag is insufficient."
+    ],
+    "acceptance_rule": "The product runtime independence claim is qualified only when the emitted DLL has zero imports and zero delay imports, no bound-import dependency, no CLR directory, no dynamic dependency path, no required sidecar, and the source/call-path audit agrees.",
+    "qualification_environment": {
+      "platform": "GitHub-hosted Windows Server 2022 AMD64 runner",
+      "build_bootstrap": {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+        "model": "PowerShell/.NET Stage 0 bootstrap compiler",
+        "emits_amd64_pe32_plus_directly": true,
+        "external_compiler_assembler_linker_required": false,
+        "runtime_used_only_for_build_and_qualification": true,
+        "exact_preinstalled_versions_must_be_recorded": true,
+        "download_or_install_additional_runtime_allowed": false
+      },
+      "pinned_feasibility_files": [
+        {
+          "path": "README.md",
+          "blob": "cb43aaddc6a11438e74e8bd93deca5118f38e215"
+        },
+        {
+          "path": "Stage0/SharnouCompiler.ps1",
+          "blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469"
+        },
+        {
+          "path": "Tools/SharnouPEVerify.ps1",
+          "blob": "42e547b1059e53e4b0ea0887bba7bfe9cddbbbec"
+        },
+        {
+          "path": "Tests/Test-PeDllExports.ps1",
+          "blob": "a70e34cba094497484c706a4df9dd3f3e9baa7ff"
+        },
+        {
+          "path": "Tests/Test-PeDllHostInvocation.ps1",
+          "blob": "edf838ad48246b7468e1469bea575866e8c56198"
+        },
+        {
+          "path": "Tests/Test-StringPointerLengthAbi.ps1",
+          "blob": "2493ace307478e5bdbef105caf002d1b021253ae"
+        }
+      ],
+      "runtime_installs_permitted": false,
+      "local_user_pc_installations_permitted": false,
+      "additional_python_node_or_toolchain_setup_actions_permitted": false,
+      "qualification_harness": "temporary repository-owned PowerShell/.NET test harness; no product runtime dependency",
+      "qualification_harness_is_shipped": false
+    },
+    "pe_abi_proof": {
+      "export_table_proves_name_and_rva_only": true,
+      "export_table_proves_parameter_types": false,
+      "required_proof": [
+        "Frozen Sharnou source declaration has exact int32 Lexer(String input_source, String output_response) type.",
+        "Compiler/code-generation audit proves the two counted-String parameter pairs occupy the four Win64 GP slots in order.",
+        "Independent test harness builds a typed four-argument Win64 delegate and invokes the real DLL export.",
+        "All 48 primary observations are captured through that typed delegate."
+      ]
+    }
+  },
+  "e4_a_internal_milestones": [
+    {
+      "id": "E4-A.0",
+      "title": "Independent baseline feasibility",
+      "state": "IN_PROGRESS",
+      "required_evidence": [
+        "Exact E3 ancestry and immutable input identities.",
+        "Pinned Sharnou Compiler identity; hashes of pinned README, Stage0 bootstrap, PE verifier and DLL invocation/ABI precedent scripts.",
+        "Proof that the pinned Sharnou bootstrap can emit the canonical Sharnou.dll DynamicLibrary with zero imports without an external compiler, assembler or linker.",
+        "Exact preinstalled PowerShell/.NET versions on the hosted Windows runner and exact build/test commands.",
+        "Identify the 93/93 regression entrypoint and prove its prerequisites are already runner-provisioned; no runtime/package downloads.",
+        "Freeze product runtime independence policy and distinguish product runtime from temporary qualification host."
+      ],
+      "fail_disposition": "DEFER; no external toolchain substitution."
+    },
+    {
+      "id": "E4-A.1",
+      "title": "Self-contained native lexer implementation",
+      "state": "IMPLEMENTATION_COMMITTED_PENDING_BUILD",
+      "required_evidence": [
+        "Exact frozen ABI and SHL1 envelope.",
+        "Two-pass no-partial-success implementation.",
+        "No source mutation, pointer retention, external parser, runtime sidecar or external runtime dependency.",
+        "Candidate output identity is Sharnou.dll with one named Lexer export."
+      ],
+      "fail_disposition": "REVISE or DEFER."
+    },
+    {
+      "id": "E4-A.2",
+      "title": "Primary native behavior qualification",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "All 48 primary native cases executed through the temporary repository-owned PowerShell/.NET qualification harness on the hosted Windows runner.",
+        "Inherited pinned Compiler regressions 93/93.",
+        "Exact response/token digests, diagnostics, guards, tail bytes and source-immutability results."
+      ],
+      "fail_disposition": "REVISE or DEFER."
+    },
+    {
+      "id": "E4-A.3",
+      "title": "Product runtime independence and PE qualification",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "Zero normal imports, zero delay imports and zero bound-import dependencies.",
+        "No CLR directory; exact Lexer export and all PE sections/RVAs/unwind structures qualified.",
+        "Source and reachable-call-path audit proves no dynamic dependency acquisition or external service dependency.",
+        "No sidecar or external runtime program required by the product DLL."
+      ],
+      "fail_disposition": "REVISE or DEFER."
+    },
+    {
+      "id": "E4-A.4",
+      "title": "Closed evidence artifact",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "Closed candidate package and complete 48-call ledger.",
+        "Source/input/compiler/host provenance and discrepancy ledger.",
+        "PE/unwind/runtime-dependency report and exact SHA-256/size manifest.",
+        "GitHub Actions artifact identity, run ID and exact source SHA."
+      ],
+      "fail_disposition": "DEFER."
+    }
+  ],
+  "e4_a_execution_authorization": {
+    "granted_by_user_instruction": true,
+    "recorded_on": "2026-12-10",
+    "scope": [
+      "E4-A.0",
+      "E4-A.1",
+      "E4-A.2",
+      "E4-A.3",
+      "E4-A.4"
+    ],
+    "github_issue": 40,
+    "github_comment_id": 7587844891,
+    "excludes": [
+      "E4-B",
+      "E4-C",
+      "B.3",
+      "B.4+",
+      "PR",
+      "merge",
+      "release",
+      "default-branch promotion",
+      "branch promotion"
+    ]
+  },
+  "implementation_seed": {
+    "path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
+    "blob": "e378cfb55afb80235c96c005eb5993a8992a658c",
+    "sha256": "7af321afac465b0813e9e51da450effc219209fa953afc2c13d18038cf622dbc",
+    "e4_path": "tests/rea6-1b2/e4/Sharnou-E4A-Lexer.sharnou",
+    "delta": "Sole public export renamed to Lexer; canonical source digest must remain identical to accepted E3.5 source."
+  }
+}

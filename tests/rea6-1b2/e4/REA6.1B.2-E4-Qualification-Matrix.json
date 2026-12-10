@@ -606,5 +606,9 @@
     "No D3DCompiler_47.dll delegation or third-party compiler/parser.",
     "No external or downloaded toolchain or local toolchain installation.",
     "No PR, merge, release, default-branch promotion or branch promotion."
-  ]
+  ],
+  "tracking_issue": {
+    "number": 39,
+    "url": "https://github.com/Sharnou/Sharnou-Engine/issues/39"
+  }
 }

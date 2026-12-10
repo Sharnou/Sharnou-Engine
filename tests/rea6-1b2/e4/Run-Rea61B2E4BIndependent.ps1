@@ -530,7 +530,15 @@ function RunE4B{
         throw 'Primary report/source/compiler/DLL identity does not match the exact downloaded candidate.'
     }
     $candidateHead=[string]$primary.engine_head
-    if($candidateHead-notmatch '^[a-f0-9]{40}    $dllPath=Join-Path $EvidenceRoot 'Sharnou.dll'
+    if($candidateHead-notmatch '^[a-f0-9]{40}$'){throw 'Primary report does not contain a full immutable Engine source SHA.'}
+    & git -C $EngineRoot merge-base --is-ancestor $script:base $candidateHead
+    if($LASTEXITCODE-ne 0){throw 'Primary candidate source is not a descendant of accepted E3 Aggregate.'}
+    & git -C $EngineRoot merge-base --is-ancestor $candidateHead $script:head
+    if($LASTEXITCODE-ne 0){throw 'Independent reviewer checkout does not contain the accepted candidate commit as an ancestor.'}
+    Check 'Downloaded candidate has exact source SHA; reviewer harness is a descendant checkout' $true ($candidateHead + ' / ' + $script:head)
+    if($primary.source_audit.source_sha256-ne (HashBytes $candidateMap['source/Sharnou-E4A-Lexer.sharnou'])){
+        throw 'Primary report source SHA does not match the downloaded Sharnou source.'
+    }    $dllPath=Join-Path $EvidenceRoot 'Sharnou.dll'
     WriteBytes $dllPath ([byte[]]$candidateMap['Sharnou.dll'])
     $pe=AuditPe ([byte[]]$candidateMap['Sharnou.dll'])
     if($pe.dll_sha256-ne '00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f'){

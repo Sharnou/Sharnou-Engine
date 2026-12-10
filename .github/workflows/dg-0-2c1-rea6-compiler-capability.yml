@@ -3,7 +3,7 @@ name: DG-0.2C.1 REA.6.0 Compiler Capability Requalification
 on:
   push:
     branches:
-      - "implementation/dg-0.2c1-rea6-shader-compiler-20261208"
+      - "implementation/rea6-0-e4-baseline-20261210"
     paths:
       - "docs/Implementation/REA6-Sharnou-Shader-Compiler-Implementation.md"
       - "tests/rea6/**"
@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sharnou/Sharnou-Compiler
-          ref: 3e7d0217ab40f48404d91a00fcd04c31c10c0e01
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
           path: compiler-src
           fetch-depth: 1
           persist-credentials: false
@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sharnou/Sharnou-Compiler
-          ref: 3e7d0217ab40f48404d91a00fcd04c31c10c0e01
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
           path: compiler-src
           fetch-depth: 1
           persist-credentials: false

@@ -194,7 +194,7 @@ function Write-Checksum([byte[]]$Bytes){
 }
 function New-DxbcFromChunks($Chunks,[uint32]$Version=1){
  [uint32]$count=$Chunks.Count;[int]$header=32+(4*$count);[uint64]$total=$header
- foreach($ch in $Chunks){$total+=8+[byte[]]$ch.data.Length}
+ foreach($ch in $Chunks){$total += 8 + $ch.data.Length}
  if($total-gt 16777216){throw 'DXBC_MUTATION_SIZE_LIMIT'}
  [byte[]]$out=New-Object 'System.Byte[]' ([int]$total);[Array]::Copy([Text.Encoding]::ASCII.GetBytes('DXBC'),0,$out,0,4)
  Write-U32 $out 20 $Version;Write-U32 $out 24 ([uint32]$total);Write-U32 $out 28 $count
@@ -283,14 +283,14 @@ foreach($cf in $caseFiles){
  $output=$null
  if($case.ppCode.pointer_present){
   if(-not $case.ppCode.read_ok-or -not $case.ppCode.release_called-or $case.ppCode.release_remaining_count-ne 0){throw "REA4_OUTPUT_OWNERSHIP:$($case.case_id)"}
-  $out=Join-Path $extract ($OutputDirectory+'/'+[string]$case.ppCode.output_path)
+  $out=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppCode.output_path)
   if(-not(Test-Path $out -PathType Leaf)){throw "REA4_OUTPUT_MISSING:$($case.case_id)"}
   if((Get-Item $out).Length-ne $case.ppCode.size_bytes-or (Get-Sha256File $out)-ne $case.ppCode.sha256){throw "REA4_OUTPUT_MISMATCH:$($case.case_id)"}
   $output=[pscustomobject]@{path=$case.ppCode.output_path;bytes=$case.ppCode.size_bytes;sha256=$case.ppCode.sha256}
  }
  if($case.ppErrorMsgs.pointer_present){
   if(-not $case.ppErrorMsgs.read_ok-or -not $case.ppErrorMsgs.release_called-or $case.ppErrorMsgs.release_remaining_count-ne 0){throw "REA4_DIAGNOSTIC_OWNERSHIP:$($case.case_id)"}
-  $diag=Join-Path $extract ($OutputDirectory+'/'+[string]$case.ppErrorMsgs.output_path)
+  $diag=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppErrorMsgs.output_path)
   if(-not(Test-Path $diag -PathType Leaf)){throw "REA4_DIAGNOSTIC_MISSING:$($case.case_id)"}
   if((Get-Item $diag).Length-ne $case.ppErrorMsgs.size_bytes-or (Get-Sha256File $diag)-ne $case.ppErrorMsgs.sha256){throw "REA4_DIAGNOSTIC_MISMATCH:$($case.case_id)"}
  }
@@ -305,7 +305,7 @@ foreach($case in $cases){
 $fixtureRecords=New-Object 'System.Collections.Generic.List[object]';$firstBytes=$null
 foreach($caseId in @('baseline-vs-001','baseline-ps-001','macro-ps-001')){
  $case=$cases|Where-Object{$_.case_id-eq $caseId}|Select-Object -First 1
- $pathToOutput=Join-Path $extract ($OutputDirectory+'/'+$case.output.path);[byte[]]$bytes=[IO.File]::ReadAllBytes($pathToOutput)
+ $pathToOutput=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+$case.output.path);[byte[]]$bytes=[IO.File]::ReadAllBytes($pathToOutput)
  $parsed=Parse-DxbcContainer $bytes;$expected=$ExpectedUniqueFixtures[$caseId];$sha=Get-Sha256Bytes $bytes
  if($bytes.Length-ne $expected.bytes-or $sha-ne $expected.sha256-or $parsed.checksum_stored-ne $expected.checksum){throw "DXBC_FIXTURE_IDENTITY:$caseId"}
  if(-not $parsed.exact_observed_fixture_profile){throw "DXBC_FIXTURE_PROFILE:$caseId"}

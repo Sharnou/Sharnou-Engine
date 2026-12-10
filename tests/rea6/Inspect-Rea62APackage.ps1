@@ -19,7 +19,7 @@ function Get-CentralCrcMap([byte[]]$ZipBytes) {
  for($i=$ZipBytes.Length-22;$i-ge $min;$i--){if([BitConverter]::ToUInt32($ZipBytes,$i)-eq 0x06054b50){$eocd=$i;break}}
  if($eocd-lt 0){throw 'Independent ZIP EOCD missing'}
  $count=[BitConverter]::ToUInt16($ZipBytes,$eocd+10);$size=[BitConverter]::ToUInt32($ZipBytes,$eocd+12);$offset=[BitConverter]::ToUInt32($ZipBytes,$eocd+16)
- if($count-eq 0xffff-or $offset-eq 0xffffffff-or $size-eq 0xffffffff){throw 'Independent ZIP64 unsupported'}
+ if($count -eq 0xffff -or $offset -eq [uint32]::MaxValue -or $size -eq [uint32]::MaxValue){throw 'Independent ZIP64 unsupported'}
  $p=[int]$offset;$map=@{}
  for($i=0;$i-lt $count;$i++){
   if([BitConverter]::ToUInt32($ZipBytes,$p)-ne 0x02014b50){throw 'Independent ZIP central record signature'}

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$SourceEvidenceRoot,
+ [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$PhaseAArtifactZip,
  [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$EvidenceRoot,
  [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$EngineHead
 )
@@ -378,6 +379,10 @@ if($aReport.schema -ne 'sharnou-rea6-2-0a-primary-report/1' -or
  throw 'PHASE_A_ACCEPTED_BASELINE_IDENTITY_MISMATCH'
 }
 $phaseAManifestRows=Verify-PackageManifest $sourceRoot 'evidence-manifest.tsv'
+$phaseAZip=[IO.Path]::GetFullPath($PhaseAArtifactZip)
+if(-not(Test-Path -LiteralPath $phaseAZip -PathType Leaf) -or
+   (Get-Item -LiteralPath $phaseAZip).Length -ne $AcceptedPhaseAArtifactBytes -or
+   (Sha-File $phaseAZip) -ne $AcceptedPhaseAArtifactSha256){throw 'PHASE_A_OUTER_ARTIFACT_IDENTITY'}
 $innerArchive=Join-Path $sourceRoot 'input/REA4-runtime-evidence.zip'
 if(-not(Test-Path -LiteralPath $innerArchive -PathType Leaf) -or
    (Get-Item -LiteralPath $innerArchive).Length -ne $ExpectedInnerArchiveBytes -or
@@ -396,6 +401,7 @@ if(-not $root.StartsWith($runnerPrefix,[StringComparison]::OrdinalIgnoreCase) -o
 }
 if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force}
 [IO.Directory]::CreateDirectory($root)|Out-Null
+[IO.File]::Copy($phaseAZip,(Join-Path $root 'phaseA-outer-artifact.zip'),$true)
 $phaseAOut=Join-Path $root 'phaseA'
 [IO.Directory]::CreateDirectory($phaseAOut)|Out-Null
 Copy-Item -Path (Join-Path $sourceRoot '*') -Destination $phaseAOut -Recurse -Force
@@ -488,7 +494,7 @@ $report=[ordered]@{
  accepted_engine_product_base=$AcceptedEngineProductBase
  accepted_phase_a_gate_head=$AcceptedPhaseAHead
  compiler_head=$AcceptedCompilerHead
- phase_a_artifact=[ordered]@{artifact_id=$AcceptedPhaseAArtifactId;bytes=$AcceptedPhaseAArtifactBytes;sha256=$AcceptedPhaseAArtifactSha256;phase_a_report_sha256=$phaseAReportSha;manifest_entries=$phaseAManifestRows;inner_archive_sha256=$ExpectedInnerArchiveSha256}
+ phase_a_artifact=[ordered]@{artifact_id=$AcceptedPhaseAArtifactId;bytes=$AcceptedPhaseAArtifactBytes;sha256=$AcceptedPhaseAArtifactSha256;phase_a_report_sha256=$phaseAReportSha;manifest_entries=$phaseAManifestRows;inner_archive_sha256=$ExpectedInnerArchiveSha256;outer_archive_retained_as='phaseA-outer-artifact.zip'}
  fixture_count=$fixtureResults.Count
  fixtures=$fixtureResults.ToArray()
  stat_schema=[ordered]@{bytes=148;dwords=37;field_names=$StatNames;mapping_source='Wine D3DCompiler STAT structure field order; every DWORD and raw little-endian byte sequence retained';unknown_fields_assumed=$false}

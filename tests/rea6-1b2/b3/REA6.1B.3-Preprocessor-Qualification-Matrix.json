@@ -413,6 +413,7 @@
     "product_external_program_or_library_dependency": false,
     "no_sidecar_required": true,
     "new_export_or_abi_permitted_by_default": false,
-    "if_interface_needs_new_dependency_or_export": "DEFER at B3-0; do not modify or widen E4-C accepted boundary"
+    "if_interface_needs_new_dependency_or_export": "DEFER at B3-0; do not modify or widen E4-C accepted boundary",
+    "tls_directory": 0
   }
 }

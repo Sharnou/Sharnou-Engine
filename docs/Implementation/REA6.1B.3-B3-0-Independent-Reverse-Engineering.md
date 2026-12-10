@@ -11,7 +11,7 @@ This delta was designed afresh after inspecting the exact E4-C source/disassembl
 - Source file blob: `4f7fa39c7ee53861134f3150905aad449a46acf5`
 - Source SHA-256: `9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed`
 - Accepted DLL: `Sharnou.dll`, 73,216 bytes, SHA-256 `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`
-- PE32+ AMD64; one export `Lexer` at RVA `0x1076e`; zero normal/delay/bound imports and zero import/IAT/TLS/CLR directories; 13 runtime-function records.
+- PE32+ AMD64; one export `Lexer` at RVA `0x1076e`; zero normal/delay/bound imports and zero import/IAT/TLS/CLR directories; 13 runtime-function records. Seven PE sections; `.idata` raw bytes are all zero.
 
 ## RE observations (not assumptions)
 
@@ -21,6 +21,7 @@ This delta was designed afresh after inspecting the exact E4-C source/disassembl
 4. The accepted export executes `ReaE35ScanPreflight` (source line 231), then diagnostic handling or a second `ReaE35ScanEmit` pass. It computes the complete response size before emitting tokens and writes the SHL1 success header after token emission.
 5. The exact accepted DLL bytes were re-hashed locally and match the E4-C SHA-256. A fresh PE inspection confirms AMD64 PE32+, one named export, zero normal imports and zero Import/IAT/TLS/CLR/delay/bound directories, plus 13 runtime-function records. The entrypoint at RVA `0x11c1e` disassembles as `mov eax,1; ret` followed by `xor eax,eax; ret`; there is no visible initialization sequence. This strict dependency/runtime boundary must be preserved.
 6. The complete Engine tree at the accepted source SHA contains 252 entries (not truncated) and eight `.sharnou` source files. All eight were fetched and scanned; none contains SHNP, SHP1, SHN_PP_, REA4_TINT_MODE, SHNQ1, or SHNR1 markers. The current preprocessor proposal is therefore not an observed E4-C capability.
+8. The actual `.idata` raw section is 512 bytes and every byte is zero (section SHA-256 `076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560`). A fresh disassembly/string scan found no `syscall`, `LoadLibrary`, `GetProcAddress`, `LdrLoadDll`, or `LdrGetProcedureAddress` occurrences. This supports the inherited no-import/no-dynamic-loader boundary for this exact artifact; it is not a blanket proof about future builds.
 7. The identifier `preprocessor_mode` is a lexer scanner state: mode 1 consumes horizontal whitespace and an identifier after a line-leading hash; mode 2 consumes the remainder of that line through LF. The source has no macro table or conditional stack, and no `#ifndef`/`#endif`/SHNP/SHP1 protocol identifiers.
 
 ## Consequence for implementation
@@ -358,3 +359,12 @@ This is a same-environment reference/fixture consistency check. It is not an ext
 ## Corrected evidence language
 
 Observed facts are limited to the immutable E4-C source, source-tree scan, disassembly and accepted DLL/PE bytes listed above. The B3RE case bytes and expected SHP1 responses are generated protocol test data. The expected outputs are hypotheses derived from the candidate contract; they must never be described as recovered E4-C behavior. An independent reviewer must ACCEPT, REVISE, DEFER or EXCLUDE each B3RE case against the normative contract before the case can enter the frozen B3-0 acceptance population.
+
+
+## Source-tree and product-byte corroboration
+
+The accepted E4-C Engine commit tree was fetched recursively and reported 252 entries with `truncated=false`. Its eight `.sharnou` files were each fetched by the immutable commit and scanned for the six SHNP/preprocessor marker families. All eight had zero matches. The accepted production source is therefore not only marker-free in the export file; the complete committed Sharnou source population at that E4-C head is marker-free for those terms.
+
+The downloaded DLL re-hash is exactly `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`. Its PE header reports seven sections, PE32+, AMD64. The 512-byte `.idata` raw section has all bytes zero and SHA-256 `076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560`. The entrypoint RVA is `0x11c1e`; disassembly at that address is `mov eax,1; ret` followed by `xor eax,eax; ret`. The `.pdata` directory is `0x9c` bytes, exactly 13 12-byte runtime-function entries. The `.xdata` raw section is 512 bytes (virtual size `0x9c`), matching the 13 decoded unwind records. A fresh code disassembly and ASCII string scan found no syscall opcode or loader-symbol strings (`LoadLibrary`, `GetProcAddress`, `LdrLoadDll`, `LdrGetProcedureAddress`).
+
+The export disassembly independently reproduces the source ordering: both null tests occur before output capacity; output capacity is compared with `0x24` (36) before the input length; then the input length is compared with `0x100000` (1 MiB); the accepted path routes to the B.2 preflight/diagnostic/emission control flow. There is no tag comparison or SHNP dispatch in that accepted export.

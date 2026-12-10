@@ -152,3 +152,18 @@ The user's explicit B3-A sequence authorization was already received on 2026-12-
 The first production implementation branch must be created directly from E4-C Engine SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. Neither this planning branch nor any B3-0 reverse-engineering branch is an implementation base.
 
 B3-B and B3-C retain their existing issue numbers; no duplicate parent issues were created. B.4 remains unauthorized.
+
+
+## 14. B3-0-RE-C case-review closure subtasks (2026-12-11)
+
+A technical case-by-case adjudication was committed at `docs/Implementation/REA6.1B.3-B3-0-RE-C-Technical-Case-Adjudication.md`. It is explicitly **partial and not independent acceptance**.
+
+- B3RE candidate dispositions: 27 ACCEPT-for-candidate-retention; B3RE-026 DEFER due to insufficiently explicit normative semantics for an empty `#error` in an inactive parent.
+- Existing 69-vector oracle: 69 records directly inspected; its 69/69 report is same-environment reference reconstruction only, not native execution or external review.
+- The repository does not yet contain a standalone canonical 28-case executable JSON corpus with complete exact requests/responses and field-level manifest. Do not claim 97 frozen cases.
+
+New closure subtasks:
+- [#66 — B3-0-RE-C1 canonical exact-byte corpus and hash closure](https://github.com/Sharnou/Sharnou-Engine/issues/66): materialize and validate exact requests/responses, resolve or retain DEFER for B3RE-026, verify all IDs and hashes.
+- [#67 — B3-0-RE-C2 separate independent review](https://github.com/Sharnou/Sharnou-Engine/issues/67): separate process review of E4-C pins, all 69 core cases, every retained B3RE case and normative semantics.
+
+B3-0-RE-C (#58) remains DEFER until #66 and #67 are ACCEPT and the final case dispositions are reconciled. B3-0 aggregate (#59) and B3-A0 (#60) remain blocked. No native implementation or compiler invocation is permitted before B3-0 aggregate ACCEPT.

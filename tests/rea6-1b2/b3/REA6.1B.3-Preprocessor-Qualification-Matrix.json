@@ -27,8 +27,9 @@
     "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
     "e4_b": "ACCEPTED on same Engine SHA in separate independent workflow run",
     "e4_c": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
-    "separate_explicit_b3_authorization": "User explicitly authorized B3-0 on 2026-12-10; this does not authorize B3-A.",
-    "b3_0_accept_required_before_b3_a": true
+    "separate_explicit_b3_authorization": true,
+    "b3_0_accept_required_before_b3_a": true,
+    "b3_a_separate_execution_authorization_required": true
   },
   "frozen_inputs": [
     {

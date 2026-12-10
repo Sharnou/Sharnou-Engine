@@ -6,11 +6,31 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $checks=New-Object 'System.Collections.Generic.List[object]'
 $failures=New-Object 'System.Collections.Generic.List[string]'
 function Add-Check([string]$Name,[bool]$Passed,[string]$Detail=''){
  $script:checks.Add([pscustomobject]@{name=$Name;passed=$Passed;detail=$Detail})
  if(-not $Passed){$script:failures.Add($Name)}
+}
+function Get-CentralCrcMap([byte[]]$ZipBytes) {
+ $eocd=-1;$min=[Math]::Max(0,$ZipBytes.Length-65557)
+ for($i=$ZipBytes.Length-22;$i-ge $min;$i--){if([BitConverter]::ToUInt32($ZipBytes,$i)-eq 0x06054b50){$eocd=$i;break}}
+ if($eocd-lt 0){throw 'Independent ZIP EOCD missing'}
+ $count=[BitConverter]::ToUInt16($ZipBytes,$eocd+10);$size=[BitConverter]::ToUInt32($ZipBytes,$eocd+12);$offset=[BitConverter]::ToUInt32($ZipBytes,$eocd+16)
+ if($count-eq 0xffff-or $offset-eq 0xffffffff-or $size-eq 0xffffffff){throw 'Independent ZIP64 unsupported'}
+ $p=[int]$offset;$map=@{}
+ for($i=0;$i-lt $count;$i++){
+  if([BitConverter]::ToUInt32($ZipBytes,$p)-ne 0x02014b50){throw 'Independent ZIP central record signature'}
+  $flags=[BitConverter]::ToUInt16($ZipBytes,$p+8);$crc=[BitConverter]::ToUInt32($ZipBytes,$p+16)
+  $nl=[BitConverter]::ToUInt16($ZipBytes,$p+28);$el=[BitConverter]::ToUInt16($ZipBytes,$p+30);$cl=[BitConverter]::ToUInt16($ZipBytes,$p+32)
+  $enc=if(($flags-band 0x0800)-ne 0){[Text.Encoding]::UTF8}else{[Text.Encoding]::ASCII}
+  $name=$enc.GetString($ZipBytes,$p+46,$nl);if($map.ContainsKey($name)){throw "Independent ZIP duplicate member $name"}
+  $map[$name]=[uint32]$crc;$p+=46+[int]$nl+[int]$el+[int]$cl
+ }
+ if($p-ne ([uint64]$offset+[uint64]$size)){throw 'Independent ZIP central directory length'}
+ return $map
 }
 function Sha-File([string]$Path){
  $s=[Security.Cryptography.SHA256]::Create();$f=[IO.File]::OpenRead($Path)
@@ -185,14 +205,15 @@ foreach($row in $manifestRows){
  if((Get-Item $p).Length-ne $row.size -or (Sha-File $p)-ne $row.sha){$manifestGood=$false}
 }
 Add-Check 'Every candidate package member SHA-256 and byte count independently verified' $manifestGood
+$zipBytes=[IO.File]::ReadAllBytes($inputZip);$centralMap=Get-CentralCrcMap $zipBytes
 $zipArchive=[IO.Compression.ZipFile]::OpenRead($inputZip)
 try{
  $zipCrcGood=$true;$zipCount=0
  foreach($entry in $zipArchive.Entries){
   $mem=New-Object IO.MemoryStream;$stream=$entry.Open()
   try{$stream.CopyTo($mem);[byte[]]$data=$mem.ToArray()}finally{$stream.Dispose();$mem.Dispose()}
-  if($data.Length-ne $entry.Length -or [SharnouRea62AReference]::Crc32($data)-ne [uint32]::Parse((Get-Content (Join-Path $extract ($entry.FullName.Replace('/',[IO.Path]::DirectorySeparatorChar)) -Raw | Out-Null; '0'))){ }
   $extractPath=Join-Path $extract ($entry.FullName.Replace('/',[IO.Path]::DirectorySeparatorChar))
+  if(-not $centralMap.ContainsKey($entry.FullName) -or [SharnouRea62AReference]::Crc32($data)-ne [uint32]$centralMap[$entry.FullName]){$zipCrcGood=$false}
   if(-not(Test-Path $extractPath -PathType Leaf) -or (Get-Item $extractPath).Length-ne $data.Length -or (Sha-File $extractPath)-ne (Sha-Bytes $data)){$zipCrcGood=$false}
   $zipCount++
  }

@@ -1,7 +1,7 @@
 {
   "schema": "sharnou-rea6-0-e4-capability-qualification-matrix/1",
   "title": "REA6.0 — Current E4 Compiler Baseline Requalification",
-  "disposition": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION_AND_INDEPENDENT_REVIEW",
+  "disposition": "ACCEPT_REA6_0_E4_COMPILER_CAPABILITY_ONLY",
   "scope": {
     "engine_repository": "Sharnou/Sharnou-Engine",
     "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
@@ -110,11 +110,11 @@
     {
       "milestone": "REA6.0 E4 requalification",
       "issue": 48,
-      "state": "CURRENT_PENDING"
+      "state": "ACCEPTED_REA6_0_E4_COMPILER_CAPABILITY_ONLY"
     },
     {
       "milestone": "REA6.2-0 DXBC format and oracle closure",
-      "state": "BLOCKED_PENDING_REA6_0_E4_ACCEPT",
+      "state": "READY_NEXT_AFTER_REA6_0_E4_ACCEPT",
       "issue": 49
     },
     {
@@ -131,5 +131,52 @@
       "milestone": "REA.7 runtime/equivalence/final executable import verification",
       "state": "DOWNSTREAM"
     }
-  ]
+  ],
+  "evidence": {
+    "workflow_run_id": 48588532720,
+    "workflow_run_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48588532720",
+    "engine_gate_checkout_sha": "75fe9ccf08983b82c04328bf9710cf538827072a",
+    "engine_product_base_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "engine_product_delta_allowlist_passed": true,
+    "compiler_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "inherited_regressions": {
+      "pe_dll_exports": "26/26",
+      "pe_dll_host_invocation": "33/33",
+      "string_pointer_length_abi": "11/11",
+      "stage7a": "23/23",
+      "total": "93/93"
+    },
+    "primary_artifact": {
+      "id": 16426302602,
+      "name": "REA6-compiler-capability-candidate",
+      "bytes": 17550,
+      "sha256": "f5ddfcf897fe28a5181cad7b97b3780f8e4acd69bb0d225951e85ba84ee425e7"
+    },
+    "independent_review_artifact": {
+      "id": 16426462620,
+      "name": "REA6-independent-package-review",
+      "bytes": 2303,
+      "sha256": "042c40ee9869befb771c71ddc3b1f400c8bac86390e8a6086fa4aa286458e49d",
+      "checks": "52/52",
+      "failed": 0
+    },
+    "synthetic_probe_dll": {
+      "bytes": 5120,
+      "sha256": "d424c0b9774f5c4bd2889fec593fccd5aac873d368d8855f7298afe327ec72d5",
+      "exports": [
+        "ShnCompileHlslV1",
+        "ShnGetShaderCompilerCapabilitiesV1"
+      ],
+      "normal_imports": [],
+      "delay_imports": []
+    },
+    "external_download_inspection": {
+      "primary_zip_crc": "PASS",
+      "primary_manifest": "11/11 closed; every file SHA-256 and byte count matched",
+      "independent_zip_crc": "PASS",
+      "review_checks": "52/52",
+      "discrepancies": 0
+    },
+    "bounded_outcome": "ACCEPT compiler capability and four-slot ABI feasibility only; not an HLSL compiler implementation."
+  }
 }

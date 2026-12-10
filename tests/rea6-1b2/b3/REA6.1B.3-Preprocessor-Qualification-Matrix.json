@@ -3,10 +3,10 @@
   "disposition": "B3_0_69_TAGGED_VECTOR_SCOPE_RECONCILED_EXTERNAL_REVIEW_AND_GAP_SUPPLEMENT_PENDING",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
-  "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
+  "planning_branch": "rea6-1b3-b3-0-69-reconciliation-20261210",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
-    "current_authority": "User explicitly authorized the complete B3-0 -> B3-A -> B3-B -> B3-C sequence on 2026-12-10. Each stage remains strictly dependent on predecessor ACCEPT.",
+    "current_authority": "User explicitly authorized the complete sequential B3-0 -> B3-A -> B3-B -> B3-C work on 2026-12-10. Predecessor acceptance gates remain mandatory.",
     "b2_e4_c_accepted": true,
     "b3_execution_authorized": true,
     "b3_0_authorized": true,
@@ -523,7 +523,8 @@
     "tagged_69_oracle_sha256": "ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a",
     "separate_process_reconstruction_sha256": "d24d7c3f44e8777cdc6de6f16629f76810d1a03da98cf5aa043c78b73c30526d",
     "verifier_sha256": "80a44a2388238c0d24245dfbfe7ad84dd8213687f9152cbd07ea2f90a08bb734",
-    "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT"
+    "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT",
+    "tagged_only_disposition": "69_CASE_ACCEPTANCE_POPULATION; TWO_LEGACY_CONTROLS_EXCLUDED"
   },
   "coverage_gap_supplement": {
     "disposition": "DEFER_NOT_INDIVIDUALLY_ADJUDICATED",

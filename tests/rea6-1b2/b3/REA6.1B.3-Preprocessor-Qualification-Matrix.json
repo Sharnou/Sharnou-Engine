@@ -1,0 +1,372 @@
+{
+  "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
+  "disposition": "FUTURE_GATE_SPECIFICATION_ONLY_NOT_IMPLEMENTED_NOT_EXECUTED_NOT_ACCEPTED",
+  "milestone": "REA6.1B.3-PREPROCESSOR",
+  "repository": "Sharnou/Sharnou-Engine",
+  "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
+  "planning_base": "6df1353243572cf19de6cbebe2b9c304cb22f0b2",
+  "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
+  "authority": {
+    "current_authority": "Define and track the future B.3 gate only.",
+    "b2_e4_c_accepted": false,
+    "b3_execution_authorized": false,
+    "b3_0_authorized": false,
+    "b3_a_authorized": false,
+    "b3_b_authorized": false,
+    "b3_c_authorized": false,
+    "b4_authorized": false,
+    "implementation": false,
+    "native_calls": false,
+    "test_execution": false,
+    "workflow_dispatch": false,
+    "production_changes": false
+  },
+  "prerequisites": {
+    "e4_a": "ACCEPT required",
+    "e4_b": "ACCEPT required",
+    "e4_c": "ACCEPT required on same exact source SHA and same workflow run",
+    "separate_explicit_b3_authorization": true,
+    "b3_0_accept_required_before_b3_a": true
+  },
+  "frozen_inputs": [
+    {
+      "id": "REA61_PARENT_SPEC",
+      "path": "docs/Implementation/REA6.1-HLSL-Subset-Specification.md",
+      "git_blob": "fee60c7f72d451c6480a6faa586cd744534c8882"
+    },
+    {
+      "id": "REA61_SUBSET",
+      "path": "tests/rea6-1/REA6.1-HLSL-Subset.json",
+      "git_blob": "79e9d4539341e0acbcf4f207dd0899267662c21d"
+    },
+    {
+      "id": "REA61_CORPUS",
+      "path": "tests/rea6-1/REA6.1-Corpus.json",
+      "git_blob": "30818ebec6945ef15d6585e52c5f815e1f84899d"
+    },
+    {
+      "id": "REA5_API_DESIGN_ONLY",
+      "path": "tests/rea5/REA5-API-Contract.json",
+      "git_blob": "942947ff16bcb880b8d4c4e7ab265ae3dedc89a7",
+      "status": "DESIGN_CANDIDATE_NOT_QUALIFIED"
+    },
+    {
+      "id": "B2_LEXER_SPEC",
+      "path": "docs/Implementation/REA6.1B.2-Byte-Lexer-Specification.md",
+      "git_blob": "9dda2201278926827ca2eb70adc452b47baa0b13"
+    },
+    {
+      "id": "B2_LEXER_CONTRACT",
+      "path": "tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json",
+      "git_blob": "f337576204d06726cddb3a6cef5f7a3b48c770b2"
+    },
+    {
+      "id": "B2_LEXER_CORPUS",
+      "path": "tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json",
+      "git_blob": "02a0ee8daa291e560890ebfb3e25865205bb5bec"
+    },
+    {
+      "id": "B2_SHL1_ENVELOPE",
+      "path": "tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json",
+      "git_blob": "757bcec391ad4409bad00b2b11bb3bd1aec3bc92"
+    },
+    {
+      "id": "ENGINE_HLSL",
+      "path": "tests/rea4/engine_shader.hlsl",
+      "bytes": 603,
+      "sha256": "fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1",
+      "git_blob": "33bd48b65d01a6c2755c857b1afd29d98df137de"
+    },
+    {
+      "id": "MACRO_HLSL",
+      "path": "tests/rea4/macro_probe.hlsl",
+      "bytes": 357,
+      "sha256": "4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f",
+      "git_blob": "778cbdb5e91ea18b4f92c50c772e7059941b3508"
+    }
+  ],
+  "preprocessor_contract": {
+    "supported_directives": [
+      "ifndef IDENT",
+      "if IDENT == DECIMAL_INTEGER",
+      "if IDENT != DECIMAL_INTEGER",
+      "else",
+      "endif",
+      "error message..."
+    ],
+    "allowed_macro_table_policy": {
+      "only_name": "REA4_TINT_MODE",
+      "allowed_value_encoding": "ASCII decimal integer",
+      "macro_probe_success_value": "7",
+      "object_like_only": true,
+      "no_implicit_definitions": true,
+      "duplicate_names": "SHN_PP_MACRO_TABLE",
+      "additional_names": "SHN_PP_MACRO_TABLE",
+      "empty_names_or_definitions": "SHN_PP_MACRO_TABLE",
+      "function_like_macros": "SHN_PP_MACRO_TABLE",
+      "wrong_or_missing_macro_probe_value": "active #error -> SHN_PP_ERROR_DIRECTIVE"
+    },
+    "max_conditional_depth": 32,
+    "nested_conditionals": true,
+    "else_once_per_frame": true,
+    "active_error_fails": true,
+    "inactive_error_suppressed": true,
+    "unsupported_directives": [
+      "include",
+      "define",
+      "undef",
+      "elif",
+      "pragma"
+    ],
+    "unsupported_directives_in_inactive_branch": "Must be explicitly frozen in B3-0; parent contract says unsupported directives are rejected.",
+    "inactive_non_directive_hlsl_is_not_lexed": true,
+    "conditional_directives_must_still_be_structurally_validated_in_inactive_parent": true,
+    "no_filesystem_or_environment_or_network_or_include_callback": true
+  },
+  "inherited_corpus_controls": {
+    "source": "tests/rea6-1/REA6.1-Corpus.json",
+    "git_blob": "30818ebec6945ef15d6585e52c5f815e1f84899d",
+    "b3_owned_cases": [
+      {
+        "id": "P001_ENGINE_VERTEX",
+        "expected": "accepted",
+        "defines": []
+      },
+      {
+        "id": "P002_ENGINE_PIXEL",
+        "expected": "accepted",
+        "defines": []
+      },
+      {
+        "id": "P003_MACRO_PS_7",
+        "expected": "accepted",
+        "defines": [
+          {
+            "name": "REA4_TINT_MODE",
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "id": "P004_COMMENT_TRIVIA",
+        "expected": "accepted",
+        "defines": [],
+        "mutation": "prepend fixed line and block comment bytes"
+      },
+      {
+        "id": "N001_MACRO_MISSING",
+        "expected_diagnostic": "SHN_PP_ERROR_DIRECTIVE"
+      },
+      {
+        "id": "N002_MACRO_WRONG_VALUE",
+        "expected_diagnostic": "SHN_PP_ERROR_DIRECTIVE"
+      },
+      {
+        "id": "N003_DUPLICATE_MACRO",
+        "expected_diagnostic": "SHN_PP_MACRO_TABLE"
+      },
+      {
+        "id": "N004_UNSUPPORTED_INCLUDE",
+        "expected_diagnostic": "SHN_PP_UNSUPPORTED_DIRECTIVE"
+      },
+      {
+        "id": "N005_UNSUPPORTED_ELIF",
+        "expected_diagnostic": "SHN_PP_UNSUPPORTED_DIRECTIVE"
+      },
+      {
+        "id": "N006_UNMATCHED_ENDIF",
+        "expected_diagnostic": "SHN_PP_CONDITIONAL_STRUCTURE"
+      }
+    ],
+    "downstream_regression_only": [
+      "N007_INVALID_CHARACTER",
+      "N008_INVALID_FLOAT_SUFFIX",
+      "N009_UNTERMINATED_COMMENT",
+      "N010_ARRAY_DECLARATION",
+      "N011_UNSUPPORTED_PLUS",
+      "N012_UNKNOWN_TYPE",
+      "N013_UNSUPPORTED_BUILTIN",
+      "N014_INVALID_SWIZZLE",
+      "N015_ASSIGNMENT_TYPE_MISMATCH",
+      "N016_SEMANTIC_TYPE_MISMATCH",
+      "N017_CONSTRUCTOR_ARITY",
+      "N018_REGISTER_BINDING",
+      "N019_DUPLICATE_MEMBER",
+      "N020_ENTRYPOINT_MISSING",
+      "N021_STAGE_PROFILE_MISMATCH",
+      "N022_UNSUPPORTED_PROFILE"
+    ]
+  },
+  "required_extension_vector_families": [
+    {
+      "id": "PP_TRUTH_TABLE",
+      "cases": [
+        "== true",
+        "== false",
+        "!= true",
+        "!= false",
+        "defined #ifndef branch",
+        "undefined #ifndef branch"
+      ]
+    },
+    {
+      "id": "PP_NESTING",
+      "cases": [
+        "nested conditionals at exact depth 32",
+        "depth 33 rejection",
+        "inactive parent with nested directives",
+        "balanced EOF closure"
+      ]
+    },
+    {
+      "id": "PP_ELSE",
+      "cases": [
+        "one else branch switch",
+        "empty active branch",
+        "stray else",
+        "duplicate else"
+      ]
+    },
+    {
+      "id": "PP_ENDIF",
+      "cases": [
+        "stray endif",
+        "unterminated ifndef",
+        "unterminated if",
+        "properly nested endif"
+      ]
+    },
+    {
+      "id": "PP_ERROR",
+      "cases": [
+        "active #error fails",
+        "inactive #error is suppressed",
+        "exact error source span and deterministic message bytes"
+      ]
+    },
+    {
+      "id": "PP_DIRECTIVE_VALIDATION",
+      "cases": [
+        "malformed condition",
+        "missing operand",
+        "extra operand",
+        "unknown directive",
+        "unsupported directive in inactive branch",
+        "indented directive",
+        "hash after prior non-whitespace byte"
+      ]
+    },
+    {
+      "id": "PP_LINE_MAPPING",
+      "cases": [
+        "LF",
+        "CRLF",
+        "CR and horizontal whitespace handling",
+        "preserved original byte offsets after masking",
+        "preserved line and column across inactive block"
+      ]
+    },
+    {
+      "id": "PP_MACRO_TABLE",
+      "cases": [
+        "missing macro",
+        "wrong value",
+        "duplicate allowed name",
+        "additional name",
+        "empty name",
+        "empty definition",
+        "function-like record",
+        "non-ASCII name/definition",
+        "name/definition length bounds",
+        "macro record count bounds",
+        "overlapping/out-of-range request spans"
+      ]
+    },
+    {
+      "id": "PP_RESOURCE",
+      "cases": [
+        "exact source limit",
+        "source limit plus one",
+        "exact request limit",
+        "request limit plus one",
+        "conditional depth boundary",
+        "checked offset/length arithmetic"
+      ]
+    }
+  ],
+  "b3_0_required_outputs": [
+    "actual interface/export/import and macro-request boundary report",
+    "accepted or newly qualified macro-table wire layout and validation precedence",
+    "exact phase-order decision proving inactive HLSL is not lexed",
+    "frozen source projection representation and source-origin mapping",
+    "all exact extension source bytes and macro records",
+    "all positive preprocessed output bytes and SHA-256 digests",
+    "all exact diagnostic tuples and deterministic output codes",
+    "closed validation matrix, oracle provenance and independent-review plan",
+    "no new dependency and no B2 ABI/token-layout/SHL1 changes"
+  ],
+  "candidate_source_projection": {
+    "strategy": "same-length private masked source view",
+    "directive_lines": "replace non-CR/LF bytes with ASCII SP",
+    "inactive_non_directive_lines": "replace non-CR/LF bytes with ASCII SP",
+    "active_non_directive_lines": "preserve exact original bytes",
+    "preserve_cr_and_lf": true,
+    "caller_source_mutation": false,
+    "original_byte_offsets_preserved": true,
+    "status": "CANDIDATE_REQUIRES_B3_0_PROOF_AND_FREEZE"
+  },
+  "sequential_gates": [
+    {
+      "id": "B3-0",
+      "title": "Actual interface, phase-order and exact test-oracle closure",
+      "state": "BLOCKED_UNTIL_E4_C_ACCEPT_AND_SEPARATE_B3_AUTHORIZATION",
+      "implementation": false
+    },
+    {
+      "id": "B3-A",
+      "title": "Primary native preprocessor implementation and exact-head qualification",
+      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_B3_AUTHORIZATION"
+    },
+    {
+      "id": "B3-B",
+      "title": "Independent downloaded-package review and replay",
+      "state": "BLOCKED_UNTIL_B3_A_ACCEPT"
+    },
+    {
+      "id": "B3-C",
+      "title": "Exact-head final reconciliation and B.3 acceptance",
+      "state": "BLOCKED_UNTIL_B3_A_AND_B3_B_ACCEPT"
+    }
+  ],
+  "acceptance": {
+    "only_final_gate": "B3-C",
+    "final_flag": "b3_aggregate_accepted=true",
+    "required_same_exact_source_head": true,
+    "independent_artifact_replay_required": true,
+    "zero_failures": true,
+    "zero_discrepancies": true,
+    "b4_authorized_after_accept": false,
+    "separate_b4_authorization_required": true
+  },
+  "outcomes": [
+    "ACCEPT",
+    "REVISE",
+    "DEFER",
+    "EXCLUDE"
+  ],
+  "forbidden": [
+    "B.4 parser/AST",
+    "B.5 semantic analysis",
+    "B.6 integration",
+    "REA6.2 backend",
+    "DXBC",
+    "SM5",
+    "D3D11",
+    "renderer",
+    "Engine executable/import-table closure",
+    "D3DCompiler_47.dll delegation",
+    "external compiler/preprocessor",
+    "third-party toolchain",
+    "PR/merge/release/default-branch promotion"
+  ]
+}

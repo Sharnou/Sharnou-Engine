@@ -499,9 +499,16 @@
       },
       {
         "file": "tests/rea6-1b2/b3/Independent-Review-Reconstruction.json",
-        "sha256": "0f38bfbeeeb86ed8f4c85f61eed094b64b18c2709393a2befeea6f2530e39183",
-        "bytes": 48813,
+        "sha256": "a718332758901f7ca2e1824ba4f93f7f26661773b20e671720e593fb432da929",
+        "bytes": 49999,
         "disposition": "69_OF_69_PASS_SEPARATE_PROCESS_EXTERNAL_REVIEW_FALSE_NATIVE_EXECUTION_FALSE"
+      },
+      {
+        "file": "tests/rea6-1b2/b3/B3-0-69-Oracle-Rerun-Summary.json",
+        "sha256": "db931c9644cb4a85d51152f1dc75c36a4e6c5ee63cd0aa48990b7e78c37c8b71",
+        "bytes": 1894,
+        "vector_count": 69,
+        "disposition": "DIRECT_EXECUTION_OF_COMMITTED_69_VECTOR_ORACLE_AND_VERIFIER_69_PASS_0_FAIL_NOT_EXTERNAL_REVIEW"
       }
     ],
     "vector_count": 69,
@@ -524,7 +531,16 @@
     "separate_process_reconstruction_sha256": "0f38bfbeeeb86ed8f4c85f61eed094b64b18c2709393a2befeea6f2530e39183",
     "verifier_sha256": "09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92",
     "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT",
-    "tagged_only_disposition": "69_CASE_ACCEPTANCE_POPULATION; TWO_LEGACY_CONTROLS_EXCLUDED"
+    "tagged_only_disposition": "69_CASE_ACCEPTANCE_POPULATION; TWO_LEGACY_CONTROLS_EXCLUDED",
+    "direct_rerun": {
+      "summary_sha256": "db931c9644cb4a85d51152f1dc75c36a4e6c5ee63cd0aa48990b7e78c37c8b71",
+      "direct_report_sha256": "82c2062cea40f35b8e5fa82b86c60487ae06cde073180094a1ee270bcd992b96",
+      "direct_report_bytes": 48636,
+      "passed": 69,
+      "failed": 0,
+      "external_reviewer": false,
+      "native_execution": false
+    }
   },
   "coverage_gap_supplement": {
     "disposition": "DEFER_NOT_INDIVIDUALLY_ADJUDICATED",

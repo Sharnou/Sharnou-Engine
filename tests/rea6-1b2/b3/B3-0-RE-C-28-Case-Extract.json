@@ -19,7 +19,9 @@
     "request_byte_lengths_and_sha256": "28/28 PASS",
     "expected_response_byte_lengths_and_sha256": "28/28 PASS",
     "sha256_implementation": "standalone implementation self-tested against standard abc vector",
-    "verification_scope": "Serialization integrity only; semantic oracle correctness and independent review remain outstanding."
+    "verification_scope": "Serialization integrity only; semantic oracle correctness and independent review remain outstanding.",
+    "output_capacity_fields": "28/28 extracted from source report",
+    "semantic_review": "Preliminary assistant assessment recorded separately; not final independent adjudication"
   },
   "vectors": [
     {
@@ -62,7 +64,10 @@
       },
       "candidate_construction_rationale": "Base: empty canonical SHNP1 request; mutate body HeaderBytes at offset 4 from 64 to 63.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-002",
@@ -104,7 +109,10 @@
       },
       "candidate_construction_rationale": "Base: empty canonical request; set Flags at body offset 12 to 1.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-003",
@@ -146,7 +154,10 @@
       },
       "candidate_construction_rationale": "Request layout is canonical. The name BAD violates the one-name macro policy; the source is NUL. Macro admission precedes full-source byte validation, so the macro error wins.",
       "source_report_shp1_fields": "code=4099, diagnostic=(81, 3, line 0, column 0), payload_bytes=19, required_bytes=55.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 55,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-004",
@@ -188,7 +199,10 @@
       },
       "candidate_construction_rationale": "The source starts with an otherwise active #error and contains NUL on line 2. Whole-source byte validation precedes directive evaluation.",
       "source_report_shp1_fields": "code=8193, diagnostic=(14, 1, line 2, column 1), payload_bytes=19, required_bytes=55.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 55,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-005",
@@ -230,7 +244,10 @@
       },
       "candidate_construction_rationale": "Base: empty request; with MacroCount=0, set MacroTableOffset=64.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-006",
@@ -272,7 +289,10 @@
       },
       "candidate_construction_rationale": "An unsupported #include appears on line 1, but a non-ASCII byte is on line 2. Full-source encoding validation precedes directive scan.",
       "source_report_shp1_fields": "code=8196, diagnostic=(13, 1, line 2, column 1), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-007",
@@ -314,7 +334,10 @@
       },
       "candidate_construction_rationale": "A physically valid one-record table is placed at body offset 68; SourceOffset=84 and all spans are in-bounds/non-overlapping. The contract requires MacroTableOffset=64.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-008",
@@ -356,7 +379,10 @@
       },
       "candidate_construction_rationale": "Base: one-record request; set MacroEntryBytes to 12.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-009",
@@ -398,7 +424,10 @@
       },
       "candidate_construction_rationale": "The table at body offset 64 and all spans are valid, but a four-byte gap places SourceOffset at 84 instead of the required 80.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-010",
@@ -440,7 +469,10 @@
       },
       "candidate_construction_rationale": "Set NameOffset=0xFFFFFFF8 while NameBytes=14; checked end arithmetic must reject before any range read.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-011",
@@ -482,7 +514,10 @@
       },
       "candidate_construction_rationale": "Set DefinitionOffset=0xFFFFFFFF while DefinitionBytes=1.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-012",
@@ -524,7 +559,10 @@
       },
       "candidate_construction_rationale": "Set NameOffset=body RequestBytes-2 with NameBytes=14; the span is outside the counted body.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-013",
@@ -566,7 +604,10 @@
       },
       "candidate_construction_rationale": "Set DefinitionOffset equal to RequestBytes with DefinitionBytes=1.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-014",
@@ -608,7 +649,10 @@
       },
       "candidate_construction_rationale": "Move DefinitionOffset four bytes into the admitted name span; both arithmetic ranges remain in-bounds.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-015",
@@ -650,7 +694,10 @@
       },
       "candidate_construction_rationale": "Move DefinitionOffset to the final byte of the source span; leave the name span after source unchanged.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-016",
@@ -692,7 +739,10 @@
       },
       "candidate_construction_rationale": "Append one byte to the canonical empty request and update RequestBytes; final cursor remains 64, so the appended byte is unreferenced.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-017",
@@ -734,7 +784,10 @@
       },
       "candidate_construction_rationale": "Construct outer bytes as 00 || canonical empty-request 64-byte body header (RequestBytes=1,100,000) || 0x00 repeated 1,099,936 times. The body is exactly 1,100,000 bytes; the zero tail is unreferenced and canonical packing rejects it after the body ceiling check.",
       "source_report_shp1_fields": "code=2, diagnostic=(0, 0, line 0, column 0), payload_bytes=21, required_bytes=57.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 57,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-018",
@@ -776,7 +829,10 @@
       },
       "candidate_construction_rationale": "Construct outer bytes as 00 || canonical empty-request 64-byte body header (RequestBytes=1,100,001) || 0x00 repeated 1,099,937 times. The body exceeds the 1,100,000-byte ceiling by one; resource rejection precedes header/layout parsing.",
       "source_report_shp1_fields": "code=1, diagnostic=(0, 0, line 0, column 0), payload_bytes=0, required_bytes=0.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 36,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-019",
@@ -818,7 +874,10 @@
       },
       "candidate_construction_rationale": "A 256-byte bounded name is structurally in range but is not the sole permitted REA4_TINT_MODE identifier; diagnostic points to the exact name span.",
       "source_report_shp1_fields": "code=4099, diagnostic=(80, 256, line 0, column 0), payload_bytes=19, required_bytes=55.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 55,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-020",
@@ -860,7 +919,10 @@
       },
       "candidate_construction_rationale": "A 1,024-byte decimal spelling of value 7 (1,023 leading zeroes) is inside the inclusive definition ceiling and is accepted.",
       "source_report_shp1_fields": "code=0, diagnostic=(0, 0, line 0, column 0), payload_bytes=33, required_bytes=69.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 69,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-021",
@@ -902,7 +964,10 @@
       },
       "candidate_construction_rationale": "Definition 2147483647 is the maximum admitted signed-32-bit nonnegative decimal value; equality branch is active.",
       "source_report_shp1_fields": "code=0, diagnostic=(0, 0, line 0, column 0), payload_bytes=42, required_bytes=78.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 78,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-022",
@@ -944,7 +1009,10 @@
       },
       "candidate_construction_rationale": "Both macro definition and comparison operand use [0-9]+ spelling with leading zeroes; numeric equality is 7.",
       "source_report_shp1_fields": "code=0, diagnostic=(0, 0, line 0, column 0), payload_bytes=36, required_bytes=72.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 72,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-023",
@@ -986,7 +1054,10 @@
       },
       "candidate_construction_rationale": "A vertical-tab and form-feed precede #; both are directive whitespace and are masked while preserving positions.",
       "source_report_shp1_fields": "code=0, diagnostic=(0, 0, line 0, column 0), payload_bytes=35, required_bytes=71.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 71,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-024",
@@ -1028,7 +1099,10 @@
       },
       "candidate_construction_rationale": "The CR remains whitespace inside the same logical line; the following Y is a trailing token after the condition.",
       "source_report_shp1_fields": "code=4098, diagnostic=(0, 25, line 1, column 1), payload_bytes=29, required_bytes=65.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 65,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-025",
@@ -1070,7 +1144,10 @@
       },
       "candidate_construction_rationale": "The initial HT is syntax; the remainder, including internal HT and two trailing spaces, is the exact payload.",
       "source_report_shp1_fields": "code=4100, diagnostic=(0, 22, line 1, column 1), payload_bytes=15, required_bytes=51.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 51,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-026",
@@ -1112,7 +1189,10 @@
       },
       "candidate_construction_rationale": "The parent condition is false, but empty #error syntax is malformed and remains structurally rejected in inactive branches.",
       "source_report_shp1_fields": "code=4098, diagnostic=(24, 7, line 2, column 1), payload_bytes=29, required_bytes=65.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 65,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-027",
@@ -1154,7 +1234,10 @@
       },
       "candidate_construction_rationale": "The #else directive must have no trailing operand; diagnostic spans the complete logical line.",
       "source_report_shp1_fields": "code=4098, diagnostic=(26, 14, line 3, column 1), payload_bytes=29, required_bytes=65.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 65,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     },
     {
       "id": "B3RE-028",
@@ -1196,7 +1279,10 @@
       },
       "candidate_construction_rationale": "The leading TAB is one source byte, so # begins at column 2; the diagnostic spans # through EOF and excludes no final LF.",
       "source_report_shp1_fields": "code=4100, diagnostic=(1, 10, line 1, column 2), payload_bytes=3, required_bytes=39.",
-      "integrity_check": "PASS"
+      "integrity_check": "PASS",
+      "output_capacity": 39,
+      "technical_disposition": "ACCEPT_RECOMMENDED_AS_ADDITIONAL_CANDIDATE",
+      "final_re_c_status": "PENDING_SEPARATE_REVIEW"
     }
   ]
 }

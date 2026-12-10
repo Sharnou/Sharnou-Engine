@@ -45,7 +45,7 @@ B.3 must not start until:
 
 The future B.3 working branch must be a descendant of that exact E4-C accepted SHA. Do not use the present E4 planning branch as a substitute for the accepted E4 source base.
 
-The E4-C accepted runtime-dependency boundary is inherited unchanged: the B.3 product DLL must retain the zero-import/no-sidecar/no-dynamic-loading profile. B.3 may not introduce PowerShell/.NET, CRT/VC, D3DCompiler, an external preprocessor, another DLL, direct syscalls, PEB/TEB module resolution, or any other runtime program/service dependency into the product. If the actual interface appears to require a new runtime dependency or export/ABI, B3-0 must DEFER and resolve the architecture before B3-A; it may not silently widen the accepted boundary.
+The E4-C accepted runtime-dependency boundary is inherited unchanged: the B.3 product DLL must retain the zero-import/no-IAT/no-TLS/no-sidecar/no-dynamic-loading profile. B.3 may not introduce PowerShell/.NET, CRT/VC, D3DCompiler, an external preprocessor, another DLL, direct syscalls, PEB/TEB module resolution, or any other runtime program/service dependency into the product. If the actual interface appears to require a new runtime dependency or export/ABI, B3-0 must DEFER and resolve the architecture before B3-A; it may not silently widen the accepted boundary.
 
 ### 2.2 Frozen source contracts
 

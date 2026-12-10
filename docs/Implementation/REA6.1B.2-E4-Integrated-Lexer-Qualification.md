@@ -140,7 +140,7 @@ The E4 qualification matrix adds 26 named execution cases to make the native bou
 | Maximum-token one-byte-short | 1 | Exact 100,000-record input with response capacity 2,400,035; status 2 and no partial records. |
 | **Total** | **48** | **48 primary calls and 48 independent downloaded-DLL replays.** |
 
-Therefore the complete E4 execution ledger is exactly 48 primary + 48 independent = 96 native observations. These are planned populations, not execution evidence. The primary and independent jobs must both start from and report the same immutable `GITHUB_SHA`.
+Therefore the complete E4 execution ledger is exactly 48 primary + 48 independent = 96 native observations. These are planned populations, not execution evidence. The primary and independent jobs must both bind the same immutable Engine source SHA. E4-B is a separate reviewer workflow; it records its own reviewer-code `GITHUB_SHA` separately from `source_under_review_sha`.
 
 ### 4.1 Exact extension-vector expectations
 
@@ -209,10 +209,10 @@ A primary-only pass, a reviewer using the primary in-memory DLL, or a copied `PA
 
 ### E4-C — Exact-head final reconciliation and B.2 disposition
 
-**State: BLOCKED until E4-A and E4-B pass on the same exact source SHA.**
+**State: BLOCKED until E4-A and E4-B pass on the same exact Engine source SHA.**
 
 A finalizer must download both exact artifacts by recorded IDs and require:
-- E4-A and E4-B jobs succeeded in the same workflow run and identify identical `GITHUB_SHA`.
+- E4-A and E4-B completed successfully in their separate, independently identified workflow runs. The E4-A primary report and E4-B independent report must both identify the same immutable Engine source SHA (`source_under_review_sha` in E4-B); the E4-B reviewer-code SHA is recorded separately and must never be confused with the Engine source SHA. Record both workflow run IDs, job IDs, attempts and immutable artifact IDs. Requiring one shared workflow run is incorrect because E4-B is deliberately a separate reviewer process that downloads E4-A's completed artifact.
 - Both reports have expected schemas, exact source/contract/compiler identities, non-zero check populations, zero failed checks and zero discrepancies.
 - Exactly 48 primary and 48 independent calls reconcile 1:1; no missing, duplicated, reordered, substituted or unexplained rows.
 - All 22 frozen corpus vectors and 26 extensions pass in both lanes.

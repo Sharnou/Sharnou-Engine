@@ -1,0 +1,89 @@
+name: REA6.1B.2 E4-C Exact-Head Final Reconciliation
+
+on:
+  push:
+    branches:
+      - e4/rea6-1b2-e4-c-20261210
+    paths:
+      - .github/workflows/rea6-1b2-e4-c-final-reconciliation.yml
+      - tests/rea6-1b2/e4/Finalize-Rea61B2E4C.ps1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rea6-1b2-e4-c-finalizer-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  exact-head-final-reconciliation:
+    name: E4-C separate-run exact source and 96-observation reconciliation
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout E4-C finalizer code at exact workflow SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: finalizer-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout the exact accepted E4-A Engine source under review
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: 2d96f2525d7d57cb4ba0a141af34af666472c701
+          path: engine-src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact E4 and B3 planning snapshot for scope verification
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: 007222812010201e049ecd21b9dcbdaac3ede1c5
+          path: planning-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify E4-A and E4-B exact artifacts and reconcile all 96 observations
+        id: finalizer
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $workflowHead = (git.exe -C "$env:GITHUB_WORKSPACE\finalizer-src" rev-parse HEAD).Trim()
+          if ($workflowHead -ne $env:GITHUB_SHA) {
+            throw "Finalizer code SHA mismatch: $workflowHead / $env:GITHUB_SHA"
+          }
+          & "$env:GITHUB_WORKSPACE\finalizer-src\tests\rea6-1b2\e4\Finalize-Rea61B2E4C.ps1" `
+            -EngineRoot "$env:GITHUB_WORKSPACE\engine-src" `
+            -PlanningRoot "$env:GITHUB_WORKSPACE\planning-src" `
+            -EvidenceRoot "$env:GITHUB_WORKSPACE\Build\Evidence\REA6.1B.2-E4-C"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Upload immutable E4-C final decision package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-C-final-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: Build/Evidence/REA6.1B.2-E4-C/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Require E4-C exact-head final acceptance
+        if: always()
+        shell: pwsh
+        env:
+          FINALIZER_OUTCOME: ${{ steps.finalizer.outcome }}
+        run: |
+          if ($env:FINALIZER_OUTCOME -ne 'success') {
+            Write-Error "E4-C final reconciliation failed: $env:FINALIZER_OUTCOME"
+            exit 1
+          }

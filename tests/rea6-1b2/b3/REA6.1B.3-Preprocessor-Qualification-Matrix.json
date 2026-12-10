@@ -4,7 +4,6 @@
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
-  "planning_base": "6df1353243572cf19de6cbebe2b9c304cb22f0b2",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
     "current_authority": "Define and track the future B.3 gate only.",
@@ -325,17 +324,20 @@
     {
       "id": "B3-A",
       "title": "Primary native preprocessor implementation and exact-head qualification",
-      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_B3_AUTHORIZATION"
+      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_B3_AUTHORIZATION",
+      "required_inherited_runtime_boundary": "Preserve the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile."
     },
     {
       "id": "B3-B",
       "title": "Independent downloaded-package review and replay",
-      "state": "BLOCKED_UNTIL_B3_A_ACCEPT"
+      "state": "BLOCKED_UNTIL_B3_A_ACCEPT",
+      "required_inherited_runtime_boundary": "Independently verify the downloaded product still preserves the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile."
     },
     {
       "id": "B3-C",
       "title": "Exact-head final reconciliation and B.3 acceptance",
-      "state": "BLOCKED_UNTIL_B3_A_AND_B3_B_ACCEPT"
+      "state": "BLOCKED_UNTIL_B3_A_AND_B3_B_ACCEPT",
+      "required_inherited_runtime_boundary": "Reconcile the runtime dependency boundary against E4-C evidence."
     }
   ],
   "acceptance": {
@@ -394,5 +396,23 @@
       "issue": 47,
       "url": "https://github.com/Sharnou/Sharnou-Engine/issues/47"
     }
-  ]
+  ],
+  "planning_snapshot_rule": "The planning branch is specification storage only and its HEAD may advance as planning documents are corrected. It is never an implementation base. Future B.3 must branch from the exact Engine source SHA accepted by E4-C.",
+  "runtime_dependency_inheritance": {
+    "source": "Exact E4-C accepted DLL and final evidence",
+    "product_runtime_must_remain_zero_import": true,
+    "normal_imports": 0,
+    "delay_imports": 0,
+    "bound_imports": 0,
+    "iat_directory": 0,
+    "clr_directory": 0,
+    "dynamic_module_or_symbol_acquisition": false,
+    "direct_syscalls": false,
+    "peb_teb_loader_resolution": false,
+    "tls_callbacks": false,
+    "product_external_program_or_library_dependency": false,
+    "no_sidecar_required": true,
+    "new_export_or_abi_permitted_by_default": false,
+    "if_interface_needs_new_dependency_or_export": "DEFER at B3-0; do not modify or widen E4-C accepted boundary"
+  }
 }

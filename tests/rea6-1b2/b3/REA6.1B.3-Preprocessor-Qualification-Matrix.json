@@ -1,15 +1,15 @@
 {
   "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
-  "disposition": "E4_C_ACCEPTED_B3_FUTURE_GATE_ONLY",
+  "disposition": "B3_0_EXECUTED_DEFER_INTERFACE_UNQUALIFIED",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
-    "current_authority": "Define and track the future B.3 gate only.",
+    "current_authority": "B3-0 evidence audit only; no B3-A implementation, native calls, tests, or workflow dispatch.",
     "b2_e4_c_accepted": true,
     "b3_execution_authorized": false,
-    "b3_0_authorized": false,
+    "b3_0_authorized": true,
     "b3_a_authorized": false,
     "b3_b_authorized": false,
     "b3_c_authorized": false,
@@ -18,13 +18,16 @@
     "native_calls": false,
     "test_execution": false,
     "workflow_dispatch": false,
-    "production_changes": false
+    "production_changes": false,
+    "b3_0_started": true,
+    "b3_0_accepted": false,
+    "b3_0_disposition": "DEFER"
   },
   "prerequisites": {
     "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
     "e4_b": "ACCEPTED on same Engine SHA in separate independent workflow run",
     "e4_c": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
-    "separate_explicit_b3_authorization": true,
+    "separate_explicit_b3_authorization": "User explicitly authorized B3-0 on 2026-12-10; this does not authorize B3-A.",
     "b3_0_accept_required_before_b3_a": true
   },
   "frozen_inputs": [
@@ -318,13 +321,20 @@
     {
       "id": "B3-0",
       "title": "Actual interface, phase-order and exact test-oracle closure",
-      "state": "BLOCKED_PENDING_SEPARATE_EXPLICIT_B3_AUTHORIZATION",
-      "implementation": false
+      "state": "DEFERRED_INTERFACE_UNQUALIFIED",
+      "implementation": false,
+      "execution": {
+        "authorized": true,
+        "started": true,
+        "disposition": "DEFER",
+        "accepted": false,
+        "blocking_reason": "No qualified macro-table request or SHN_PP preprocessing-diagnostic transport exists at the E4-C accepted runtime."
+      }
     },
     {
       "id": "B3-A",
       "title": "Primary native preprocessor implementation and exact-head qualification",
-      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_B3_AUTHORIZATION",
+      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_SEPARATE_B3_AUTHORIZATION",
       "required_inherited_runtime_boundary": "Preserve the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile."
     },
     {
@@ -357,7 +367,12 @@
     "e4_c_artifact_id": 16421122136,
     "e4_c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
     "b3_authorized": false,
-    "b3_0_started": false
+    "b3_0_started": true,
+    "b3_0_disposition": "DEFER",
+    "b3_0_accepted": false,
+    "actual_e4c_export": "Lexer",
+    "actual_e4c_dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
+    "rea5_shnq1_status": "DESIGN_CANDIDATE_NOT_QUALIFIED"
   },
   "outcomes": [
     "ACCEPT",

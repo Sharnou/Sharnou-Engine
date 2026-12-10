@@ -14,14 +14,14 @@ permissions:
   actions: read
 
 concurrency:
-  group: rea6-1b2-e4-b-independent
+  group: rea6-1b2-e4-b-independent-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
   independent-downloaded-package-review:
     name: E4-B separate Windows AMD64 downloaded-DLL replay
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 45
     env:
       E4A_SOURCE_SHA: 2d96f2525d7d57cb4ba0a141af34af666472c701
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

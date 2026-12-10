@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
-  "disposition": "B3_0_69_CORE_RECONCILED_AND_FRESH_28_CASE_RE_DELTA_PROPOSED_REVIEW_PENDING",
+  "disposition": "B3_0_FRESH_E4C_RE_COMPLETE_B3RE_28_REFERENCE_AUDIT_PASS_SEPARATE_REVIEW_PENDING",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "rea6-1b3-b3-0-reverse-engineering-20261211",
@@ -21,9 +21,9 @@
     "production_changes": false,
     "b3_0_started": true,
     "b3_0_accepted": false,
-    "b3_0_disposition": "DEFER_INDEPENDENT_REVERSE_ENGINEERING_REVIEW_PENDING",
+    "b3_0_disposition": "DEFER_SEPARATE_REVIEW_AND_NORMATIVE_FREEZE_PENDING",
     "b3_a_authorization_evidence": "Explicit user instruction on 2026-12-10: implement B3-A after B3-0 completion/acceptance.",
-    "b3_0_blocking_reason": "Accepted E4-C source and PE were reverse-engineered at source/disassembly level. A fresh 28-case RE-derived delta (B3RE-001..028) was generated with exact request/response hashes and zero ID overlap with the 69-case core. These are protocol-derived candidates only; no SHNP native DLL execution or external review occurred. B3-0 remains DEFER until independent review and freeze."
+    "b3_0_blocking_reason": "The accepted E4-C Engine source tree and actual DLL/PE boundary have been freshly re-examined. All 8 Sharnou source files in the complete 252-entry Engine tree were scanned with zero SHNP/SHP1/SHN_PP/REA4_TINT_MODE/SHNQ1/SHNR1 markers. The accepted DLL remains B.2-only. The new B3RE-001..028 candidate delta passed a separately authored same-environment byte/protocol consistency audit (28/28, zero discrepancies, zero ID overlap); this does not qualify native behavior or constitute external review. B3-0 remains DEFER pending separate reviewer adjudication and normative freeze."
   },
   "prerequisites": {
     "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
@@ -324,14 +324,14 @@
     {
       "id": "B3-0",
       "title": "Actual interface, phase-order and exact test-oracle closure",
-      "state": "DEFER_INDEPENDENT_REVERSE_ENGINEERING_REVIEW_PENDING",
+      "state": "DEFER_SEPARATE_REVIEW_AND_NORMATIVE_FREEZE_PENDING",
       "implementation": false,
       "execution": {
         "authorized": true,
         "started": true,
-        "disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
+        "disposition": "DEFER",
         "accepted": false,
-        "blocking_reason": "Accepted E4-C source and PE were reverse-engineered at source/disassembly level. A fresh 28-case RE-derived delta (B3RE-001..028) was generated with exact request/response hashes and zero ID overlap with the 69-case core. These are protocol-derived candidates only; no SHNP native DLL execution or external review occurred. B3-0 remains DEFER until independent review and freeze."
+        "blocking_reason": "The accepted E4-C Engine source tree and actual DLL/PE boundary have been freshly re-examined. All 8 Sharnou source files in the complete 252-entry Engine tree were scanned with zero SHNP/SHP1/SHN_PP/REA4_TINT_MODE/SHNQ1/SHNR1 markers. The accepted DLL remains B.2-only. The new B3RE-001..028 candidate delta passed a separately authored same-environment byte/protocol consistency audit (28/28, zero discrepancies, zero ID overlap); this does not qualify native behavior or constitute external review. B3-0 remains DEFER pending separate reviewer adjudication and normative freeze."
       }
     },
     {
@@ -560,7 +560,7 @@
     }
   },
   "coverage_gap_supplement": {
-    "disposition": "PROPOSED_RE_DERIVED_DELTA_NOT_FROZEN",
+    "disposition": "PROPOSED_RE_DERIVED_DELTA_REFERENCE_AUDITED_NOT_FROZEN",
     "proposed_case_count": 28,
     "case_id_range": "B3RE-001..B3RE-028",
     "review_document": "docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md",
@@ -574,7 +574,20 @@
     "acceptance_population": "Only the existing 69-case tagged core remains the current candidate population. The 28 B3RE cases are not added to the frozen B3 acceptance set until independent review and B3-0 freeze.",
     "reason": "The accepted E4-C product has no SHNP/SHP1/macro/conditional-preprocessor implementation. The B3RE expected responses are contract-derived candidate expectations, not observed native behavior.",
     "case_count": 28,
-    "request_and_response_hashes": "All 28 candidate cases record exact request SHA-256 and exact expected SHP1 response bytes/SHA-256 in the Markdown report. For the two >4 KiB requests, the report gives a deterministic tagged-header plus zero-filled-tail recipe."
+    "request_and_response_hashes": "All 28 candidate cases record exact request SHA-256 and exact expected SHP1 response bytes/SHA-256 in the Markdown report. For the two >4 KiB requests, the report gives a deterministic tagged-header plus zero-filled-tail recipe.",
+    "case_document": "docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md",
+    "independent_audit_document": "docs/Implementation/REA6.1B.3-B3-0-RE-28-Independent-Audit.md",
+    "candidate_json_sha256": "30108575ba29de17d4ffba9136d3ee321df2523bc5fcfb0761e183c04c2e76e3",
+    "candidate_json_bytes": 41398,
+    "independent_verifier_sha256": "68092d24d3b6802cca64b9e5a48607ca747d94dab1ac4e11f048486cbf302f0f",
+    "independent_audit_sha256": "03ff579ebf65ac8b80ff1a87f9345869dfc2a518eed160b00b34180a0ab4ef48",
+    "independent_reconstruction_passed": 28,
+    "independent_reconstruction_failed": 0,
+    "unique_ids": 28,
+    "core_id_overlap": 0,
+    "deterministic_regeneration": true,
+    "frozen": false,
+    "candidate_expectations": "Derived from the proposed SHNP1/SHP1 contract; not recovered E4-C behavior or historical source vectors."
   },
   "production_language_policy": {
     "product_implementation": "Sharnou-native source only",
@@ -584,5 +597,53 @@
     "python_javascript_c_cpp_as_product_implementation": false,
     "status": "REQUIRED_FOR_B3_A_AFTER_B3_0_ACCEPT"
   },
-  "review_branch": "rea6-1b3-b3-0-reverse-engineering-20261211"
+  "review_branch": "rea6-1b3-b3-0-reverse-engineering-20261211",
+  "fresh_e4c_reverse_engineering": {
+    "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "engine_tree_entries": 252,
+    "tree_truncated": false,
+    "sharnou_source_file_count": 8,
+    "marker_scan": {
+      "markers": [
+        "SHNP",
+        "SHP1",
+        "SHN_PP_",
+        "REA4_TINT_MODE",
+        "SHNQ1",
+        "SHNR1"
+      ],
+      "source_files_scanned": 8,
+      "files_with_markers": 0
+    },
+    "source_blob": "4f7fa39c7ee53861134f3150905aad449a46acf5",
+    "source_sha256": "9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed",
+    "dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
+    "dll_bytes": 73216,
+    "architecture": "AMD64 PE32+",
+    "exports": [
+      "Lexer"
+    ],
+    "export_count": 1,
+    "export_rva": "0x1076e",
+    "normal_imports": 0,
+    "delay_imports": 0,
+    "bound_imports": 0,
+    "import_directory_zero": true,
+    "iat_directory_zero": true,
+    "tls_directory_zero": true,
+    "clr_directory_zero": true,
+    "runtime_function_records": 13,
+    "entrypoint_rva": "0x11c1e",
+    "entrypoint_disassembly": "mov eax,1; ret; xor eax,eax; ret",
+    "accepted_behavior": "B.2 SHL1 lexer only; no SHNP1 or SHP1 implementation."
+  },
+  "native_implementation_policy": {
+    "production_source": "Sharnou-native only",
+    "primary_product_qualification_harness": "Sharnou-native only",
+    "compiler_pin": "915ca1cfd9b6bd2644744a6964db5319ebf4e67",
+    "no_external_runtime": true,
+    "no_wrapper_or_sidecar": true,
+    "static_analysis_scripts_are_not_product_implementation": true,
+    "b3_a_after_b3_0_accept_only": true
+  }
 }

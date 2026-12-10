@@ -19,7 +19,7 @@ The historical 71-case package remains provenance only. It is not the B.3 accept
 |---|---:|---|---|
 | 69-case exact-byte oracle | 114,537 | `73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c` | 69 tagged vectors; legacy controls excluded |
 | Separate reconstruction verifier | 24,747 | `09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92` | Re-decodes and reconstructs request/response/projection semantics |
-| Reconstruction report | 48813 | `0f38bfbeeeb86ed8f4c85f61eed094b64b18c2709393a2befeea6f2530e39183` | 69 PASS / 0 FAIL |
+| Reconstruction report | 48813 | `a718332758901f7ca2e1824ba4f93f7f26661773b20e671720e593fb432da929` | 69 PASS / 0 FAIL |
 
 The verifier ran against the exact 69-vector file and rebuilt request records, checked encoded bytes, executed its own bounded preprocessor model, reconstructed the SHP1 response, and compared response lengths, hashes, diagnostics, and projection bytes. Result: **69/69 PASS, 0 discrepancies**.
 
@@ -58,3 +58,10 @@ No B3-A native implementation, native DLL call, workflow dispatch, production so
 ## Authorization and sequencing
 
 The user's 2026-12-10 instruction explicitly authorizes the sequential B3-0 → B3-A → B3-B → B3-C work. B3-A's separate authorization is now recorded. That authorization does not waive the predecessor gate: B3-A remains **AUTHORIZED BUT BLOCKED UNTIL B3-0 ACCEPT**. B3-B and B3-C are sequence-authorized but remain blocked by their declared dependencies. B.4 remains unauthorized.
+
+
+## Direct execution against the exact committed 69-vector inputs
+
+The committed `independent_review.py` was then executed directly against the exact committed 69-vector oracle (not merely by filtering the historical 71-case report). Command: `python independent_review.py`; interpreter: Python 3.13.5. Result: **69 PASS, 0 FAIL, errors=[]**. The generated direct-run report is 48,636 bytes, SHA-256 `82c2062cea40f35b8e5fa82b86c60487ae06cde073180094a1ee270bcd992b96`. The compact committed run summary is [B3-0-69-Oracle-Rerun-Summary.json](https://github.com/Sharnou/Sharnou-Engine/blob/rea6-1b3-b3-0-69-reconciliation-20261210/tests/rea6-1b2/b3/B3-0-69-Oracle-Rerun-Summary.json), SHA-256 `db931c9644cb4a85d51152f1dc75c36a4e6c5ee63cd0aa48990b7e78c37c8b71`. The updated detailed report is [Independent-Review-Reconstruction.json](https://github.com/Sharnou/Sharnou-Engine/blob/rea6-1b3-b3-0-69-reconciliation-20261210/tests/rea6-1b2/b3/Independent-Review-Reconstruction.json), SHA-256 `a718332758901f7ca2e1824ba4f93f7f26661773b20e671720e593fb432da929`.
+
+This is still an assistant-controlled, separate-process reference reconstruction. It is **not** an external independent review, does **not** execute a native Sharnou DLL, does **not** resolve the missing 28-case manifest, and does **not** change B3-0 from DEFER.

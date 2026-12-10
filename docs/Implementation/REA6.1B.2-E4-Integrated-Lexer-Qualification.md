@@ -1,7 +1,7 @@
 # REA6.1B.2-E4 — Integrated Native Lexer Qualification Gate
 
-**Gate state: E4-A EXECUTION AUTHORIZED — E4-A.0 PREFLIGHT STARTING; NOT YET EXECUTED OR ACCEPTED.**  
-**Current authorization: E4-A implementation, build, native qualification and evidence generation are authorized on a separate descendant branch. E4-B, E4-C, B.3 and downstream work remain separately gated. No production DLL replacement, PR, merge, release or branch promotion is authorized.**  
+**Gate state: E4-C ACCEPT — B.2 INTEGRATED LEXER AGGREGATE ACCEPTED.**  
+**Final disposition: E4-A ACCEPT, E4-B ACCEPT, E4-C ACCEPT. B.3 remains separately gated and not authorized. No production DLL replacement, PR, merge, release or branch promotion was performed.**  
 **Accepted prerequisite:** REA6.1B.2-E3 Aggregate ACCEPT at exact Engine head `8913099892c2e88aeb18813b726f5a2a7f5990b6`.  
 **Tracking issue:** [#39 — REA6.1B.2-E4 Integrated Native Lexer Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/39).  
 **Qualification branch:** `qualification/rea6-1b2-e4-gate-20261210`.  
@@ -11,7 +11,7 @@
 
 E4 is the integrated native qualification of the already frozen REA6.1B.2 byte-oriented lexer contract. The purpose is to prove that one Sharnou-native DLL implements the complete B.2 lexer and its frozen SHL1 response envelope, not merely that the staged E3 components can be compiled or their feasibility probes can run.
 
-E4-A is authorized to execute on a separate branch descended from the accepted E3 source base. This authority covers temporary candidate builds, a repository-owned Windows qualification harness, primary native observations and E4-A evidence artifacts. It does not authorize replacing any production DLL or modifying the accepted E3 baseline. E4-B and E4-C remain sequential future gates. Creating a specification or issue is not qualification.
+E4-A implementation and primary qualification, E4-B independent downloaded-package review, and E4-C final exact-source reconciliation have all completed successfully. The actual evidence is pinned below; planning documents and owner statements were not used as acceptance evidence.
 
 ## 2. Exact frozen starting point and prerequisites
 
@@ -246,14 +246,16 @@ E4 covers only the integrated B.2 byte lexer and SHL1 response contract. It does
 
 Keep accepted REA6.1 and original REA.4 source bytes unchanged. Keep `SharnouRbxAbi.dll` unchanged. No `D3DCompiler_47.dll` delegation, external compiler, assembler, linker, SDK, wrapper or downloaded toolchain. No local VS/MSVC/LLVM/MinGW/Python/Node/CMake toolchain installation.
 
-## 8. Current disposition
+## 8. Final disposition — evidence-backed ACCEPT
 
-- E3 Aggregate: **ACCEPTED**.
-- B.2 integrated native lexer: **NOT ACCEPTED / E4 NOT EXECUTED**.
-- E4 gate specification: **PREPARED ON A SEPARATE QUALIFICATION BRANCH**.
-- E4-A: **AUTHORIZED; E4-A.0 PREFLIGHT IMPLEMENTATION IN PROGRESS**. E4-B/C: **BLOCKED / NOT STARTED**.
-- E4-A implementation/native execution/testing: **AUTHORIZED; exact-head Windows evidence pending**. E4-B/C and B.3 execution: **NOT AUTHORIZED**.
-- B.3–B.6 and REA6.2: **BLOCKED**.
-- PR/merge/release/default-branch promotion: **NOT PERFORMED / NOT AUTHORIZED**.
+- **E3 Aggregate:** ACCEPT.
+- **E4-A:** ACCEPT — exact Engine source SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`; primary workflow [#48562144600](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48562144600), job `149207079063`; 48/48 native calls; Compiler regressions 93/93.
+- **E4-B:** ACCEPT — independent workflow [#48574959899](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48574959899), job `149252838299`; exact `source_under_review_sha` equals E4-A source SHA; 48/48 downloaded-DLL replays; Compiler 93/93; zero discrepancies.
+- **E4-C:** ACCEPT — finalizer workflow [#48578931379](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48578931379), job `149266978052`; 28/28 checks; 96/96 observations reconciled one-to-one; zero failures and zero discrepancies.
+- **B.2 aggregate:** ACCEPTED by E4-C only.
+- Product artifact: `Sharnou.dll`, 73,216 bytes, SHA-256 `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`, exactly one `Lexer` export, zero imported modules, 13 independently decoded unwind records.
+- E4-C evidence artifact [ID 16421122136](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48578931379/artifacts/16421122136), size 2,214,417 bytes, SHA-256 `321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f`.
+- Final decision JSON SHA-256: `12389c0cbe0fe8fd5d4b225861a29df5097d6a01b4affa9cfcaeab4a0e2fb47e`.
+- Reconciled 96-observation ledger SHA-256: `76a9121e97d931c95777cd66b479ab870cff1565342ab8290a1d47a2305bec42`.
 
-E4-A execution is authorized. The immediate action is E4-A.0 baseline preflight; subsequent E4-A internal milestones advance only after the prior evidence is inspected. E4-B, E4-C and B.3 retain their separate prerequisites and authorization boundaries.
+**B.3 remains FUTURE / BLOCKED / NOT AUTHORIZED.** E4-C ACCEPT does not authorize B3-0 or B3-A. A separate explicit B.3 execution authorization remains required. No production DLL replacement, Engine executable change, PR, merge, release, default-branch promotion or branch promotion was performed.

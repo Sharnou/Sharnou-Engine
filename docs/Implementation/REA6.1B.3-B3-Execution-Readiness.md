@@ -103,3 +103,26 @@ The accepted E4-C source proves the following existing Sharnou-native primitives
 The implementation design must use the verified String/span ABI, bounded byte reads/writes, checked integer/range arithmetic, and the caller-provided output span. It must establish the exact 36-byte response capacity check before input reads, detect the exact tag before applying the B.2 1 MiB raw-source bound, parse and validate the SHNP body before projection, and commit the SHP1 header last. The conditional-depth representation and arithmetic strategy must be proven against actual Sharnou language/compiler capabilities before implementation; no assumption about arrays, 64-bit bitwise operations, recursion or heap allocation is accepted without compiler evidence.
 
 **Current overall state remains unchanged:** RE-A ACCEPT; RE-B ACCEPT (candidate-consistency scope only); RE-C DEFER; B3-0 DEFER; B3-A authorized but blocked; B3-B/C blocked. No B3-A production source, compiler invocation, DLL call or workflow dispatch has occurred.
+
+
+## 12. B3-A internal execution milestones — planned only, gated by B3-0 ACCEPT
+
+The following decomposition is a forward plan, not current authorization to execute. Every B3-A sub-milestone remains blocked until B3-0 aggregate ACCEPT. The B3-A sequence authorization is already recorded.
+
+| Sub-milestone | Native scope | Exit evidence |
+|---|---|---|
+| B3-A0 — Sharnou capability closure | Use the pinned Sharnou Compiler on test-only Sharnou source to establish the actual supported primitives for bounded byte parsing, mutable locals, loops, checked integer arithmetic, conditional depth storage, and bounded projection writes. | Exact compiler source pin, probe source SHA, native compile output, emitted probe PE/import evidence, and explicit ACCEPT/REVISE/DEFER per primitive. No assumptions about arrays, bitwise operations, recursion, heap allocation or 64-bit arithmetic. |
+| B3-A1 — SHNP envelope parser | Implement tagged-request detection, fixed header decoding, exact body/magic/version/flags checks, checked range arithmetic, macro table record bounds, source bounds, overlap checks and canonical packing. | Sharnou-native parser; exact invalid-request/resource responses; structural vectors and boundary output ledger; no reads beyond counted spans. |
+| B3-A2 — Macro-table semantics and source validation | Enforce the permitted macro policy, object-like definition shape, ASCII decimal parsing and signed-32-bit bounds. Validate the complete source for BOM/NUL/non-ASCII before directive scanning. | Exact macro diagnostic domain/spans and precedence results; no implicit macros or textual expansion; exact source byte validation ledger. |
+| B3-A3 — Conditional evaluator and source projection | Parse only frozen V1 directives; enforce nesting/else/endif structure; distinguish active/inactive branches; implement active/inactive #error semantics; create same-length projection while preserving CR/LF and original byte positions. | Exact projection bytes and hashes; exact diagnostic tuples/messages/line/columns; proof that inactive non-directive HLSL text is not lexed while conditionals remain structurally validated. |
+| B3-A4 — ABI integration and B.2 compatibility | Integrate tagged dispatch in the existing Lexer export after both null checks and the 36-byte capacity check, but before B.2's 1 MiB raw-source limit. Preserve all non-tagged B.2 logic unchanged. | Native call ledger for tagged and non-tagged paths; all frozen B.2 SHL1 regression outputs byte-identical; response payload is fully written before SHP1 header commit. |
+| B3-A5 — Exact-head primary native qualification | Compile the exact E4-C descendant using the compiler pin; run the full B3-0-frozen case population against the actual product DLL; inspect the downloaded product package and PE/unwind boundary. | One immutable Engine SHA, compiler SHA, native-call ledger, package-closed artifact, independent PE report, zero failures and zero unexplained discrepancies. |
+
+### B3-A0 fail-closed rule
+
+A compiler feature is available only when an exact pinned Sharnou-native probe compiles and its emitted artifact is inspected. If the language/compiler cannot express the fixed-depth conditional state or checked range logic within the accepted runtime boundary, B3-A must DEFER and propose a Sharnou-native compiler capability extension as a separate gated project. It must not silently replace production code with a host-language wrapper, external runtime, third-party library, or new DLL.
+
+### B3-A5 acceptance population
+
+The active tagged candidate core is the existing 69-case set. The 28 B3RE candidates enter B3-A5 only if B3-0-RE-C explicitly ACCEPTS them into the frozen B3-0 corpus. Cases marked REVISE must be regenerated and re-audited; DEFER cases block B3-0 ACCEPT; EXCLUDE cases are recorded with rationale and remain outside B3 acceptance. There is no automatic 97-case population.
+

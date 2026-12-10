@@ -126,3 +126,29 @@ A compiler feature is available only when an exact pinned Sharnou-native probe c
 
 The active tagged candidate core is the existing 69-case set. The 28 B3RE candidates enter B3-A5 only if B3-0-RE-C explicitly ACCEPTS them into the frozen B3-0 corpus. Cases marked REVISE must be regenerated and re-audited; DEFER cases block B3-0 ACCEPT; EXCLUDE cases are recorded with rationale and remain outside B3 acceptance. There is no automatic 97-case population.
 
+
+
+## 13. Exact GitHub milestone map and dependency chain
+
+The following issues decompose the already-authorized sequential work. These are planning/acceptance records; their existence does not start or qualify their work.
+
+| Order | Milestone | Tracking issue | Entry condition |
+|---:|---|---:|---|
+| 1 | B3-0-RE-C — separate contract and 69-core/B3RE case adjudication | [#58](https://github.com/Sharnou/Sharnou-Engine/issues/58) | **SOLE NEXT MILESTONE.** Independent review and per-case ACCEPT / REVISE / DEFER / EXCLUDE results. |
+| 2 | B3-0 aggregate — protocol and oracle closure | [#59](https://github.com/Sharnou/Sharnou-Engine/issues/59) | #58 ACCEPT; all normative conflicts and corpus dispositions reconciled. |
+| 3 | B3-A0 — Sharnou-native compiler capability closure | [#60](https://github.com/Sharnou/Sharnou-Engine/issues/60) | #59 ACCEPT. First authorized native compiler probe stage. |
+| 4 | B3-A1 — native SHNP envelope parser | [#61](https://github.com/Sharnou/Sharnou-Engine/issues/61) | #60 ACCEPT. |
+| 5 | B3-A2 — macro semantics and whole-source byte validation | [#62](https://github.com/Sharnou/Sharnou-Engine/issues/62) | #61 ACCEPT. |
+| 6 | B3-A3 — conditional evaluator and same-length projection | [#63](https://github.com/Sharnou/Sharnou-Engine/issues/63) | #62 ACCEPT. |
+| 7 | B3-A4 — Lexer ABI integration and B.2 compatibility | [#64](https://github.com/Sharnou/Sharnou-Engine/issues/64) | #63 ACCEPT. |
+| 8 | B3-A5 — exact-head native DLL qualification | [#65](https://github.com/Sharnou/Sharnou-Engine/issues/65) | #64 ACCEPT; completes B3-A primary qualification subject to exact evidence reconciliation. |
+| 9 | B3-B — independent downloaded-package review | [#46](https://github.com/Sharnou/Sharnou-Engine/issues/46) | B3-A aggregate ACCEPT. |
+| 10 | B3-C — exact-head final reconciliation | [#47](https://github.com/Sharnou/Sharnou-Engine/issues/47) | B3-A and B3-B ACCEPT on the same exact Engine source SHA. |
+
+### Authorization and execution correction
+
+The user's explicit B3-A sequence authorization was already received on 2026-12-10 and is satisfied. No additional B3-A authorization request is required. All B3-A0..A5 issues inherit that authorization, but remain **BLOCKED** until B3-0 aggregate ACCEPT. B3-A0 is not permitted to compile or dispatch before that gate.
+
+The first production implementation branch must be created directly from E4-C Engine SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. Neither this planning branch nor any B3-0 reverse-engineering branch is an implementation base.
+
+B3-B and B3-C retain their existing issue numbers; no duplicate parent issues were created. B.4 remains unauthorized.

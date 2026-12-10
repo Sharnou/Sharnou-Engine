@@ -69,3 +69,37 @@ Sharnou project production implementation is to be authored in the Sharnou-nativ
 The accepted E4-C product is B.2 only: one `Lexer` export, SHL1 responses, no SHNP/SHP1 implementation. The fresh reverse-engineering report `docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md` documents the immutable E4-C source and PE findings and a separate B3RE-001..028 candidate delta. Those 28 candidates are not frozen and are not native-runtime-qualified. They do not silently increase the 69-case core population. B3-0 review must adjudicate them individually before B3-A.
 
 B3-0 remains DEFER. B3-A remains explicitly authorized but blocked until B3-0 ACCEPT. No production source implementation, compiler invocation, DLL call, or workflow dispatch may begin before that acceptance.
+
+
+## 9. Reverse-engineering sub-milestones and current qualification
+
+These are evidence sub-milestones beneath B3-0. Their ACCEPT status applies only to their narrow stated scope and does not set B3-0 aggregate ACCEPT.
+
+| Sub-milestone | Scope | Disposition | Evidence / exit condition |
+|---|---|---|---|
+| B3-0-RE-A | Inspect exact E4-C source tree, export control flow, PE dependency boundary and unwind metadata | **ACCEPT** | Exact E4-C source and DLL identities reproduced; complete 252-entry tree scanned; all 8 Sharnou source files scanned with zero SHNP/SHP1/SHN_PP/REA4_TINT_MODE/SHNQ1/SHNR1 markers; DLL has one Lexer export, zero import-related directories, zero-filled .idata and 13 runtime-function records. |
+| B3-0-RE-B | Construct and consistency-audit the fresh B3RE delta | **ACCEPT — fixture consistency only** | B3RE-001..028 have exact request and expected SHP1 bytes/hashes; independent analysis verifier reconstructed 28/28 with zero discrepancies; 28 unique IDs and zero overlap with the 69-case core; deterministic generator rerun. This is not native execution or external review. |
+| B3-0-RE-C | Separate independent contract adjudication and candidate freeze | **DEFER — NEXT** | A genuinely separate reviewer must inspect E4-C evidence, all 69 core vectors, and each B3RE candidate. Assign ACCEPT / REVISE / DEFER / EXCLUDE per case, resolve all semantic disputes, and issue an exact-hash review artifact. No owner attestation, signature or identity proof is required; evidence must be reproducible. |
+
+### Evidence interpretation boundary
+
+The accepted E4-C binary is a B.2-only lexer. It does not implement SHNP1/SHP1, macro-table admission, conditional evaluation or same-length source projection. The B3RE expected outputs are generated from the proposed protocol contract. They are **not recovered E4-C behavior**, not historical recovered cases and not native runtime observations. This distinction is binding for all B3-0 and B3-A reports.
+
+The 69-case core remains the existing B3 tagged candidate suite. The 28 B3RE candidates are additional review material only. Do not state that the B3 acceptance population is 97 or freeze those cases until B3-0-RE-C completes case-by-case adjudication.
+
+## 10. Next milestones
+
+1. **B3-0-RE-C — Independent contract/candidate adjudication.** This is the sole next milestone. Its reviewer package must bind the E4-C source SHA, E4-C DLL SHA, PE/unwind audit, current protocol document, 69-case core hash, B3RE candidate hash, and all exact input/output hashes. The result must identify every case disposition and every protocol correction. Overall B3-0 remains DEFER until this output is inspected and qualified.
+2. **B3-0 aggregate — Protocol and oracle closure.** May become ACCEPT only after RE-C ACCEPT and every B3-0 acceptance criterion is satisfied. It does not implement production code.
+3. **B3-A — Native implementation and primary qualification.** Already authorized, but blocked until B3-0 ACCEPT. Begin from exact Engine SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. Production parser, preprocessor, projection and primary product-facing harness must be Sharnou-native and built with Compiler pin `915ca1cfd9b6bd2644744a6964db5319ebf4e67`. Preserve the one-export/two-String ABI, the B.2 SHL1 path and the zero-import/no-sidecar/no-dynamic-loading boundary.
+4. **B3-B — Independent downloaded-package qualification.** Begins only after B3-A ACCEPT. Use a separate Windows Server 2022 AMD64 run/process; download by immutable artifact ID; re-inspect PE/unwind; independently reconstruct and replay every B3-0-frozen case.
+5. **B3-C — Exact-head aggregate reconciliation.** Begins only after B3-A and B3-B ACCEPT on the identical Engine source SHA. Reconcile all ledgers and hashes; zero unexplained discrepancies required.
+6. **B.4 — Separate future gate.** Not authorized by B3-C; requires its own qualification plan and explicit authorization.
+
+## 11. Native implementation architecture constraints to carry into B3-A
+
+The accepted E4-C source proves the following existing Sharnou-native primitives in the product boundary: `sh_string_is_null`, `sh_string_length`, `sh_span_read_u8_at`, and `sh_span_write_u8`. No SHNP parser, macro table, conditional stack or allocator API was observed in the accepted eight Sharnou source files. B3-A must not invent unavailable builtins or introduce a foreign wrapper.
+
+The implementation design must use the verified String/span ABI, bounded byte reads/writes, checked integer/range arithmetic, and the caller-provided output span. It must establish the exact 36-byte response capacity check before input reads, detect the exact tag before applying the B.2 1 MiB raw-source bound, parse and validate the SHNP body before projection, and commit the SHP1 header last. The conditional-depth representation and arithmetic strategy must be proven against actual Sharnou language/compiler capabilities before implementation; no assumption about arrays, 64-bit bitwise operations, recursion or heap allocation is accepted without compiler evidence.
+
+**Current overall state remains unchanged:** RE-A ACCEPT; RE-B ACCEPT (candidate-consistency scope only); RE-C DEFER; B3-0 DEFER; B3-A authorized but blocked; B3-B/C blocked. No B3-A production source, compiler invocation, DLL call or workflow dispatch has occurred.

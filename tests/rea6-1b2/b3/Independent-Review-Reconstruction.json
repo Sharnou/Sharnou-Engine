@@ -10,7 +10,7 @@
     "e4c_artifact_id": 16421122136,
     "e4c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f"
   },
-  "oracle_sha256": "ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a",
+  "oracle_sha256": "78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09",
   "oracle_bytes": 114537,
   "vector_count": 69,
   "passed": 69,
@@ -1310,5 +1310,10 @@
       "source_sha256": "0cc27b259129828bb0b8419ae7140b814f8bc81540cebabcde0680f088e05e21"
     }
   ],
-  "errors": []
+  "errors": [],
+  "verifier": {
+    "path": "tests/rea6-1b2/b3/independent_review.py",
+    "sha256": "09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92",
+    "bytes": 24747
+  }
 }

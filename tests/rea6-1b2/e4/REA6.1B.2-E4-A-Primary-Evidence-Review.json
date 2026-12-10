@@ -141,12 +141,13 @@
     "manifest_rows_reverified": 109,
     "response_files_rehashed": 48,
     "native_ledger_rows_checked": 48,
-    "expected_headers_checked": 30,
+    "expected_headers_checked": 44,
     "token_record_digests_checked": 18,
     "high_address_vectors_checked": 2,
     "unwind_runtime_functions_decoded": 13,
     "unwind_linkmap_sha_and_ranges_reconciled": 13,
-    "dll_identity_reconciled": true
+    "dll_identity_reconciled": true,
+    "no_write_transport_buffers_checked": 4
   },
   "acceptance": {
     "e4_a": "ACCEPT",

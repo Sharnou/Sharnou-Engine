@@ -36,38 +36,107 @@ function RRows($node,[Collections.Generic.List[object]]$rows){
     foreach($v in $node.Values){RRows $v $rows}
   }elseif($node -is [System.Collections.IEnumerable]-and $node -isnot [string]){foreach($v in $node){RRows $v $rows}}
 }
-function RManifest([string]$label,[hashtable]$map){
-  foreach($manifest in @($map.Keys|Where-Object{$_ -match '(^|/)(evidence-manifest\.tsv|manifest\.sha256\.json|review-manifest\.sha256\.json)$'})){
-    $rows=[Collections.Generic.List[object]]::new();$raw=[byte[]]$map[$manifest]
-    if($manifest.EndsWith('.tsv')){foreach($line in ([Text.Encoding]::UTF8.GetString($raw)-split '\r?\n')){if([string]::IsNullOrWhiteSpace($line)){continue};$parts=$line.Split([char]9,3);if($parts.Count-ne 3-or $parts[0]-notmatch '^[0-9a-fA-F]{64}$rows.Add([pscustomobject]@{path=$parts[2];sha256=$parts[0];bytes=[long]$parts[1]})}}
-    else{$obj=[Text.Encoding]::UTF8.GetString($raw)|ConvertFrom-Json -AsHashtable;RRows $obj $rows;if($rows.Count-eq 0){throw "Reviewer unrecognized JSON manifest $manifest"};if($obj -is [System.Collections.IDictionary]-and $obj.Contains('file_count')-and [int]$obj['file_count']-ne $rows.Count){throw "Reviewer manifest declared file_count mismatch $manifest"}}
-    if($rows.Count-eq 0){throw "Reviewer empty manifest $manifest"};$included=@{}
-    $slash=$manifest.LastIndexOf('/');$prefix=if($slash-ge 0){$manifest.Substring(0,$slash)}else{''}
-    foreach($row in $rows){
-      if(([string]$row.sha256)-notmatch '^[0-9a-fA-F]{64}
-      if($prefix -and $p.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)){$relative=$p.Substring($prefix.Length+1)}
-      $key=$relative.ToLowerInvariant();if($included.ContainsKey($key)-or $relative-eq (Split-Path -Leaf $manifest)){throw "Reviewer duplicate/self manifest path $p"};$included[$key]=$true
-      $resolved=if($prefix -and -not $p.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)){$prefix+'/'+$p}else{$p}
-      $matches=@($map.Keys|Where-Object{$_.ToLowerInvariant()-eq $resolved.ToLowerInvariant()});if($matches.Count-ne 1){throw "Reviewer manifest missing/ambiguous payload $label::$p"}
-      $data=[byte[]]$map[$matches[0]];if((RH $data)-ne ([string]$row.sha256).ToLowerInvariant()-or $data.Length-ne [long]$row.bytes){throw "Reviewer manifest digest/size mismatch $p"}
+function RManifest([string]$label,[hashtable]$map) {
+  $manifestNames = @($map.Keys | Where-Object { $_ -match '(^|/)(evidence-manifest\.tsv|manifest\.sha256\.json|review-manifest\.sha256\.json)$' })
+  foreach ($manifestName in $manifestNames) {
+    $rows = [Collections.Generic.List[object]]::new()
+    $manifestBytes = [byte[]]$map[$manifestName]
+
+    if ($manifestName.EndsWith('.tsv')) {
+      foreach ($line in ([Text.Encoding]::UTF8.GetString($manifestBytes) -split '\r?\n')) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $parts = $line.Split([char]9, 3)
+        if ($parts.Count -ne 3) { throw "Reviewer malformed TSV manifest $manifestName" }
+        if ($parts[0] -notmatch '^[0-9a-fA-F]{64}$') { throw "Reviewer malformed SHA-256 $manifestName" }
+        if ($parts[1] -notmatch '^(0|[1-9][0-9]*)$') { throw "Reviewer malformed byte count $manifestName" }
+        if ([string]::IsNullOrWhiteSpace($parts[2])) { throw "Reviewer empty manifest path $manifestName" }
+        $rows.Add([pscustomobject]@{ path=$parts[2]; sha256=$parts[0]; bytes=[long]$parts[1] })
+      }
     }
-    # Independently require exact file-set equality. Exclude only the current manifest;
-    # all sibling and nested manifest files remain covered by this manifest's payload rows.
-    $payloads=@($map.Keys|Where-Object{
-      $inside=if($prefix){$_.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)}else{$true}
-      $inside -and $_ -ine $manifest
+    else {
+      $manifestObject = [Text.Encoding]::UTF8.GetString($manifestBytes) | ConvertFrom-Json -AsHashtable
+      RRows $manifestObject $rows
+      if ($rows.Count -eq 0) { throw "Reviewer unrecognized or empty JSON manifest $manifestName" }
+      $declaredCount = $manifestObject['file_count']
+      if ($null -ne $declaredCount -and [int]$declaredCount -ne $rows.Count) {
+        throw "Reviewer declared file_count mismatch $manifestName"
+      }
+    }
+
+    if ($rows.Count -eq 0) { throw "Reviewer empty manifest $manifestName" }
+    $included = @{}
+    $slash = $manifestName.LastIndexOf('/')
+    $prefix = if ($slash -ge 0) { $manifestName.Substring(0, $slash) } else { '' }
+
+    foreach ($row in $rows) {
+      $expectedHash = [string]$row.sha256
+      $expectedBytes = [long]$row.bytes
+      if ($expectedHash -notmatch '^[0-9a-fA-F]{64}$' -or $expectedBytes -lt 0) {
+        throw "Reviewer malformed manifest digest/size $manifestName"
+      }
+
+      $path = RPath ([string]$row.path)
+      $relative = $path
+      if ($prefix -and $path.StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase)) {
+        $relative = $path.Substring($prefix.Length + 1)
+      }
+
+      $key = $relative.ToLowerInvariant()
+      if ($included.ContainsKey($key)) { throw "Reviewer duplicate manifest path $path" }
+      if ([string]::Equals($relative, (Split-Path -Leaf $manifestName), [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Reviewer manifest refers to itself $path"
+      }
+      $included[$key] = $true
+
+      $resolved = if ($prefix -and -not $path.StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase)) {
+        $prefix + '/' + $path
+      } else {
+        $path
+      }
+      $matches = @($map.Keys | Where-Object {
+        [string]::Equals([string]$_, $resolved, [StringComparison]::OrdinalIgnoreCase)
+      })
+      if ($matches.Count -ne 1) { throw "Reviewer missing/ambiguous manifest payload $label::$path" }
+
+      $payloadBytes = [byte[]]$map[$matches[0]]
+      if ((RH $payloadBytes) -ne $expectedHash.ToLowerInvariant() -or $payloadBytes.Length -ne $expectedBytes) {
+        throw "Reviewer manifest digest/size mismatch $path"
+      }
+    }
+
+    # Independent exact closed-set comparison; only this manifest is excluded.
+    $actualPaths = @($map.Keys | Where-Object {
+      $inside = if ($prefix) {
+        ([string]$_).StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase)
+      } else {
+        $true
+      }
+      $inside -and -not [string]::Equals([string]$_, $manifestName, [StringComparison]::OrdinalIgnoreCase)
     })
-    $actualRelative=@{}
-    foreach($payloadPath in $payloads){
-      $relativePath=if($prefix){$payloadPath.Substring($prefix.Length+1)}else{$payloadPath}
-      $actualKey=$relativePath.ToLowerInvariant()
-      if($actualRelative.ContainsKey($actualKey)){throw "Reviewer duplicate/case-colliding manifest payload $label::$relativePath"}
-      $actualRelative[$actualKey]=$true
+    $actualRelative = @{}
+    foreach ($actualPath in $actualPaths) {
+      $relativePath = if ($prefix) { ([string]$actualPath).Substring($prefix.Length + 1) } else { [string]$actualPath }
+      $actualKey = $relativePath.ToLowerInvariant()
+      if ($actualRelative.ContainsKey($actualKey)) { throw "Reviewer duplicate/case-colliding payload $label::$relativePath" }
+      $actualRelative[$actualKey] = $true
     }
-    if($actualRelative.Count-ne $included.Count){throw "Reviewer manifest file-set count mismatch $label::$manifest expected=$($included.Count) actual=$($actualRelative.Count)"}
-    foreach($actualKey in $actualRelative.Keys){if(-not $included.ContainsKey($actualKey)){throw "Reviewer unmanifested payload $label::$actualKey"}}
-    foreach($listedKey in $included.Keys){if(-not $actualRelative.ContainsKey($listedKey)){throw "Reviewer manifest-listed payload absent from closed set $label::$listedKey"}}
-    $script:manifests.Add([pscustomobject]@{archive=$label;manifest=$manifest;rows=$rows.Count;closed=$true;sha256=(RH $raw)})
+    if ($actualRelative.Count -ne $included.Count) {
+      throw "Reviewer manifest file-set count mismatch $label::$manifestName expected=$($included.Count) actual=$($actualRelative.Count)"
+    }
+    foreach ($actualKey in $actualRelative.Keys) {
+      if (-not $included.ContainsKey($actualKey)) { throw "Reviewer unmanifested payload $label::$actualKey" }
+    }
+    foreach ($listedKey in $included.Keys) {
+      if (-not $actualRelative.ContainsKey($listedKey)) { throw "Reviewer listed payload absent from closed set $label::$listedKey" }
+    }
+
+    $script:manifests.Add([pscustomobject]@{
+      archive=$label
+      manifest=$manifestName
+      rows=$rows.Count
+      closed=$true
+      sha256=(RH $manifestBytes)
+    })
   }
 }
 function RInspect([byte[]]$data,[string]$label,[int]$depth=0){

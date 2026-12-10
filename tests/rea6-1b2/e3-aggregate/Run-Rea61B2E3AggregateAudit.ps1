@@ -74,37 +74,108 @@ function ManifestRows($node,[Collections.Generic.List[object]]$rows){
     foreach($v in $node.Values){ManifestRows $v $rows}
   }elseif($node -is [System.Collections.IEnumerable]-and $node -isnot [string]){foreach($v in $node){ManifestRows $v $rows}}
 }
-function VerifyManifests([string]$label,[hashtable]$map){
-  foreach($mn in @($map.Keys|Where-Object{$_ -match '(^|/)(evidence-manifest\.tsv|manifest\.sha256\.json|review-manifest\.sha256\.json)$'})){
-    $rows=[Collections.Generic.List[object]]::new();$mb=[byte[]]$map[$mn]
-    if($mn.EndsWith('.tsv')){foreach($line in ([Text.Encoding]::UTF8.GetString($mb)-split '\r?\n')){if([string]::IsNullOrWhiteSpace($line)){continue};$v=$line.Split([char]9,3);if($v.Count-ne 3-or $v[0]-notmatch '^[0-9a-fA-F]{64}$rows.Add([pscustomobject]@{path=$v[2];sha256=$v[0];bytes=[int64]$v[1]})}}else{$o=[Text.Encoding]::UTF8.GetString($mb)|ConvertFrom-Json -AsHashtable;ManifestRows $o $rows;if($rows.Count-eq 0){throw "Unrecognized manifest schema $label::$mn"};if($o -is [System.Collections.IDictionary]-and $o.Contains('file_count')-and [int]$o['file_count']-ne $rows.Count){throw "Manifest declared file_count mismatch $label::$mn"}}
-    if($rows.Count-eq 0){throw "Empty manifest $label::$mn"};$listed=@{}
-    $slash=$mn.LastIndexOf('/');$prefix=if($slash-ge 0){$mn.Substring(0,$slash)}else{''}
-    foreach($row in $rows){
-      if(([string]$row.sha256)-notmatch '^[0-9a-fA-F]{64}
-      if($prefix -and $pn.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)){$relative=$pn.Substring($prefix.Length+1)}
-      $key=$relative.ToLowerInvariant();if($listed.ContainsKey($key)-or $relative-eq (Split-Path -Leaf $mn)){throw "Duplicate/self manifest path $label::$pn"};$listed[$key]=$true
-      $resolved=if($prefix -and -not $pn.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)){$prefix+'/'+$pn}else{$pn}
-      $actualKey=@($map.Keys|Where-Object{$_.ToLowerInvariant()-eq $resolved.ToLowerInvariant()});if($actualKey.Count-ne 1){throw "Manifest payload missing/ambiguous $label::$pn"}
-      $bytes=[byte[]]$map[$actualKey[0]];if((HashBytes $bytes)-ne ([string]$row.sha256).ToLowerInvariant()-or $bytes.Length-ne [int64]$row.bytes){throw "Manifest hash/size mismatch $label::$pn"}
+function VerifyManifests([string]$label,[hashtable]$map) {
+  $manifestNames = @($map.Keys | Where-Object { $_ -match '(^|/)(evidence-manifest\.tsv|manifest\.sha256\.json|review-manifest\.sha256\.json)$' })
+  foreach ($manifestName in $manifestNames) {
+    $rows = [Collections.Generic.List[object]]::new()
+    $manifestBytes = [byte[]]$map[$manifestName]
+
+    if ($manifestName.EndsWith('.tsv')) {
+      foreach ($line in ([Text.Encoding]::UTF8.GetString($manifestBytes) -split '\r?\n')) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $parts = $line.Split([char]9, 3)
+        if ($parts.Count -ne 3) { throw "Malformed TSV manifest $label::$manifestName" }
+        if ($parts[0] -notmatch '^[0-9a-fA-F]{64}$') { throw "Malformed SHA-256 in manifest $label::$manifestName" }
+        if ($parts[1] -notmatch '^(0|[1-9][0-9]*)$') { throw "Malformed byte count in manifest $label::$manifestName" }
+        if ([string]::IsNullOrWhiteSpace($parts[2])) { throw "Empty path in manifest $label::$manifestName" }
+        $rows.Add([pscustomobject]@{ path=$parts[2]; sha256=$parts[0]; bytes=[int64]$parts[1] })
+      }
     }
-    # Require exact file-set equality inside this manifest's directory. Exclude only this manifest;
-    # sibling/nested manifests remain payloads and must be covered by the enclosing manifest.
-    $actual=@($map.Keys|Where-Object{
-      $inside=if($prefix){$_.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)}else{$true}
-      $inside -and $_ -ine $mn
+    else {
+      $manifestObject = [Text.Encoding]::UTF8.GetString($manifestBytes) | ConvertFrom-Json -AsHashtable
+      ManifestRows $manifestObject $rows
+      if ($rows.Count -eq 0) { throw "Unrecognized or empty JSON manifest $label::$manifestName" }
+      $declaredCount = $manifestObject['file_count']
+      if ($null -ne $declaredCount -and [int]$declaredCount -ne $rows.Count) {
+        throw "Manifest declared file_count mismatch $label::$manifestName"
+      }
+    }
+
+    if ($rows.Count -eq 0) { throw "Empty manifest $label::$manifestName" }
+    $listed = @{}
+    $slash = $manifestName.LastIndexOf('/')
+    $prefix = if ($slash -ge 0) { $manifestName.Substring(0, $slash) } else { '' }
+
+    foreach ($row in $rows) {
+      $expectedHash = [string]$row.sha256
+      $expectedBytes = [int64]$row.bytes
+      if ($expectedHash -notmatch '^[0-9a-fA-F]{64}$' -or $expectedBytes -lt 0) {
+        throw "Malformed manifest digest/size $label::$manifestName"
+      }
+
+      $manifestPath = SafePath ([string]$row.path)
+      $relativePath = $manifestPath
+      if ($prefix -and $manifestPath.StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase)) {
+        $relativePath = $manifestPath.Substring($prefix.Length + 1)
+      }
+
+      $listedKey = $relativePath.ToLowerInvariant()
+      if ($listed.ContainsKey($listedKey)) { throw "Duplicate manifest path $label::$manifestPath" }
+      if ([string]::Equals($relativePath, (Split-Path -Leaf $manifestName), [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Manifest refers to itself $label::$manifestPath"
+      }
+      $listed[$listedKey] = $true
+
+      $resolvedPath = if ($prefix -and -not $manifestPath.StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase)) {
+        $prefix + '/' + $manifestPath
+      } else {
+        $manifestPath
+      }
+      $matches = @($map.Keys | Where-Object {
+        [string]::Equals([string]$_, $resolvedPath, [StringComparison]::OrdinalIgnoreCase)
+      })
+      if ($matches.Count -ne 1) { throw "Manifest payload missing/ambiguous $label::$manifestPath" }
+
+      $payloadBytes = [byte[]]$map[$matches[0]]
+      if ((HashBytes $payloadBytes) -ne $expectedHash.ToLowerInvariant() -or $payloadBytes.Length -ne $expectedBytes) {
+        throw "Manifest hash/size mismatch $label::$manifestPath"
+      }
+    }
+
+    # Exact closed-set comparison: exclude only this manifest. Other manifests remain
+    # payloads and therefore must be listed and hashed by the enclosing manifest.
+    $actualPaths = @($map.Keys | Where-Object {
+      $inside = if ($prefix) {
+        ([string]$_).StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase)
+      } else {
+        $true
+      }
+      $inside -and -not [string]::Equals([string]$_, $manifestName, [StringComparison]::OrdinalIgnoreCase)
     })
-    $actualRelative=@{}
-    foreach($actualPath in $actual){
-      $relativePath=if($prefix){$actualPath.Substring($prefix.Length+1)}else{$actualPath}
-      $actualKey=$relativePath.ToLowerInvariant()
-      if($actualRelative.ContainsKey($actualKey)){throw "Duplicate/case-colliding manifest payload $label::$relativePath"}
-      $actualRelative[$actualKey]=$true
+    $actualRelative = @{}
+    foreach ($actualPath in $actualPaths) {
+      $relativePath = if ($prefix) { ([string]$actualPath).Substring($prefix.Length + 1) } else { [string]$actualPath }
+      $actualKey = $relativePath.ToLowerInvariant()
+      if ($actualRelative.ContainsKey($actualKey)) { throw "Duplicate/case-colliding manifest payload $label::$relativePath" }
+      $actualRelative[$actualKey] = $true
     }
-    if($actualRelative.Count-ne $listed.Count){throw "Manifest file-set count mismatch $label::$mn expected=$($listed.Count) actual=$($actualRelative.Count)"}
-    foreach($actualKey in $actualRelative.Keys){if(-not $listed.ContainsKey($actualKey)){throw "Unmanifested payload $label::$actualKey"}}
-    foreach($listedKey in $listed.Keys){if(-not $actualRelative.ContainsKey($listedKey)){throw "Manifest-listed payload absent from closed set $label::$listedKey"}}
-    $script:manifests.Add([pscustomobject]@{archive=$label;path=$mn;rows=$rows.Count;closed=$true;sha256=(HashBytes $mb)})
+    if ($actualRelative.Count -ne $listed.Count) {
+      throw "Manifest file-set count mismatch $label::$manifestName expected=$($listed.Count) actual=$($actualRelative.Count)"
+    }
+    foreach ($actualKey in $actualRelative.Keys) {
+      if (-not $listed.ContainsKey($actualKey)) { throw "Unmanifested payload $label::$actualKey" }
+    }
+    foreach ($listedKey in $listed.Keys) {
+      if (-not $actualRelative.ContainsKey($listedKey)) { throw "Manifest-listed payload absent from closed set $label::$listedKey" }
+    }
+
+    $script:manifests.Add([pscustomobject]@{
+      archive=$label
+      path=$manifestName
+      rows=$rows.Count
+      closed=$true
+      sha256=(HashBytes $manifestBytes)
+    })
   }
 }
 function InspectZip([byte[]]$bytes,[string]$label,[int]$depth=0){

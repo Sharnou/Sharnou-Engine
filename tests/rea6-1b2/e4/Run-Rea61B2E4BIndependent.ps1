@@ -714,7 +714,7 @@ function RunE4B{
     $sourceAudit=AuditE4BSource ([byte[]]$candidateMap['source/Sharnou-E4A-Lexer.sharnou'])
     $savedSourceAudit=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString($candidateMap['source-audit.json']))
     if($savedSourceAudit.source_sha256-ne $sourceAudit.source_sha256 -or
-       $savedSourceAudit.canonical_seed_sha256-ne $sourceAudit.canonical_seed_sha256 -or
+       $savedSourceAudit.canonical_e35_seed_sha256-ne $sourceAudit.canonical_seed_sha256 -or
        $sourceAudit.canonical_seed_sha256-ne '7af321afac465b0813e9e51da450effc219209fa953afc2c13d18038cf622dbc'){
         throw 'Independent downloaded source/canonical-seed audit does not reconcile with primary source provenance.'
     }

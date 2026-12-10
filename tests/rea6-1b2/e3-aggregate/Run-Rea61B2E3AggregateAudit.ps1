@@ -7,6 +7,12 @@ $script:checks=[Collections.Generic.List[object]]::new()
 $script:json=[Collections.Generic.List[object]]::new()
 $script:nested=[Collections.Generic.List[object]]::new()
 $script:manifests=[Collections.Generic.List[object]]::new()
+$script:zipDepthLimit=12
+$script:zipEntryLimit=50000
+$script:zipEntryCount=[long]0
+$script:zipExpandedByteLimit=[long](256*1024*1024)
+$script:zipExpandedBytes=[long]0
+$script:zipSingleEntryByteLimit=[long](64*1024*1024)
 $script:crcTable=[uint32[]]::new(256)
 for($n=0;$n-lt 256;$n++){$v=[uint32]$n;for($j=0;$j-lt 8;$j++){if($v-band 1){$v=[uint32](([uint64]$v-shr 1)-bxor [uint64]3988292384)}else{$v=[uint32]($v-shr 1)}};$script:crcTable[$n]=$v}
 function Check([string]$n,[bool]$ok,[string]$d=''){ $script:checks.Add([pscustomobject]@{name=$n;passed=$ok;detail=$d});Write-Host "CHECK $n : $(if($ok){'PASS'}else{'FAIL'}) $d";if(-not $ok){throw "E3 aggregate primary failure: $n :: $d"} }
@@ -108,15 +114,47 @@ function VerifyManifests([string]$label,[hashtable]$map){
   }
 }
 function InspectZip([byte[]]$bytes,[string]$label,[int]$depth=0){
-  if($depth-gt 5){throw "ZIP nesting depth exceeded $label"}
+  if($depth -gt $script:zipDepthLimit){throw "ZIP nesting depth limit $($script:zipDepthLimit) exceeded $label"}
   $min=[Math]::Max(0,$bytes.Length-65557);$eocd=-1;for($i=$bytes.Length-22;$i-ge $min;$i--){if((U32 $bytes $i)-eq 0x06054b50){$eocd=$i;break}}
   if($eocd-lt 0-or (U16 $bytes ($eocd+4))-ne 0-or (U16 $bytes ($eocd+6))-ne 0){throw "Invalid/split ZIP $label"}
-  $count=U16 $bytes ($eocd+10);$cdSize=U32 $bytes ($eocd+12);$pos=[int](U32 $bytes ($eocd+16));if($count-eq 65535-or $cdSize-eq [uint32]::MaxValue){throw "ZIP64 excluded $label"}
+  $count=U16 $bytes ($eocd+10);$cdSize=U32 $bytes ($eocd+12);$pos=[int](U32 $bytes ($eocd+16));if($count-eq 65535-or $cdSize-eq [uint32]::MaxValue){throw "ZIP64 excluded $label"};if(($script:zipEntryCount+[long]$count)-gt $script:zipEntryLimit){throw "ZIP entry-count budget exceeded $label"};$script:zipEntryCount += [long]$count
   $central=@{}
   for($n=0;$n-lt $count;$n++){if((U32 $bytes $pos)-ne 0x02014b50){throw "Bad central record $label"};$flags=U16 $bytes ($pos+8);$method=U16 $bytes ($pos+10);if(($flags-band 1)-or $method-notin @(0,8)){throw "Encrypted/unsupported ZIP member $label"};$crc=U32 $bytes ($pos+16);$size=U32 $bytes ($pos+24);$nl=U16 $bytes ($pos+28);$el=U16 $bytes ($pos+30);$cl=U16 $bytes ($pos+32);$nb=[byte[]]::new($nl);if($nl){[Array]::Copy($bytes,$pos+46,$nb,0,$nl)};$name=if($flags-band 0x0800){[Text.Encoding]::UTF8.GetString($nb)}else{[Text.Encoding]::ASCII.GetString($nb)};$name=SafePath $name;$key=$name.TrimEnd('/').ToLowerInvariant();if($central.ContainsKey($key)){throw "Duplicate/case-colliding ZIP path $label::$name"};$central[$key]=[pscustomobject]@{crc=('{0:x8}'-f $crc);size=[uint64]$size};$pos+=46+$nl+$el+$cl}
   if([uint64]$pos-ne ([uint64](U32 $bytes ($eocd+16))+[uint64]$cdSize)){throw "Central directory size mismatch $label"}
   $ms=[IO.MemoryStream]::new($bytes);$zip=[IO.Compression.ZipArchive]::new($ms,[IO.Compression.ZipArchiveMode]::Read,$false);$map=@{}
-  try{if($zip.Entries.Count-ne $central.Count){throw "ZIP entry count mismatch $label"};foreach($entry in $zip.Entries){$name=SafePath $entry.FullName;$key=$name.TrimEnd('/').ToLowerInvariant();if(-not $central.ContainsKey($key)){throw "Missing central row $label::$name"};if([uint64]$entry.Length-ne $central[$key].size){throw "Declared length mismatch $label::$name"};if($entry.FullName.EndsWith('/')){if($entry.Length-ne 0-or $central[$key].crc-ne '00000000'){throw "Invalid directory ZIP row $label::$name"};continue};$s=$entry.Open();$m=[IO.MemoryStream]::new();try{$s.CopyTo($m);$data=$m.ToArray()}finally{$m.Dispose();$s.Dispose()};if((CRC $data)-ne $central[$key].crc-or [uint64]$data.Length-ne $central[$key].size){throw "CRC/inflated size failure $label::$name"};$map[$name]=$data;if($name.EndsWith('.json')){$script:json.Add([pscustomobject]@{archive=$label;path=$name;sha256=(HashBytes $data);text=[Text.Encoding]::UTF8.GetString($data)})};if($name.EndsWith('.zip')){$sha=HashBytes $data;$script:nested.Add([pscustomobject]@{archive=$label;path=$name;sha256=$sha;bytes=$data.Length});InspectZip $data "$label!/$name" ($depth+1)|Out-Null}}}finally{$zip.Dispose();$ms.Dispose()}
+  try {
+    if($zip.Entries.Count -ne $central.Count){throw "ZIP entry count mismatch $label"}
+    foreach($entry in $zip.Entries){
+      $name=SafePath $entry.FullName
+      $key=$name.TrimEnd('/').ToLowerInvariant()
+      if(-not $central.ContainsKey($key)){throw "Missing central row $label::$name"}
+      if([uint64]$entry.Length -ne $central[$key].size){throw "Declared length mismatch $label::$name"}
+      if([long]$entry.Length -gt $script:zipSingleEntryByteLimit){throw "ZIP member exceeds single-entry byte budget $label::$name"}
+      if($entry.FullName.EndsWith('/')){
+        if($entry.Length -ne 0 -or $central[$key].crc -ne '00000000'){throw "Invalid directory ZIP row $label::$name"}
+        continue
+      }
+      $stream=$entry.Open()
+      $memory=[IO.MemoryStream]::new()
+      $buffer=[byte[]]::new(81920)
+      [long]$entryBytes=0
+      try{
+        while(($read=$stream.Read($buffer,0,$buffer.Length)) -gt 0){
+          $entryBytes += [long]$read
+          if($entryBytes -gt [long]$entry.Length){throw "Inflated member exceeds declared length $label::$name"}
+          if(($script:zipExpandedBytes+[long]$read) -gt $script:zipExpandedByteLimit){throw "Aggregate ZIP expansion budget exceeded $label"}
+          $script:zipExpandedBytes += [long]$read
+          $memory.Write($buffer,0,$read)
+        }
+        $data=$memory.ToArray()
+      }finally{$memory.Dispose();$stream.Dispose()}
+      if($entryBytes -ne [long]$entry.Length){throw "Inflated member length mismatch $label::$name"}
+      if((CRC $data) -ne $central[$key].crc -or [uint64]$data.Length -ne $central[$key].size){throw "CRC/inflated size failure $label::$name"}
+      $map[$name]=$data
+      if($name.EndsWith('.json')){$script:json.Add([pscustomobject]@{archive=$label;path=$name;sha256=(HashBytes $data);text=[Text.Encoding]::UTF8.GetString($data)})}
+      if($name.EndsWith('.zip')){$sha=HashBytes $data;$script:nested.Add([pscustomobject]@{archive=$label;path=$name;sha256=$sha;bytes=$data.Length});InspectZip $data "$label!/$name" ($depth+1)|Out-Null}
+    }
+  }finally{$zip.Dispose();$ms.Dispose()}
   VerifyManifests $label $map
   return [pscustomobject]@{entry_count=$count;file_count=$map.Count}
 }

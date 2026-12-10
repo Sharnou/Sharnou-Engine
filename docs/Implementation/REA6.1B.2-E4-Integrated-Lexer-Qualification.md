@@ -1,7 +1,7 @@
 # REA6.1B.2-E4 — Integrated Native Lexer Qualification Gate
 
-**Gate state: E4-A EXECUTION AUTHORIZED — IMPLEMENTATION / PRIMARY QUALIFICATION IN PROGRESS; NOT ACCEPTED.**  
-**Current authorization: the user's explicit permission on 2026-12-10 authorizes E4-A.0 through E4-A.4 only. E4-B, E4-C, B.3 and downstream work remain separately gated.**  
+**Gate state: E4-A ACCEPT — PRIMARY QUALIFICATION COMPLETE. E4-B IS THE NEXT SEQUENTIAL GATE; B.2 AGGREGATE IS NOT YET ACCEPTED.**  
+**Current authority: the user explicitly granted permission to edit Sharnou Engine and complete its sequential E4 qualification. E4-A is ACCEPT; E4-B is the next gate. E4-C remains dependent on both A and B. B.3 still requires E4-C ACCEPT and its own separate authorization.**  
 **Accepted prerequisite:** REA6.1B.2-E3 Aggregate ACCEPT at exact Engine head `8913099892c2e88aeb18813b726f5a2a7f5990b6`.  
 **Tracking issue:** [#39 — REA6.1B.2-E4 Integrated Native Lexer Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/39).  
 **Qualification branch:** `qualification/rea6-1b2-e4-gate-20261210`.  
@@ -167,7 +167,7 @@ The sequence defines the authorized E4-A internal phases and the future, separat
 
 ### E4-A — Primary integrated implementation and exact-head Windows qualification
 
-**State: AUTHORIZED — IMPLEMENTATION AND PRIMARY QUALIFICATION IN PROGRESS.**
+**State: ACCEPT — 48/48 primary native calls, Compiler 93/93, exact PE/runtime-dependency evidence and closed artifact package.**
 
 E4-A reuses the accepted E3.5 Sharnou-native byte scanner and SHL1 response implementation as its seed. Its source changes only the public export name to `Lexer`; a canonicalized copy must hash exactly to the accepted E3.5 source SHA-256. This avoids unnecessarily rewriting already qualified scanner functionality while qualifying the final `Sharnou.dll` and new E4 case matrix. E4-A is one parent acceptance gate with the following strictly ordered internal milestones; no later phase can compensate for a failed or skipped earlier phase:
 
@@ -257,4 +257,4 @@ Keep accepted REA6.1 and original REA.4 source bytes unchanged. Keep `SharnouRbx
 - B.3–B.6 and REA6.2: **BLOCKED**.
 - PR/merge/release/default-branch promotion: **NOT PERFORMED / NOT AUTHORIZED**.
 
-The next E4-A result must come from the exact-head Windows Server 2022 AMD64 workflow and inspection of its actual output package. A source commit, compile-only pass or self-reported primary flag is not acceptance.
+The E4-A primary result is recorded in [workflow run #48562144600](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48562144600), exact Engine SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. The 48/48 primary replay, 93/93 Compiler regressions, actual DLL PE/runtime-independence audit, 13 unwind records and closed downloaded artifact package have been inspected. E4-B remains necessary for independent downloaded-DLL replay; E4-A ACCEPT does not accept B.2.

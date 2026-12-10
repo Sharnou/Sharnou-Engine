@@ -1,18 +1,18 @@
 {
   "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
-  "disposition": "B3_0_SHNP1_BACKWARD_COMPATIBLE_INTERFACE_CANDIDATE_ORACLE_READY_INDEPENDENT_REVIEW_PENDING",
+  "disposition": "B3_0_69_TAGGED_VECTOR_SCOPE_RECONCILED_EXTERNAL_REVIEW_AND_GAP_SUPPLEMENT_PENDING",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "qualification/rea6-1b2-e4-gate-20261210",
   "future_engine_base_rule": "The future B.3 implementation branch must be a descendant of the exact Engine source SHA accepted by E4-C. This E4 planning branch is not a B.3 implementation base.",
   "authority": {
-    "current_authority": "B3-0 protocol qualification/design and independent oracle review only. B3-A implementation, native calls, tests and workflow dispatch remain unauthorized/blocked.",
+    "current_authority": "User explicitly authorized the complete B3-0 -> B3-A -> B3-B -> B3-C sequence on 2026-12-10. Each stage remains strictly dependent on predecessor ACCEPT.",
     "b2_e4_c_accepted": true,
-    "b3_execution_authorized": false,
+    "b3_execution_authorized": true,
     "b3_0_authorized": true,
-    "b3_a_authorized": false,
-    "b3_b_authorized": false,
-    "b3_c_authorized": false,
+    "b3_a_authorized": true,
+    "b3_b_authorized": true,
+    "b3_c_authorized": true,
     "b4_authorized": false,
     "implementation": false,
     "native_calls": false,
@@ -21,13 +21,14 @@
     "production_changes": false,
     "b3_0_started": true,
     "b3_0_accepted": false,
-    "b3_0_disposition": "DEFER_INDEPENDENT_REVIEW_PENDING"
+    "b3_0_disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
+    "b3_a_authorization_evidence": "Explicit user instruction on 2026-12-10: implement B3-A after B3-0 completion/acceptance."
   },
   "prerequisites": {
     "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
     "e4_b": "ACCEPTED on same Engine SHA in separate independent workflow run",
     "e4_c": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
-    "separate_explicit_b3_authorization": "User explicitly authorized B3-0 only; this does not authorize B3-A.",
+    "separate_explicit_b3_authorization": "User explicitly authorized the complete B3 sequence on 2026-12-10; B3-A authorization is recorded, but execution cannot begin until B3-0 ACCEPT.",
     "b3_0_accept_required_before_b3_a": true,
     "b3_a_separate_execution_authorization_required": true
   },
@@ -204,10 +205,10 @@
     {
       "id": "PP_TRUTH_TABLE",
       "cases": [
-        "== true",
-        "== false",
-        "!= true",
-        "!= false",
+        "REA4_TINT_MODE == 7 -> true",
+        "REA4_TINT_MODE == 8 -> false",
+        "REA4_TINT_MODE != 7 -> false",
+        "REA4_TINT_MODE != 8 -> true",
         "defined #ifndef branch",
         "undefined #ifndef branch"
       ]
@@ -322,33 +323,33 @@
     {
       "id": "B3-0",
       "title": "Actual interface, phase-order and exact test-oracle closure",
-      "state": "DEFERRED_SHNP1_INTERFACE_CANDIDATE_READY_FOR_EXTERNAL_INDEPENDENT_REVIEW",
+      "state": "DEFERRED_69_TAGGED_ORACLE_RECONCILED_EXTERNAL_REVIEW_AND_28_CASE_ADJUDICATION_PENDING",
       "implementation": false,
       "execution": {
         "authorized": true,
         "started": true,
         "disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
         "accepted": false,
-        "blocking_reason": "A concrete additive SHNP1/SHP1 tagged mode is specified on the existing Lexer(String,String) export, and a 71-vector exact-byte oracle has two same-environment reconstruction passes. A genuinely separate independent review of the interface and expected-byte oracle has not been performed."
+        "blocking_reason": "69 tagged-only oracle reconstructed 69/69 in a separate process; external independent review is not performed, and the concrete 28-case supplement is not available for item-level adjudication."
       }
     },
     {
       "id": "B3-A",
       "title": "Primary native preprocessor implementation and exact-head qualification",
-      "state": "BLOCKED_UNTIL_B3_0_ACCEPT_AND_SEPARATE_B3_A_AUTHORIZATION",
+      "state": "AUTHORIZED_BUT_BLOCKED_UNTIL_B3_0_ACCEPT",
       "required_inherited_runtime_boundary": "Preserve the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile."
     },
     {
       "id": "B3-B",
       "title": "Independent downloaded-package review and replay",
-      "state": "BLOCKED_UNTIL_B3_A_ACCEPT",
+      "state": "SEQUENCE_AUTHORIZED_BUT_BLOCKED_UNTIL_B3_A_ACCEPT",
       "required_inherited_runtime_boundary": "Independently verify the downloaded product still preserves the exact E4-C zero-import/no-sidecar/no-dynamic-loading profile.",
       "same_primary_and_review_workflow_run_required": false
     },
     {
       "id": "B3-C",
       "title": "Exact-head final reconciliation and B.3 acceptance",
-      "state": "BLOCKED_UNTIL_B3_A_AND_B3_B_ACCEPT",
+      "state": "SEQUENCE_AUTHORIZED_BUT_BLOCKED_UNTIL_B3_A_AND_B3_B_ACCEPT",
       "required_inherited_runtime_boundary": "Reconcile the runtime dependency boundary against E4-C evidence.",
       "same_primary_and_review_workflow_run_required": false
     }
@@ -367,7 +368,7 @@
     "e4_c_accepted_engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
     "e4_c_artifact_id": 16421122136,
     "e4_c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
-    "b3_authorized": false,
+    "b3_authorized": true,
     "b3_0_started": true,
     "b3_0_disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
     "b3_0_accepted": false,
@@ -377,7 +378,9 @@
     "shnp1_candidate": "ADDITIVE_TAGGED_MODE_ON_EXISTING_LEXER_EXPORT",
     "new_export": false,
     "abi_change": false,
-    "b3_a_separate_authorization_required": true
+    "b3_a_separate_authorization_required": true,
+    "b3_a_authorization_received": "2026-12-10 explicit user instruction",
+    "same_exact_source_head_required": true
   },
   "outcomes": [
     "ACCEPT",
@@ -482,34 +485,52 @@
   "oracle_package": {
     "local_artifacts": [
       {
-        "file": "REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
-        "sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
-        "vector_count": 71,
-        "disposition": "FROZEN_CANDIDATE_SAME_SESSION_RECONSTRUCTED_NOT_INDEPENDENTLY_ACCEPTED"
+        "file": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
+        "sha256": "ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a",
+        "bytes": 114537,
+        "vector_count": 69,
+        "disposition": "69_TAGGED_SHNP1_CASES_ONLY_EXTERNAL_REVIEW_PENDING"
       },
       {
-        "file": "REA6.1B.3-B3-0-SHNP1-Oracle-Integrity-Audit.json",
-        "sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
-        "disposition": "71_OF_71_REQUEST_AND_RESPONSE_HASHES_RECOMPUTED_ZERO_FAILURES_SAME_SESSION_ONLY"
+        "file": "tests/rea6-1b2/b3/independent_review.py",
+        "sha256": "80a44a2388238c0d24245dfbfe7ad84dd8213687f9152cbd07ea2f90a08bb734",
+        "bytes": 24748,
+        "disposition": "SEPARATE_RECONSTRUCTION_IMPLEMENTATION_NOT_EXTERNAL_REVIEWER"
       },
       {
-        "file": "REA6.1B.3-B3-0-SHNP1-Independent-Reconstruction.json",
-        "sha256": "7c85b0bc610e4c1ee3582c571d3a0c5d09f672297f5984f2f6df48f7a215b815",
-        "disposition": "71_OF_71_SEPARATE_PROCESS_RECONSTRUCTION_ZERO_FAILURES_NOT_EXTERNAL_REVIEW"
+        "file": "tests/rea6-1b2/b3/Independent-Review-Reconstruction.json",
+        "sha256": "d24d7c3f44e8777cdc6de6f16629f76810d1a03da98cf5aa043c78b73c30526d",
+        "bytes": 48636,
+        "disposition": "69_OF_69_PASS_SEPARATE_PROCESS_EXTERNAL_REVIEW_FALSE_NATIVE_EXECUTION_FALSE"
       }
     ],
-    "vector_count": 71,
+    "vector_count": 69,
     "tagged_vectors": 69,
-    "legacy_b2_controls": 2,
-    "same_process_integrity_failures": 0,
+    "legacy_b2_controls": 0,
+    "legacy_b2_controls_excluded": 2,
+    "excluded_legacy_control_ids": [
+      "B3O-072_LEGACY_B2_EMPTY_SHL1",
+      "B3O-045_PREFIX_NEAR_MISS_LEGACY_DISPATCH"
+    ],
+    "same_process_integrity_failures": null,
     "separate_process_reconstruction_failures": 0,
     "native_calls": 0,
     "workflow_dispatches": 0,
     "independent_external_review": "NOT_PERFORMED",
     "acceptance": "DEFER",
-    "primary_matrix_sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
-    "same_process_integrity_sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
-    "separate_process_reconstruction_sha256": "7c85b0bc610e4c1ee3582c571d3a0c5d09f672297f5984f2f6df48f7a215b815",
+    "historical_71_vector_oracle_sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
+    "historical_71_vector_integrity_audit_sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
+    "tagged_69_oracle_sha256": "ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a",
+    "separate_process_reconstruction_sha256": "d24d7c3f44e8777cdc6de6f16629f76810d1a03da98cf5aa043c78b73c30526d",
+    "verifier_sha256": "80a44a2388238c0d24245dfbfe7ad84dd8213687f9152cbd07ea2f90a08bb734",
     "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT"
+  },
+  "coverage_gap_supplement": {
+    "disposition": "DEFER_NOT_INDIVIDUALLY_ADJUDICATED",
+    "proposed_case_count": 28,
+    "concrete_case_manifest": "NOT_FOUND_IN_INSPECTED_REPOSITORY_OR_LIBRARY_ARTIFACTS",
+    "item_level_dispositions": 0,
+    "reason": "The checked-in qualification matrix lists coverage families but no 28-row supplement manifest, source bytes, case IDs, or expected outputs. The 28 candidates cannot be individually frozen or excluded without their concrete definitions. They remain outside the 69-vector acceptance population and block B3-0 ACCEPT until the source list is supplied and adjudicated.",
+    "rule": "Do not silently add these candidates to the 69-vector population or declare them EXCLUDE without case-level evidence."
   }
 }

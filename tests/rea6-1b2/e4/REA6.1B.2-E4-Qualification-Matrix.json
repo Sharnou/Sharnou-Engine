@@ -543,7 +543,14 @@
     "downloaded_dll_must_be_the_exact_primary_dll": true,
     "bound_import_dependencies_must_be_absent": true,
     "dynamic_dependency_acquisition_must_be_absent": true,
-    "imported_module_count_must_equal": 0
+    "imported_module_count_must_equal": 0,
+    "iat_directory_must_be_absent": true,
+    "import_directory_must_be_absent": true,
+    "delay_import_directory_must_be_absent": true,
+    "bound_import_directory_must_be_absent": true,
+    "tls_callbacks_must_be_absent": true,
+    "dll_entrypoint_must_be_inert": true,
+    "candidate_filename": "Sharnou.dll"
   },
   "sequential_gates": [
     {
@@ -629,7 +636,10 @@
     "No runtime dependency on SharnouEngine.exe, SharnouIDE.exe, Sharnou Compiler, SharnouRbxAbi.dll, D3DCompiler_47.dll, CRT/VC runtime, .NET, scripting runtime, or any sidecar.",
     "No runtime dynamic module or symbol acquisition, operating-system service dependency, filesystem/network/registry/environment access, or external process/service dependency.",
     "A DLL may only be exercised through a temporary Sharnou-owned AMD64 qualification host; that host is not shipped or required at product runtime.",
-    "If the pinned Sharnou Compiler path cannot produce the candidate DLL and qualification host without an external toolchain, E4-A must DEFER rather than substitute another program."
+    "If the pinned Sharnou Compiler path cannot produce the candidate DLL and qualification host without an external toolchain, E4-A must DEFER rather than substitute another program.",
+    "No product use of PowerShell/.NET, PowerShell.exe, Python, Node.js or any separate runtime program; those may appear only in the temporary hosted build/qualification environment.",
+    "No runtime direct syscall or PEB/TEB loader-list resolution, no TLS callbacks, no non-inert DLL initialization, and no OS service invocation from the Lexer call path.",
+    "No additional PowerShell/.NET/Python/Node/toolchain/runtime downloads, setup actions or package installations in CI; required runtimes must already exist on the Windows runner or the gate DEFERs."
   ],
   "tracking_issue": {
     "number": 39,
@@ -655,7 +665,23 @@
       "dynamic_module_or_symbol_acquisition_allowed": false,
       "filesystem_network_registry_environment_ipc_allowed": false,
       "process_creation_or_external_service_allowed": false,
-      "caller_owned_counted_spans_only": true
+      "caller_owned_counted_spans_only": true,
+      "pe_data_directory_zero_indices": [
+        1,
+        11,
+        12,
+        13,
+        14
+      ],
+      "zero_import_iat_and_delay_directories": true,
+      "idata_section_present_but_all_zero": true,
+      "pe_export_module_identity": "Sharnou.dll",
+      "candidate_filename": "Sharnou.dll",
+      "tls_callbacks_allowed": false,
+      "dll_entrypoint": "canonical inert loader-safe stub",
+      "direct_syscalls_allowed": false,
+      "peb_teb_loader_list_resolution_allowed": false,
+      "windows_kernel_service_calls_allowed": false
     },
     "unavoidable_execution_premises": {
       "platform": "Windows AMD64",
@@ -692,7 +718,51 @@
       "Prove no runtime sidecar or separate installed program is needed after the DLL is loaded and Lexer is called.",
       "Record every imported module and require the list to be empty; a self-reported dependency flag is insufficient."
     ],
-    "acceptance_rule": "The product runtime independence claim is qualified only when the emitted DLL has zero imports and zero delay imports, no bound-import dependency, no CLR directory, no dynamic dependency path, no required sidecar, and the source/call-path audit agrees."
+    "acceptance_rule": "The product runtime independence claim is qualified only when the emitted DLL has zero imports and zero delay imports, no bound-import dependency, no CLR directory, no dynamic dependency path, no required sidecar, and the source/call-path audit agrees.",
+    "qualification_environment": {
+      "platform": "GitHub-hosted Windows Server 2022 AMD64 runner",
+      "build_bootstrap": {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+        "model": "PowerShell/.NET Stage 0 bootstrap compiler",
+        "emits_amd64_pe32_plus_directly": true,
+        "external_compiler_assembler_linker_required": false,
+        "runtime_used_only_for_build_and_qualification": true,
+        "exact_preinstalled_versions_must_be_recorded": true,
+        "download_or_install_additional_runtime_allowed": false
+      },
+      "pinned_feasibility_files": [
+        {
+          "path": "README.md",
+          "blob": "cb43aaddc6a11438e74e8bd93deca5118f38e215"
+        },
+        {
+          "path": "Stage0/SharnouCompiler.ps1",
+          "blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469"
+        },
+        {
+          "path": "Tools/SharnouPEVerify.ps1",
+          "blob": "42e547b1059e53e4b0ea0887bba7bfe9cddbbbec"
+        },
+        {
+          "path": "Tests/Test-PeDllExports.ps1",
+          "blob": "a70e34cba094497484c706a4df9dd3f3e9baa7ff"
+        },
+        {
+          "path": "Tests/Test-PeDllHostInvocation.ps1",
+          "blob": "edf838ad48246b7468e1469bea575866e8c56198"
+        },
+        {
+          "path": "Tests/Test-StringPointerLengthAbi.ps1",
+          "blob": "2493ace307478e5bdbef105caf002d1b021253ae"
+        }
+      ],
+      "runtime_installs_permitted": false,
+      "local_user_pc_installations_permitted": false,
+      "additional_python_node_or_toolchain_setup_actions_permitted": false,
+      "qualification_harness": "temporary repository-owned PowerShell/.NET test harness; no product runtime dependency",
+      "qualification_harness_is_shipped": false
+    }
   },
   "e4_a_internal_milestones": [
     {
@@ -701,9 +771,11 @@
       "state": "PLANNED_NOT_EXECUTED",
       "required_evidence": [
         "Exact E3 ancestry and immutable input identities.",
-        "Pinned Sharnou Compiler identity and 93/93 regression baseline.",
-        "Evidence that the permitted Sharnou-native path can emit the candidate DLL and temporary qualification host without an external toolchain.",
-        "Frozen product runtime dependency policy."
+        "Pinned Sharnou Compiler identity; hashes of pinned README, Stage0 bootstrap, PE verifier and DLL invocation/ABI precedent scripts.",
+        "Proof that the pinned Sharnou bootstrap can emit the canonical Sharnou.dll DynamicLibrary with zero imports without an external compiler, assembler or linker.",
+        "Exact preinstalled PowerShell/.NET versions on the hosted Windows runner and exact build/test commands.",
+        "Identify the 93/93 regression entrypoint and prove its prerequisites are already runner-provisioned; no runtime/package downloads.",
+        "Freeze product runtime independence policy and distinguish product runtime from temporary qualification host."
       ],
       "fail_disposition": "DEFER; no external toolchain substitution."
     },
@@ -714,7 +786,8 @@
       "required_evidence": [
         "Exact frozen ABI and SHL1 envelope.",
         "Two-pass no-partial-success implementation.",
-        "No source mutation, pointer retention, external parser, runtime sidecar or external runtime dependency."
+        "No source mutation, pointer retention, external parser, runtime sidecar or external runtime dependency.",
+        "Candidate output identity is Sharnou.dll with one named Lexer export."
       ],
       "fail_disposition": "REVISE or DEFER."
     },
@@ -723,7 +796,7 @@
       "title": "Primary native behavior qualification",
       "state": "PLANNED_NOT_EXECUTED",
       "required_evidence": [
-        "All 48 primary native cases executed through the temporary Sharnou-owned host.",
+        "All 48 primary native cases executed through the temporary repository-owned PowerShell/.NET qualification harness on the hosted Windows runner.",
         "Inherited pinned Compiler regressions 93/93.",
         "Exact response/token digests, diagnostics, guards, tail bytes and source-immutability results."
       ],

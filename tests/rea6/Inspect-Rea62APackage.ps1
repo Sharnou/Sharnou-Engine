@@ -222,36 +222,58 @@ try{
 }finally{$zipArchive.Dispose()}
 Add-Check 'Original archive member extraction replays to byte-identical extracted tree' ($zipCrcGood -and $zipCount -eq 34 -and $centralMap.Count -eq 34) ("entries=$zipCount")
 $innerManifestPath=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'
-$innerRows=New-Object 'System.Collections.Generic.List[object]';$innerNames=@{}
+$innerRows=New-Object 'System.Collections.Generic.List[object]'
+$innerNames=@{}
 $innerManifestGood=(Test-Path $innerManifestPath -PathType Leaf)
 if($innerManifestGood){
  foreach($line in [IO.File]::ReadAllLines($innerManifestPath,[Text.Encoding]::UTF8)){
   if([string]::IsNullOrWhiteSpace($line)){continue}
-  $p=$line.Split([char]9)
-  if($p.Length-ne 3){$innerManifestGood=$false;continue}
+  $parts=$line.Split([char]9)
+  if($parts.Length -ne 3){$innerManifestGood=$false;continue}
   [long]$size=0
-  if(-not [long]::TryParse($p[1],[ref]$size) -or $p[0]-notmatch '^[0-9a-f]{64}
+  if(-not [long]::TryParse($parts[1],[ref]$size)){$innerManifestGood=$false;continue}
+  if($parts[0] -notmatch '^[0-9a-f]{64}$' -or $innerNames.ContainsKey($parts[2])){$innerManifestGood=$false;continue}
+  $innerNames[$parts[2]]=$true
+  $innerRows.Add([pscustomobject]@{path=$parts[2];size=$size;sha=$parts[0]})
+ }
+}
+$innerZipNames=@($zipMemberNames | Where-Object {$_ -ne 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'} | Sort-Object)
+$innerManifestSorted=@($innerRows | ForEach-Object {$_.path} | Sort-Object)
+if($innerRows.Count -ne 33 -or ($innerZipNames -join '|') -ne ($innerManifestSorted -join '|')){$innerManifestGood=$false}
+foreach($row in $innerRows){
+ $memberPath=Join-Path $extract ($row.path.Replace('/',[IO.Path]::DirectorySeparatorChar))
+ if(-not (Test-Path $memberPath -PathType Leaf)){$innerManifestGood=$false;continue}
+ if((Get-Item $memberPath).Length -ne $row.size -or (Sha-File $memberPath) -ne $row.sha){$innerManifestGood=$false}
+}
+Add-Check 'Independent 33-row REA4 manifest closure and all payload hashes/sizes' $innerManifestGood ("rows=$($innerRows.Count); zipEntries=$($innerZipNames.Count)")
+
 $caseRoot=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/child/cases'
-$cases=Get-ChildItem $caseRoot -Filter '*.json' -File
+$caseFiles=Get-ChildItem $caseRoot -Filter '*.json' -File
 $expectedIds=@('baseline-vs-001','baseline-vs-002','baseline-vs-003','baseline-ps-001','baseline-ps-002','baseline-ps-003','macro-ps-001','negative-missing-entrypoint-001')
-$caseGood=($cases.Count -eq 8);$caseIds=New-Object 'System.Collections.Generic.List[string]'
-foreach($caseFile in $cases){
- $case=Get-Content $caseFile.FullName -Raw|ConvertFrom-Json
+$caseGood=($caseFiles.Count -eq 8)
+$caseIds=New-Object 'System.Collections.Generic.List[string]'
+foreach($caseFile in $caseFiles){
+ $case=Get-Content $caseFile.FullName -Raw | ConvertFrom-Json
  $caseIds.Add([string]$case.case_id)
  $sourcePath=Join-Path $extract ('tests/rea4/'+[IO.Path]::GetFileName([string]$case.source_repository_path))
- if(-not(Test-Path $sourcePath -PathType Leaf) -or (Get-Item $sourcePath).Length -ne $case.source_size_bytes -or (Sha-File $sourcePath) -ne $case.source_sha256){$caseGood=$false}
+ if(-not (Test-Path $sourcePath -PathType Leaf)){$caseGood=$false;continue}
+ if((Get-Item $sourcePath).Length -ne $case.source_size_bytes -or (Sha-File $sourcePath) -ne $case.source_sha256){$caseGood=$false}
  if($case.ppCode.pointer_present){
-  $op=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppCode.output_path)
-  if(-not(Test-Path $op -PathType Leaf) -or (Get-Item $op).Length -ne $case.ppCode.size_bytes -or (Sha-File $op) -ne $case.ppCode.sha256){$caseGood=$false}
+  $outPath=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppCode.output_path)
+  if(-not (Test-Path $outPath -PathType Leaf)){$caseGood=$false}
+  elseif((Get-Item $outPath).Length -ne $case.ppCode.size_bytes -or (Sha-File $outPath) -ne $case.ppCode.sha256){$caseGood=$false}
   if(-not $case.ppCode.read_ok -or -not $case.ppCode.release_called -or $case.ppCode.release_remaining_count -ne 0){$caseGood=$false}
  }
  if($case.ppErrorMsgs.pointer_present){
-  $dp=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppErrorMsgs.output_path)
-  if(-not(Test-Path $dp -PathType Leaf) -or (Get-Item $dp).Length -ne $case.ppErrorMsgs.size_bytes -or (Sha-File $dp) -ne $case.ppErrorMsgs.sha256){$caseGood=$false}
+  $diagPath=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppErrorMsgs.output_path)
+  if(-not (Test-Path $diagPath -PathType Leaf)){$caseGood=$false}
+  elseif((Get-Item $diagPath).Length -ne $case.ppErrorMsgs.size_bytes -or (Sha-File $diagPath) -ne $case.ppErrorMsgs.sha256){$caseGood=$false}
   if(-not $case.ppErrorMsgs.read_ok -or -not $case.ppErrorMsgs.release_called -or $case.ppErrorMsgs.release_remaining_count -ne 0){$caseGood=$false}
  }
 }
-Add-Check 'Independent case-to-source/output and release-ledger replay' ($caseGood -and (($caseIds | Sort-Object) -join '|') -eq (($expectedIds | Sort-Object) -join '|'))
+$sortedCaseIds=@($caseIds | Sort-Object)
+$sortedExpectedIds=@($expectedIds | Sort-Object)
+Add-Check 'Independent case-to-source/output and release-ledger replay' ($caseGood -and (($sortedCaseIds -join '|') -eq ($sortedExpectedIds -join '|')))
 
 $fixtureMap=@(
  @{id='baseline-vs-001';path='Build/Evidence/DG-0.2C.1/REA.4/child/outputs/baseline-vs-001.code.bin';size=1152;sha='7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0';checksum='3bc77587f48360bf1d3fa1b53ed81e99';chunks='RDEF|ISGN|OSGN|SHEX|STAT'},

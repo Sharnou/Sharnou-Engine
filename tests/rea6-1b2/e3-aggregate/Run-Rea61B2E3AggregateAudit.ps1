@@ -88,10 +88,22 @@ function VerifyManifests([string]$label,[hashtable]$map){
       $actualKey=@($map.Keys|Where-Object{$_.ToLowerInvariant()-eq $resolved.ToLowerInvariant()});if($actualKey.Count-ne 1){throw "Manifest payload missing/ambiguous $label::$pn"}
       $bytes=[byte[]]$map[$actualKey[0]];if((HashBytes $bytes)-ne ([string]$row.sha256).ToLowerInvariant()-or $bytes.Length-ne [int64]$row.bytes){throw "Manifest hash/size mismatch $label::$pn"}
     }
+    # Enforce an exact closed set: every payload in this manifest's directory
+    # must be listed, hashed and sized; exclude only the manifest itself.
     $actual=@($map.Keys|Where-Object{
-      $inside=if($prefix){$_.StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)}else{$true}
-      $leaf=Split-Path -Leaf $_
-      $inside -and $leaf -notmatch '^(evidence-manifest\.tsv|manifest\.sha256\.json|review-manifest\.sha256\.json)
+      $inside=if($prefix){([string]$_).StartsWith($prefix+'/',[StringComparison]::OrdinalIgnoreCase)}else{$true}
+      $inside -and -not [string]::Equals([string]$_,$mn,[StringComparison]::OrdinalIgnoreCase)
+    })
+    $actualRelative=@{}
+    foreach($actualPath in $actual){
+      $relativeActual=if($prefix){([string]$actualPath).Substring($prefix.Length+1)}else{[string]$actualPath}
+      $actualKey=$relativeActual.ToLowerInvariant()
+      if($actualRelative.ContainsKey($actualKey)){throw "Duplicate/case-colliding manifest payload $label::$relativeActual"}
+      $actualRelative[$actualKey]=$true
+    }
+    if($actualRelative.Count-ne $listed.Count){throw "Manifest file-set count mismatch $label::$mn listed=$($listed.Count) actual=$($actualRelative.Count)"}
+    foreach($actualKey in $actualRelative.Keys){if(-not $listed.ContainsKey($actualKey)){throw "Unmanifested payload $label::$actualKey"}}
+    foreach($listedKey in $listed.Keys){if(-not $actualRelative.ContainsKey($listedKey)){throw "Manifest-listed payload absent $label::$listedKey"}}
     $script:manifests.Add([pscustomobject]@{archive=$label;path=$mn;rows=$rows.Count;closed=$true;sha256=(HashBytes $mb)})
   }
 }

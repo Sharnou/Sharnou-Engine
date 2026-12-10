@@ -486,21 +486,21 @@
     "local_artifacts": [
       {
         "file": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
-        "sha256": "ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a",
+        "sha256": "78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09",
         "bytes": 114537,
         "vector_count": 69,
         "disposition": "69_TAGGED_SHNP1_CASES_ONLY_EXTERNAL_REVIEW_PENDING"
       },
       {
         "file": "tests/rea6-1b2/b3/independent_review.py",
-        "sha256": "80a44a2388238c0d24245dfbfe7ad84dd8213687f9152cbd07ea2f90a08bb734",
-        "bytes": 24748,
+        "sha256": "09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92",
+        "bytes": 24747,
         "disposition": "SEPARATE_RECONSTRUCTION_IMPLEMENTATION_NOT_EXTERNAL_REVIEWER"
       },
       {
         "file": "tests/rea6-1b2/b3/Independent-Review-Reconstruction.json",
-        "sha256": "d24d7c3f44e8777cdc6de6f16629f76810d1a03da98cf5aa043c78b73c30526d",
-        "bytes": 48636,
+        "sha256": "be249d00972c92e1c4307523169218de2023b79591ff0ccbbee88bf234b8d898",
+        "bytes": 48813,
         "disposition": "69_OF_69_PASS_SEPARATE_PROCESS_EXTERNAL_REVIEW_FALSE_NATIVE_EXECUTION_FALSE"
       }
     ],
@@ -520,9 +520,9 @@
     "acceptance": "DEFER",
     "historical_71_vector_oracle_sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
     "historical_71_vector_integrity_audit_sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
-    "tagged_69_oracle_sha256": "ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a",
-    "separate_process_reconstruction_sha256": "d24d7c3f44e8777cdc6de6f16629f76810d1a03da98cf5aa043c78b73c30526d",
-    "verifier_sha256": "80a44a2388238c0d24245dfbfe7ad84dd8213687f9152cbd07ea2f90a08bb734",
+    "tagged_69_oracle_sha256": "78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09",
+    "separate_process_reconstruction_sha256": "be249d00972c92e1c4307523169218de2023b79591ff0ccbbee88bf234b8d898",
+    "verifier_sha256": "09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92",
     "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT",
     "tagged_only_disposition": "69_CASE_ACCEPTANCE_POPULATION; TWO_LEGACY_CONTROLS_EXCLUDED"
   },

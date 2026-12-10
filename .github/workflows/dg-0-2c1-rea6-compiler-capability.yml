@@ -26,7 +26,7 @@ jobs:
       - name: Checkout exact Engine milestone head
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
       - name: Checkout immutable Sharnou Compiler candidate
         uses: actions/checkout@v4
@@ -73,7 +73,7 @@ jobs:
       - name: Checkout Engine verifier at this exact workflow head
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
       - name: Checkout the immutable Compiler source for provenance verification
         uses: actions/checkout@v4

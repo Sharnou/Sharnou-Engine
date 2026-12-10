@@ -219,6 +219,98 @@ try{
  }
 }finally{$zipArchive.Dispose()}
 Add-Check 'Original archive member extraction replays to byte-identical extracted tree' ($zipCrcGood -and $zipCount -eq 34 -and $centralMap.Count -eq 34) ("entries=$zipCount")
+$innerManifestPath=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'
+$innerRows=New-Object 'System.Collections.Generic.List[object]';$innerNames=@{}
+$innerManifestGood=(Test-Path $innerManifestPath -PathType Leaf)
+if($innerManifestGood){
+ foreach($line in [IO.File]::ReadAllLines($innerManifestPath,[Text.Encoding]::UTF8)){
+  if([string]::IsNullOrWhiteSpace($line)){continue}
+  $p=$line.Split([char]9)
+  if($p.Length-ne 3){$innerManifestGood=$false;continue}
+  [long]$size=0
+  if(-not [long]::TryParse($p[1],[ref]$size) -or $p[0]-notmatch '^[0-9a-f]{64}
+$caseRoot=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/child/cases'
+$cases=Get-ChildItem $caseRoot -Filter '*.json' -File
+$expectedIds=@('baseline-vs-001','baseline-vs-002','baseline-vs-003','baseline-ps-001','baseline-ps-002','baseline-ps-003','macro-ps-001','negative-missing-entrypoint-001')
+$caseGood=($cases.Count -eq 8);$caseIds=New-Object 'System.Collections.Generic.List[string]'
+foreach($caseFile in $cases){
+ $case=Get-Content $caseFile.FullName -Raw|ConvertFrom-Json
+ $caseIds.Add([string]$case.case_id)
+ $sourcePath=Join-Path $extract ('tests/rea4/'+[IO.Path]::GetFileName([string]$case.source_repository_path))
+ if(-not(Test-Path $sourcePath -PathType Leaf) -or (Get-Item $sourcePath).Length -ne $case.source_size_bytes -or (Sha-File $sourcePath) -ne $case.source_sha256){$caseGood=$false}
+ if($case.ppCode.pointer_present){
+  $op=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppCode.output_path)
+  if(-not(Test-Path $op -PathType Leaf) -or (Get-Item $op).Length -ne $case.ppCode.size_bytes -or (Sha-File $op) -ne $case.ppCode.sha256){$caseGood=$false}
+  if(-not $case.ppCode.read_ok -or -not $case.ppCode.release_called -or $case.ppCode.release_remaining_count -ne 0){$caseGood=$false}
+ }
+ if($case.ppErrorMsgs.pointer_present){
+  $dp=Join-Path $extract ('Build/Evidence/DG-0.2C.1/REA.4/child/'+[string]$case.ppErrorMsgs.output_path)
+  if(-not(Test-Path $dp -PathType Leaf) -or (Get-Item $dp).Length -ne $case.ppErrorMsgs.size_bytes -or (Sha-File $dp) -ne $case.ppErrorMsgs.sha256){$caseGood=$false}
+  if(-not $case.ppErrorMsgs.read_ok -or -not $case.ppErrorMsgs.release_called -or $case.ppErrorMsgs.release_remaining_count -ne 0){$caseGood=$false}
+ }
+}
+Add-Check 'Independent case-to-source/output and release-ledger replay' ($caseGood -and (($caseIds | Sort-Object) -join '|') -eq (($expectedIds | Sort-Object) -join '|'))
+
+$fixtureMap=@(
+ @{id='baseline-vs-001';path='Build/Evidence/DG-0.2C.1/REA.4/child/outputs/baseline-vs-001.code.bin';size=1152;sha='7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0';checksum='3bc77587f48360bf1d3fa1b53ed81e99';chunks='RDEF|ISGN|OSGN|SHEX|STAT'},
+ @{id='baseline-ps-001';path='Build/Evidence/DG-0.2C.1/REA.4/child/outputs/baseline-ps-001.code.bin';size=1336;sha='7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2';checksum='0095c8a58d69a079f571e27915cb5ac6';chunks='RDEF|ISGN|OSGN|SHEX|STAT'},
+ @{id='macro-ps-001';path='Build/Evidence/DG-0.2C.1/REA.4/child/outputs/macro-ps-001.code.bin';size=488;sha='e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa';checksum='b3959bf49c3db0b289a423c1b77a4b94';chunks='RDEF|ISGN|OSGN|SHEX|STAT'}
+)
+foreach($fixture in $fixtureMap){
+ $p=Join-Path $extract ($fixture.path.Replace('/',[IO.Path]::DirectorySeparatorChar))
+ if(-not(Test-Path $p -PathType Leaf)){Add-Check "Fixture exists $($fixture.id)" $false;continue}
+ [byte[]]$bytes=[IO.File]::ReadAllBytes($p)
+ $summary=[SharnouRea62AReference]::Inspect($bytes)
+ $sha=Sha-Bytes $bytes
+ Add-Check "Independent C# reader accepts container $($fixture.id)" ($summary[0]-eq '1' -and [int]$summary[1]-eq $bytes.Length -and [int]$summary[2]-eq 5 -and $summary[3]-eq $fixture.checksum -and $summary[4]-eq $fixture.checksum -and $summary[5]-eq $fixture.chunks)
+ Add-Check "Independent raw fixture SHA-256/size $($fixture.id)" ($sha-eq $fixture.sha -and $bytes.Length-eq $fixture.size) ("$($bytes.Length)/$sha")
+}
+$goldens=@(
+ @{total=76;sha='29eed87dcaafc567b381c884d1e0bc7b'},
+ @{total=77;sha='db50b93324dbf7fc650677441e65d29b'},
+ @{total=83;sha='eb47b4261226724f957360fb6e949d2d'},
+ @{total=140;sha='92439e0eeb54bf59a64e69d4c86d786a'},
+ @{total=204;sha='e081662cf2a7b9d8e36cc6dede97d958'}
+)
+$goldenGood=$true
+foreach($v in $goldens){
+ [byte[]]$data=New-Object 'System.Byte[]' $v.total
+ for($i=0;$i-lt $data.Length;$i++){$data[$i]=[byte](($i*131+17)-band 0xff)}
+ $actual=([BitConverter]::ToString([SharnouRea62AReference]::Checksum($data))).Replace('-','').ToLowerInvariant()
+ if($actual-ne $v.sha){$goldenGood=$false}
+}
+Add-Check 'Independent C# DXBC checksum implementation passes short-tail and long-tail known-answer vectors' $goldenGood
+Add-Check 'Primary mutation corpus complete and passed' ($primary.mutation_cases -ge 12 -and $primary.mutation_failed -eq 0 -and $primary.mutation_passed -eq $primary.mutation_cases -and $primary.discrepancies -eq 0)
+$mutationNames=@($primary.mutation_corpus|ForEach-Object{$_.name})
+$requiredMutations=@('truncated-fixed-header','truncated-offset-table-count-overflow','chunk-offset-into-header','duplicate-chunk-offset','chunk-length-out-of-range','overlapping-chunk-ranges','declared-total-size-mismatch','trailing-byte-with-recomputed-total-checksum','invalid-stored-checksum','unknown-extra-chunk-preserved-opaque','duplicate-required-fourcc-is-structural-only','offset-table-order-differs-from-physical-order','unsupported-container-version')
+foreach($name in $requiredMutations){Add-Check "Mutation present: $name" ($mutationNames -contains $name)}
+Add-Check 'Source provenance links eight cases and seven positive outputs' ($primary.source_provenance.case_count-eq 8 -and $primary.source_provenance.positive_outputs-eq 7 -and $primary.source_provenance.negative_cases-eq 1 -and $primary.source_provenance.case_to_source_output-eq 'PASS')
+Add-Check 'RDEF/signature/STAT and SHEX semantics are not overclaimed' ($primary.explicit_limits.Count-ge 5)
+$review=[ordered]@{
+ schema='sharnou-rea6-2-0a-independent-review/1'
+ review_disposition=if($failures.Count-eq 0){'PASS_INDEPENDENT_DXBC_CONTAINER_AND_CHECKSUM_REVIEW'}else{'FAIL_INDEPENDENT_DXBC_CONTAINER_AND_CHECKSUM_REVIEW'}
+ engine_gate_head=$EngineHead
+ primary_artifact_report_sha256=(Sha-File $primaryPath)
+ original_rea4_artifact_sha256=$outerSha
+ checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=$failures.Count;failures=$failures.ToArray()
+ independently_reparsed_fixtures=3;independent_checksum_implementation='C# reference transform, independently compiled in Windows PowerShell runtime';milestone_acceptance=$false
+}
+[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ReviewOutput)))|Out-Null
+$review|ConvertTo-Json -Depth 30|Set-Content -LiteralPath $ReviewOutput -Encoding UTF8
+Write-Host ("REA6.2-0A independent package review: {0}; checks={1}; failures={2}" -f $review.review_disposition,$checks.Count,$failures.Count)
+if($failures.Count-ne 0){exit 1}
+ -or $innerNames.ContainsKey($p[2])){$innerManifestGood=$false;continue}
+  $innerNames[$p[2]]=$true;$innerRows.Add([pscustomobject]@{path=$p[2];size=$size;sha=$p[0]})
+ }
+}
+$innerZipNames=@($zipArchive.Entries|ForEach-Object{$_.FullName}|Where-Object{$_ -ne 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'}|Sort-Object)
+$innerManifestSorted=@($innerRows|ForEach-Object{$_.path}|Sort-Object)
+if($innerRows.Count-ne 33 -or ($innerZipNames -join '|')-ne ($innerManifestSorted -join '|')){$innerManifestGood=$false}
+foreach($row in $innerRows){
+ $p=Join-Path $extract ($row.path.Replace('/',[IO.Path]::DirectorySeparatorChar))
+ if(-not(Test-Path $p -PathType Leaf) -or (Get-Item $p).Length-ne $row.size -or (Sha-File $p)-ne $row.sha){$innerManifestGood=$false}
+}
+Add-Check 'Independent 33-row REA4 manifest closure and all payload hashes/sizes' $innerManifestGood ("rows=$($innerRows.Count); zipEntries=$($innerZipNames.Count)")
 
 $caseRoot=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/child/cases'
 $cases=Get-ChildItem $caseRoot -Filter '*.json' -File

@@ -1,7 +1,7 @@
 # REA6.1B.2-E4 — Integrated Native Lexer Qualification Gate
 
-**Gate state: SPECIFICATION FROZEN FOR REVIEW — NOT IMPLEMENTED, NOT EXECUTED, NOT ACCEPTED.**  
-**Current authorization: gate specification and tracking record only. E4 implementation, native execution, testing, and downstream work remain NOT AUTHORIZED.**  
+**Gate state: E4-A EXECUTION AUTHORIZED — E4-A.0 PREFLIGHT STARTING; NOT YET EXECUTED OR ACCEPTED.**  
+**Current authorization: E4-A implementation, build, native qualification and evidence generation are authorized on a separate descendant branch. E4-B, E4-C, B.3 and downstream work remain separately gated. No production DLL replacement, PR, merge, release or branch promotion is authorized.**  
 **Accepted prerequisite:** REA6.1B.2-E3 Aggregate ACCEPT at exact Engine head `8913099892c2e88aeb18813b726f5a2a7f5990b6`.  
 **Tracking issue:** [#39 — REA6.1B.2-E4 Integrated Native Lexer Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/39).  
 **Qualification branch:** `qualification/rea6-1b2-e4-gate-20261210`.  
@@ -11,9 +11,7 @@
 
 E4 is the integrated native qualification of the already frozen REA6.1B.2 byte-oriented lexer contract. The purpose is to prove that one Sharnou-native DLL implements the complete B.2 lexer and its frozen SHL1 response envelope, not merely that the staged E3 components can be compiled or their feasibility probes can run.
 
-This commit freezes the E4 gate only. It does not create lexer implementation code, modify the production DLL, run a workflow, perform native calls, or authorize E4 execution. The instruction to generate the next milestone is treated as authority to prepare this gate specification and tracking record only; it is not authority to begin E4-A.
-
-E4 may not start until a separate explicit authorization is recorded. Even after E4 authorization, E4-A, E4-B and E4-C are sequential and independently gated. Creating this specification or issue is not qualification.
+E4-A is authorized to execute on a separate branch descended from the accepted E3 source base. This authority covers temporary candidate builds, a repository-owned Windows qualification harness, primary native observations and E4-A evidence artifacts. It does not authorize replacing any production DLL or modifying the accepted E3 baseline. E4-B and E4-C remain sequential future gates. Creating a specification or issue is not qualification.
 
 ## 2. Exact frozen starting point and prerequisites
 
@@ -31,7 +29,7 @@ The R1, R2 and R3 jobs in run #38 all succeeded on that exact source head. E3.1�
 E4 must verify, not merely trust, the accepted final artifact and the frozen E3 records. It must preserve the distinction between:
 - E3 Aggregate: ACCEPTED.
 - B.2 integrated lexer: NOT ACCEPTED until E4-C passes.
-- E4 execution authorization: currently false.
+- E4-A execution authorization: true; E4-B/E4-C are not started.
 - B.3 and later stages: blocked.
 
 ### 2.1 Immutable inputs
@@ -56,9 +54,9 @@ For this milestone, **independent** means that the delivered lexer DLL has no ex
 
 The product DLL must satisfy all of the following:
 
-- Exactly one named, executable-backed, non-forwarded export: `Lexer`, with the already frozen two-counted-String ABI. The canonical PE export-module identity and candidate filename are both `Sharnou.dll`, matching the pinned Sharnou PE verifier profile.
+- Exactly one named, executable-backed, non-forwarded export: `SharnouRea61B2LexerResponseV1`, with the already frozen two-counted-String ABI. The PE export-module identity is `Sharnou.dll` (as required by the pinned Sharnou PE verifier); the actual candidate filename remains `SharnouRea61B2LexerResponseV1.dll`, matching the accepted E3.5 product artifact convention.
 
-The PE export directory exposes the name and RVA, not a C/Win64 function type. Therefore the frozen signature cannot be 'proved by PE export parsing' alone: require the exact Sharnou source declaration, compiler/code-generation audit, and an independently typed four-argument Win64 delegate that invokes the real export using the four frozen GP slots. The 48 runtime cases must be executed through that delegate.
+The PE export directory exposes the name and RVA, not a C/Win64 function type. Therefore the frozen signature cannot be proved by PE export parsing alone: require the exact Sharnou source declaration `export fn SharnouRea61B2LexerResponseV1(string input_source, string output_response)`, compiler/code-generation audit, and an independently typed four-argument Win64 delegate that invokes this actual export using the four frozen GP slots. All 48 new E4-A primary cases must be executed through that delegate.
 - Zero normal imports, zero delay imports, zero bound-import dependencies, zero IAT directory, and no CLR directory. In the PE32+ optional header, data-directory entries for Import (index 1), TLS (9), Bound Import (11), IAT (12), Delay Import (13), and CLR (14) must all be zero. The `.idata` section must be present but all-zero, as required by the pinned Sharnou PE verifier's no-import DLL profile.
 - No runtime calls or mechanisms that dynamically acquire another module or symbol, including `LoadLibrary`/`LdrLoadDll`/`GetProcAddress`-style resolution, PEB/TEB loader-list traversal, manual loading, import-by-hash, direct system-call invocation (`syscall`/legacy equivalents), or equivalent indirect dependency discovery.
 - No filesystem, network, registry, environment, process-creation, service, or external IPC access. The lexer operates only on the two caller-owned counted spans and its own bounded internal state. No direct kernel/system-service calls are permitted.
@@ -85,9 +83,9 @@ No external or downloaded compiler, assembler, linker, SDK, wrapper, third-party
 
 #### Qualification host
 
-A DLL cannot be called in a literal absence of a host process. E4-A therefore uses a temporary, repository-owned qualification harness executed on the Windows Server 2022 AMD64 runner under its already provisioned PowerShell/.NET host. The harness loads the candidate using the Windows loader, resolves the sole `Lexer` export, allocates/protects test spans, invokes the frozen ABI, and captures all results. Existing Sharnou PowerShell/.NET host-invocation code is a feasibility reference; E4-A must create or adapt an exact 48-vector harness and independently audit it. The harness is qualification infrastructure only: it is not shipped, installed on the user's PC, or required by any product executable at runtime. Its use of Windows loader APIs is not part of the product DLL's import table. If a separate test executable is technically necessary, it must be emitted by the pinned Sharnou bootstrap and remain temporary; no external host program may be added.
+A DLL cannot be called in a literal absence of a host process. E4-A therefore uses a temporary, repository-owned qualification harness executed on the Windows Server 2022 AMD64 runner under its already provisioned PowerShell/.NET host. The harness loads the candidate using the Windows loader, resolves the sole `SharnouRea61B2LexerResponseV1` export, allocates/protects test spans, invokes the frozen ABI, and captures all results. Existing Sharnou PowerShell/.NET host-invocation code is a feasibility reference; E4-A must create or adapt an exact 48-vector harness and independently audit it. The harness is qualification infrastructure only: it is not shipped, installed on the user's PC, or required by any product executable at runtime. Its use of Windows loader APIs is not part of the product DLL's import table. If a separate test executable is technically necessary, it must be emitted by the pinned Sharnou bootstrap and remain temporary; no external host program may be added.
 
-The independence claim is deliberately limited to the product runtime dependency boundary on the frozen Win64 target. It means the finished `Sharnou.dll` can be loaded by any conforming AMD64 Windows process and called using the documented ABI without requiring a separate Sharnou/third-party program or library. It does not claim the DLL can run without Windows, the Windows loader, or a caller process, nor that the DLL is a standalone executable.
+The independence claim is deliberately limited to the product runtime dependency boundary on the frozen Win64 target. It means the finished `SharnouRea61B2LexerResponseV1.dll` (PE export-module identity `Sharnou.dll`) can be loaded by any conforming AMD64 Windows process and its `SharnouRea61B2LexerResponseV1` export called using the documented ABI without requiring a separate Sharnou/third-party program or library. It does not claim the DLL can run without Windows, the Windows loader, or a caller process, nor that the DLL is a standalone executable.
 
 The implementation must use the previously accepted Sharnou Compiler revision `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` as its pinned Compiler dependency and re-run the inherited 93/93 Compiler regression population. No Compiler change is implied or authorized by this specification.
 
@@ -95,7 +93,7 @@ The implementation must use the previously accepted Sharnou Compiler revision `9
 
 The native export contract remains exactly:
 
-`int32 Lexer(String input_source, String output_response)`
+`int32 SharnouRea61B2LexerResponseV1(String input_source, String output_response)`
 
 The two counted Strings occupy four Win64 GP argument slots in this order: input pointer, input byte length, output pointer, output capacity. There are no extra arguments. Both spans are caller-owned; source bytes are immutable during the call; neither pointer may be retained. Input is counted bytes, not NUL-terminated text.
 
@@ -175,8 +173,8 @@ After authorization, E4-A may implement the integrated B.2 native lexer on a new
 
 | Internal milestone | Required result | Stop condition |
 |---|---|---|
-| **E4-A.0 — Independent baseline feasibility** | Bind every frozen input; prove exact E3 ancestry and Compiler pin; re-hash the pinned bootstrap/verifier/host-invocation precedent files; establish the exact PowerShell/.NET runner versions already provisioned; identify the 93/93 regression entrypoint and its preinstalled runtime prerequisites; prove the pinned Sharnou bootstrap supports the `Sharnou.dll` DynamicLibrary profile and the test harness can call a four-slot export without any product import. Freeze the no-runtime-dependency contract and exact commands. | If the pinned native build path, Windows loader host, or required regression suite cannot run using only runner-preinstalled runtimes and source-controlled Sharnou scripts, stop with DEFER. No runtime download, package installation or external toolchain substitution. |
-| **E4-A.1 — Self-contained native implementation** | Implement the integrated two-pass byte lexer using only the frozen ABI, caller-owned spans, bounded internal state and Sharnou-native code generation. No dependency on the Engine, IDE, runtime library, external parser or sidecar. | Any ABI/envelope change, hidden runtime service, unbounded allocation or dependency path stops the lane. |
+| **E4-A.0 — Independent baseline feasibility** | Bind every frozen input; prove exact E3 ancestry and Compiler pin; re-hash the pinned bootstrap/verifier/host-invocation precedent files; establish the exact PowerShell/.NET runner versions already provisioned; identify the 93/93 regression entrypoint and its preinstalled runtime prerequisites; prove the pinned Sharnou bootstrap supports the `Sharnou.dll` DynamicLibrary profile, emits the accepted export name `SharnouRea61B2LexerResponseV1`, and the test harness can call its four-slot export without any product import. Freeze the no-runtime-dependency contract and exact commands. | If the pinned native build path, Windows loader host, or required regression suite cannot run using only runner-preinstalled runtimes and source-controlled Sharnou scripts, stop with DEFER. No runtime download, package installation or external toolchain substitution. |
+| **E4-A.1 — Self-contained native implementation** | Use the existing E3.5 accepted production source as the implementation baseline, prove its exact two-pass behavior against the frozen B.2 contract, and make only evidence-led corrections on the E4-A branch. Preserve the accepted `SharnouRea61B2LexerResponseV1` export and two-counted-String ABI. No dependency on the Engine, IDE, runtime library, external parser or sidecar. | Any ABI/envelope change, hidden runtime service, unbounded allocation or dependency path stops the lane. |
 | **E4-A.2 — Primary native behavior qualification** | Use the temporary repository-owned PowerShell/.NET qualification harness on the hosted Windows runner to execute all 48 exact cases: 22 frozen corpus vectors plus 26 extensions. Capture the actual host/runtime versions; this harness is not a product dependency. Re-run the pinned Compiler regression suites 93/93 and capture exact returns, headers, token bytes/digests, diagnostics, canaries and source immutability. | Any missing vector, result mismatch, partial output, unexplained discrepancy or unavailable host defers acceptance. |
 | **E4-A.3 — Product runtime independence and PE qualification** | Independently inspect the actual candidate PE32+ export, import/delay-import/bound-import/IAT/TLS/CLR directories, sections, RVAs and unwind records; prove zero imported modules, no dynamic module/symbol acquisition, no sidecars, and no filesystem/network/registry/environment/process dependency. Audit source and reachable call paths against the same policy. | Any non-zero import, dynamic dependency, unsupported host requirement, or mismatch between source audit and emitted binary is REVISE/DEFER. |
 | **E4-A.4 — Closed evidence artifact** | Emit the closed candidate package, source/input register, 48-row call ledger, discrepancy ledger, host/build provenance, PE/unwind/dependency report, response/record digests and SHA-256/byte-size manifest; upload the artifact and record exact artifact ID, name, run ID, source SHA and digest. | Missing/unmanifested bytes, an open package, wrong source SHA, unverifiable provenance or incomplete ledger blocks E4-A. |
@@ -190,7 +188,7 @@ The required implementation and behavior remain:
 - No external toolchain, compiler, assembler, linker, SDK, wrapper, scripting runtime, downloaded program, local toolchain installation or third-party PE utility.
 - No `D3DCompiler_47.dll`, another compiler, third-party parser, `SharnouRbxAbi.dll`, CRT/VC runtime, .NET runtime, or any other imported/dynamically resolved runtime dependency.
 - The product DLL must have zero normal/delay/bound imports and zero IAT and TLS directories, no CLR directory, no PEB/TEB loader resolution, no direct syscalls, no TLS callbacks, an inert DLL entrypoint, and an all-zero .idata section. The temporary repository-owned PowerShell/.NET qualification harness may use Windows loader APIs for qualification, but it is not shipped or required by the product.
-- Inspect the actual emitted AMD64 PE32+ DLL, not a source-level claim: exact export count/name/signature, executable-backed non-forwarded export, import directories, sections, and every applicable runtime-function/unwind record.
+- Inspect the actual emitted AMD64 PE32+ DLL, not a source-level claim: exact export count/name/signature (`SharnouRea61B2LexerResponseV1`), executable-backed non-forwarded export, import directories, sections, and every applicable runtime-function/unwind record.
 
 A primary result is provisional. It cannot set B.2 acceptance or authorize B.3.
 
@@ -258,4 +256,4 @@ Keep accepted REA6.1 and original REA.4 source bytes unchanged. Keep `SharnouRbx
 - B.3–B.6 and REA6.2: **BLOCKED**.
 - PR/merge/release/default-branch promotion: **NOT PERFORMED / NOT AUTHORIZED**.
 
-The next decision is a separate explicit authorization to begin E4-A. Until that authorization is recorded, the only permitted activity is review or correction of this E4 gate specification and its machine-readable matrix.
+E4-A execution is authorized. The immediate action is E4-A.0 baseline preflight; subsequent E4-A internal milestones advance only after the prior evidence is inspected. E4-B, E4-C and B.3 retain their separate prerequisites and authorization boundaries.

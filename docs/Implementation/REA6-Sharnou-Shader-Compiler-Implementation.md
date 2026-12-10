@@ -25,16 +25,31 @@ The separate independent package-review job succeeded. Its review artifact `1612
 
 **Scope correction:** that 5,120-byte DLL is a synthetic compiler-export ABI probe, not an HLSL compiler. The historical report itself sets `shader_compiler_implemented=false`, `hlsl_codegen_qualified=false`, and `d3d11_shader_creation_qualified=false`. The prior run proves feasibility only on its exact old compiler and Engine pins.
 
-### 1.3 Current accepted E4 compiler baseline — REA6.0 requalification PENDING
+### 1.3 Current accepted E4 compiler baseline — REA6.0-E4 feasibility gate ACCEPTED
 
 E4/B.2 acceptance uses:
-- Engine source: `2d96f2525d7d57cb4ba0a141af34af666472c701`;
+- Engine product-source base: `2d96f2525d7d57cb4ba0a141af34af666472c701`;
 - Compiler source: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`;
 - Stage 0 compiler source blob: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
 
-The accepted Compiler pin is 21 commits ahead of the prior REA6.0 pin and modifies Stage 0. Therefore the historical REA6.0 pass cannot be carried forward by assumption.
+The accepted Compiler pin is 21 commits ahead of the earlier REA6.0 pin and modifies Stage 0; the old feasibility result was therefore not carried forward by assumption.
 
-A fresh requalification branch, `implementation/rea6-0-e4-baseline-20261210`, starts exactly from the E4 accepted Engine SHA. The workflow and both primary/independent inspectors have been repinned to Compiler `915ca1...` and its exact Stage 0 blob. The complete executable matrix is `tests/rea6/REA6.0-E4-Qualification-Matrix.json`. The exact E4 requalification remains **PENDING** until the new primary and independent Windows jobs succeed and both downloaded evidence packages are inspected.
+A fresh requalification branch, `implementation/rea6-0-e4-baseline-20261210`, was based exactly on the E4 Engine source and independently verified that its only delta comprised qualification workflow, specification, matrix and test files. No Engine runtime or product-source files changed.
+
+**Current-pin exact-head run #48588532720**:
+- Gate Engine checkout SHA: `75fe9ccf08983b82c04328bf9710cf538827072a`;
+- Product-source base SHA: `2d96f2525d7d57cb4ba0a141af34af666472c701`;
+- Compiler SHA: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`;
+- Primary job and separate downloaded-package review job: SUCCESS;
+- inherited suites: PE exports 26/26, host invocation 33/33, string ABI 11/11, Stage 7A 23/23 — 93/93 total;
+- synthetic two-export DLL: 5,120 bytes, SHA-256 `d424c0b9774f5c4bd2889fec593fccd5aac873d368d8855f7298afe327ec72d5`;
+- actual Win64 calls: compile status -31, capabilities status 58, zero-capacity status 56; valid caller buffer byte 90, zero-capacity sentinel preserved as 17; both request and response pointers above 4 GiB; module unloaded successfully;
+- independent PE inspection: AMD64 PE32+ DLL, exactly the two intended exports (ordinals 1 and 2), no normal or delay imports, with Sharnou PE verifier pass;
+- primary artifact ID `16426302602`, 17,550 bytes, SHA-256 `f5ddfcf897fe28a5181cad7b97b3780f8e4acd69bb0d225951e85ba84ee425e7`;
+- independent-review artifact ID `16426462620`, 2,303 bytes, SHA-256 `042c40ee9869befb771c71ddc3b1f400c8bac86390e8a6086fa4aa286458e49d`; report: 52/52 checks passed, zero failures;
+- both downloaded archives independently rehashed; ZIP CRC passed; the primary 11-row manifest was closed and every payload SHA-256/byte count matched. Independent review package CRC and all 52 check outcomes were inspected.
+
+This ACCEPT is strictly **compiler-generation capability/export ABI feasibility plus inherited compiler regressions** for the stated exact pins. The generated DLL is a synthetic ABI probe, not an HLSL compiler. Its own report explicitly sets `shader_compiler_implemented=false`, `hlsl_codegen_qualified=false`, `d3d11_shader_creation_qualified=false`, `milestone_acceptance=false`, and `implementation_qualified=false`. REA.6 shader compiler implementation remains OPEN and unqualified.
 
 ### 1.4 Accepted HLSL specification and lexer; parser still not implemented
 

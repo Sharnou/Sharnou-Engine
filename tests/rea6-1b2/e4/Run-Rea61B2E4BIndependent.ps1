@@ -19,7 +19,7 @@ $CompilerRoot=[IO.Path]::GetFullPath($CompilerRoot)
 $EvidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)
 $script:reviewerCodeSha=[string]$env:GITHUB_SHA
 $script:head=[string]$env:E4A_SOURCE_SHA
-if([string]::IsNullOrWhiteSpace($script:head) -or $script:head -notmatch '^[0-9a-f]{40}
+if([string]::IsNullOrWhiteSpace($script:head) -or $script:head -notmatch '^[0-9a-f]{40}$'){throw 'E4A_SOURCE_SHA must be a full 40-character immutable Engine source SHA.'}
 $script:base='8913099892c2e88aeb18813b726f5a2a7f5990b6'
 $script:compiler='915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
 $script:export='Lexer'

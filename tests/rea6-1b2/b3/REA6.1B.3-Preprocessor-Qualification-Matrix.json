@@ -368,5 +368,9 @@
     "external compiler/preprocessor",
     "third-party toolchain",
     "PR/merge/release/default-branch promotion"
-  ]
+  ],
+  "tracking_issue": {
+    "number": 43,
+    "url": "https://github.com/Sharnou/Sharnou-Engine/issues/43"
+  }
 }

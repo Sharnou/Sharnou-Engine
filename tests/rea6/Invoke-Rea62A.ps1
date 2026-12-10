@@ -36,15 +36,15 @@ function Write-U32([byte[]]$Bytes,[int]$Offset,[uint32]$Value) {
  [Array]::Copy([BitConverter]::GetBytes($Value),0,$Bytes,$Offset,4)
 }
 function Get-CRC32([byte[]]$Bytes) {
- [uint32]$crc=0xffffffff
+ [uint32]$crc=[uint32]::MaxValue
  foreach($b in $Bytes){
   $crc=[uint32]($crc -bxor [uint32]$b)
   for($i=0;$i -lt 8;$i++){
-   if(($crc -band 1)-ne 0){$crc=[uint32](($crc -shr 1)-bxor [uint32]0xedb88320)}
+   if(($crc -band 1)-ne 0){$crc=[uint32](($crc -shr 1)-bxor [Convert]::ToUInt32('EDB88320',16))}
    else{$crc=[uint32]($crc -shr 1)}
   }
  }
- return [uint32](-bnot $crc)
+ return [uint32]([uint64]$crc -bxor [uint64]::MaxValue)
 }
 function Get-ZipCentralCrcMap([byte[]]$ZipBytes) {
  if($ZipBytes.Length -lt 22){throw 'ZIP_EOCD_MISSING'}
@@ -55,7 +55,7 @@ function Get-ZipCentralCrcMap([byte[]]$ZipBytes) {
  $diskCount=[BitConverter]::ToUInt16($ZipBytes,$eocd+8);$totalCount=[BitConverter]::ToUInt16($ZipBytes,$eocd+10)
  $centralSize=[BitConverter]::ToUInt32($ZipBytes,$eocd+12);$centralOffset=[BitConverter]::ToUInt32($ZipBytes,$eocd+16)
  if($disk-ne 0 -or $centralDisk-ne 0 -or $diskCount-ne $totalCount){throw 'ZIP_MULTIDISK_NOT_SUPPORTED'}
- if($totalCount-eq 0xffff -or $centralOffset-eq 0xffffffff -or $centralSize-eq 0xffffffff){throw 'ZIP64_NOT_SUPPORTED_FOR_FROZEN_ARTIFACT'}
+ if($totalCount-eq 0xffff -or $centralOffset -eq [uint32]::MaxValue -or $centralSize -eq [uint32]::MaxValue){throw 'ZIP64_NOT_SUPPORTED_FOR_FROZEN_ARTIFACT'}
  if([uint64]$centralOffset+[uint64]$centralSize-gt [uint64]$ZipBytes.Length){throw 'ZIP_CENTRAL_DIRECTORY_OUT_OF_RANGE'}
  $map=@{};$p=[int]$centralOffset
  for($n=0;$n-lt $totalCount;$n++){
@@ -115,10 +115,10 @@ function Invoke-Md5Block([uint32[]]$State,[byte[]]$Block){
  [uint32]$a=$State[0];[uint32]$b=$State[1];[uint32]$c=$State[2];[uint32]$d=$State[3]
  [uint32]$aa=$a;[uint32]$bb=$b;[uint32]$cc=$c;[uint32]$dd=$d
  for($i=0;$i-lt 64;$i++){
-  if($i-lt 16){[uint32]$f=[uint32](($b-band $c)-bor ((-bnot $b)-band $d));$g=$i}
-  elseif($i-lt 32){[uint32]$f=[uint32](($d-band $b)-bor ((-bnot $d)-band $c));$g=(5*$i+1)%16}
+  if($i-lt 16){[uint32]$f=[uint32](($b -band $c) -bor (($b -bxor [uint32]::MaxValue) -band $d));$g=$i}
+  elseif($i-lt 32){[uint32]$f=[uint32](($d -band $b) -bor (($d -bxor [uint32]::MaxValue) -band $c));$g=(5*$i+1)%16}
   elseif($i-lt 48){[uint32]$f=[uint32]($b-bxor $c-bxor $d);$g=(3*$i+5)%16}
-  else{[uint32]$f=[uint32]($c-bxor ($b-bor (-bnot $d)));$g=(7*$i)%16}
+  else{[uint32]$f=[uint32]($c -bxor ($b -bor ($d -bxor [uint32]::MaxValue)));$g=(7*$i)%16}
   [uint64]$k=[uint64][Math]::Floor([Math]::Abs([Math]::Sin($i+1))*4294967296.0)
   [uint64]$sum=([uint64]$a+[uint64]$f+[uint64]$w[$g]+$k)%4294967296
   [uint32]$rot=Rotate-U32 ([uint32]$sum) (Get-Md5Shift $i)
@@ -132,7 +132,7 @@ function Get-DxbcChecksum([byte[]]$Bytes){
  $length=$Bytes.Length-20
  if([uint64]$length*8-gt 4294967295){throw 'DXBC_CHECKSUM_BIT_LENGTH_OVERFLOW'}
  [uint32]$bits=[uint32]($length*8);[uint32]$last=[uint32](($bits-shr 2)-bor 1)
- [uint32[]]$state=@([uint32]0x67452301,[uint32]0xefcdab89,[uint32]0x98badcfe,[uint32]0x10325476)
+ [uint32[]]$state=@([Convert]::ToUInt32('67452301',16),[Convert]::ToUInt32('EFCDAB89',16),[Convert]::ToUInt32('98BADCFE',16),[Convert]::ToUInt32('10325476',16))
  $full=$length-($length%64)
  for($offset=0;$offset-lt $full;$offset+=64){
   [byte[]]$block=New-Object 'System.Byte[]' 64;[Array]::Copy($Bytes,20+$offset,$block,0,64);$state=Invoke-Md5Block $state $block
@@ -223,10 +223,10 @@ function Invoke-MutationCorpus([byte[]]$Baseline){
  }
  $r=New-Object 'System.Collections.Generic.List[object]'
  $m=[byte[]]$Baseline.Clone();$m=$m[0..30];$r.Add((Test-DxbcMutation 'truncated-fixed-header' $m 'REJECT'))
- $m=[byte[]]$Baseline.Clone();Write-U32 $m 28 0xffffffff;$m=$m[0..39];$r.Add((Test-DxbcMutation 'truncated-offset-table-count-overflow' $m 'REJECT'))
+ $m=[byte[]]$Baseline.Clone();Write-U32 $m 28 ([uint32]::MaxValue);$m=$m[0..39];$r.Add((Test-DxbcMutation 'truncated-offset-table-count-overflow' $m 'REJECT'))
  $m=[byte[]]$Baseline.Clone();Write-U32 $m 32 0x20;$r.Add((Test-DxbcMutation 'chunk-offset-into-header' $m 'REJECT'))
  $m=[byte[]]$Baseline.Clone();Write-U32 $m 36 (Read-U32 $m 32);$r.Add((Test-DxbcMutation 'duplicate-chunk-offset' $m 'REJECT'))
- $m=[byte[]]$Baseline.Clone();Write-U32 $m 56 0xffffffff;$r.Add((Test-DxbcMutation 'chunk-length-out-of-range' $m 'REJECT'))
+ $m=[byte[]]$Baseline.Clone();Write-U32 $m 56 ([uint32]::MaxValue);$r.Add((Test-DxbcMutation 'chunk-length-out-of-range' $m 'REJECT'))
  $m=[byte[]]$Baseline.Clone();[uint32]$a=Read-U32 $m 32;[uint32]$b=Read-U32 $m 36;Write-U32 $m ($a+4) ([uint32]($b-$a-8+1));$r.Add((Test-DxbcMutation 'overlapping-chunk-ranges' $m 'REJECT'))
  $m=[byte[]]$Baseline.Clone();Write-U32 $m 24 ([uint32]($m.Length-1));$r.Add((Test-DxbcMutation 'declared-total-size-mismatch' $m 'REJECT'))
  $m=New-Object 'System.Byte[]' ($Baseline.Length+1);[Array]::Copy($Baseline,$m,$Baseline.Length);Write-U32 $m 24 ([uint32]$m.Length);Write-Checksum $m;$r.Add((Test-DxbcMutation 'trailing-byte-with-recomputed-total-checksum' $m 'REJECT'))

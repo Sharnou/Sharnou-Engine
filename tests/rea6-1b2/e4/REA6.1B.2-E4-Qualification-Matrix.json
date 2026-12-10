@@ -540,7 +540,10 @@
     "clr_directory_must_be_absent": true,
     "section_and_rva_bounds_checked": true,
     "runtime_function_and_unwind_records_independently_decoded": true,
-    "downloaded_dll_must_be_the_exact_primary_dll": true
+    "downloaded_dll_must_be_the_exact_primary_dll": true,
+    "bound_import_dependencies_must_be_absent": true,
+    "dynamic_dependency_acquisition_must_be_absent": true,
+    "imported_module_count_must_equal": 0
   },
   "sequential_gates": [
     {
@@ -622,10 +625,133 @@
     "No SharnouRbxAbi.dll modification.",
     "No D3DCompiler_47.dll delegation or third-party compiler/parser.",
     "No external or downloaded toolchain or local toolchain installation.",
-    "No PR, merge, release, default-branch promotion or branch promotion."
+    "No PR, merge, release, default-branch promotion or branch promotion.",
+    "No runtime dependency on SharnouEngine.exe, SharnouIDE.exe, Sharnou Compiler, SharnouRbxAbi.dll, D3DCompiler_47.dll, CRT/VC runtime, .NET, scripting runtime, or any sidecar.",
+    "No runtime dynamic module or symbol acquisition, operating-system service dependency, filesystem/network/registry/environment access, or external process/service dependency.",
+    "A DLL may only be exercised through a temporary Sharnou-owned AMD64 qualification host; that host is not shipped or required at product runtime.",
+    "If the pinned Sharnou Compiler path cannot produce the candidate DLL and qualification host without an external toolchain, E4-A must DEFER rather than substitute another program."
   ],
   "tracking_issue": {
     "number": 39,
     "url": "https://github.com/Sharnou/Sharnou-Engine/issues/39"
-  }
+  },
+  "independence_profile": {
+    "claim_scope": "PRODUCT_RUNTIME_DEPENDENCY_INDEPENDENCE_ON_FROZEN_WIN64_TARGET",
+    "literal_programless_execution_claim": false,
+    "rationale": "A Windows DLL requires the Windows loader and a caller process. Those are unavoidable execution premises, not product-linked runtime dependencies.",
+    "product_runtime": {
+      "normal_imports": 0,
+      "delay_imports": 0,
+      "bound_import_dependencies": 0,
+      "clr_directory_present": false,
+      "imported_modules_allowed": false,
+      "imported_os_apis_allowed": false,
+      "c_runtime_or_vc_runtime_allowed": false,
+      "dotnet_or_scripting_runtime_allowed": false,
+      "sharnou_engine_or_ide_runtime_dependency_allowed": false,
+      "sharnou_compiler_runtime_dependency_allowed": false,
+      "sharnou_rbx_abi_or_d3dcompiler_runtime_dependency_allowed": false,
+      "sidecar_executable_dll_or_data_required": false,
+      "dynamic_module_or_symbol_acquisition_allowed": false,
+      "filesystem_network_registry_environment_ipc_allowed": false,
+      "process_creation_or_external_service_allowed": false,
+      "caller_owned_counted_spans_only": true
+    },
+    "unavoidable_execution_premises": {
+      "platform": "Windows AMD64",
+      "os_loader_required": true,
+      "caller_process_required": true,
+      "frozen_lexer_export_is_the_only_product_entrypoint": "Lexer",
+      "standalone_executable_claim": false,
+      "cross_platform_claim": false
+    },
+    "build_time": {
+      "permitted_sharnou_compiler_repository": "Sharnou/Sharnou-Compiler",
+      "pinned_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+      "use_is_build_time_only": true,
+      "compiler_is_a_product_runtime_dependency": false,
+      "external_compiler_assembler_linker_sdk_wrapper_or_pe_utility_allowed": false,
+      "downloaded_toolchain_allowed": false,
+      "local_toolchain_installation_allowed": false,
+      "permitted_build_path_must_emit_candidate_and_temporary_test_host": true,
+      "if_not_possible": "DEFER; do not substitute an external program"
+    },
+    "qualification_host": {
+      "required": true,
+      "ownership": "Sharnou",
+      "architecture": "AMD64",
+      "purpose": "temporary qualification-only loader and ABI caller",
+      "may_use_windows_loader": true,
+      "may_be_shipped_or_installed": false,
+      "product_runtime_dependency": false,
+      "must_be_produced_by_pinned_sharnou_compiler_path": true
+    },
+    "proof_requirements": [
+      "Inspect actual emitted PE32+ import/export/CLR directories, section/RVA bounds and unwind metadata.",
+      "Audit source and reachable call paths for dynamic dependency acquisition and operating-system service dependencies.",
+      "Prove no runtime sidecar or separate installed program is needed after the DLL is loaded and Lexer is called.",
+      "Record every imported module and require the list to be empty; a self-reported dependency flag is insufficient."
+    ],
+    "acceptance_rule": "The product runtime independence claim is qualified only when the emitted DLL has zero imports and zero delay imports, no bound-import dependency, no CLR directory, no dynamic dependency path, no required sidecar, and the source/call-path audit agrees."
+  },
+  "e4_a_internal_milestones": [
+    {
+      "id": "E4-A.0",
+      "title": "Independent baseline feasibility",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "Exact E3 ancestry and immutable input identities.",
+        "Pinned Sharnou Compiler identity and 93/93 regression baseline.",
+        "Evidence that the permitted Sharnou-native path can emit the candidate DLL and temporary qualification host without an external toolchain.",
+        "Frozen product runtime dependency policy."
+      ],
+      "fail_disposition": "DEFER; no external toolchain substitution."
+    },
+    {
+      "id": "E4-A.1",
+      "title": "Self-contained native lexer implementation",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "Exact frozen ABI and SHL1 envelope.",
+        "Two-pass no-partial-success implementation.",
+        "No source mutation, pointer retention, external parser, runtime sidecar or external runtime dependency."
+      ],
+      "fail_disposition": "REVISE or DEFER."
+    },
+    {
+      "id": "E4-A.2",
+      "title": "Primary native behavior qualification",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "All 48 primary native cases executed through the temporary Sharnou-owned host.",
+        "Inherited pinned Compiler regressions 93/93.",
+        "Exact response/token digests, diagnostics, guards, tail bytes and source-immutability results."
+      ],
+      "fail_disposition": "REVISE or DEFER."
+    },
+    {
+      "id": "E4-A.3",
+      "title": "Product runtime independence and PE qualification",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "Zero normal imports, zero delay imports and zero bound-import dependencies.",
+        "No CLR directory; exact Lexer export and all PE sections/RVAs/unwind structures qualified.",
+        "Source and reachable-call-path audit proves no dynamic dependency acquisition or external service dependency.",
+        "No sidecar or external runtime program required by the product DLL."
+      ],
+      "fail_disposition": "REVISE or DEFER."
+    },
+    {
+      "id": "E4-A.4",
+      "title": "Closed evidence artifact",
+      "state": "PLANNED_NOT_EXECUTED",
+      "required_evidence": [
+        "Closed candidate package and complete 48-call ledger.",
+        "Source/input/compiler/host provenance and discrepancy ledger.",
+        "PE/unwind/runtime-dependency report and exact SHA-256/size manifest.",
+        "GitHub Actions artifact identity, run ID and exact source SHA."
+      ],
+      "fail_disposition": "DEFER."
+    }
+  ]
 }

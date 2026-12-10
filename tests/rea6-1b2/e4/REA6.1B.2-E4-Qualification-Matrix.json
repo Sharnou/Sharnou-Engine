@@ -26,14 +26,14 @@
     "b2_aggregate_accepted": false
   },
   "authority": {
-    "current_authorized_scope": "Prepare and track this E4 qualification gate specification only.",
-    "implementation_authorized": false,
-    "native_execution_authorized": false,
-    "testing_authorized": false,
+    "current_authorized_scope": "Execute E4-A on a separate exact descendant of the accepted E3 base; build a temporary candidate and qualification harness; run E4-A primary cases and emit evidence. No production DLL replacement, PR, merge, release or promotion.",
+    "implementation_authorized": true,
+    "native_execution_authorized": true,
+    "testing_authorized": true,
     "production_changes_authorized": false,
     "compiler_changes_authorized": false,
     "downstream_milestones_authorized": false,
-    "e4_authorized": false,
+    "e4_authorized": true,
     "b3_authorized": false,
     "requires_separate_explicit_authorization_before_e4_a": true
   },
@@ -75,7 +75,7 @@
     }
   },
   "abi": {
-    "export_signature": "int32 Lexer(String input_source, String output_response)",
+    "export_signature": "int32 SharnouRea61B2LexerResponseV1(String input_source, String output_response)",
     "win64_gp_slots": [
       "input_pointer",
       "input_byte_length",
@@ -521,7 +521,7 @@
     "independent_downloaded_dll_replays": 48,
     "total_calls": 96,
     "arithmetic": "22 frozen corpus + 10 positive short-capacity + 5 resource + 3 position + 5 transport + 2 high-address + 1 maximum-token short-capacity",
-    "status": "PLANNED_ONLY_NOT_EXECUTED"
+    "status": "E4_A_PRIMARY_AND_E4_B_INDEPENDENT_CALLS_PLANNED_NOT_YET_EXECUTED"
   },
   "checked_arithmetic": {
     "formula": "36 + token_count * 24",
@@ -550,8 +550,10 @@
     "bound_import_directory_must_be_absent": true,
     "tls_callbacks_must_be_absent": true,
     "dll_entrypoint_must_be_inert": true,
-    "candidate_filename": "Sharnou.dll",
-    "tls_directory_must_be_absent": true
+    "candidate_filename": "SharnouRea61B2LexerResponseV1.dll",
+    "tls_directory_must_be_absent": true,
+    "export_name": "SharnouRea61B2LexerResponseV1",
+    "pe_export_module_identity": "Sharnou.dll"
   },
   "sequential_gates": [
     {
@@ -678,7 +680,7 @@
       "zero_import_iat_and_delay_directories": true,
       "idata_section_present_but_all_zero": true,
       "pe_export_module_identity": "Sharnou.dll",
-      "candidate_filename": "Sharnou.dll",
+      "candidate_filename": "SharnouRea61B2LexerResponseV1.dll",
       "tls_callbacks_allowed": false,
       "dll_entrypoint": "canonical inert loader-safe stub",
       "direct_syscalls_allowed": false,
@@ -717,7 +719,8 @@
       "may_be_shipped_or_installed": false,
       "product_runtime_dependency": false,
       "must_be_compiled_as_separate_host_executable": false,
-      "if_separate_host_executable_becomes_necessary": "must be emitted by pinned Sharnou bootstrap; otherwise DEFER"
+      "if_separate_host_executable_becomes_necessary": "must be emitted by pinned Sharnou bootstrap; otherwise DEFER",
+      "frozen_lexer_export_is_the_only_product_entrypoint": "SharnouRea61B2LexerResponseV1"
     },
     "proof_requirements": [
       "Inspect actual emitted PE32+ import/export/CLR directories, section/RVA bounds and unwind metadata.",
@@ -774,9 +777,9 @@
       "export_table_proves_name_and_rva_only": true,
       "export_table_proves_parameter_types": false,
       "required_proof": [
-        "Frozen Sharnou source declaration has exact int32 Lexer(String input_source, String output_response) type.",
+        "Frozen Sharnou source declaration is exactly `export fn SharnouRea61B2LexerResponseV1(string input_source, string output_response)`.",
         "Compiler/code-generation audit proves the two counted-String parameter pairs occupy the four Win64 GP slots in order.",
-        "Independent test harness builds a typed four-argument Win64 delegate and invokes the real DLL export.",
+        "Independent test harness builds a typed four-argument Win64 delegate and invokes the real `SharnouRea61B2LexerResponseV1` export.",
         "All 48 primary observations are captured through that typed delegate."
       ]
     }
@@ -785,8 +788,9 @@
     {
       "id": "E4-A.0",
       "title": "Independent baseline feasibility",
-      "state": "PLANNED_NOT_EXECUTED",
+      "state": "IN_PROGRESS_AUTHORIZED",
       "required_evidence": [
+        "Verify accepted E3.5 production-source blob and exported ABI name unchanged; preserve the accepted Compiler 93/93 and 221+221 evidence as predecessor evidence, separate from the new E4 48+48 observations.",
         "Exact E3 ancestry and immutable input identities.",
         "Pinned Sharnou Compiler identity; hashes of pinned README, Stage0 bootstrap, PE verifier and DLL invocation/ABI precedent scripts.",
         "Proof that the pinned Sharnou bootstrap can emit the canonical Sharnou.dll DynamicLibrary with zero imports without an external compiler, assembler or linker.",
@@ -843,5 +847,20 @@
       ],
       "fail_disposition": "DEFER."
     }
-  ]
+  ],
+  "implementation_baseline": {
+    "repository": "Sharnou/Sharnou-Engine",
+    "accepted_e3_5_production_source_path": "tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou",
+    "accepted_e3_5_production_source_blob": "e378cfb55afb80235c96c005eb5993a8992a658c",
+    "accepted_compiler_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "accepted_export_name": "SharnouRea61B2LexerResponseV1",
+    "accepted_dll_filename": "SharnouRea61B2LexerResponseV1.dll",
+    "module_identity": "Sharnou.dll",
+    "prior_e3_5_primary_calls": 221,
+    "prior_e3_5_independent_calls": 221,
+    "prior_e3_5_a_smoke_calls_separate": 13,
+    "e4_additional_primary_calls": 48,
+    "e4_additional_independent_replays": 48,
+    "rule": "Reuse the accepted source as the starting implementation. Do not rename the export or change its two-counted-String ABI. Any source correction requires exact evidence, new source SHA, and rerunning all E4-A cases."
+  }
 }

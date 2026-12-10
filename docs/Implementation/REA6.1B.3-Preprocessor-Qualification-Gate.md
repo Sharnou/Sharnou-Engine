@@ -28,7 +28,7 @@ B.3 owns the limited V1 HLSL preprocessor semantics frozen by REA6.1. It process
 
 The only admitted external macro definition for the frozen macro probe is one object-like REA4_TINT_MODE definition with decimal integer value 7. Missing or wrong values activate the source's corresponding #error. Duplicate macro records, additional macro names, empty names/definitions, function-like macros and unsupported encodings are rejected. No macro is implicitly invented.
 
-B.3 does not add general macro expansion, textual #define, #undef, #elif, #include, #pragma, filesystem access, environment lookup, current-directory lookup, network access or include callbacks. Unsupported directives remain unsupported in every branch. Conditional nesting is capped at 32; conditional structure must balance; only one #else is legal per conditional frame.
+B.3 does not add general macro expansion, textual #define, #undef, #elif, #include, #pragma, filesystem access, environment lookup, current-directory lookup, network access or include callbacks. Unsupported directives are rejected even in inactive branches; B3-0 must include an explicit vector proving this fail-closed rule. Conditional nesting is capped at 32; conditional structure must balance; only one #else is legal per conditional frame.
 
 B.3 must preserve the distinction between preprocessing diagnostics and lexical/parser diagnostics. It does not broaden the HLSL grammar, implement the parser/AST/type checker, generate DXBC, or qualify rendering.
 

@@ -436,13 +436,16 @@ function AuditE4Source([string]$SourcePath) {
     if ($source -match '(?i)\b(LoadLibraryW|GetProcAddress|LdrLoadDll|syscall|sysenter|CreateFile|CreateProcess|VirtualAlloc|kernel32\.dll|ntdll\.dll|D3DCompiler_47)\b') {
         throw 'Prohibited dynamic loading, direct OS service or external module reference found.'
     }
+    if ($source -match 'sh_span_write_u8\s*\(\s*input_source') {
+        throw 'Lexer writes to caller-owned source bytes.'
+    }
     return [pscustomobject]@{
         source_sha256=(HashFile $SourcePath);canonical_e35_seed_sha256=$canonicalHash
         export='Lexer';signature='int32 Lexer(String input_source, String output_response)'
         public_export_count=1;sharnou_builtins=$builtins;unresolved_external_calls=@()
         null_precedence_verified=$true;two_pass_behavior_present=$true
-        source_is_read_only=true;caller_pointers_retained=false
-        dynamic_loading_absent=true;direct_syscalls_absent=true
+        source_is_read_only=$true;caller_pointers_retained=$false
+        dynamic_loading_absent=$true;direct_syscalls_absent=$true
     }
 }
 
@@ -477,7 +480,7 @@ try {
         powershell_edition=$PSVersionTable.PSEdition
         runtime_description=[Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
         dotnet_environment_version=[Environment]::Version.ToString()
-        preinstalled_runtime_only=$true;downloads_or_installs=0;external_toolchain=false
+        preinstalled_runtime_only=$true;downloads_or_installs=0;external_toolchain=$false
     }
     WriteJson (Join-Path $EvidenceRoot 'runner-runtime.json') $runtime
 

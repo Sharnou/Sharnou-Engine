@@ -17,9 +17,9 @@ The historical 71-case package remains provenance only. It is not the B.3 accept
 
 | Artifact | Bytes | SHA-256 | Result |
 |---|---:|---|---|
-| 69-case exact-byte oracle | 114,537 | `ea28faff07f5dc1286b68431c89ebb98039739cef63200eba31251c3f4d1db5a` | 69 tagged vectors; legacy controls excluded |
-| Separate reconstruction verifier | 24,748 | `80a44a2388238c0d24245dfbfe7ad84dd8213687f9152cbd07ea2f90a08bb734` | Re-decodes and reconstructs request/response/projection semantics |
-| Reconstruction report | 48,636 | `d24d7c3f44e8777cdc6de6f16629f76810d1a03da98cf5aa043c78b73c30526d` | 69 PASS / 0 FAIL |
+| 69-case exact-byte oracle | 114,537 | `78b7d6e46dfcd64ec5827e0e0571a08764f6548c494ba3417a0938d393c23d09` | 69 tagged vectors; legacy controls excluded |
+| Separate reconstruction verifier | 24,747 | `09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92` | Re-decodes and reconstructs request/response/projection semantics |
+| Reconstruction report | 48813 | `be249d00972c92e1c4307523169218de2023b79591ff0ccbbee88bf234b8d898` | 69 PASS / 0 FAIL |
 
 The verifier ran against the exact 69-vector file and rebuilt request records, checked encoded bytes, executed its own bounded preprocessor model, reconstructed the SHP1 response, and compared response lengths, hashes, diagnostics, and projection bytes. Result: **69/69 PASS, 0 discrepancies**.
 

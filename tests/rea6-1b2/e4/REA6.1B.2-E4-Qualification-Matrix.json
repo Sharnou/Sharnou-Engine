@@ -607,7 +607,10 @@
     "primary_report_flag_alone_sufficient": false,
     "b3_authorized_after_e4_accept": false,
     "requires_separate_b3_qualification_authorization": true,
-    "no_pr_merge_release_or_branch_promotion": true
+    "no_pr_merge_release_or_branch_promotion": true,
+    "same_exact_engine_source_sha_required": true,
+    "same_workflow_run_required": false,
+    "independent_workflow_run_ids_must_be_recorded": true
   },
   "outcomes": [
     "ACCEPT",
@@ -862,5 +865,26 @@
     "e4_additional_primary_calls": 48,
     "e4_additional_independent_replays": 48,
     "rule": "Reuse the accepted source as the starting implementation. Do not rename the export or change its two-counted-String ABI. Any source correction requires exact evidence, new source SHA, and rerunning all E4-A cases."
+  },
+  "final_reconciliation": {
+    "mode": "SEPARATE_PRIMARY_AND_INDEPENDENT_WORKFLOW_RUNS",
+    "primary_workflow_run_id": 48562144600,
+    "primary_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "independent_reviewer_workflow_run_id": "TO_BE_BOUND_FROM_SUCCESSFUL_E4_B",
+    "independent_reviewer_code_sha": "TO_BE_BOUND_FROM_SUCCESSFUL_E4_B",
+    "independent_source_under_review_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "required_same_engine_source_sha": true,
+    "require_same_workflow_run": false,
+    "require_same_job_id": false,
+    "exact_primary_artifact_id": 16411349477,
+    "independent_artifact_id": "TO_BE_BOUND_FROM_SUCCESSFUL_E4_B",
+    "reconciliation_requirements": [
+      "Verify each workflow run is completed successfully and is the run recorded in its corresponding accepted issue.",
+      "Compare E4-A primary Engine source SHA with E4-B source_under_review_sha; require exact equality.",
+      "Keep E4-B reviewer-code SHA separate from the Engine source SHA and record it as provenance.",
+      "Download primary and independent artifacts by immutable artifact ID and rehash exact artifact bytes.",
+      "Reconcile all 48 primary calls and 48 independent replays one-to-one, 96 total, with zero missing, duplicate, substituted, reordered or unexplained entries.",
+      "Require both evidence packages to be closed, independently rehashed and bound to the accepted input/compiler identities."
+    ]
   }
 }

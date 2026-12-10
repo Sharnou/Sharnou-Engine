@@ -220,7 +220,7 @@ The previously stated B3G-001..B3G-028 supplement and its 4,433,875-byte generat
 
 A new source-and-binary reverse-engineering pass was performed against the exact accepted E4-C baseline. Its report and fresh 28-case delta are recorded in:
 
-`docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md`
+`docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md (SHA-256 `bfca7cf0474387d179d1d0be7f02ea4033d97a907d1a3e2ddcc634c777788ae0`; 40,651 bytes)`
 
 The new cases use the distinct IDs B3RE-001 through B3RE-028. Their byte requests and candidate SHP1 responses have deterministic lengths and SHA-256 identities. The source/header and structural mutation recipes are included in the report. They have no ID overlap with the existing 69 tagged core vector IDs.
 

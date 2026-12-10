@@ -207,9 +207,11 @@ foreach($row in $manifestRows){
 Add-Check 'Every candidate package member SHA-256 and byte count independently verified' $manifestGood
 $zipBytes=[IO.File]::ReadAllBytes($inputZip);$centralMap=Get-CentralCrcMap $zipBytes
 $zipArchive=[IO.Compression.ZipFile]::OpenRead($inputZip)
+$zipMemberNames=New-Object 'System.Collections.Generic.List[string]'
 try{
  $zipCrcGood=$true;$zipCount=0
  foreach($entry in $zipArchive.Entries){
+  $zipMemberNames.Add($entry.FullName)
   $mem=New-Object IO.MemoryStream;$stream=$entry.Open()
   try{$stream.CopyTo($mem);[byte[]]$data=$mem.ToArray()}finally{$stream.Dispose();$mem.Dispose()}
   $extractPath=Join-Path $extract ($entry.FullName.Replace('/',[IO.Path]::DirectorySeparatorChar))
@@ -303,7 +305,7 @@ if($failures.Count-ne 0){exit 1}
   $innerNames[$p[2]]=$true;$innerRows.Add([pscustomobject]@{path=$p[2];size=$size;sha=$p[0]})
  }
 }
-$innerZipNames=@($zipArchive.Entries|ForEach-Object{$_.FullName}|Where-Object{$_ -ne 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'}|Sort-Object)
+$innerZipNames=@($zipMemberNames|Where-Object{$_ -ne 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'}|Sort-Object)
 $innerManifestSorted=@($innerRows|ForEach-Object{$_.path}|Sort-Object)
 if($innerRows.Count-ne 33 -or ($innerZipNames -join '|')-ne ($innerManifestSorted -join '|')){$innerManifestGood=$false}
 foreach($row in $innerRows){

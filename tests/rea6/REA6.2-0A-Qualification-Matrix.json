@@ -1,0 +1,150 @@
+{
+  "schema": "sharnou-rea6-2-0a-container-checksum-qualification-matrix/1",
+  "title": "REA6.2-0A — DXBC Fixture Freeze, Container Parser and Checksum Oracle",
+  "disposition": "PENDING_PRIMARY_AND_INDEPENDENT_WINDOWS_EXECUTION",
+  "scope": {
+    "engine_repository": "Sharnou/Sharnou-Engine",
+    "accepted_engine_product_base_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "compiler_repository": "Sharnou/Sharnou-Compiler",
+    "compiler_head": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "branch": "analysis/rea6-2-0a-dxbc-container-20261210",
+    "allowed_engine_delta": [
+      ".github/workflows/rea6-2-0a-dxbc-container.yml",
+      "docs/Implementation/REA6-DXBC-Forensics.md",
+      "tests/rea6/**"
+    ],
+    "execution_environment": {
+      "runner": "windows-2022",
+      "architecture": "AMD64",
+      "process_bits": 64,
+      "powershell": "PowerShell 7"
+    },
+    "source_archive": {
+      "repository": "Sharnou/Sharnou-Engine",
+      "actions_run_id": 47962046112,
+      "artifact_id": 16123193446,
+      "bytes": 44111,
+      "sha256": "52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5"
+    },
+    "frozen_case_count": 8,
+    "expected_payload_manifest_rows": 33,
+    "expected_zip_entries_including_manifest": 34,
+    "expected_distinct_dxbc_fixture_count": 3
+  },
+  "fixtures": [
+    {
+      "case_id": "baseline-vs-001",
+      "bytes": 1152,
+      "sha256": "7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0",
+      "dxbc_checksum": "3bc77587f48360bf1d3fa1b53ed81e99",
+      "chunks": [
+        "RDEF",
+        "ISGN",
+        "OSGN",
+        "SHEX",
+        "STAT"
+      ]
+    },
+    {
+      "case_id": "baseline-ps-001",
+      "bytes": 1336,
+      "sha256": "7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2",
+      "dxbc_checksum": "0095c8a58d69a079f571e27915cb5ac6",
+      "chunks": [
+        "RDEF",
+        "ISGN",
+        "OSGN",
+        "SHEX",
+        "STAT"
+      ]
+    },
+    {
+      "case_id": "macro-ps-001",
+      "bytes": 488,
+      "sha256": "e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa",
+      "dxbc_checksum": "b3959bf49c3db0b289a423c1b77a4b94",
+      "chunks": [
+        "RDEF",
+        "ISGN",
+        "OSGN",
+        "SHEX",
+        "STAT"
+      ]
+    }
+  ],
+  "acceptance": {
+    "source_archive_digest_and_size": true,
+    "zip_member_crc_all_entries": true,
+    "closed_33_row_manifest": true,
+    "all_8_case_to_source_and_output_provenance": true,
+    "generic_bounded_container_parser": true,
+    "exact_version1_five_chunk_fixture_profile": true,
+    "custom_dxbc_checksum_all_frozen_fixtures": true,
+    "known_answer_vectors_cover_short_and_long_tail_paths": true,
+    "hostile_mutation_corpus": true,
+    "separate_primary_windows_execution": true,
+    "separate_independent_downloaded_package_review": true,
+    "external_downloaded_archives_must_be_inspected_before_acceptance": true,
+    "zero_discrepancies": true
+  },
+  "checksum_contract": {
+    "algorithm": "DXBC-specific MD5 transform/finalization",
+    "hash_start_offset": 20,
+    "standard_rfc_md5_finalization": false,
+    "total_bit_length_prefix": true,
+    "custom_last_word": "(bit_length >> 2) | 1",
+    "known_answer_vectors": [
+      76,
+      77,
+      83,
+      140,
+      204
+    ],
+    "note": "Known-answer vectors are frozen independently before primary/reviewer execution; long-tail finalization includes a second transform block."
+  },
+  "mutation_cases": [
+    "truncated-fixed-header",
+    "truncated-offset-table-count-overflow",
+    "chunk-offset-into-header",
+    "duplicate-chunk-offset",
+    "chunk-length-out-of-range",
+    "overlapping-chunk-ranges",
+    "declared-total-size-mismatch",
+    "trailing-byte-with-recomputed-total-checksum",
+    "invalid-stored-checksum",
+    "unknown-extra-chunk-preserved-opaque",
+    "duplicate-required-fourcc-is-structural-only",
+    "offset-table-order-differs-from-physical-order",
+    "unsupported-container-version"
+  ],
+  "mandatory_nonclaims": {
+    "rdef_decoding": false,
+    "signature_semantics": false,
+    "stat_semantics": false,
+    "shex_opcode_operand_decoding": false,
+    "hlsl_parser_implemented": false,
+    "typed_ir_qualified": false,
+    "dxbc_codegen_qualified": false,
+    "d3dcompiler_loaded_or_invoked": false,
+    "d3d11_shader_creation_qualified": false,
+    "rendering_qualified": false,
+    "engine_integration_qualified": false
+  },
+  "future_sequence": [
+    {
+      "milestone": "REA6.2-0B RDEF/signature/STAT decoder",
+      "issue": 52,
+      "state": "BLOCKED_UNTIL_51_ACCEPT"
+    },
+    {
+      "milestone": "REA6.2-0C SM5 SHEX instruction/operand decoder",
+      "issue": 53,
+      "state": "BLOCKED_UNTIL_51_AND_52_ACCEPT"
+    },
+    {
+      "milestone": "REA6.2-0 aggregate forensic acceptance",
+      "issue": 49,
+      "state": "BLOCKED_UNTIL_51_52_53_ACCEPT"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
 **Required prerequisite:** REA6.1B.2 must first be ACCEPTED by E4-C on one exact source head.  
 **Separate authorization:** an explicit B.3 execution authorization is required after E4-C ACCEPT.  
 **Current E4 planning branch:** qualification/rea6-1b2-e4-gate-20261210.  
-**Planning base at specification generation:** 6df1353243572cf19de6cbebe2b9c304cb22f0b2.  
+**Planning reference:** the E4 qualification branch is specification storage only; its moving HEAD is not a future B.3 engineering base.  
 **Future B.3 engineering base:** the exact Engine SHA accepted by E4-C, not this planning branch head.
 **Tracking issue:** [#43 — B.3 Preprocessor Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/43).
 
@@ -44,6 +44,8 @@ B.3 must not start until:
 5. A separate explicit B.3 authorization is recorded.
 
 The future B.3 working branch must be a descendant of that exact E4-C accepted SHA. Do not use the present E4 planning branch as a substitute for the accepted E4 source base.
+
+The E4-C accepted runtime-dependency boundary is inherited unchanged: the B.3 product DLL must retain the zero-import/no-sidecar/no-dynamic-loading profile. B.3 may not introduce PowerShell/.NET, CRT/VC, D3DCompiler, an external preprocessor, another DLL, direct syscalls, PEB/TEB module resolution, or any other runtime program/service dependency into the product. If the actual interface appears to require a new runtime dependency or export/ABI, B3-0 must DEFER and resolve the architecture before B3-A; it may not silently widen the accepted boundary.
 
 ### 2.2 Frozen source contracts
 
@@ -129,7 +131,7 @@ After B3-0 ACCEPT and separate B.3 execution authorization:
 - Re-run all inherited Compiler regression suites required by the frozen dependency boundary.
 - Execute every B3-0 frozen preprocessor vector against the actual emitted Sharnou-native artifact.
 - Check exact active-source projection/source mapping, byte identity, source immutability, conditional stack behavior, diagnostics, no inactive-HLSL tokenization, resource limits and no hidden dependencies.
-- Inspect actual AMD64 PE32+ export/import/CLR/section/unwind structures.
+- Inspect actual AMD64 PE32+ export/import/CLR/section/unwind structures; preserve the E4-C zero-import/no-delay-import/no-bound-import/no-IAT/no-CLR and no-runtime-sidecar profile, and prove no dynamic loading or direct OS service invocation was introduced.
 - Produce a closed primary package, lossless call ledger, discrepancies, artifact register and SHA-256/size manifest; upload it as a GitHub Actions artifact.
 - B3-A ACCEPT is provisional. It does not accept B.3 aggregate or authorize B3-B automatically unless the separate review issue's prerequisite is met.
 
@@ -137,7 +139,7 @@ After B3-0 ACCEPT and separate B.3 execution authorization:
 A separate Windows Server 2022 AMD64 job and process must:
 - Download B3-A's exact artifact ID.
 - Recompute outer digest, CRC, safe-path and closed-manifest evidence.
-- Independently inspect the downloaded DLL and all PE/unwind/import evidence.
+- Independently inspect the downloaded DLL and all PE/unwind/import evidence; require the inherited zero-import runtime profile and no dynamic dependency path.
 - Independently reconstruct the frozen B3-0 test oracle.
 - Replay every native preprocessor vector against the downloaded DLL.
 - Reconcile source/output hashes, byte maps, diagnostic tuples and resource outcomes.

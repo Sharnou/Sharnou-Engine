@@ -158,6 +158,116 @@ public static class SharnouRea62AReference
             String.Join("|",ordered)
         };
     }
+    static uint U32(byte[] b,int o) {
+        if(o<0 || o>b.Length-4) throw new InvalidDataException("U32 bounds");
+        return BitConverter.ToUInt32(b,o);
+    }
+    static void PutU32(byte[] b,int o,uint v) {
+        if(o<0 || o>b.Length-4) throw new InvalidDataException("U32 write bounds");
+        Buffer.BlockCopy(BitConverter.GetBytes(v),0,b,o,4);
+    }
+    static void SetChecksum(byte[] b) {
+        byte[] d=Checksum(b);
+        Buffer.BlockCopy(d,0,b,4,16);
+    }
+    static byte[] Create(string[] tags,byte[][] payloads,uint version) {
+        if(tags.Length!=payloads.Length || tags.Length==0 || tags.Length>64)
+            throw new InvalidDataException("mutation chunk arguments");
+        ulong total=32UL+(ulong)tags.Length*4UL;
+        foreach(byte[] p in payloads) total+=8UL+(ulong)p.Length;
+        if(total>16777216UL) throw new InvalidDataException("mutation size limit");
+        byte[] b=new byte[(int)total];
+        Buffer.BlockCopy(Encoding.ASCII.GetBytes("DXBC"),0,b,0,4);
+        PutU32(b,20,version);PutU32(b,24,(uint)total);PutU32(b,28,(uint)tags.Length);
+        int cursor=32+tags.Length*4;
+        for(int i=0;i<tags.Length;i++) {
+            byte[] tag=Encoding.ASCII.GetBytes(tags[i]);
+            if(tag.Length!=4) throw new InvalidDataException("mutation FourCC length");
+            PutU32(b,32+i*4,(uint)cursor);
+            Buffer.BlockCopy(tag,0,b,cursor,4);
+            PutU32(b,cursor+4,(uint)payloads[i].Length);
+            Buffer.BlockCopy(payloads[i],0,b,cursor+8,payloads[i].Length);
+            cursor+=8+payloads[i].Length;
+        }
+        SetChecksum(b);
+        return b;
+    }
+    static string Classify(byte[] b) {
+        string[] info=Inspect(b);
+        return info[0]=="1" && info[2]=="5" && info[5]=="RDEF|ISGN|OSGN|SHEX|STAT"
+            ? "ACCEPT_FIXTURE_PROFILE" : "ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE";
+    }
+    static string Outcome(string name,byte[] bytes,string expected) {
+        string actual;
+        try { actual=Classify(bytes); }
+        catch(Exception) { actual="REJECT"; }
+        return name+"|"+expected+"|"+actual;
+    }
+    static byte[] AppendChunk(byte[] baseline,string extraTag) {
+        string[] info=Inspect(baseline);
+        int count=Int32.Parse(info[2]);
+        string[] tags=new string[count+1];
+        byte[][] payloads=new byte[count+1][];
+        for(int i=0;i<count;i++) {
+            uint off=U32(baseline,32+i*4);
+            uint size=U32(baseline,(int)off+4);
+            tags[i]=Encoding.ASCII.GetString(baseline,(int)off,4);
+            payloads[i]=new byte[size];
+            Buffer.BlockCopy(baseline,(int)off+8,payloads[i],0,(int)size);
+        }
+        tags[count]=extraTag;
+        payloads[count]=new byte[]{1,2,3,4};
+        return Create(tags,payloads,1);
+    }
+    public static string[] MutationOutcomes(byte[] baseline) {
+        Inspect(baseline);
+        List<string> result=new List<string>();
+        byte[] m=(byte[])baseline.Clone();
+        byte[] shortHeader=new byte[31];Buffer.BlockCopy(m,0,shortHeader,0,31);
+        result.Add(Outcome("truncated-fixed-header",shortHeader,"REJECT"));
+
+        m=(byte[])baseline.Clone();PutU32(m,28,UInt32.MaxValue);
+        byte[] shortTable=new byte[40];Buffer.BlockCopy(m,0,shortTable,0,40);
+        result.Add(Outcome("truncated-offset-table-count-overflow",shortTable,"REJECT"));
+
+        m=(byte[])baseline.Clone();PutU32(m,32,0x20U);
+        result.Add(Outcome("chunk-offset-into-header",m,"REJECT"));
+
+        m=(byte[])baseline.Clone();PutU32(m,36,U32(m,32));
+        result.Add(Outcome("duplicate-chunk-offset",m,"REJECT"));
+
+        m=(byte[])baseline.Clone();PutU32(m,56,UInt32.MaxValue);
+        result.Add(Outcome("chunk-length-out-of-range",m,"REJECT"));
+
+        m=(byte[])baseline.Clone();
+        uint first=U32(m,32),second=U32(m,36);
+        PutU32(m,(int)first+4,second-first-8U+1U);
+        result.Add(Outcome("overlapping-chunk-ranges",m,"REJECT"));
+
+        m=(byte[])baseline.Clone();PutU32(m,24,(uint)(m.Length-1));
+        result.Add(Outcome("declared-total-size-mismatch",m,"REJECT"));
+
+        m=new byte[baseline.Length+1];Buffer.BlockCopy(baseline,0,m,0,baseline.Length);
+        PutU32(m,24,(uint)m.Length);SetChecksum(m);
+        result.Add(Outcome("trailing-byte-with-recomputed-total-checksum",m,"REJECT"));
+
+        m=(byte[])baseline.Clone();m[4]^=0x01;
+        result.Add(Outcome("invalid-stored-checksum",m,"REJECT"));
+
+        m=AppendChunk(baseline,"XTRA");
+        result.Add(Outcome("unknown-extra-chunk-preserved-opaque",m,"ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE"));
+
+        m=AppendChunk(baseline,"RDEF");
+        result.Add(Outcome("duplicate-required-fourcc-is-structural-only",m,"ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE"));
+
+        m=(byte[])baseline.Clone();
+        uint a=U32(m,32),b=U32(m,36);PutU32(m,32,b);PutU32(m,36,a);SetChecksum(m);
+        result.Add(Outcome("offset-table-order-differs-from-physical-order",m,"ACCEPT_GENERIC_REJECT_FIXTURE_PROFILE"));
+
+        m=(byte[])baseline.Clone();PutU32(m,20,2);SetChecksum(m);
+        result.Add(Outcome("unsupported-container-version",m,"REJECT"));
+        return result.ToArray();
+    }
     public static uint Crc32(byte[] bytes) {
         uint crc=0xffffffffU;
         foreach(byte v in bytes) {

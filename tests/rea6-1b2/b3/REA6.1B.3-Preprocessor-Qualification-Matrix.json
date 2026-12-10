@@ -660,6 +660,13 @@
     "deterministic_regeneration": true,
     "frozen": false,
     "candidate_expectations": "Derived from the proposed SHNP1/SHP1 contract; not recovered E4-C behavior or historical source vectors.",
-    "disposition_note": "The generated 28-case candidate set is called a RE delta, not a recovered historical supplement. Generated expected outputs are protocol-derived assumptions and are not represented as recovered E4-C behavior."
-  }
+    "disposition_note": "The generated 28-case candidate set is called a RE delta, not a recovered historical supplement. Generated expected outputs are protocol-derived assumptions and are not represented as recovered E4-C behavior.",
+    "report_sha256": "0cd5b2d5c7f174f242e193520b7f3058e481896fc6e985ab7c991221d79351e6",
+    "report_bytes": 45764,
+    "audit_markdown_sha256": "7029a9676286cf70448e8bc2f96c0d5b8c772bf5b6aacfa731906b4848810a69",
+    "audit_markdown_bytes": 2204,
+    "review_issue": 58,
+    "review_status": "B3-0-RE-C_NEXT_DEFER"
+  },
+  "acceptance_population_status": "69_TAGGED_CORE_ONLY; B3RE-001..028 ARE PROPOSED REVIEW CANDIDATES AND ARE NOT FROZEN"
 }

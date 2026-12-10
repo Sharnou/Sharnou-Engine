@@ -118,7 +118,7 @@
       "elif",
       "pragma"
     ],
-    "unsupported_directives_in_inactive_branch": "Must be explicitly frozen in B3-0; parent contract says unsupported directives are rejected.",
+    "unsupported_directives_in_inactive_branch": "Reject with SHN_PP_UNSUPPORTED_DIRECTIVE; B3-0 must freeze and test this behavior explicitly.",
     "inactive_non_directive_hlsl_is_not_lexed": true,
     "conditional_directives_must_still_be_structurally_validated_in_inactive_parent": true,
     "no_filesystem_or_environment_or_network_or_include_callback": true

@@ -130,6 +130,9 @@ function ReadZip([byte[]]$Bytes){
    if(-not $e.FullName){continue}
    $n=$e.FullName.Replace('\','/')
    if($n.StartsWith('/') -or $n-match '^[A-Za-z]:' -or @($n.Split('/')|Where-Object{$_-eq '..'}).Count){throw "Unsafe ZIP path: $n"}
+   # CreateFromDirectory emits explicit empty directory entries on Windows.
+   # They are structural ZIP records, not payload files or manifest rows.
+   if($n.EndsWith('/')){if($e.Length-ne 0){throw "Nonempty ZIP directory entry: $n"};continue}
    if($map.ContainsKey($n)){throw "Duplicate ZIP path: $n"}
    $s=$e.Open();$o=[IO.MemoryStream]::new()
    try{$s.CopyTo($o);[byte[]]$d=$o.ToArray()}finally{$s.Dispose();$o.Dispose()}

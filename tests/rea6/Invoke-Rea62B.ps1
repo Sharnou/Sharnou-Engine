@@ -300,6 +300,9 @@ Only the frozen three SM5.0 specimens are in scope. SHEX instruction decoding is
 $reviewSource=Join-Path $PSScriptRoot 'Inspect-Rea62BPackage.ps1'
 if(-not(Test-Path $reviewSource -PathType Leaf)){throw 'PHASE_B_INDEPENDENT_REVIEWER_MISSING'}
 [IO.File]::Copy($reviewSource,(Join-Path $root 'Inspect-Rea62BPackage.ps1'),$true)
+$matrixSource=Join-Path $PSScriptRoot 'REA6.2-0B-Qualification-Matrix.json'
+if(-not(Test-Path $matrixSource -PathType Leaf)){throw 'PHASE_B_MATRIX_MISSING'}
+[IO.File]::Copy($matrixSource,(Join-Path $root 'REA6.2-0B-Qualification-Matrix.json'),$true)
 $manifestRows=New-Object 'System.Collections.Generic.List[string]'
 Get-ChildItem $root -File -Recurse|Sort-Object FullName|ForEach-Object{
  $relative=$_.FullName.Substring($root.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')

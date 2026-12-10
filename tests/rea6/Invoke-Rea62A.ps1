@@ -357,7 +357,7 @@ $independentInspector=Join-Path $PSScriptRoot 'Inspect-Rea62APackage.ps1'
 if(-not(Test-Path -LiteralPath $independentInspector -PathType Leaf)){throw 'REA62A_INDEPENDENT_INSPECTOR_MISSING'}
 [IO.File]::Copy($independentInspector,(Join-Path $root 'Inspect-Rea62APackage.ps1'),$true)
 $packageRows=New-Object 'System.Collections.Generic.List[string]'
-Get-ChildItem $root -File -Recurse|Where-Object{$_.Name-ne 'evidence-manifest.tsv'}|Sort-Object FullName|ForEach-Object{
+Get-ChildItem $root -File -Recurse|Sort-Object FullName|ForEach-Object{
  $rel=$_.FullName.Substring($root.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
  $packageRows.Add((Get-Sha256File $_.FullName)+[string][char]9+$_.Length+[string][char]9+$rel)
 }

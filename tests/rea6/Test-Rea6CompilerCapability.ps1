@@ -6,9 +6,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedCompilerHead = '3e7d0217ab40f48404d91a00fcd04c31c10c0e01'
+$expectedCompilerHead = '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
 $expectedBlobs = [ordered]@{
-    'Stage0/SharnouCompiler.ps1' = '9e3e4ccf97fced2c93ce43a46db767ca624882ce'
+    'Stage0/SharnouCompiler.ps1' = '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
     'Tools/SharnouPEVerify.ps1' = '42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
     'Tests/Test-PeDllExports.ps1' = 'a70e34cba094497484c706a4df9dd3f3e9baa7ff'
     'Tests/Test-PeDllHostInvocation.ps1' = 'edf838ad48246b7468e1469bea575866e8c56198'

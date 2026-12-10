@@ -317,7 +317,7 @@ function Verify-PackageManifest([string]$Root,[string]$ManifestName){
   $p=$line.Split([char]9)
   if($p.Length -ne 3 -or $p[0] -notmatch '^[0-9a-f]{64}$'){throw "MANIFEST_ROW_SHAPE:$ManifestName"}
   [long]$bytes=0
-  if(-not[long]::TryParse($p[1],[ref]$bytes) -or $bytes -lt 0){throw "MANIFEST_ROW_SIZE:$ManifestName"}
+  if(-not [long]::TryParse($p[1],[ref]$bytes) -or $bytes -lt 0){throw "MANIFEST_ROW_SIZE:$ManifestName"}
   $rel=$p[2].Replace('\','/')
   if($rel.StartsWith('/') -or $rel -match '(^|/)\.\.(/|$)' -or $map.ContainsKey($rel)){throw "MANIFEST_PATH_INVALID:$rel"}
   $map[$rel]=[pscustomobject]@{sha256=$p[0];bytes=$bytes}

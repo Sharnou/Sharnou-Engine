@@ -197,30 +197,39 @@ foreach($line in [IO.File]::ReadAllLines($manifest,[Text.Encoding]::UTF8)){
 }
 $allFiles=@(Get-ChildItem $root -File -Recurse|Where-Object{$_.FullName-ne $manifest}|ForEach-Object{$_.FullName.Substring($root.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/') }|Sort-Object)
 $manifestFileNames=@($manifestRows|ForEach-Object{$_.path}|Sort-Object)
-Add-Check 'Candidate package manifest is closed over exact file inventory' (($allFiles -join '|') -eq ($manifestFileNames -join '|')) ("files=$($allFiles.Count); rows=$($manifestRows.Count)")
+$inventoryMissing=@($allFiles | Where-Object {$_ -notin $manifestFileNames})
+$inventoryExtra=@($manifestFileNames | Where-Object {$_ -notin $allFiles})
+Add-Check 'Candidate package manifest is closed over exact file inventory' (($inventoryMissing.Count -eq 0) -and ($inventoryExtra.Count -eq 0)) ("files=$($allFiles.Count); rows=$($manifestRows.Count); missing=$($inventoryMissing -join ','); extra=$($inventoryExtra -join ',')")
 $manifestGood=$true
 foreach($row in $manifestRows){
  $p=Join-Path $root ($row.path.Replace('/',[IO.Path]::DirectorySeparatorChar))
  if(-not(Test-Path $p -PathType Leaf)){ $manifestGood=$false;continue }
  if((Get-Item $p).Length-ne $row.size -or (Sha-File $p)-ne $row.sha){$manifestGood=$false}
 }
-Add-Check 'Every candidate package member SHA-256 and byte count independently verified' $manifestGood
+$manifestMismatches=New-Object 'System.Collections.Generic.List[string]'
+foreach($row in $manifestRows){
+ $p=Join-Path $root ($row.path.Replace('/',[IO.Path]::DirectorySeparatorChar))
+ if(-not(Test-Path $p -PathType Leaf)){$manifestMismatches.Add("missing:$($row.path)");continue}
+ if((Get-Item $p).Length -ne $row.size){$manifestMismatches.Add("size:$($row.path)")}
+ if((Sha-File $p) -ne $row.sha){$manifestMismatches.Add("sha:$($row.path)")}
+}
+Add-Check 'Every candidate package member SHA-256 and byte count independently verified' $manifestGood ($manifestMismatches -join ',')
 $zipBytes=[IO.File]::ReadAllBytes($inputZip);$centralMap=Get-CentralCrcMap $zipBytes
 $zipArchive=[IO.Compression.ZipFile]::OpenRead($inputZip)
 $zipMemberNames=New-Object 'System.Collections.Generic.List[string]'
 try{
- $zipCrcGood=$true;$zipCount=0
+ $zipCrcGood=$true;$zipCount=0;$zipFailures=New-Object 'System.Collections.Generic.List[string]'
  foreach($entry in $zipArchive.Entries){
   $zipMemberNames.Add($entry.FullName)
   $mem=New-Object IO.MemoryStream;$stream=$entry.Open()
   try{$stream.CopyTo($mem);[byte[]]$data=$mem.ToArray()}finally{$stream.Dispose();$mem.Dispose()}
   $extractPath=Join-Path $extract ($entry.FullName.Replace('/',[IO.Path]::DirectorySeparatorChar))
-  if(-not $centralMap.ContainsKey($entry.FullName) -or [SharnouRea62AReference]::Crc32($data)-ne [uint32]$centralMap[$entry.FullName]){$zipCrcGood=$false}
-  if(-not(Test-Path $extractPath -PathType Leaf) -or (Get-Item $extractPath).Length-ne $data.Length -or (Sha-File $extractPath)-ne (Sha-Bytes $data)){$zipCrcGood=$false}
+  if(-not $centralMap.ContainsKey($entry.FullName)){$zipCrcGood=$false;$zipFailures.Add('central-missing:'+ $entry.FullName)}elseif([SharnouRea62AReference]::Crc32($data) -ne [uint32]$centralMap[$entry.FullName]){$zipCrcGood=$false;$zipFailures.Add('crc:'+ $entry.FullName)}
+  if(-not(Test-Path $extractPath -PathType Leaf)){$zipCrcGood=$false;$zipFailures.Add('extract-missing:'+ $entry.FullName)}elseif((Get-Item $extractPath).Length-ne $data.Length -or (Sha-File $extractPath)-ne (Sha-Bytes $data)){$zipCrcGood=$false;$zipFailures.Add('extract-mismatch:'+ $entry.FullName)}
   $zipCount++
  }
 }finally{$zipArchive.Dispose()}
-Add-Check 'Original archive member extraction replays to byte-identical extracted tree' ($zipCrcGood -and $zipCount -eq 34 -and $centralMap.Count -eq 34) ("entries=$zipCount")
+Add-Check 'Original archive member extraction replays to byte-identical extracted tree' ($zipCrcGood -and $zipCount -eq 34 -and $centralMap.Count -eq 34) ("entries=$zipCount; failures=$($zipFailures -join ",")")
 $innerManifestPath=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'
 $innerRows=New-Object 'System.Collections.Generic.List[object]'
 $innerNames=@{}
@@ -239,13 +248,14 @@ if($innerManifestGood){
 }
 $innerZipNames=@($zipMemberNames | Where-Object {$_ -ne 'Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'} | Sort-Object)
 $innerManifestSorted=@($innerRows | ForEach-Object {$_.path} | Sort-Object)
-if($innerRows.Count -ne 33 -or ($innerZipNames -join '|') -ne ($innerManifestSorted -join '|')){$innerManifestGood=$false}
+$innerMissing=@($innerZipNames | Where-Object {$_ -notin $innerManifestSorted});$innerExtra=@($innerManifestSorted | Where-Object {$_ -notin $innerZipNames})
+if($innerRows.Count -ne 33 -or $innerMissing.Count -ne 0 -or $innerExtra.Count -ne 0){$innerManifestGood=$false}
 foreach($row in $innerRows){
  $memberPath=Join-Path $extract ($row.path.Replace('/',[IO.Path]::DirectorySeparatorChar))
  if(-not (Test-Path $memberPath -PathType Leaf)){$innerManifestGood=$false;continue}
  if((Get-Item $memberPath).Length -ne $row.size -or (Sha-File $memberPath) -ne $row.sha){$innerManifestGood=$false}
 }
-Add-Check 'Independent 33-row REA4 manifest closure and all payload hashes/sizes' $innerManifestGood ("rows=$($innerRows.Count); zipEntries=$($innerZipNames.Count)")
+Add-Check 'Independent 33-row REA4 manifest closure and all payload hashes/sizes' $innerManifestGood ("rows=$($innerRows.Count); zipEntries=$($innerZipNames.Count); missing=$($innerMissing -join ","); extra=$($innerExtra -join ",")")
 
 $caseRoot=Join-Path $extract 'Build/Evidence/DG-0.2C.1/REA.4/child/cases'
 $caseFiles=Get-ChildItem $caseRoot -Filter '*.json' -File

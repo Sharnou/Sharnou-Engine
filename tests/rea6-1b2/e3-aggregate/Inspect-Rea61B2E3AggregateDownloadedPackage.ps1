@@ -182,8 +182,14 @@ foreach($artifact in $matrix.artifact_register){
 foreach($stageName in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
   $stage=$matrix.accepted_stages[$stageName];$ids=@($matrix.artifact_register|Where-Object{$_.stage-eq $stageName}|ForEach-Object{[string]$_.id});$pattern='^artifact:('+($ids -join '|')+')(!|$)';$text=($script:json|Where-Object{$_.archive -match $pattern}|ForEach-Object{$_.text})-join [Environment]::NewLine
   $pin=if($stageName-eq 'E3.5'){$matrix.compiler_pins.E3_5}else{$matrix.compiler_pins.E3_1_through_E3_4}
-  $heads=if($stageName-eq 'E3.5'){$text.Contains($stage.tested_head)-and $text.Contains($stage.acceptance_record_head)}else{$text.Contains($stage.accepted_head)}
-  RCheck "$stageName independent report-head reconciliation" $heads "stage=$stageName"
+  if($stageName-eq 'E3.5'){
+    $testedEvidencePresent=$text.Contains($stage.tested_head)
+    RCheck "$stageName independent reports contain exact tested head" $testedEvidencePresent "tested_head=$($stage.tested_head)"
+    $recordEdges=@($matrix.engine_ancestry|Where-Object{$_.from-eq 'E3.5 D tested'-and $_.base-eq $stage.tested_head-and $_.head-eq $stage.acceptance_record_head})
+    RCheck "$stageName acceptance-record head is pinned by exact ancestry edge" ($recordEdges.Count-eq 1) "tested=$($stage.tested_head) record=$($stage.acceptance_record_head) matches=$($recordEdges.Count)"
+  }else{
+    RCheck "$stageName independent report contains exact accepted head" ($text.Contains($stage.accepted_head)) "accepted_head=$($stage.accepted_head)"
+  }
   RCheck "$stageName independent compiler pin" ($text.Contains($pin)) $pin
   if($stageName -in @('E3.1','E3.2','E3.3')){
     $primaryArtifact=@($matrix.artifact_register|Where-Object{$_.stage-eq $stageName-and $_.role-eq 'primary_candidate'})[0]

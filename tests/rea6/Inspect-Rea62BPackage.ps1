@@ -413,6 +413,10 @@ if($aReport.schema -ne 'sharnou-rea6-2-0a-primary-report/1' -or
    $aReport.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or
    $aReport.input_archive.artifact_id -ne 16123193446 -or
    $aReport.input_archive.sha256 -ne '52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5'){throw 'PHASE_A_REPORT_IDENTITY'}
+$outerA=Join-Path $root 'phaseA-outer-artifact.zip'
+$innerA=Join-Path $phaseA 'input/REA4-runtime-evidence.zip'
+if(-not(Test-Path -LiteralPath $outerA -PathType Leaf) -or (Get-Item -LiteralPath $outerA).Length -ne 105260 -or (Sha-File $outerA) -ne '57c8cd4ceb779396e51c5fca7602b73a2415bf1a2ba05658f793cc58d2a30a33'){throw 'PHASE_A_OUTER_ARCHIVE_IDENTITY'}
+if(-not(Test-Path -LiteralPath $innerA -PathType Leaf) -or (Get-Item -LiteralPath $innerA).Length -ne 44111 -or (Sha-File $innerA) -ne '52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5'){throw 'PHASE_A_INNER_ARCHIVE_IDENTITY'}
 $bReportPath=Join-Path $phaseB 'PrimaryReport.json'
 $bReport=Get-Content -LiteralPath $bReportPath -Raw|ConvertFrom-Json
 if($bReport.schema -ne 'sharnou-rea6-2-0b-primary-report/1' -or
@@ -469,6 +473,8 @@ $reviewMutationResults=[SharnouRea62BReference]::MutationReplay($firstRdef,$firs
 if($reviewMutationResults.Count -ne 10){throw 'INDEPENDENT_MUTATION_COUNT'}
 $checks.Add([pscustomobject]@{name='independent-structure-mutations';passed=$true;detail='10/10 malformed RDEF/signature/STAT inputs rejected at expected error categories'})
 $checks.Add([pscustomobject]@{name='phaseA-manifest-closure';passed=$true;detail="$phaseARows payload files and SHA-256/byte-count rows independently verified"})
+$checks.Add([pscustomobject]@{name='phaseA-outer-artifact-identity';passed=$true;detail='Immutable artifact 16428164852 outer ZIP size and SHA-256 independently verified'})
+$checks.Add([pscustomobject]@{name='phaseA-inner-archive-identity';passed=$true;detail='Immutable REA.4 archive size and SHA-256 independently verified'})
 $checks.Add([pscustomobject]@{name='phaseB-manifest-closure';passed=$true;detail="$packageRows payload files and SHA-256/byte-count rows independently verified"})
 $review=[ordered]@{
  schema='sharnou-rea6-2-0b-independent-report/1'

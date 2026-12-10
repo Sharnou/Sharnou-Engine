@@ -33,6 +33,25 @@ public static class SharnouE4NativeLoader {
 }
 '@
 }
+
+if (-not ('SharnouE4ByteChecks' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SharnouE4ByteChecks {
+    public static bool IsArrayRegion(byte[] data, int start, int length, byte expected) {
+        if (data == null || start < 0 || length < 0 || start > data.Length || length > data.Length - start) return false;
+        for (int i = start, end = start + length; i < end; i++) if (data[i] != expected) return false;
+        return true;
+    }
+    public static bool IsMemoryRegion(IntPtr data, int start, int length, byte expected) {
+        if (data == IntPtr.Zero || start < 0 || length < 0) return false;
+        for (int i = start, end = start + length; i < end; i++) if (Marshal.ReadByte(data, i) != expected) return false;
+        return true;
+    }
+}
+'@
+}
 $EngineRoot=[IO.Path]::GetFullPath($EngineRoot)
 $CompilerRoot=[IO.Path]::GetFullPath($CompilerRoot)
 $EvidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)
@@ -846,7 +865,7 @@ function RegionSentinel([IntPtr]$Pointer,[int]$Offset,[int]$Length){
 function CaptureRegion([string]$Root,[string]$Relative,[IntPtr]$Pointer,[int]$Length){
  [byte[]]$b=ReadPointer $Pointer $Length
  WriteBytes (Join-Path $Root $Relative) $b
- $clean=$true;foreach($v in $b){if($v-ne 0xA5){$clean=$false;break}}
+ $clean=[SharnouE4ByteChecks]::IsArrayRegion($b,0,$b.Length,[byte]0xA5)
  return [pscustomobject]@{path=$Relative;bytes=$b.Length;sha256=(HashBytes $b);sentinel_untouched=$clean}
 }
 function InvokeC([object]$Case,[int]$Index,[string]$Root){
@@ -894,12 +913,12 @@ function InvokeC([object]$Case,[int]$Index,[string]$Root){
    $outputPrefixEvidence=CaptureRegion $Root ('memory/call-{0:D3}-output-prefix.bin' -f $Index) $outSpan.base $outSpan.prefix
    $outputSuffixEvidence=CaptureRegion $Root ('memory/call-{0:D3}-output-suffix.bin' -f $Index) ([IntPtr]::Add($outSpan.data,$outSpan.logical)) $outSpan.suffix
    if($Case.capacity-eq 0){$outputZeroProbePath=('memory/call-{0:D3}-output-zero-probe.bin' -f $Index);$null=CaptureRegion $Root $outputZeroProbePath $op 1}
-   for($i=$Case.expected_written_length;$i-lt $Case.capacity;$i++){if($actual[$i]-ne 0xA5){$tail=$false;break}}
+   $tail=[SharnouE4ByteChecks]::IsArrayRegion($actual,[int]$Case.expected_written_length,[int]($Case.capacity-$Case.expected_written_length),[byte]0xA5)
   }
   if($ret-ne $Case.expected_return -or -not $sourceOk -or -not $zeroLengthInputSentinel -or -not $zeroCapacityOutputSentinel -or -not $inputGuard -or -not $outputGuard -or -not $tail){throw "C memory/return invariant failure at $Index ($($Case.case_id))"}
   $ok=$true
   if($Case.expected_class-eq 'no-write'){
-   if(@($actual|Where-Object{$_-ne 0xA5}).Count-gt 0){$ok=$false}
+   if(-not [SharnouE4ByteChecks]::IsArrayRegion($actual,0,$actual.Length,[byte]0xA5)){$ok=$false}
   }elseif($Case.expected_class-eq 'b2_success'){
    if($actual.Length-ne $Case.capacity -or $actual.Length-lt 36){$ok=$false}else{
     [uint32[]]$h=ReadU32Header $actual
@@ -1107,7 +1126,7 @@ function RunE4B{
     if($addr-eq [IntPtr]::Zero){throw 'Separate review process could not resolve the sole Lexer export.'}
     $script:delegate=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr,(NewDelegate))
     $index=0
-    foreach($case in $caseMatrix){$index++;$row=InvokeC $case $index $root;$script:ledger.Add($row)}
+    foreach($case in $caseMatrix){$index++;$row=InvokeC $case $index $root;$script:ledger.Add($row);Write-Host ("E4-B replay {0}/48: {1}/{2}/{3} {4}" -f $index,$case.lane,$case.case_id,$case.mode,$row.passed)}
     if($index-ne 48 -or $script:ledger.Count-ne 48 -or @($script:ledger|Where-Object{-not $_.passed}).Count-ne 0){throw 'Independent downloaded-DLL replay is not 48/48.'}
     $uniquePointers=@(@($script:ledger|ForEach-Object{$_.input_pointer,$_.output_pointer}|Where-Object{$_-ne 'NULL'})|Sort-Object -Unique)
     $expectedPointers=@($script:ledger|Where-Object{$_.input_pointer-ne 'NULL'}).Count+@($script:ledger|Where-Object{$_.output_pointer-ne 'NULL'}).Count

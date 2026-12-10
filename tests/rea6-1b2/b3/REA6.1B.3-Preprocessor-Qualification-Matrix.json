@@ -448,7 +448,7 @@
   },
   "interface_candidate": {
     "path": "docs/Implementation/REA6.1B.3-B3-0-Backward-Compatible-SHNP1-Interface.md",
-    "blob_sha": "1a83f2ee5aa28c8c56da5a81b911c88dfb694954",
+    "blob_sha": "f7b8f4b3b298c0c984228c0d2184e8b25f3e2d8f",
     "disposition": "DESIGN_CANDIDATE_NOT_ACCEPTED",
     "protocol": "Additive tagged request mode on existing Lexer(String input_source, String output_response) export.",
     "discriminator_hex": "0053484e50",
@@ -466,7 +466,18 @@
     "sidecar": false,
     "dynamic_loading": false,
     "preprocessor_result": "Same-length source projection; caller then invokes legacy Lexer to obtain SHL1 tokens.",
-    "exact_diagnostic_domains": "Request macro-table fields use SHNP1 body offsets; #if unresolved macro is source-domain with original-source span."
+    "exact_diagnostic_domains": "Request macro-table fields use SHNP1 body offsets; #if unresolved macro is source-domain with original-source span.",
+    "dispatch_point": {
+      "after": "Both sh_string_is_null observations, null-pointer return, and output-capacity >=36 validation.",
+      "before": "Existing B.2 source_length > 1048576 rejection.",
+      "reason": "The SHNP outer counted request can exceed 1 MiB while its embedded source remains <=1 MiB.",
+      "legacy_path": "Non-tagged input continues at the existing B.2 source-size check unchanged.",
+      "evidence_source_blob": "4f7fa39c7ee53861134f3150905aad449a46acf5"
+    },
+    "max_source_bytes": 1048576,
+    "max_request_body_bytes": 1100000,
+    "max_outer_input_bytes": 1100001,
+    "max_response_bytes": 1048612
   },
   "oracle_package": {
     "local_artifacts": [
@@ -495,6 +506,10 @@
     "native_calls": 0,
     "workflow_dispatches": 0,
     "independent_external_review": "NOT_PERFORMED",
-    "acceptance": "DEFER"
+    "acceptance": "DEFER",
+    "primary_matrix_sha256": "33daee4a8b5fa22c01089a558d07d38e54f1aaa8c2f67c8824b765c802b3301e",
+    "same_process_integrity_sha256": "e21dc0b316682b342011003095967b6b957b4ea9418a74a75a893774087c36bf",
+    "separate_process_reconstruction_sha256": "7c85b0bc610e4c1ee3582c571d3a0c5d09f672297f5984f2f6df48f7a215b815",
+    "dispatch_precedence_vector": "B3O-042_SOURCE_LIMIT_EXACT"
   }
 }

@@ -1,0 +1,76 @@
+name: REA6.1B.2 E4-A.0 Baseline Preflight
+
+on:
+  push:
+    branches:
+      - e4/rea6-1b2-e4-a-20261210
+    paths:
+      - tests/rea6-1b2/e4/Run-Rea61B2E4A0Baseline.ps1
+      - tests/rea6-1b2/e3-5/Run-Rea61B2E35FixtureCompile.ps1
+      - tests/rea6-1b2/e3-5/Invoke-Rea61B2E35NativeSmoke.ps1
+      - tests/rea6-1b2/e3-5/REA6.1B.2-E3.5-Lexer-Response-Probe.sharnou
+      - docs/Implementation/REA6.1B.2-E4-Integrated-Lexer-Qualification.md
+      - tests/rea6-1b2/e4/REA6.1B.2-E4-Qualification-Matrix.json
+      - docs/Implementation/REA6.1B.3-Preprocessor-Qualification-Gate.md
+      - tests/rea6-1b2/b3/REA6.1B.3-Preprocessor-Qualification-Matrix.json
+      - .github/workflows/rea6-1b2-e4-a0-baseline.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rea6-1b2-e4-a0-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baseline-preflight:
+    name: E4-A.0 exact-head baseline, Compiler 93/93, PE and native smoke
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Engine commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Execute E4-A.0 baseline feasibility and dependency audit
+        id: baseline
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE\tests\rea6-1b2\e4\Run-Rea61B2E4A0Baseline.ps1" -CompilerRoot "$env:GITHUB_WORKSPACE\compiler-src" -EngineRoot "$env:GITHUB_WORKSPACE" -EvidenceRoot "$env:GITHUB_WORKSPACE\Build\Evidence\REA6.1B.2-E4-A0"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Upload E4-A.0 candidate and preflight evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-A0-baseline-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: Build/Evidence/REA6.1B.2-E4-A0/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Require successful E4-A.0 qualification
+        if: always()
+        shell: powershell
+        env:
+          BASELINE_OUTCOME: ${{ steps.baseline.outcome }}
+        run: |
+          if ($env:BASELINE_OUTCOME -ne 'success') {
+            Write-Error "E4-A.0 baseline preflight failed: $env:BASELINE_OUTCOME"
+            exit 1
+          }

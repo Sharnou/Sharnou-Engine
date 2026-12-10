@@ -214,8 +214,11 @@ foreach($stageName in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
     RCheck 'E3.5-D independent acceptance disposition is present' ($text.Contains('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW')) 'exact downloaded acceptance report'
   }
 }
-$e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
-RCheck 'E3.4-D independent 192/192 audit checks' ($e34.Contains('192/192')) '192/192'
+$e34Rows=@($script:json|Where-Object{$_.archive -match '^artifact:16212461451(!|$)'-and $_.path-eq 'AggregateReport.json'})
+RCheck 'E3.4-D exact aggregate report is present once for independent reconciliation' ($e34Rows.Count-eq 1) "matches=$($e34Rows.Count)"
+$e34Doc=$e34Rows[0].text|ConvertFrom-Json -AsHashtable
+$e34AggregatePass=($e34Doc.disposition-eq 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE')-and ($e34Doc.d_engine_head-eq $matrix.accepted_stages['E3.4'].accepted_head)-and ($e34Doc.exact_compiler_head-eq $matrix.compiler_pins.E3_1_through_E3_4)-and ([int]$e34Doc.case_rows-eq 81)-and ([int]$e34Doc.unique_raw_inputs-eq 80)-and ([int]$e34Doc.event_transitions-eq 9)-and ([int]$e34Doc.manifest_mismatches-eq 0)-and ([int]$e34Doc.primary_compiler_passed-eq 93)-and ([int]$e34Doc.independent_compiler_passed-eq 93)-and ([int]$e34Doc.primary_native_invocations-eq 162)-and ([int]$e34Doc.independent_native_invocations-eq 162)-and ([int]$e34Doc.total_reconciled_native_invocations-eq 324)-and ([int]$e34Doc.check_count-eq 192)-and ([int]$e34Doc.passed-eq 192)-and ([int]$e34Doc.failed-eq 0)
+RCheck 'E3.4-D 192/192, 162+162/324, 81/80/9 and zero manifest mismatches' $e34AggregatePass "checks=$($e34Doc.passed)/$($e34Doc.check_count) calls=$($e34Doc.primary_native_invocations)+$($e34Doc.independent_native_invocations)/$($e34Doc.total_reconciled_native_invocations) rows=$($e34Doc.case_rows) unique=$($e34Doc.unique_raw_inputs) transitions=$($e34Doc.event_transitions) manifest_mismatches=$($e34Doc.manifest_mismatches)"
 $e35=($script:json|Where-Object{$_.archive -match '^artifact:(16292233294|16292026930)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 foreach($term in @('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW','"pairs": 221','"mismatches": 0','"duplicates": 0','"missing": 0','"projection_outputs_rechecked": 81')){RCheck "E3.5-D independently confirmed $term" ($e35.Contains($term)) $term}
 $edges=[Collections.Generic.List[object]]::new();foreach($edge in $matrix.engine_ancestry){$edges.Add((RCompare $Repository $edge))}

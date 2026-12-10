@@ -14,6 +14,25 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+# Windows PowerShell 5.1 runs on .NET Framework 4.8, which does not provide
+# System.Runtime.InteropServices.NativeLibrary. Use the already-present
+# Windows loader APIs only in this temporary reviewer process.
+if (-not ('SharnouE4NativeLoader' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SharnouE4NativeLoader {
+    [DllImport("kernel32.dll", EntryPoint="LoadLibraryW", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern IntPtr LoadLibrary(string path);
+    [DllImport("kernel32.dll", EntryPoint="GetProcAddress", CharSet=CharSet.Ansi, SetLastError=true)]
+    public static extern IntPtr GetExport(IntPtr module, string name);
+    [DllImport("kernel32.dll", EntryPoint="FreeLibrary", SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool Free(IntPtr module);
+}
+'@
+}
 $EngineRoot=[IO.Path]::GetFullPath($EngineRoot)
 $CompilerRoot=[IO.Path]::GetFullPath($CompilerRoot)
 $EvidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)
@@ -1082,9 +1101,9 @@ function RunE4B{
 
     $caseMatrix=BuildE4BMatrix $root $matrix
     Check 'Independent reviewer reconstructed exactly 48 cases from the frozen corpus and matrix' ($caseMatrix.Count-eq 48)
-    $script:module=[Runtime.InteropServices.NativeLibrary]::Load([IO.Path]::GetFullPath($dllPath))
+    $script:module=[SharnouE4NativeLoader]::LoadLibrary([IO.Path]::GetFullPath($dllPath))
     if($script:module-eq [IntPtr]::Zero){throw 'Separate review process could not load downloaded Sharnou.dll.'}
-    $addr=[Runtime.InteropServices.NativeLibrary]::GetExport($script:module,'Lexer')
+    $addr=[SharnouE4NativeLoader]::GetExport($script:module,'Lexer')
     if($addr-eq [IntPtr]::Zero){throw 'Separate review process could not resolve the sole Lexer export.'}
     $script:delegate=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr,(NewDelegate))
     $index=0
@@ -1399,6 +1418,6 @@ try{
     Write-Error ("E4-B independent review failed: "+$_.Exception.Message)
     exit 1
 }finally{
-    if($script:module-ne [IntPtr]::Zero){try{[Runtime.InteropServices.NativeLibrary]::Free($script:module)}catch{}}
+    if($script:module-ne [IntPtr]::Zero){try{[void][SharnouE4NativeLoader]::Free($script:module)}catch{}}
     foreach($a in $script:allocations){try{[Runtime.InteropServices.Marshal]::FreeHGlobal($a.base)}catch{}}
 }

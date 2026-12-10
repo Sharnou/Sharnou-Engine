@@ -221,7 +221,88 @@ try {
         $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
         Add-Check 'Exact pinned Compiler HEAD in report' ($report.compiler_source_head -eq '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67')
         Add-Check 'Compiler repository identity in report' ($report.compiler_repository -eq 'Sharnou/Sharnou-Compiler' -and $report.compiler_origin -match 'Sharnou/Sharnou-Compiler')
-        Add-Check 'Exact Engine workflow head in report' ($report.engine_source_head -eq $EngineHead -and $EngineHead -match '^[0-9a-f]{40}$')
+        Add-Check 'Exact Engine qualification workflow head in report' ($report.engine_source_head -eq $EngineHead -and $EngineHead -match '^[0-9a-f]{40}        Add-Check 'Windows Server 2022 AMD64 runner identity' ($report.runner.os -eq 'Windows' -and $report.runner.architecture -eq 'X64' -and $report.runner.windows_build -eq 20348 -and $report.runner.is64BitProcess)
+        $expectedSuites = @{ 'pe-dll-exports'=26; 'pe-dll-host-invocation'=33; 'string-pointer-length-abi'=11; 'stage7a'=23 }
+        foreach ($suite in $report.inherited_suites) {
+            $expectedPasses = $expectedSuites[[string]$suite.name]
+            Add-Check ('Inherited suite: ' + $suite.name) ($null -ne $expectedPasses -and $suite.succeeded -and $suite.passed -eq $expectedPasses -and $suite.failed -eq 0 -and $suite.exitCode -eq 0) ('passed=' + $suite.passed + '; failed=' + $suite.failed + '; exit=' + $suite.exitCode)
+        }
+        Add-Check 'All four inherited suites are present' ($report.inherited_suites.Count -eq 4)
+        Add-Check 'Primary report records exact-head capability pass' ($report.status -eq 'PASS_REA6_0_EXACT_HEAD_COMPILER_AND_EXPORT_ABI')
+        Add-Check 'Primary report has no diagnostic failures' ($report.diagnostics.Count -eq 0)
+        Add-Check 'Actual candidate DLL hash and bytes match report' ((Get-Hash $dllPath) -eq $report.compiler_probe.output_sha256 -and [int64](Get-Item -LiteralPath $dllPath).Length -eq [int64]$report.compiler_probe.output_bytes)
+        Add-Check 'Fixture hash matches primary report' ((Get-Hash $fixturePath) -eq $report.compiler_probe.fixture_sha256)
+        $runtime = $report.compiler_probe.runtime
+        $runtimePass = ($runtime.loaded -and $runtime.compileExportResolved -and $runtime.capabilitiesExportResolved -and $runtime.compileResult -eq -31 -and $runtime.capabilitiesResult -eq 58 -and $runtime.zeroCapacityResult -eq 56 -and $runtime.outputByteAfterWrite -eq 90 -and $runtime.outputByteAfterZeroCapacity -eq 17 -and $runtime.requestPointerAbove4GiB -and $runtime.responsePointerAbove4GiB -and $runtime.freed)
+        Add-Check 'Live Win64 calls prove both exports, signed EAX, caller buffer, capacity and unload' $runtimePass ('compile=' + $runtime.compileResult + '; capabilities=' + $runtime.capabilitiesResult + '; zero-capacity=' + $runtime.zeroCapacityResult)
+        $pe = Inspect-PeBytes $dllPath
+        Add-Check 'Independent raw PE identity is AMD64 PE32+ DLL' ($pe.machine -eq '0x8664' -and $pe.optionalHeader -eq '0x020B' -and $pe.isDll)
+        Add-Check 'Independent EAT has exactly two function and two name entries' ($pe.exportFunctionCount -eq 2 -and $pe.exportNameCount -eq 2)
+        $actualExportNames = @($pe.exports | ForEach-Object { $_.name } | Sort-Object)
+        Add-Check 'Independent export names exactly match REA.5 V1 names' (($actualExportNames -join '|') -eq 'ShnCompileHlslV1|ShnGetShaderCompilerCapabilitiesV1')
+        Add-Check 'Both export ordinals and executable RVAs independently parsed' (@($pe.exports | Where-Object { $_.ordinal -gt 0 -and $_.rva -match '^0x[0-9A-F]{8}$' -and $_.section -eq '.text' }).Count -eq 2)
+        $forbiddenImports = @($pe.normalImports + $pe.delayImports | Where-Object { $_ -match '(?i)d3dcompiler' })
+        Add-Check 'Independent normal and delay import tables exclude D3DCompiler' ($forbiddenImports.Count -eq 0) ('normal=' + ($pe.normalImports -join ',') + '; delay=' + ($pe.delayImports -join ','))
+        Add-Check 'Primary import inventory agrees with independent PE parser' (($report.compiler_probe.pe.normalImports -join '|') -eq ($pe.normalImports -join '|') -and ($report.compiler_probe.pe.delayImports -join '|') -eq ($pe.delayImports -join '|'))
+        $compilerHead = (& git -C $compiler rev-parse HEAD).Trim()
+        Add-Check 'Independent verifier checked pinned Compiler checkout' ($compilerHead -eq '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67')
+        $expectedBlobs = [ordered]@{
+            'Stage0/SharnouCompiler.ps1'='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
+            'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec'
+            'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff'
+            'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198'
+            'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae'
+            'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676'
+            'Tests/Test-Stage7A.ps1'='80d8df1c9a6da7c8fb6f2b414c2929f07ba44804'
+        }
+        foreach ($sourcePath in $expectedBlobs.Keys) {
+            $actualBlob = (& git -C $compiler rev-parse ('HEAD:' + $sourcePath)).Trim()
+            Add-Check ('Pinned Compiler source blob: ' + $sourcePath) ($actualBlob -eq $expectedBlobs[$sourcePath]) $actualBlob
+        }
+        $verifierPath = Join-Path $compiler 'Tools/SharnouPEVerify.ps1'
+        & $verifierPath -Path $dllPath -ImageKind DynamicLibrary | Out-Null
+        Add-Check 'Sharnou PE verifier accepts downloaded candidate DLL' ($? -eq $true)
+        $forbiddenFixtureTokens = Select-String -LiteralPath $fixturePath -Pattern 'D3DCompile|D3DCompiler_47\.dll|LoadLibrary|GetProcAddress' -AllMatches
+        Add-Check 'Fixture contains no original DLL delegation or dynamic-loader names' ($null -eq $forbiddenFixtureTokens)
+        $candidateBinaries = @(Get-ChildItem -LiteralPath $candidate -File -Recurse | Where-Object { $_.Extension -in @('.dll', '.exe') })
+        Add-Check 'Candidate archive includes only the Sharnou-owned named DLL binary' ($candidateBinaries.Count -eq 1 -and $candidateBinaries[0].Name -eq 'SharnouShaderCompiler.dll')
+    }
+} catch {
+    $failures.Add('Independent package review exception: ' + $_.Exception.Message)
+}
+$passedChecks = 0
+foreach ($item in $checks) { if ($item.passed) { $passedChecks++ } }
+$disposition = if ($failures.Count -eq 0) { 'PASS_STRUCTURAL_AND_RUNTIME_PACKAGE_REVIEW_PENDING_FINAL_DISPOSITION' } else { 'FAIL_INDEPENDENT_PACKAGE_REVIEW' }
+$review = [ordered]@{
+    schema='sharnou-rea6-independent-package-review/2'
+    review_disposition=$disposition
+    checks=$checks.ToArray()
+    check_count=$checks.Count
+    passed=$passedChecks
+    failed=$failures.Count
+    failures=$failures.ToArray()
+    milestone_acceptance=$false
+    implementation_qualified=$false
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+[IO.File]::WriteAllText($out, ($review | ConvertTo-Json -Depth 25) + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
+Write-Host ('REA6.0 independent review: ' + $disposition + '; checks=' + $checks.Count + '; failures=' + $failures.Count)
+if ($failures.Count -ne 0) { exit 1 }
+)
+        $expectedEngineProductBaseSha = '2d96f2525d7d57cb4ba0a141af34af666472c701'
+        $engineRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\\..'))
+        $actualEngineHead = (& git -C $engineRoot rev-parse HEAD).Trim()
+        Add-Check 'Independent verifier checked exact Engine gate checkout' ($actualEngineHead -eq $EngineHead)
+        & git -C $engineRoot merge-base --is-ancestor $expectedEngineProductBaseSha $EngineHead
+        $engineBaseAncestor = ($LASTEXITCODE -eq 0)
+        Add-Check 'Accepted E4 product source is an ancestor of the gate head' ($engineBaseAncestor -and $report.engine_product_base_sha -eq $expectedEngineProductBaseSha)
+        $engineChangedFiles = @(& git -C $engineRoot diff --name-only ($expectedEngineProductBaseSha + '...' + $EngineHead))
+        $engineScopePass = $true
+        foreach ($changedPath in $engineChangedFiles) {
+            $allowed = ($changedPath -eq '.github/workflows/dg-0-2c1-rea6-compiler-capability.yml' -or $changedPath -eq 'docs/Implementation/REA6-Sharnou-Shader-Compiler-Implementation.md' -or $changedPath.StartsWith('tests/rea6/'))
+            if (-not $allowed) { $engineScopePass = $false }
+        }
+        Add-Check 'Engine qualification delta contains only gate workflow, documentation and tests' ($engineScopePass -and $report.engine_qualification_delta_allowlist_passed -and (($engineChangedFiles -join '|') -eq (@($report.engine_qualification_delta_files) -join '|')))
         Add-Check 'Windows Server 2022 AMD64 runner identity' ($report.runner.os -eq 'Windows' -and $report.runner.architecture -eq 'X64' -and $report.runner.windows_build -eq 20348 -and $report.runner.is64BitProcess)
         $expectedSuites = @{ 'pe-dll-exports'=26; 'pe-dll-host-invocation'=33; 'string-pointer-length-abi'=11; 'stage7a'=23 }
         foreach ($suite in $report.inherited_suites) {

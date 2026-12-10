@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b2-e4-qualification-matrix/1",
-  "disposition": "E4_A_EXECUTION_AUTHORIZED_A0_IN_PROGRESS_NOT_YET_QUALIFIED",
+  "disposition": "E4_C_ACCEPTED_B2_AGGREGATE",
   "milestone": "REA6.1B.2-E4",
   "title": "Integrated Native Lexer Qualification Gate",
   "repository": "Sharnou/Sharnou-Engine",
@@ -23,19 +23,19 @@
     "e3_new_native_calls": 0,
     "production_dll_rebuilt": false,
     "production_dll_modified": false,
-    "b2_aggregate_accepted": false
+    "b2_aggregate_accepted": true
   },
   "authority": {
-    "current_authorized_scope": "Execute E4-A only on an exact descendant of the accepted E3 source base. Build the temporary candidate DLL, run primary native qualification and produce E4-A evidence. Do not replace the production DLL, modify the Compiler, create a PR, merge, release or promote branches.",
-    "implementation_authorized": true,
-    "native_execution_authorized": true,
-    "testing_authorized": true,
+    "current_authorized_scope": "E4-A, E4-B and E4-C are completed and ACCEPTED. No further E4 implementation is pending. B.3 remains separately unauthorized.",
+    "implementation_authorized": false,
+    "native_execution_authorized": false,
+    "testing_authorized": false,
     "production_changes_authorized": false,
     "compiler_changes_authorized": false,
     "downstream_milestones_authorized": false,
     "e4_authorized": true,
     "b3_authorized": false,
-    "requires_separate_explicit_authorization_before_e4_a": true
+    "requires_separate_explicit_authorization_before_e4_a": false
   },
   "immutable_inputs": {
     "lexer_specification": {
@@ -521,7 +521,7 @@
     "independent_downloaded_dll_replays": 48,
     "total_calls": 96,
     "arithmetic": "22 frozen corpus + 10 positive short-capacity + 5 resource + 3 position + 5 transport + 2 high-address + 1 maximum-token short-capacity",
-    "status": "E4_A_PRIMARY_AND_E4_B_INDEPENDENT_CALLS_PLANNED_NOT_YET_EXECUTED"
+    "status": "EXECUTED_AND_RECONCILED_E4_A_48_PLUS_E4_B_48"
   },
   "checked_arithmetic": {
     "formula": "36 + token_count * 24",
@@ -610,7 +610,37 @@
     "no_pr_merge_release_or_branch_promotion": true,
     "same_exact_engine_source_sha_required": true,
     "same_workflow_run_required": false,
-    "independent_workflow_run_ids_must_be_recorded": true
+    "independent_workflow_run_ids_must_be_recorded": true,
+    "b2_aggregate_accepted": true,
+    "disposition": "ACCEPT",
+    "primary_workflow_run_id": 48562144600,
+    "primary_job_id": 149207079063,
+    "independent_workflow_run_id": 48574959899,
+    "independent_job_id": 149252838299,
+    "finalizer_workflow_run_id": 48578931379,
+    "finalizer_job_id": 149266978052,
+    "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "primary_artifact_id": 16411349477,
+    "independent_artifact_id": 16420160721,
+    "final_acceptance_artifact_id": 16421122136,
+    "final_acceptance_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
+    "final_decision_sha256": "12389c0cbe0fe8fd5d4b225861a29df5097d6a01b4affa9cfcaeab4a0e2fb47e",
+    "reconciled_ledger_sha256": "76a9121e97d931c95777cd66b479ab870cff1565342ab8290a1d47a2305bec42",
+    "actual_primary_calls": 48,
+    "actual_independent_replays": 48,
+    "actual_total_observations": 96,
+    "checks_passed": 28,
+    "checks_total": 28,
+    "failed_checks": 0,
+    "discrepancy_count": 0,
+    "product_dll": {
+      "filename": "Sharnou.dll",
+      "bytes": 73216,
+      "sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
+      "export": "Lexer",
+      "imports": 0,
+      "unwind_records": 13
+    }
   },
   "outcomes": [
     "ACCEPT",
@@ -791,7 +821,7 @@
     {
       "id": "E4-A.0",
       "title": "Independent baseline feasibility",
-      "state": "IN_PROGRESS_AUTHORIZED",
+      "state": "ACCEPTED_AS_PART_OF_E4_A",
       "required_evidence": [
         "Verify accepted E3.5 production-source blob and exported ABI name unchanged; preserve the accepted Compiler 93/93 and 221+221 evidence as predecessor evidence, separate from the new E4 48+48 observations.",
         "Exact E3 ancestry and immutable input identities.",
@@ -806,7 +836,7 @@
     {
       "id": "E4-A.1",
       "title": "Self-contained native lexer implementation",
-      "state": "PLANNED_NOT_EXECUTED",
+      "state": "ACCEPTED_AS_PART_OF_E4_A",
       "required_evidence": [
         "Exact frozen ABI and SHL1 envelope.",
         "Two-pass no-partial-success implementation.",
@@ -818,7 +848,7 @@
     {
       "id": "E4-A.2",
       "title": "Primary native behavior qualification",
-      "state": "PLANNED_NOT_EXECUTED",
+      "state": "ACCEPTED_AS_PART_OF_E4_A",
       "required_evidence": [
         "All 48 primary native cases executed through the temporary repository-owned PowerShell/.NET qualification harness on the hosted Windows runner.",
         "Inherited pinned Compiler regressions 93/93.",
@@ -829,7 +859,7 @@
     {
       "id": "E4-A.3",
       "title": "Product runtime independence and PE qualification",
-      "state": "PLANNED_NOT_EXECUTED",
+      "state": "ACCEPTED_AS_PART_OF_E4_A",
       "required_evidence": [
         "Zero normal imports, zero delay imports and zero bound-import dependencies.",
         "No CLR directory; exact Lexer export and all PE sections/RVAs/unwind structures qualified.",
@@ -841,7 +871,7 @@
     {
       "id": "E4-A.4",
       "title": "Closed evidence artifact",
-      "state": "PLANNED_NOT_EXECUTED",
+      "state": "ACCEPTED_AS_PART_OF_E4_A",
       "required_evidence": [
         "Closed candidate package and complete 48-call ledger.",
         "Source/input/compiler/host provenance and discrepancy ledger.",
@@ -870,14 +900,14 @@
     "mode": "SEPARATE_PRIMARY_AND_INDEPENDENT_WORKFLOW_RUNS",
     "primary_workflow_run_id": 48562144600,
     "primary_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
-    "independent_reviewer_workflow_run_id": "TO_BE_BOUND_FROM_SUCCESSFUL_E4_B",
-    "independent_reviewer_code_sha": "TO_BE_BOUND_FROM_SUCCESSFUL_E4_B",
+    "independent_reviewer_workflow_run_id": 48574959899,
+    "independent_reviewer_code_sha": "3a8414aee983ad6f46698337e92d42757c3457ae",
     "independent_source_under_review_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
     "required_same_engine_source_sha": true,
     "require_same_workflow_run": false,
     "require_same_job_id": false,
     "exact_primary_artifact_id": 16411349477,
-    "independent_artifact_id": "TO_BE_BOUND_FROM_SUCCESSFUL_E4_B",
+    "independent_artifact_id": 16420160721,
     "reconciliation_requirements": [
       "Verify each workflow run is completed successfully and is the run recorded in its corresponding accepted issue.",
       "Compare E4-A primary Engine source SHA with E4-B source_under_review_sha; require exact equality.",
@@ -885,6 +915,16 @@
       "Download primary and independent artifacts by immutable artifact ID and rehash exact artifact bytes.",
       "Reconcile all 48 primary calls and 48 independent replays one-to-one, 96 total, with zero missing, duplicate, substituted, reordered or unexplained entries.",
       "Require both evidence packages to be closed, independently rehashed and bound to the accepted input/compiler identities."
-    ]
+    ],
+    "primary_job_id": 149207079063,
+    "independent_reviewer_job_id": 149252838299,
+    "independent_artifact_sha256": "a702e389b8a4bb70f16af6dd85b59987c27eb5f51024853448138b2cb222a8fb",
+    "primary_artifact_sha256": "1533def7e10f798c3d075c1746355ea0f99f450240ecf67d6cb2ebd8d138d7d5",
+    "finalizer_workflow_run_id": 48578931379,
+    "finalizer_job_id": 149266978052,
+    "finalizer_artifact_id": 16421122136,
+    "reconciled_observations": 96,
+    "discrepancies": 0,
+    "disposition": "ACCEPT"
   }
 }

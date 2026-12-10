@@ -1,0 +1,120 @@
+name: REA6.1B.2 E4-B Independent Downloaded-DLL Review
+run-name: E4-B independent review - ${{ github.sha }}
+
+on:
+  push:
+    branches:
+      - implementation/rea6-1b2-e4-a-20261210
+    paths:
+      - .github/workflows/rea6-1b2-e4-b-independent.yml
+      - tests/rea6-1b2/e4/Run-Rea61B2E4BIndependent.ps1
+      - tests/rea6-1b2/e4/REA6.1B.2-E4-Qualification-Matrix.json
+      - tests/rea6-1b2/REA6.1B.2-Lexer-Corpus.json
+      - tests/rea6-1b2/REA6.1B.2-Lexer-Contract.json
+      - tests/rea6-1b2/REA6.1B.2-Response-Envelope-v1.json
+      - tests/rea4/engine_shader.hlsl
+      - tests/rea4/macro_probe.hlsl
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rea61b2-e4b-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e4-b-independent:
+    name: E4-B exact downloaded-artifact Windows AMD64 review
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout exact reviewer harness source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Checkout exact Sharnou Compiler source pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+
+      - name: Bind independent runner and immutable review inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engine = (git rev-parse HEAD).Trim()
+          $compiler = (git -C .\\compiler rev-parse HEAD).Trim()
+          if ($engine -ne $env:GITHUB_SHA) { throw 'Reviewer exact-head mismatch.' }
+          if ($compiler -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67') { throw 'Pinned Compiler source mismatch.' }
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64' -or [Environment]::OSVersion.Version.Build -ne 20348) { throw 'Windows Server 2022 AMD64 runner required.' }
+          "Reviewer harness SHA: $engine" >> $env:GITHUB_STEP_SUMMARY
+          "Accepted E4-A product SHA: 2d96f2525d7d57cb4ba0a141af34af666472c701" >> $env:GITHUB_STEP_SUMMARY
+          "Compiler SHA: $compiler" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Runtime: $([Runtime.InteropServices.RuntimeInformation]::FrameworkDescription)" >> $env:GITHUB_STEP_SUMMARY
+          'No runtime, toolchain, package or SDK installation is performed.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse the independent reviewer harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = '.\\tests\\rea6-1b2\\e4\\Run-Rea61B2E4BIndependent.ps1'
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -ne 0) {
+            $errors | Format-List * | Out-String | Write-Host
+            throw 'PowerShell parser rejected E4-B independent reviewer.'
+          }
+
+      - name: Execute independent downloaded-artifact audit and 48 native replays
+        id: e4b
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\\E4B'
+          & .\\tests\\rea6-1b2\\e4\\Run-Rea61B2E4BIndependent.ps1 `
+            -PrimaryArtifactId 16411349477 `
+            -PrimaryArtifactName 'REA6.1B.2-E4-A-primary-48562144600' `
+            -PrimaryArtifactDigest 'sha256:1533def7e10f798c3d075c1746355ea0f99f450240ecf67d6cb2ebd8d138d7d5' `
+            -PrimaryArtifactBytes 119464 `
+            -PrimaryPackageSha256 'ec79724f1c8d64e3ffe1e6f3ae38d9087f4ee286b5dff0829cf4a3b7032667d2' `
+            -PrimaryPackageBytes 503047 `
+            -EngineRoot $env:GITHUB_WORKSPACE `
+            -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') `
+            -EvidenceRoot $evidence
+
+      - name: Upload E4-B independent review package and execution record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.2-E4-B-independent-${{ github.run_id }}
+          path: |
+            Build/E4B/E4B-Independent-Review.zip
+            Build/E4B/E4B-Execution-Summary.json
+            Build/E4B/E4B-Failure.json
+            Build/E4B/review-runtime.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Publish E4-B result summary
+        if: always()
+        shell: pwsh
+        run: |
+          $summary = Join-Path $env:GITHUB_WORKSPACE 'Build\\E4B\\E4B-Execution-Summary.json'
+          $failure = Join-Path $env:GITHUB_WORKSPACE 'Build\\E4B\\E4B-Failure.json'
+          if (Test-Path -LiteralPath $summary) {
+            Get-Content -LiteralPath $summary -Raw | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          } elseif (Test-Path -LiteralPath $failure) {
+            Get-Content -LiteralPath $failure -Raw | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          } else {
+            'E4-B did not produce a terminal evidence record.' >> $env:GITHUB_STEP_SUMMARY
+          }

@@ -3,7 +3,7 @@
 **Gate state: SPECIFICATION FROZEN FOR REVIEW — NOT IMPLEMENTED, NOT EXECUTED, NOT ACCEPTED.**  
 **Current authorization: gate specification and tracking record only. E4 implementation, native execution, testing, and downstream work remain NOT AUTHORIZED.**  
 **Accepted prerequisite:** REA6.1B.2-E3 Aggregate ACCEPT at exact Engine head `8913099892c2e88aeb18813b726f5a2a7f5990b6`.  
-**Tracking issue:** to be linked after issue creation.  
+**Tracking issue:** [#39 — REA6.1B.2-E4 Integrated Native Lexer Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/39).  
 **Qualification branch:** `qualification/rea6-1b2-e4-gate-20261210`.  
 **Base commit:** `8913099892c2e88aeb18813b726f5a2a7f5990b6`.
 
@@ -61,7 +61,7 @@ The native export contract remains exactly:
 The two counted Strings occupy four Win64 GP argument slots in this order: input pointer, input byte length, output pointer, output capacity. There are no extra arguments. Both spans are caller-owned; source bytes are immutable during the call; neither pointer may be retained. Input is counted bytes, not NUL-terminated text.
 
 The SHL1 envelope is frozen:
-- Header: 36 bytes, six little-endian u32 fields.
+- Header: 36 bytes, nine consecutive little-endian u32 fields.
 - Magic: `0x314C4853` (`SHL1`).
 - Token record: 24 bytes, six little-endian u32 fields in the frozen order `kind, flags, source_byte_offset, source_byte_length, line, column`.
 - Token-record maximum: 100,000 records including the single EOF.

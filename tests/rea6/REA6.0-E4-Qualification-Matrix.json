@@ -1,0 +1,127 @@
+{
+  "schema": "sharnou-rea6-0-e4-capability-qualification-matrix/1",
+  "title": "REA6.0 — Current E4 Compiler Baseline Requalification",
+  "disposition": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION_AND_INDEPENDENT_REVIEW",
+  "scope": {
+    "engine_repository": "Sharnou/Sharnou-Engine",
+    "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "compiler_repository": "Sharnou/Sharnou-Compiler",
+    "compiler_source_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_stage0_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "runner": {
+      "os": "Windows Server 2022",
+      "architecture": "AMD64",
+      "build": 20348,
+      "process_bits": 64
+    },
+    "branch": "implementation/rea6-0-e4-baseline-20261210"
+  },
+  "inherited_regressions": [
+    {
+      "id": "REA6.0-REG-01",
+      "path": "Tests/Test-PeDllExports.ps1",
+      "expected_passes": 26
+    },
+    {
+      "id": "REA6.0-REG-02",
+      "path": "Tests/Test-PeDllHostInvocation.ps1",
+      "expected_passes": 33
+    },
+    {
+      "id": "REA6.0-REG-03",
+      "path": "Tests/Test-StringPointerLengthAbi.ps1",
+      "expected_passes": 11
+    },
+    {
+      "id": "REA6.0-REG-04",
+      "path": "Test.ps1",
+      "expected_stage7a_passes": 23
+    }
+  ],
+  "compiler_probe": {
+    "artifact_name": "SharnouShaderCompiler.dll",
+    "artifact_scope": "synthetic two-export ABI feasibility fixture only; NOT an HLSL compiler implementation",
+    "exact_exports": [
+      "ShnCompileHlslV1",
+      "ShnGetShaderCompilerCapabilitiesV1"
+    ],
+    "abi": "Win64 four GP argument slots RCX/EDX/R8/R9D; signed 32-bit EAX result",
+    "required_observations": [
+      "Both exports compile into a fresh DLL using the pinned Sharnou Compiler.",
+      "Both exact export names and ordinals are independently parsed from actual PE export tables.",
+      "Actual runtime invokes both exports using distinct request and response buffers whose addresses are above 4 GiB.",
+      "Signed return values match fixture expectations.",
+      "Caller-owned response buffer is written at a valid capacity.",
+      "Zero response capacity prevents the write and preserves the sentinel.",
+      "The module unload succeeds."
+    ]
+  },
+  "binary_constraints": {
+    "format": "AMD64 PE32+ DLL",
+    "original_d3dcompiler_dependency": false,
+    "normal_imports": [],
+    "delay_imports": [],
+    "required_inspections": [
+      "MZ/PE headers and section raw ranges",
+      "export directory, exact EAT/name count, ordinals and executable RVAs",
+      "normal and delay imports",
+      "independent Sharnou PE verifier result",
+      "manifest size/SHA-256 closure"
+    ],
+    "note": "The synthetic probe DLL is not the Engine production DLL and is never integrated by this gate."
+  },
+  "artifact_acceptance": {
+    "primary_package_required": true,
+    "independent_downloaded_package_required": true,
+    "verify_outer_artifact_digest": true,
+    "verify_zip_crc": true,
+    "verify_closed_manifest": true,
+    "verify_each_file_sha256_and_size": true,
+    "verify_primary_and_independent_actual_binary_identity": true,
+    "no_discrepancies": true
+  },
+  "mandatory_nonclaims": {
+    "shader_compiler_implemented": false,
+    "hlsl_parser_implemented": false,
+    "typed_ir_qualified": false,
+    "dxbc_codegen_qualified": false,
+    "d3d11_shader_creation_qualified": false,
+    "rendering_qualified": false,
+    "engine_integration_qualified": false,
+    "final_engine_exe_import_table_qualified": false,
+    "b3_preprocessor_qualified": false
+  },
+  "stop_conditions": [
+    "Any compiler HEAD or pinned blob mismatch.",
+    "Any inherited regression count mismatch or failure.",
+    "Any PE, export, runtime, buffer, capacity, or unload mismatch.",
+    "Any normal or delay import of D3DCompiler.",
+    "Any artifact/manifest/ZIP mismatch or incomplete independent review.",
+    "Any unexplained discrepancy or evidence from a different Engine source SHA."
+  ],
+  "future_sequence": [
+    {
+      "milestone": "REA6.0 E4 requalification",
+      "issue": null,
+      "state": "CURRENT_PENDING"
+    },
+    {
+      "milestone": "REA6.2-0 DXBC format and oracle closure",
+      "state": "PROPOSED_NEXT_AFTER_REA6.0_ACCEPT"
+    },
+    {
+      "milestone": "B3-0 actual macro interface and phase-order closure",
+      "issue": 44,
+      "state": "SEPARATELY_BLOCKED_PENDING_EXPLICIT_B3_AUTHORIZATION"
+    },
+    {
+      "milestone": "HLSL parser/semantic implementation",
+      "issue": 18,
+      "state": "SPECIFICATION_ACCEPTED_IMPLEMENTATION_NOT_YET_AUTHORIZED_OR_QUALIFIED"
+    },
+    {
+      "milestone": "REA.7 runtime/equivalence/final executable import verification",
+      "state": "DOWNSTREAM"
+    }
+  ]
+}

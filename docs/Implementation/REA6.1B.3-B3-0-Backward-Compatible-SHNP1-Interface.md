@@ -120,9 +120,9 @@ Result codes:
 | `0x00002001` | SHN_LEX_INVALID_CHARACTER (NUL in source) |
 | `0x00002004` | SHN_LEX_NON_ASCII_SOURCE |
 
-On success, DiagnosticOffset/Length/Line/Column are zero, PayloadBytes equals SourceBytes, RequiredBytes equals 36 + SourceBytes, and the body is exactly the projected source.
+On success, DiagnosticOffset/Length/Line/Column are zero, PayloadBytes equals SourceBytes, RequiredBytes equals 36 + SourceBytes, and the body is exactly the projected source. Fixed diagnostic payloads are exact ASCII: `unsupported directive`, `invalid conditional structure`, `invalid macro table`, `invalid source byte`, or `non-ASCII source byte`; SHN_PP_ERROR_DIRECTIVE instead carries the exact opaque message bytes.
 
-On a source diagnostic, the tuple addresses the original source byte span. For a macro-table diagnostic, DiagnosticOffset/Length address the offending span relative to SHNP1_BODY and line/column are zero. For request-structure errors, the result is SHP_INVALID_REQUEST, the diagnostic tuple is all zero, and the body is one fixed deterministic request-error string. For #error, the diagnostic tuple spans the complete directive line from '#' through the byte before LF, and the payload contains the exact opaque #error message bytes after the directive name and its required separating horizontal whitespace.
+On a source diagnostic, the tuple addresses the original source byte span. For a macro-table diagnostic, DiagnosticOffset/Length address the offending span relative to SHNP1_BODY and line/column are zero. For request-structure errors, the result is SHP_INVALID_REQUEST, the diagnostic tuple is all zero, and the body is exactly the fixed ASCII string `SHNP1 invalid request` (21 bytes). For #error, the diagnostic tuple spans the complete directive line from '#' through the byte before LF, and the payload contains the exact opaque #error message bytes after the directive name and its required separating horizontal whitespace.
 
 No payload is NUL-terminated. There is no alignment padding or partial projection.
 

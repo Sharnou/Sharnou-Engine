@@ -185,7 +185,28 @@ foreach($stageName in @('E3.1','E3.2','E3.3','E3.4','E3.5')){
   $heads=if($stageName-eq 'E3.5'){$text.Contains($stage.tested_head)-and $text.Contains($stage.acceptance_record_head)}else{$text.Contains($stage.accepted_head)}
   RCheck "$stageName independent report-head reconciliation" $heads "stage=$stageName"
   RCheck "$stageName independent compiler pin" ($text.Contains($pin)) $pin
-  RCheck "$stageName independent ACCEPT evidence" ($text-match '"state"\s*:\s*"ACCEPT"|ACCEPT_E3_|"disposition"\s*:\s*"ACCEPT') $stageName
+  if($stageName -in @('E3.1','E3.2','E3.3')){
+    $primaryArtifact=@($matrix.artifact_register|Where-Object{$_.stage-eq $stageName-and $_.role-eq 'primary_candidate'})[0]
+    $independentArtifact=@($matrix.artifact_register|Where-Object{$_.stage-eq $stageName-and $_.role-eq 'independent_review'})[0]
+    $primaryRows=@($script:json|Where-Object{$_.archive -match ('^artifact:'+([string]$primaryArtifact.id)+'(!|$)')-and $_.path-eq 'PrimaryReport.json'})
+    $independentRows=@($script:json|Where-Object{$_.archive -match ('^artifact:'+([string]$independentArtifact.id)+'(!|$)')-and $_.path-eq 'IndependentReview.json'})
+    RCheck "$stageName exact primary report is present once" ($primaryRows.Count-eq 1) "matches=$($primaryRows.Count)"
+    RCheck "$stageName exact independent report is present once" ($independentRows.Count-eq 1) "matches=$($independentRows.Count)"
+    $primaryDoc=$primaryRows[0].text|ConvertFrom-Json -AsHashtable
+    $independentDoc=$independentRows[0].text|ConvertFrom-Json -AsHashtable
+    $primaryPass=($primaryDoc.disposition -match '^PASS_PRIMARY_NATIVE_')-and ($primaryDoc.engine_head-eq $stage.accepted_head)-and ($primaryDoc.compiler_head-eq $pin)-and ([int]$primaryDoc.failed-eq 0)-and ([int]$primaryDoc.passed-eq [int]$primaryDoc.check_count)
+    $independentPass=($independentDoc.disposition -match '^PASS_INDEPENDENT_DOWNLOADED_')-and ($independentDoc.engine_head-eq $stage.accepted_head)-and ($independentDoc.compiler_head-eq $pin)-and ([int]$independentDoc.failed-eq 0)-and ([int]$independentDoc.passed-eq [int]$independentDoc.check_count)
+    RCheck "$stageName primary report disposition, head, compiler and checks" $primaryPass "disposition=$($primaryDoc.disposition) passed=$($primaryDoc.passed)/$($primaryDoc.check_count) failed=$($primaryDoc.failed)"
+    RCheck "$stageName independent report disposition, head, compiler and checks" $independentPass "disposition=$($independentDoc.disposition) passed=$($independentDoc.passed)/$($independentDoc.check_count) failed=$($independentDoc.failed)"
+  }elseif($stageName-eq 'E3.4'){
+    $aggregateRows=@($script:json|Where-Object{$_.archive -match '^artifact:16212461451(!|$)'-and $_.path-eq 'AggregateReport.json'})
+    RCheck 'E3.4-D exact aggregate report is present once' ($aggregateRows.Count-eq 1) "matches=$($aggregateRows.Count)"
+    $aggregateDoc=$aggregateRows[0].text|ConvertFrom-Json -AsHashtable
+    $aggregatePass=($aggregateDoc.disposition-eq 'PASS_E3_4D_EXACT_HEAD_AGGREGATE_ACCEPTANCE')-and ($aggregateDoc.d_engine_head-eq $stage.accepted_head)-and ($aggregateDoc.exact_compiler_head-eq $pin)-and ($aggregateDoc.e3_4_d_accepted-eq $true)-and ($aggregateDoc.e3_4_accepted-eq $true)-and ([int]$aggregateDoc.check_count-eq 192)-and ([int]$aggregateDoc.passed-eq 192)-and ([int]$aggregateDoc.failed-eq 0)
+    RCheck 'E3.4-D exact accepted aggregate disposition and 192/192' $aggregatePass "disposition=$($aggregateDoc.disposition) accepted=$($aggregateDoc.e3_4_accepted) passed=$($aggregateDoc.passed)/$($aggregateDoc.check_count) failed=$($aggregateDoc.failed)"
+  }else{
+    RCheck 'E3.5-D independent acceptance disposition is present' ($text.Contains('ACCEPT_E3_5D_AGGREGATE_AND_INDEPENDENT_REVIEW')) 'exact downloaded acceptance report'
+  }
 }
 $e34=($script:json|Where-Object{$_.archive -match '^artifact:(16186484094|16192011328|16212461451)(!|$)'}|ForEach-Object{$_.text})-join [Environment]::NewLine
 RCheck 'E3.4-D independent 192/192 audit checks' ($e34.Contains('192/192')) '192/192'

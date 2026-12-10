@@ -3,7 +3,7 @@
 **Gate state: SPECIFICATION FROZEN FOR REVIEW — NOT IMPLEMENTED, NOT EXECUTED, NOT ACCEPTED.**  
 **Current authorization: gate specification and tracking record only. E4 implementation, native execution, testing, and downstream work remain NOT AUTHORIZED.**  
 **Accepted prerequisite:** REA6.1B.2-E3 Aggregate ACCEPT at exact Engine head `8913099892c2e88aeb18813b726f5a2a7f5990b6`.  
-**Tracking issue:** to be linked after issue creation.  
+**Tracking issue:** [#39 — REA6.1B.2-E4 Integrated Native Lexer Qualification Gate](https://github.com/Sharnou/Sharnou-Engine/issues/39).  
 **Qualification branch:** `qualification/rea6-1b2-e4-gate-20261210`.  
 **Base commit:** `8913099892c2e88aeb18813b726f5a2a7f5990b6`.
 

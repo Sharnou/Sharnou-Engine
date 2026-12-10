@@ -699,18 +699,22 @@
       "external_compiler_assembler_linker_sdk_wrapper_or_pe_utility_allowed": false,
       "downloaded_toolchain_allowed": false,
       "local_toolchain_installation_allowed": false,
-      "permitted_build_path_must_emit_candidate_and_temporary_test_host": true,
-      "if_not_possible": "DEFER; do not substitute an external program"
+      "if_not_possible": "DEFER; do not substitute an external program",
+      "permitted_build_path_must_emit_candidate_dll": true,
+      "qualification_harness_is_repository_owned_script": true,
+      "qualification_harness_runtime_is_runner_preinstalled_only": true
     },
     "qualification_host": {
       "required": true,
-      "ownership": "Sharnou",
-      "architecture": "AMD64",
-      "purpose": "temporary qualification-only loader and ABI caller",
+      "ownership": "Sharnou repository-owned qualification harness",
+      "architecture": "AMD64 process on Windows Server 2022 runner",
+      "purpose": "temporary test loader, ABI caller and observation collector",
+      "implementation": "PowerShell/.NET harness using preinstalled hosted-runner runtime",
       "may_use_windows_loader": true,
       "may_be_shipped_or_installed": false,
       "product_runtime_dependency": false,
-      "must_be_produced_by_pinned_sharnou_compiler_path": true
+      "must_be_compiled_as_separate_host_executable": false,
+      "if_separate_host_executable_becomes_necessary": "must be emitted by pinned Sharnou bootstrap; otherwise DEFER"
     },
     "proof_requirements": [
       "Inspect actual emitted PE32+ import/export/CLR directories, section/RVA bounds and unwind metadata.",
@@ -762,6 +766,16 @@
       "additional_python_node_or_toolchain_setup_actions_permitted": false,
       "qualification_harness": "temporary repository-owned PowerShell/.NET test harness; no product runtime dependency",
       "qualification_harness_is_shipped": false
+    },
+    "pe_abi_proof": {
+      "export_table_proves_name_and_rva_only": true,
+      "export_table_proves_parameter_types": false,
+      "required_proof": [
+        "Frozen Sharnou source declaration has exact int32 Lexer(String input_source, String output_response) type.",
+        "Compiler/code-generation audit proves the two counted-String parameter pairs occupy the four Win64 GP slots in order.",
+        "Independent test harness builds a typed four-argument Win64 delegate and invokes the real DLL export.",
+        "All 48 primary observations are captured through that typed delegate."
+      ]
     }
   },
   "e4_a_internal_milestones": [

@@ -727,6 +727,8 @@
     "proposed_cases": 97,
     "unset_case_dispositions": 97,
     "independent_review_evidence_present": false,
-    "qualification_note": "Execution packet and blank worksheet only; no C2 review results or reviewer dispositions have been claimed. C2 remains the sole next milestone."
+    "qualification_note": "Execution packet and blank worksheet only; no C2 review results or reviewer dispositions have been claimed. C2 remains the sole next milestone.",
+    "author_side_artifact_intake_path": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Author-Side-Artifact-Intake.json",
+    "author_side_artifact_intake_git_blob": "a8dfdc53c0d408806ccefee13993dfedd4dc1ccd"
   }
 }

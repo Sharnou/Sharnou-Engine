@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$SourceRoot,
+    [Parameter(Mandatory=$true)][string]$PhaseAArtifactZip,
     [Parameter(Mandatory=$true)][string]$EvidenceRoot,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$EngineHead
 )
@@ -24,6 +25,27 @@ function Get-Sha256Bytes([byte[]]$Bytes) {
 function Read-U32([byte[]]$Bytes,[int]$Offset,[string]$Label) {
     if($Offset -lt 0 -or ([uint64]$Offset+4) -gt [uint64]$Bytes.Length){ throw "BOUNDS:$Label" }
     return [BitConverter]::ToUInt32($Bytes,$Offset)
+}
+function Verify-ZipArchive([string]$Path) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive=[IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        $count=0
+        foreach($entry in $archive.Entries){
+            $name=$entry.FullName.Replace('\\','/')
+            if([string]::IsNullOrWhiteSpace($name) -or $name.StartsWith('/') -or $name -match '^[A-Za-z]:' -or $name -match '(^|/)\\.\\.(/|$)'){ throw "ZIP_UNSAFE_PATH:$name" }
+            if(-not $seen.Add($name)){ throw "ZIP_DUPLICATE_PATH:$name" }
+            if($name.EndsWith('/')){ continue }
+            $stream=$entry.Open()
+            try {
+                $buffer=New-Object byte[] 65536
+                while($stream.Read($buffer,0,$buffer.Length) -gt 0) { }
+            } finally { $stream.Dispose() }
+            $count++
+        }
+        return $count
+    } finally { $archive.Dispose() }
 }
 function Verify-ClosedManifest([string]$Root,[string]$ManifestName) {
     $manifestPath=Join-Path $Root $ManifestName
@@ -57,6 +79,7 @@ function Verify-ClosedManifest([string]$Root,[string]$ManifestName) {
 }
 function Get-ShexChunk([byte[]]$Container) {
     if($Container.Length -lt 52 -or [Text.Encoding]::ASCII.GetString($Container,0,4) -cne 'DXBC'){ throw 'DXBC_MAGIC' }
+    if((Read-U32 $Container 20 'container-version') -ne 1){ throw 'DXBC_CONTAINER_VERSION' }
     if((Read-U32 $Container 24 'container-total') -ne $Container.Length){ throw 'DXBC_TOTAL_SIZE' }
     $count=Read-U32 $Container 28 'chunk-count'
     if($count -ne 5){ throw 'DXBC_CHUNK_COUNT' }
@@ -84,7 +107,8 @@ function Get-ShexChunk([byte[]]$Container) {
     $actualTags=(@($seen.Keys | Sort-Object -CaseSensitive) -join '|')
     if($actualTags -cne 'ISGN|OSGN|RDEF|SHEX|STAT'){ throw 'DXBC_CHUNK_SET' }
     $sorted=@($ranges | Sort-Object start)
-    for($i=1;$i -lt $sorted.Count;$i++){ if($sorted[$i].start -lt $sorted[$i-1].end){ throw 'DXBC_CHUNK_OVERLAP' } }
+    if($sorted.Count -ne 5 -or $sorted[0].start -ne $tableEnd -or $sorted[$sorted.Count-1].end -ne $Container.Length){ throw 'DXBC_CHUNK_COVERAGE' }
+    for($i=1;$i -lt $sorted.Count;$i++){ if($sorted[$i].start -ne $sorted[$i-1].end){ throw 'DXBC_CHUNK_GAP_OR_OVERLAP' } }
     if($null -eq $shexChunk){ throw 'SHEX_MISSING' }
     return $shexChunk
 }
@@ -189,7 +213,12 @@ $matrixPath=Join-Path $PSScriptRoot 'REA6.2-0C-A-Token-Corpus.json'
 $matrix=Get-Content -LiteralPath $matrixPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if($matrix.schema -ne 'sharnou-rea6-2-0c-a-shex-corpus/1' -or $matrix.fixtures.Count -ne 3){ throw 'CORPUS_MATRIX_SCHEMA' }
 $sourceRoot=[IO.Path]::GetFullPath($SourceRoot)
+$phaseAZipPath=[IO.Path]::GetFullPath($PhaseAArtifactZip)
+if((Get-Item -LiteralPath $phaseAZipPath).Length -ne 105260 -or (Get-Sha256File $phaseAZipPath) -cne '57c8cd4ceb779396e51c5fca7602b73a2415bf1a2ba05658f793cc58d2a30a33'){ throw 'PHASE_A_OUTER_ARTIFACT_IDENTITY' }
+$phaseAZipEntries=Verify-ZipArchive $phaseAZipPath
+if($phaseAZipEntries -ne 41){ throw "PHASE_A_OUTER_ZIP_ENTRY_COUNT:$phaseAZipEntries" }
 $phaseARows=Verify-ClosedManifest $sourceRoot 'evidence-manifest.tsv'
+if($phaseARows -ne 40){ throw "PHASE_A_MANIFEST_ENTRY_COUNT:$phaseARows" }
 $phaseAReportPath=Join-Path $sourceRoot 'PrimaryReport.json'
 $phaseAReport=Get-Content -LiteralPath $phaseAReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if($phaseAReport.schema -ne 'sharnou-rea6-2-0a-primary-report/1' -or
@@ -203,6 +232,18 @@ $embeddedArchive=Join-Path $sourceRoot 'input/REA4-runtime-evidence.zip'
 if(-not(Test-Path -LiteralPath $embeddedArchive -PathType Leaf) -or
    (Get-Item -LiteralPath $embeddedArchive).Length -ne 44111 -or
    (Get-Sha256File $embeddedArchive) -cne '52fdefeb533268d85efde000eca3d64e8deeecd76466b41c0984e1a03be875f5'){ throw 'REA4_EMBEDDED_ARCHIVE_IDENTITY' }
+$innerZipEntries=Verify-ZipArchive $embeddedArchive
+if($innerZipEntries -ne 34){ throw "REA4_INNER_ZIP_ENTRY_COUNT:$innerZipEntries" }
+$innerRoot=Join-Path ([IO.Path]::GetTempPath()) ('rea62c-a-inner-'+[guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $innerRoot -Force | Out-Null
+try {
+    Expand-Archive -LiteralPath $embeddedArchive -DestinationPath $innerRoot -Force
+    $innerManifestRoot=Join-Path $innerRoot 'Build/Evidence/DG-0.2C.1/REA.4'
+    $innerRows=Verify-ClosedManifest $innerManifestRoot 'evidence-manifest.tsv'
+    if($innerRows -ne 33){ throw "REA4_INNER_MANIFEST_ENTRY_COUNT:$innerRows" }
+} finally {
+    if(Test-Path -LiteralPath $innerRoot){ Remove-Item -LiteralPath $innerRoot -Recurse -Force }
+}
 $opcodeNames=@{}
 foreach($property in $matrix.opcode_names.PSObject.Properties){ $opcodeNames[$property.Name]=$property.Value }
 $fixtureResults=[Collections.Generic.List[object]]::new()
@@ -264,6 +305,10 @@ New-Item -ItemType Directory -Path $EvidenceRoot -Force | Out-Null
 $evidence=[IO.Path]::GetFullPath($EvidenceRoot)
 $fixtureOutput=Join-Path $evidence 'Fixtures'
 New-Item -ItemType Directory -Path $fixtureOutput -Force | Out-Null
+$provenance=Join-Path $evidence 'Provenance'
+New-Item -ItemType Directory -Path $provenance -Force | Out-Null
+Copy-Item -LiteralPath $phaseAZipPath -Destination (Join-Path $provenance 'phaseA-outer-artifact-16428164852.zip') -Force
+
 foreach($fixture in $matrix.fixtures){
     Copy-Item -LiteralPath (Join-Path $fixtureRoot $fixture.file) -Destination (Join-Path $fixtureOutput $fixture.file) -Force
 }

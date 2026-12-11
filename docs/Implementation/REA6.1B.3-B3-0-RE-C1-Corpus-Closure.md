@@ -11,7 +11,7 @@ The corpus is derived from the fresh reverse-engineering report, its exact per-c
 - RE source: `docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md` — Git blob `ccb4fdbb2784b454181030cecd273ce1517fb647`.
 - Normative contract: `docs/Implementation/REA6.1B.3-B3-0-Backward-Compatible-SHNP1-Interface.md` — Git blob `7972de0171636e0005e804b18798b8dd161619b2`.
 - Existing tagged 69-case core: `tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json` — Git blob `d7acb4612ddb0e4010166645896173a1767cbf05`.
-- E4-C Engine SHA: `2d96f2525d7d57cb4ba0a141af34af666472c701`; compiler pin: `915ca1cfd9b6bd2644744a6964db5319ebf4e67`.
+- E4-C Engine SHA: `2d96f2525d7d57cb4ba0a141af34af666472c701`; compiler pin: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
 - Accepted source blob/SHA-256: `4f7fa39c7ee53861134f3150905aad449a46acf5` / `9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed`.
 - Accepted DLL SHA-256: `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`.
 
@@ -76,7 +76,7 @@ The current proposal contains the 69 existing tagged core records plus 28 B3RE c
 | Artifact | SHA-256 |
 |---|---|
 | Canonical 28-case corpus | `fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a` |
-| Validation report | `f2eb393ad16ddb876bf267cdaa67ea3faa262c028f26c5e9892e4a83948b04b9` |
+| Validation report | `c243f37c98c6cb922602bd5bf23d8a6ddd0c9ea9263f0c32f79f14d13a80d3fc` |
 | PowerShell reconstruction verifier | `823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719` |
 
 The authoring environment did not provide Windows PowerShell, so the committed `.ps1` verifier has **not** been executed here. The 28/28 fixture checks recorded in the report were performed by reconstructing request/response byte arrays in the authoring environment, recomputing SHA-256 using a self-tested SHA-256 implementation, and independently decoding/validating the SHNP1 and SHP1 wire fields. The Windows PowerShell verifier is included to make a separate replay possible; C2 must not treat its mere presence as evidence that it was run.
@@ -92,3 +92,14 @@ Neither the author-run validation nor the PowerShell script establishes native S
 - SHA-256 implementation test vector `abc`: PASS.
 
 The PowerShell 5.1 verifier remains an additional Windows replay route and was not executed in this environment. The portable ECMAScript verifier execution above is the committed-source replay used for the C1 author-side reproducibility check. C2 must still use a separate review process and independently determine the semantic correctness of the expected results; the committed verifier does not establish native runtime behavior.
+
+## 9. C1 provenance correction and revalidation
+
+A follow-up exact-artifact reconciliation found two documentation/provenance defects, both corrected without changing any request or expected-response fixture bytes:
+
+1. The previous closure table recorded a validation-report SHA-256 that did not match the committed report. The closure and manifest now use the recomputed report digest `c243f37c98c6cb922602bd5bf23d8a6ddd0c9ea9263f0c32f79f14d13a80d3fc`.
+2. The corpus provenance held a 39-character compiler pin (`915ca1cfd9b6bd2644744a6964db5319ebf4e67`), not a valid full Git commit SHA. The accepted E4-C Final-Decision and primary/independent reports consistently record `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; this 40-character commit resolves in `Sharnou/Sharnou-Compiler`. The corpus metadata now records the correct pin. Request/response fixture bytes and all 28 per-case request/response hashes are unchanged.
+
+The committed portable verifier was replayed against the corrected corpus and unchanged 69-case core: 69 core IDs; 28 unique B3RE IDs; zero overlap; all 28 request hashes/lengths; all 28 response hashes/lengths; all request-layout and SHP1-field/capacity checks; SHA-256 known-answer test PASS. This is C1 corpus-integrity evidence only. It does not satisfy C2 process separation or semantic adjudication.
+
+Corrected corpus SHA-256: `e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470`. Corrected validation report SHA-256: `c243f37c98c6cb922602bd5bf23d8a6ddd0c9ea9263f0c32f79f14d13a80d3fc`. Corrected compiler pin: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.

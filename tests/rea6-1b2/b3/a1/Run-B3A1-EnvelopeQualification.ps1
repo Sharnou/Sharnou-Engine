@@ -93,7 +93,7 @@ try{
   $raw=[byte[]](CoreRequest $v);$problems=[Collections.Generic.List[string]]::new()
   if($raw.Length-ne [int]$v.request.outer_bytes){$problems.Add('request length mismatch')};if((Sha $raw)-ne [string]$v.request.sha256){$problems.Add('request hash mismatch')}
   $expect=Classify $raw;$classCounts[$expect.c]++
-  $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=Call $fn $a $b;$out=GetSpan $b
+  $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=InvokePair $fn $a $b;$out=GetSpan $b
   if($expect.c-eq 'INVALID_REQUEST'){$want=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))}elseif($expect.c-eq 'RESOURCE_LIMIT'){$want=SHP1 1 0 0 ([byte[]]@())}else{$want=B3A1Record $expect}
   $actual=[byte[]]::new($want.Length);[Buffer]::BlockCopy($out,0,$actual,0,$want.Length)
   if($ret-ne 0){$problems.Add("transport=$ret")};if(-not(Equal $actual $want)){$problems.Add('native bytes differ from independent host oracle')};if(-not(Equal (GetSpan $a) $before)){$problems.Add('input mutated')}
@@ -107,7 +107,7 @@ try{
   if($raw.Length-ne [int]$c.request.outer_bytes){$problems.Add('request length mismatch')};if((Sha $raw)-ne [string]$c.request.sha256){$problems.Add('request hash mismatch')}
   $expect=Classify $raw;$classCounts[$expect.c]++
   if($c.request.structure.classification -and $c.request.structure.classification-ne $expect.c){$problems.Add('frozen B3RE class mismatch')}
-  $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=Call $fn $a $b;$out=GetSpan $b
+  $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=InvokePair $fn $a $b;$out=GetSpan $b
   if($expect.c-eq 'INVALID_REQUEST'){$want=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))}elseif($expect.c-eq 'RESOURCE_LIMIT'){$want=SHP1 1 0 0 ([byte[]]@())}else{$want=B3A1Record $expect}
   $actual=[byte[]]::new($want.Length);[Buffer]::BlockCopy($out,0,$actual,0,$want.Length)
   if($ret-ne 0){$problems.Add("transport=$ret")};if(-not(Equal $actual $want)){$problems.Add('native output differs from independent oracle')};if(-not(Equal (GetSpan $a) $before)){$problems.Add('input mutated')}
@@ -118,19 +118,19 @@ try{
  }
 
  $invalid=[byte[]]@(0,83,72,78,80);$inp=Span $invalid.Length 0;Put $inp $invalid
- $out35=Span 35 0xA5;$old35=GetSpan $out35;$r35=Call $fn $inp $out35
+ $out35=Span 35 0xA5;$old35=GetSpan $out35;$r35=InvokePair $fn $inp $out35
  Check 'Output capacity 35 returns -2 without writes' ($r35-eq -2 -and (Equal $old35 (GetSpan $out35))) "return=$r35"
- $out36=Span 36 0xA5;$r36=Call $fn $inp $out36;$exp36=SHP1 1 0 57 ([byte[]]@())
+ $out36=Span 36 0xA5;$r36=InvokePair $fn $inp $out36;$exp36=SHP1 1 0 57 ([byte[]]@())
  Check 'Invalid request at capacity 36 returns RequiredBytes 57' ($r36-eq 0 -and (Equal (GetSpan $out36) $exp36)) "return=$r36"
- $out57=Span 57 0xA5;$r57=Call $fn $inp $out57;$exp57=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))
+ $out57=Span 57 0xA5;$r57=InvokePair $fn $inp $out57;$exp57=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))
  Check 'Invalid request at capacity 57 returns exact SHP1 bytes' ($r57-eq 0 -and (Equal (GetSpan $out57) $exp57)) "return=$r57"
- $legacyBytes=[Text.Encoding]::ASCII.GetBytes('ACTIVE'+[Environment]::NewLine);$legacy=Span $legacyBytes.Length 0;Put $legacy $legacyBytes;$legacyOut=Span 36 0xA5;$legacyBefore=GetSpan $legacyOut;$lr=Call $fn $legacy $legacyOut
+ $legacyBytes=[Text.Encoding]::ASCII.GetBytes('ACTIVE'+[Environment]::NewLine);$legacy=Span $legacyBytes.Length 0;Put $legacy $legacyBytes;$legacyOut=Span 36 0xA5;$legacyBefore=GetSpan $legacyOut;$lr=InvokePair $fn $legacy $legacyOut
  Check 'Non-tagged input selects legacy sentinel without writes' ($lr-eq -3 -and (Equal $legacyBefore (GetSpan $legacyOut))) "return=$lr"
  $nullOut=Span 36 0xA5;$nullBefore=GetSpan $nullOut;$nr=[int]$fn.Invoke([IntPtr]::Zero,[UInt32]0,$nullOut.Pointer,[UInt32]$nullOut.Length)
  Check 'Null input pointer returns -1 and does not write' ($nr-eq -1 -and (Equal $nullBefore (GetSpan $nullOut))) "return=$nr"
  $input2=Span $invalid.Length 0;Put $input2 $invalid;$input2Before=GetSpan $input2;$nor=[int]$fn.Invoke($input2.Pointer,[UInt32]$input2.Length,[IntPtr]::Zero,[UInt32]0)
  Check 'Null output pointer returns -1 before input mutation' ($nor-eq -1 -and (Equal $input2Before (GetSpan $input2))) "return=$nor"
- $tooBig=[byte[]]::new(1100002);$tooBig[0]=0;$tooBig[1]=83;$tooBig[2]=72;$tooBig[3]=78;$tooBig[4]=80;$bi=Span $tooBig.Length 0;Put $bi $tooBig;$bo=Span 36 0xA5;$br=Call $fn $bi $bo;$bw=SHP1 1 0 0 ([byte[]]@())
+ $tooBig=[byte[]]::new(1100002);$tooBig[0]=0;$tooBig[1]=83;$tooBig[2]=72;$tooBig[3]=78;$tooBig[4]=80;$bi=Span $tooBig.Length 0;Put $bi $tooBig;$bo=Span 36 0xA5;$br=InvokePair $fn $bi $bo;$bw=SHP1 1 0 0 ([byte[]]@())
  Check 'Body above 1,100,000 bytes returns hard resource response' ($br-eq 0 -and (Equal (GetSpan $bo) $bw)) "return=$br"
 
  $casePass=@($ledger|Where-Object disposition -eq 'ACCEPT').Count

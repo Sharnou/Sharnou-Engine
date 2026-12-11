@@ -11,7 +11,7 @@ on:
       - "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json"
 permissions:
   actions: read
-  contents: read
+  contents: write
 jobs:
   aggregate:
     name: Reconcile exact 97-case B3-0 corpus
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
       - name: Preserve exact Git object inputs
         shell: pwsh
         run: |
@@ -42,6 +42,24 @@ jobs:
           New-Item -ItemType Directory -Force -Path aggregate-output | Out-Null
           python .github/reviewers/rea61b3_b3_0_aggregate.py --output aggregate-output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish inspected canonical corpus and manifest to review branch
+        if: success()
+        shell: pwsh
+        run: |
+          $target = "tests/rea6-1b2/b3"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          Copy-Item aggregate-output/REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json "$target/REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json" -Force
+          Copy-Item aggregate-output/REA6.1B.3-B3-0-Aggregate-Reconciliation.json "$target/REA6.1B.3-B3-0-Aggregate-Reconciliation.json" -Force
+          Copy-Item aggregate-output/REA6.1B.3-B3-0-SHA256SUMS.txt "$target/REA6.1B.3-B3-0-SHA256SUMS.txt" -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$target/REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json" "$target/REA6.1B.3-B3-0-Aggregate-Reconciliation.json" "$target/REA6.1B.3-B3-0-SHA256SUMS.txt"
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Freeze B3-0 exact corpus and aggregate manifest"
+            git push origin HEAD:$env:GITHUB_REF_NAME
+          }
+
       - name: Upload aggregate corpus and manifest
         if: always()
         uses: actions/upload-artifact@v4

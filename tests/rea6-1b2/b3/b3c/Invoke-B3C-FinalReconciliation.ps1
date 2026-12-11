@@ -261,7 +261,7 @@ for($i=0;$i-lt 97;$i++){
 }
 Check 'All 97 primary and independent B3 case rows reconcile one-to-one in corpus order' (@($script:b3rows).Count-eq 97-and $primaryIds.Count-eq 97-and $independentIds.Count-eq 97) ''
 
-$matrixById=@{};foreach($m in $matrix){if($matrixById.ContainsKey([string]$m.case_id)){throw "B3C_MATRIX_DUP:$($m.case_id)"};$matrixById[[string]$m.case_id]=$m}
+$matrixIds=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal);foreach($matrixRow in $matrix){if(-not $matrixIds.Add([string]$matrixRow.case_id)){throw "B3C_MATRIX_DUP:$($matrixRow.case_id)"}};if($matrixIds.Count-ne 48){throw 'B3C_MATRIX_ID_COUNT'}
 for($i=0;$i-lt 48;$i++){
  $p=$primaryB2[$i];$r=$independentB2[$i];$m=$matrix[$i]
  if($p.index-ne $i+1-or $r.index-ne $i+1-or $p.case_id-ne $r.case_id-or $p.case_id-ne $m.case_id-or $p.mode-ne $r.mode-or $p.mode-ne $m.mode){throw "B3C_B2_ORDER:$i"}
@@ -275,9 +275,12 @@ for($i=0;$i-lt 48;$i++){
  AssertEqual $p.control_sha256 $r.control_output_sha256 "B2.$i.control_output_sha256"
  AssertEqual $p.byte_identical $r.byte_identical "B2.$i.byte_identical"
  if(-not $p.byte_identical-or -not $r.byte_identical-or -not $r.input_immutable-or -not $r.guards_preserved){throw "B3C_B2_GUARD_OR_PARITY:$($p.case_id)"}
- AssertEqual $p.a4_bytes $m.expected_written_length "B2.$i.candidate_written_bytes"
- AssertEqual $p.control_bytes $m.expected_written_length "B2.$i.control_written_bytes"
+ AssertEqual $p.a4_bytes $m.capacity "B2.$i.candidate_output_capacity_bytes"
+ AssertEqual $p.control_bytes $m.capacity "B2.$i.control_output_capacity_bytes"
  AssertEqual $r.capacity $m.capacity "B2.$i.capacity"
+ AssertEqual $r.expected_return $m.expected_return "B2.$i.expected_return"
+ AssertEqual $p.a4_return $m.expected_return "B2.$i.matrix_candidate_return"
+ AssertEqual $p.control_return $m.expected_return "B2.$i.matrix_control_return"
  if(@($r.header_fields).Count-ne 0){
   if(($r.header_fields-join '|')-ne ($m.expected_header_fields-join '|')){throw "B3C_B2_HEADER_FIELDS:$($p.case_id)"}
   AssertEqual $r.token_count $m.expected_token_count "B2.$i.token_count"

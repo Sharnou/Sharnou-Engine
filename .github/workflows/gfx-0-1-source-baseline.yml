@@ -1,0 +1,139 @@
+name: GFX-0.1 Source Baseline Inventory and Independent Recheck
+
+on:
+  push:
+    branches:
+      - gfx/gfx-0-1-b-baseline-evidence-20261211
+    paths:
+      - tests/gfx/**
+      - docs/Implementation/GFX-0.1-Renderer-Asset-Baseline-Evidence.md
+      - .github/workflows/gfx-0-1-source-baseline.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gfx-0-1-source-baseline
+  cancel-in-progress: false
+
+jobs:
+  pinned-source-audit:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pinned source baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 4b570a462543dcee3f16287219236727e4b2c5ff
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Execute source-only baseline audit
+        shell: pwsh
+        run: |
+          $e = Join-Path $env:RUNNER_TEMP 'gfx01-source-audit'
+          ./tests/gfx/Invoke-Gfx01SourceAudit.ps1 -EvidenceRoot $e
+          $r = Get-Content (Join-Path $e 'GFX-0.1-Source-Audit-Report.json') -Raw | ConvertFrom-Json
+          if ($r.engine_commit -ne '4b570a462543dcee3f16287219236727e4b2c5ff' -or
+              $r.qualification.overall -ne 'NOT_ACCEPTED' -or
+              $r.non_claims.final_exe_dll_import_table -ne 'NOT_AVAILABLE') {
+            throw 'GFX-0.1 source audit identity or evidence boundary invalid.'
+          }
+
+      - name: Publish source audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: GFX-0.1-Source-Audit
+          path: ${{ runner.temp }}/gfx01-source-audit
+          if-no-files-found: error
+          retention-days: 90
+
+  independent-blob-recheck:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact pinned source
+        uses: actions/checkout@v4
+        with:
+          ref: 4b570a462543dcee3f16287219236727e4b2c5ff
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Independently recompute source blob identities
+        shell: pwsh
+        run: |
+          $expected = [ordered]@{
+            'src/SharnouEngine.cpp'='41eed35c2f676d9e65d2b7184718728264ea1243'
+            'src/RuntimeSelfTest.cpp'='72e1618ebcfde50a2e5f0559c0ddc6c953565cca'
+            'src/asset/RuntimeAssetIntake.hpp'='3c013744c5f43dc1fa59dc939826d00fe154119e'
+            'src/asset/Ktx2Container.hpp'='1f30613e3252d4a0c162014f4cbfb171139d809f'
+            'src/asset/AssetFormatPolicy.hpp'='a1658e7614c843c747d2848bf8cccca0b5f6fa3a'
+            'src/render/GpuDrivenScene.hpp'='bf765519e72b64d3902101432aa14b7202dc156d'
+            'src/render/GpuHiZPyramid.hpp'='4d79f04ea59776880b2aebf7bb2b0a3d58a03905'
+            'src/render/GpuSkinning.hpp'='10c0664dad414a8c1739d3764db6448f9ee2a69a'
+            'src/render/GpuTimestampProfiler.hpp'='428e82fe722b2aea81fdded2a22732b4768d4dc9'
+            'src/render/FrustumLOD.hpp'='55fb0adf45fd27eab47167aab770caa4fc8b9c6e'
+            'src/render/HiZOcclusion.hpp'='e06fe9b1a03e3a71d714cec64e04b379212079f4'
+            'src/render/MaterialBatcher.hpp'='da7953de00a6f9bfa8babf1aba17da6ac538eea0'
+            'src/render/ProductionGpuVisibility.hpp'='bd85476c98f411f9f4ac41e9e678457243aecd20'
+            'src/render/RenderFrameGraph.hpp'='d8d151abe8767cb3a2d2e247c5f9b2da5a820c10'
+            'src/render/ShadowCulling.hpp'='c4ca449f4712fb432425438dbdc0b9c10b417ef5'
+            'src/render/TransientGpuAllocator.hpp'='e3a224273d3a1d7ad8ecdb4212d86868e9b4c222'
+            'src/world/AsyncWorldStreaming.hpp'='f620f190fd78482a41d4384af63a9113211d2432'
+            'src/world/StreamingUploadQueue.hpp'='6e843479c13b269036a93435a151fb14a1cdfb12'
+            'src/runtime/RuntimeStack.hpp'='afbcb72f4626c2076ff86f8c707f57afda263c6a'
+            'toolchain/build-sharnou-engine.ps1'='506b9595b817e90e5ba48b12d05fcd3d90451547'
+            'toolchain/sharnou-toolchain.contract.json'='2fff6bb8420991a87e7a0797580d362df9b3c2d7'
+            'toolchain/verify-sharnou-toolchain.ps1'='f002478345f035541dee04e3b11c6aa666d03550'
+            '.github/workflows/windows-build.yml'='91e7618babff8269b8f541908761dffc68e87344'
+            'assets/textures/README.md'='3bf6bc74e9f34cda077f85e2db2a639ccb409df0'
+          }
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne '4b570a462543dcee3f16287219236727e4b2c5ff') { throw "Independent source SHA mismatch: $head" }
+          $rows = foreach ($path in $expected.Keys) {
+            $actual = (git hash-object -- $path).Trim()
+            if ($actual -ne $expected[$path]) { throw "Independent Git blob mismatch: $path" }
+            [pscustomobject]@{ path=$path; blob=$actual }
+          }
+          $out = Join-Path $env:RUNNER_TEMP 'gfx01-independent'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          [IO.File]::WriteAllText((Join-Path $out 'GFX-0.1-Independent-Source-Inventory.json'),
+            (($rows | ConvertTo-Json -Depth 10)), [Text.UTF8Encoding]::new($false))
+          Write-Host "Independent Git blob identity recheck PASS: $($rows.Count) source files."
+
+      - name: Publish independent identities
+        uses: actions/upload-artifact@v4
+        with:
+          name: GFX-0.1-Independent-Source-Recheck
+          path: ${{ runner.temp }}/gfx01-independent
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    needs: [pinned-source-audit, independent-blob-recheck]
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Download both source evidence packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: GFX-0.1-*
+          path: ${{ runner.temp }}/gfx01-reconcile
+          merge-multiple: false
+
+      - name: Reconcile exact paths and Git blob IDs
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'gfx01-reconcile'
+          $primary = Get-Content (Join-Path $root 'GFX-0.1-Source-Audit/GFX-0.1-Source-Audit-Report.json') -Raw | ConvertFrom-Json
+          $independent = @(Get-Content (Join-Path $root 'GFX-0.1-Independent-Source-Recheck/GFX-0.1-Independent-Source-Inventory.json') -Raw | ConvertFrom-Json)
+          $a = @($primary.source_records | Sort-Object path)
+          $b = @($independent | Sort-Object path)
+          if ($a.Count -ne $b.Count) { throw "Source row count mismatch: primary=$($a.Count), independent=$($b.Count)" }
+          for ($i=0; $i -lt $a.Count; $i++) {
+            if ($a[$i].path -ne $b[$i].path -or $a[$i].git_blob -ne $b[$i].blob) {
+              throw "Independent source identity discrepancy at row $i."
+            }
+          }
+          Write-Host "GFX-0.1 SOURCE EXACT-HEAD RECONCILIATION PASS: $($a.Count) rows; runtime/build/import/asset acceptance remains OPEN."

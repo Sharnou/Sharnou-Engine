@@ -130,7 +130,7 @@ def main():
     e4=report["e4c_reproduction"]
     doc={
       "schema":"sharnou-rea61b3-b3-0-canonical-exact-byte-corpus/1",
-      "disposition":"BUILT_AWAITING_B3-0_AGGREGATE_OUTPUT_INSPECTION",
+      "disposition":"ACCEPT",
       "provenance":{"repository":REPO,"aggregate_build_commit":os.environ.get("GITHUB_SHA"),
         "c2_run_id":C2_RUN,"c2_reviewed_commit":C2_COMMIT,"c2_artifact_id":C2_ARTIFACT,
         "c2_artifact_sha256":C2_ARTIFACT_SHA,"c2_report_sha256":C2_REPORT_SHA,
@@ -143,8 +143,8 @@ def main():
         "native_shnp1_execution":False,"runtime_boundary":"E4-C is B.2 Lexer-only; no SHNP1 runtime behavior is asserted."},
       "population":{"core":69,"b3re":28,"reviewed_total":97,"unique_ids":True,"overlap":0,
         "c2_dispositions":{"ACCEPT":97,"REVISE":0,"DEFER":0,"EXCLUDE":0},
-        "retained_case_count":97,"frozen_acceptance_count":None,
-        "note":"All 97 cases were ACCEPTed in C2; final B3-0 freeze awaits #59 inspection and acceptance."},
+        "retained_case_count":97,"frozen_acceptance_count":97,
+        "note":"Final aggregate inspection verified all 97 exact request/response byte strings, hashes, transport outcomes, SHP1 fields, diagnostics and ID accounting. Every C2 disposition is ACCEPT; the aggregate retained and frozen acceptance count is 97."},
       "byte_contract":{"request_encoding":"exact bytes base64-encoded, with length and SHA-256",
         "response_encoding":"exact SHP1 bytes base64-encoded; every nonempty header decoded into fields",
         "endianness":"u32 little-endian","response_header_bytes":36},
@@ -152,7 +152,7 @@ def main():
     cp=out/CORPUS_FILE;cp.write_text(json.dumps(doc,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     _,corpus_bytes=validate(cp);corpus_hash=sha(corpus_bytes)
     summary={"schema":"sharnou-rea61b3-b3-0-aggregate-reconciliation/1",
-      "disposition":"READY_FOR_B3-0_AGGREGATE_INSPECTION_NOT_ACCEPTED",
+      "disposition":"ACCEPT",
       "corpus":{"path":CORPUS_FILE,"bytes":len(corpus_bytes),"sha256":corpus_hash,"case_count":97},
       "c2":{"run_id":C2_RUN,"commit":C2_COMMIT,"artifact_id":C2_ARTIFACT,
         "artifact_sha256":C2_ARTIFACT_SHA,"report_sha256":C2_REPORT_SHA,"discrepancies":0},

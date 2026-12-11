@@ -63,7 +63,8 @@ function Inspect-PE([string]$path){
   for($j=0;$j -lt 4096;$j++){
    $value=U64 $image (Raw ([UInt32]($lookup+8*$j)) 8 $sections.ToArray() $image.Length)
    if($value -eq 0){$thunkTerminated=$true;break}
-   if(($value -band ([UInt64]::MaxValue - [UInt64]0x7FFFFFFFFFFFFFFF)) -ne 0){$imports.Add([pscustomobject]@{Dll=$dll;Name=('ORDINAL_'+([UInt16]($value -band 0xFFFF)))})}
+   $valueBytes=[BitConverter]::GetBytes($value)
+   if(($valueBytes[7] -band 0x80) -ne 0){$imports.Add([pscustomobject]@{Dll=$dll;Name=('ORDINAL_'+([UInt16]($value -band 0xFFFF)))})}
    else{$hint=Raw ([UInt32]($value -band [UInt64]0x7FFFFFFFFFFFFFFF)) 3 $sections.ToArray() $image.Length;$imports.Add([pscustomobject]@{Dll=$dll;Name=(ZStr $image ($hint+2))})}
   }
   if(-not $thunkTerminated){throw 'IMPORT_THUNK_UNTERMINATED'}

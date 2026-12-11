@@ -49,7 +49,8 @@ function Get-PEImports([string]$path){
   for($t=0;$t -lt 4096;$t++){
    $thunk=U64 $b (Rva ([UInt32]($lookup+$t*8)) 8 $sections.ToArray() $b.Length)
    if($thunk -eq 0){$terminated=$true;break}
-   if(($thunk -band ([UInt64]::MaxValue - [UInt64]0x7FFFFFFFFFFFFFFF)) -ne 0){$imports.Add([pscustomobject]@{dll=$dll;name=('ORDINAL_'+([UInt16]($thunk -band 0xFFFF)))})}
+   $thunkBytes=[BitConverter]::GetBytes($thunk)
+   if(($thunkBytes[7] -band 0x80) -ne 0){$imports.Add([pscustomobject]@{dll=$dll;name=('ORDINAL_'+([UInt16]($thunk -band 0xFFFF)))})}
    else{$hint=Rva ([UInt32]($thunk -band [UInt64]0x7FFFFFFF)) 3 $sections.ToArray() $b.Length;$imports.Add([pscustomobject]@{dll=$dll;name=(ZStr $b ($hint+2))})}
   }
   if(-not $terminated){throw 'PE_THUNK_UNTERMINATED'}

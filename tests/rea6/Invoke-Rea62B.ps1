@@ -66,8 +66,8 @@ function Sha-Bytes([byte[]]$Data){
  try{return ([BitConverter]::ToString($s.ComputeHash($Data))).Replace('-','').ToLowerInvariant()}
  finally{$s.Dispose()}
 }
-function Read-AsciiZ([byte[]]$Data,[uint32]$Offset,[string]$Label){
- if($Offset -lt 60 -or $Offset -ge $Data.Length){throw "STRING_OFFSET:${Label}:$Offset"}
+function Read-AsciiZ([byte[]]$Data,[uint32]$Offset,[string]$Label,[uint32]$MinimumOffset=60){
+ if($Offset -lt $MinimumOffset -or $Offset -ge $Data.Length){throw "STRING_OFFSET:${Label}:$Offset"}
  $end=[int]$Offset
  $limit=[Math]::Min($Data.Length,$end+512)
  while($end -lt $limit -and $Data[$end] -ne 0){
@@ -278,7 +278,7 @@ function Parse-Signature([byte[]]$Data,[string]$Tag){
   $mask=$Data[[int]($o+20)];$rwMask=$Data[[int]($o+21)]
   $tailRaw=[byte[]]@($Data[[int]($o+22)],$Data[[int]($o+23)])
   if($nameOffset -lt $recordEnd){throw "SIGNATURE_STRING_OVERLAPS_RECORDS:${Tag}:$i"}
-  $nameRecord=Read-AsciiZ $Data $nameOffset "$Tag.semanticName";$name=$nameRecord.value;$strings.Add($nameRecord)
+  $nameRecord=Read-AsciiZ $Data $nameOffset "$Tag.semanticName" ([uint32]$recordEnd);$name=$nameRecord.value;$strings.Add($nameRecord)
   $tail=U16 $Data ($o+22) "$Tag.tail"
   $tailHex=([BitConverter]::ToString($tailRaw)).Replace('-','').ToLowerInvariant()
   $record=[pscustomobject]@{index=$i;record_offset=$o;name_offset=$nameOffset;semantic_name=$name;semantic_index=$semanticIndex;system_value=$systemValue;component_type=$componentType;register=$register;mask=$mask;read_write_mask=$rwMask;tail_u16=$tail;tail_raw_hex=$tailHex}

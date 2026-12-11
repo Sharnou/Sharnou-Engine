@@ -1,0 +1,308 @@
+// B3-A2 private macro admission and whole-source byte validation.
+// This stage deliberately does not parse directives or construct a projection.
+
+fn B3A2WriteDiagnosticText(string output, int message_kind) {
+    let result = 0;
+    let at = 36;
+    if (message_kind == 1) {
+        // "invalid macro table" (19 bytes)
+        result = sh_span_write_u8(output, at + 0, 105);
+        if (result >= 0) { result = sh_span_write_u8(output, at + 1, 110); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 2, 118); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 3, 97); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 4, 108); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 5, 105); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 6, 100); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 7, 32); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 8, 109); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 9, 97); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 10, 99); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 11, 114); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 12, 111); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 13, 32); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 14, 116); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 15, 97); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 16, 98); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 17, 108); }
+        if (result >= 0) { result = sh_span_write_u8(output, at + 18, 101); }
+    } else {
+        if (message_kind == 2) {
+            // "invalid source byte" (19 bytes)
+            result = sh_span_write_u8(output, at + 0, 105);
+            if (result >= 0) { result = sh_span_write_u8(output, at + 1, 110); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 2, 118); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 3, 97); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 4, 108); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 5, 105); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 6, 100); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 7, 32); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 8, 115); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 9, 111); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 10, 117); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 11, 114); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 12, 99); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 13, 101); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 14, 32); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 15, 98); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 16, 121); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 17, 116); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 18, 101); }
+        } else {
+            // "non-ASCII source byte" (21 bytes)
+            result = sh_span_write_u8(output, at + 0, 110);
+            if (result >= 0) { result = sh_span_write_u8(output, at + 1, 111); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 2, 110); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 3, 45); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 4, 65); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 5, 83); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 6, 67); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 7, 73); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 8, 73); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 9, 32); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 10, 115); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 11, 111); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 12, 117); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 13, 114); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 14, 99); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 15, 101); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 16, 32); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 17, 98); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 18, 121); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 19, 116); }
+            if (result >= 0) { result = sh_span_write_u8(output, at + 20, 101); }
+        }
+    }
+    return result;
+}
+
+fn B3A2WriteSuccessMarker(string output, int macro_count, int macro_value) {
+    // Private A2 test marker; it is not an SHP1 production success response.
+    let result = B3A1WriteU32(output, 0, 843130690);
+    if (result >= 0) { result = B3A1WriteU32(output, 4, 1); }
+    if (result >= 0) { result = B3A1WriteU32(output, 8, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 12, macro_count); }
+    if (result >= 0) { result = B3A1WriteU32(output, 16, macro_value); }
+    if (result >= 0) { result = B3A1WriteU32(output, 24, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 28, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 32, 0); }
+    return result;
+}
+
+fn B3A2Analyze(string input, string output) {
+    let transport = -1;
+    let input_is_null = sh_string_is_null(input);
+    let output_is_null = sh_string_is_null(output);
+    if (input_is_null == 0) {
+        if (output_is_null == 0) {
+            let output_capacity = sh_string_length(output);
+            if (output_capacity < 36) {
+                transport = -2;
+            } else {
+                let input_length = sh_string_length(input);
+                let tagged = 0;
+                if (input_length >= 5) {
+                    let b0 = sh_span_read_u8_at(input, 0);
+                    let b1 = sh_span_read_u8_at(input, 1);
+                    let b2 = sh_span_read_u8_at(input, 2);
+                    let b3 = sh_span_read_u8_at(input, 3);
+                    let b4 = sh_span_read_u8_at(input, 4);
+                    if (b0 == 0) {
+                        if (b1 == 83) {
+                            if (b2 == 72) {
+                                if (b3 == 78) {
+                                    if (b4 == 80) { tagged = 1; }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (tagged == 0) {
+                    transport = -3;
+                } else {
+                    let envelope_class = B3A1Classify(input);
+                    let write_status = 0;
+                    if (envelope_class == 2) {
+                        if (output_capacity >= 57) {
+                            write_status = B3A1WriteInvalidResponse(output);
+                        } else {
+                            write_status = B3A1WriteResourceResponse(output, 57);
+                        }
+                    } else {
+                        if (envelope_class == 1) {
+                            write_status = B3A1WriteResourceResponse(output, 0);
+                        } else {
+                            let result_code = 0;
+                            let diagnostic_offset = 0;
+                            let diagnostic_length = 0;
+                            let diagnostic_line = 0;
+                            let diagnostic_column = 0;
+                            let message_kind = 0;
+                            let macro_count = B3A1ReadU32(input, 33);
+                            let macro_table_offset = B3A1ReadU32(input, 29);
+                            let source_offset = B3A1ReadU32(input, 21);
+                            let source_bytes = B3A1ReadU32(input, 25);
+                            let macro_value = 0;
+
+                            // Macro policy is checked before reading any source byte.
+                            if (macro_count > 1) {
+                                result_code = 4099;
+                                diagnostic_offset = macro_table_offset + 16;
+                                diagnostic_length = 16;
+                                message_kind = 1;
+                            } else {
+                                if (macro_count == 1) {
+                                    let record_offset = macro_table_offset;
+                                    let record_base = 1 + record_offset;
+                                    let name_offset = B3A1ReadU32(input, record_base);
+                                    let name_bytes = B3A1ReadU32(input, record_base + 4);
+                                    let definition_offset = B3A1ReadU32(input, record_base + 8);
+                                    let definition_bytes = B3A1ReadU32(input, record_base + 12);
+                                    if (name_bytes == 0) {
+                                        result_code = 4099;
+                                        diagnostic_offset = record_offset;
+                                        diagnostic_length = 16;
+                                        message_kind = 1;
+                                    } else {
+                                        if (definition_bytes == 0) {
+                                            result_code = 4099;
+                                            diagnostic_offset = record_offset;
+                                            diagnostic_length = 16;
+                                            message_kind = 1;
+                                        } else {
+                                            let name_valid = 1;
+                                            if (name_bytes != 14) { name_valid = 0; }
+                                            if (name_valid == 1) {
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 0) != 82) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 1) != 69) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 2) != 65) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 3) != 52) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 4) != 95) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 5) != 84) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 6) != 73) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 7) != 78) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 8) != 84) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 9) != 95) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 10) != 77) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 11) != 79) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 12) != 68) { name_valid = 0; }
+                                                if (sh_span_read_u8_at(input, 1 + name_offset + 13) != 69) { name_valid = 0; }
+                                            }
+                                            if (name_valid == 0) {
+                                                result_code = 4099;
+                                                diagnostic_offset = name_offset;
+                                                diagnostic_length = name_bytes;
+                                                message_kind = 1;
+                                            } else {
+                                                let definition_valid = 1;
+                                                let parsed_value = 0;
+                                                let position = 0;
+                                                while (position < definition_bytes) {
+                                                    let digit_byte = sh_span_read_u8_at(input, 1 + definition_offset + position);
+                                                    if (digit_byte < 48) { definition_valid = 0; }
+                                                    if (digit_byte > 57) { definition_valid = 0; }
+                                                    if (definition_valid == 1) {
+                                                        let digit = digit_byte - 48;
+                                                        if (parsed_value > 214748364) {
+                                                            definition_valid = 0;
+                                                        } else {
+                                                            if (parsed_value == 214748364) {
+                                                                if (digit > 7) { definition_valid = 0; }
+                                                            }
+                                                        }
+                                                        if (definition_valid == 1) {
+                                                            parsed_value = parsed_value * 10 + digit;
+                                                        }
+                                                    }
+                                                    position = position + 1;
+                                                }
+                                                if (definition_valid == 0) {
+                                                    result_code = 4099;
+                                                    diagnostic_offset = definition_offset;
+                                                    diagnostic_length = definition_bytes;
+                                                    message_kind = 1;
+                                                } else {
+                                                    macro_value = parsed_value;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Full source pass occurs only after macro admission succeeds.
+                            if (result_code == 0) {
+                                let position = 0;
+                                let line = 1;
+                                let column = 1;
+                                while (position < source_bytes) {
+                                    // Freeze the first offending byte. Once a diagnostic exists,
+                                    // do not read later source bytes or overwrite its location.
+                                    if (result_code == 0) {
+                                        let source_byte = sh_span_read_u8_at(input, 1 + source_offset + position);
+                                        if (source_byte == 0) {
+                                            result_code = 8193;
+                                            diagnostic_offset = position;
+                                            diagnostic_length = 1;
+                                            diagnostic_line = line;
+                                            diagnostic_column = column;
+                                            message_kind = 2;
+                                        } else {
+                                            if (source_byte > 127) {
+                                                result_code = 8196;
+                                                diagnostic_offset = position;
+                                                diagnostic_length = 1;
+                                                diagnostic_line = line;
+                                                diagnostic_column = column;
+                                                message_kind = 3;
+                                            }
+                                        }
+                                        if (result_code == 0) {
+                                            if (source_byte == 10) {
+                                                line = line + 1;
+                                                column = 1;
+                                            } else {
+                                                column = column + 1;
+                                            }
+                                        }
+                                    }
+                                    position = position + 1;
+                                }
+                            }
+
+                            if (result_code != 0) {
+                                // The A2 private helper ABI is capped at four Win64 argument slots.
+                                // Emit the fixed SHP1 diagnostic inline rather than passing eight scalars.
+                                let diagnostic_payload_bytes = 19;
+                                if (message_kind == 3) { diagnostic_payload_bytes = 21; }
+                                let diagnostic_required_bytes = 36 + diagnostic_payload_bytes;
+                                if (output_capacity < diagnostic_required_bytes) {
+                                    write_status = B3A1WriteResourceResponse(output, diagnostic_required_bytes);
+                                } else {
+                                    write_status = B3A2WriteDiagnosticText(output, message_kind);
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 0, 827344979); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 4, 36); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 8, result_code); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 12, diagnostic_offset); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 16, diagnostic_length); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 20, diagnostic_line); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 24, diagnostic_column); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 28, diagnostic_payload_bytes); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 32, diagnostic_required_bytes); }
+                                }
+                            } else {
+                                write_status = B3A2WriteSuccessMarker(output, macro_count, macro_value);
+                                if (write_status >= 0) { write_status = B3A1WriteU32(output, 20, source_bytes); }
+                            }
+                        }
+                    }
+                    if (write_status >= 0) {
+                        transport = 0;
+                    } else {
+                        transport = -3;
+                    }
+                }
+            }
+        }
+    }
+    return transport;
+}

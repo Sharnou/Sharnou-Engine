@@ -70,7 +70,7 @@ function Inspect-Dll([string]$Path){
                 if($v -eq 0){$thunkEnd=$true;break}
                 $vb=[BitConverter]::GetBytes($v)
                 if(($vb[7] -band 0x80) -ne 0){$imports.Add($dll+'!ORDINAL_'+([UInt16]($v -band 0xFFFF)))}
-                else{$mask=([UInt64]::MaxValue-[UInt64]0x7FFFFFFFFFFFFFFF);$hn=Raw ([UInt32]($v -band $mask)) 3 $s $b.Length;$imports.Add($dll+'!'+(Z $b ($hn+2)))}
+                else{$mask=([UInt64]0x7FFFFFFFFFFFFFFF);$hn=Raw ([UInt32]($v -band $mask)) 3 $s $b.Length;$imports.Add($dll+'!'+(Z $b ($hn+2)))}
             }
             if(-not $thunkEnd){throw 'IMPORT_THUNK_UNTERMINATED'}
         }
@@ -115,7 +115,7 @@ function Inspect-Executable([string]$Path){
             if($value -eq 0){$thunkEnd=$true;break}
             $vb=[BitConverter]::GetBytes($value)
             if(($vb[7] -band 0x80) -ne 0){$imports.Add($dll+'!ORDINAL_'+([UInt16]($value -band 0xFFFF)))}
-            else{$mask=([UInt64]::MaxValue-[UInt64]0x7FFFFFFFFFFFFFFF);$hint=Raw ([UInt32]($value -band $mask)) 3 $s $b.Length;$imports.Add($dll+'!'+(Z $b ($hint+2)))}
+            else{$mask=([UInt64]0x7FFFFFFFFFFFFFFF);$hint=Raw ([UInt32]($value -band $mask)) 3 $s $b.Length;$imports.Add($dll+'!'+(Z $b ($hint+2)))}
         }
         if(-not $thunkEnd){throw 'EXE_IMPORT_THUNK_UNTERMINATED'}
     }

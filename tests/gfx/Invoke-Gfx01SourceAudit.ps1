@@ -35,7 +35,7 @@ if($head-ne $ExpectedHead){throw "GFX01_BASELINE_HEAD:$head"}
 $records=[Collections.Generic.List[object]]::new()
 foreach($path in $Pins.Keys){
  $actual=Invoke-GitCommand @('rev-parse',"HEAD:$path")
- if($actual-ne $Pins[$path]){throw "GFX01_SOURCE_BLOB_MISMATCH:$($path):$actual"}
+ $expectedBlob=([string]$Pins[$path]).Trim().ToLowerInvariant();$actualBlob=([string]$actual).Trim().ToLowerInvariant();if(-not [string]::Equals($actualBlob,$expectedBlob,[StringComparison]::Ordinal)){throw "GFX01_SOURCE_BLOB_MISMATCH:$($path):expected=$expectedBlob;actual=$actualBlob"}
  $file=Join-Path $SourceRoot $path
  if(-not(Test-Path -LiteralPath $file -PathType Leaf)){throw "GFX01_SOURCE_FILE_MISSING:$path"}
  $records.Add([pscustomobject]@{path=$path;git_blob=$actual;bytes=(Get-Item $file).Length})

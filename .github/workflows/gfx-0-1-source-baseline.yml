@@ -22,10 +22,19 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - name: Checkout pinned source baseline
+      - name: Checkout reviewer scripts at triggering commit
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout pinned Engine source baseline
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
           ref: 4b570a462543dcee3f16287219236727e4b2c5ff
+          path: engine-source
           fetch-depth: 0
           persist-credentials: false
 
@@ -33,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $e = Join-Path $env:RUNNER_TEMP 'gfx01-source-audit'
-          ./tests/gfx/Invoke-Gfx01SourceAudit.ps1 -EvidenceRoot $e
+          ./tests/gfx/Invoke-Gfx01SourceAudit.ps1 -EvidenceRoot $e -SourceRoot (Join-Path $env:GITHUB_WORKSPACE 'engine-source')
           $r = Get-Content (Join-Path $e 'GFX-0.1-Source-Audit-Report.json') -Raw | ConvertFrom-Json
           if ($r.engine_commit -ne '4b570a462543dcee3f16287219236727e4b2c5ff' -or
               $r.qualification.overall -ne 'NOT_ACCEPTED' -or
@@ -92,7 +101,7 @@ jobs:
           $head = (git rev-parse HEAD).Trim()
           if ($head -ne '4b570a462543dcee3f16287219236727e4b2c5ff') { throw "Independent source SHA mismatch: $head" }
           $rows = foreach ($path in $expected.Keys) {
-            $actual = (git hash-object -- $path).Trim()
+            $actual = (git rev-parse "HEAD:$path").Trim()
             if ($actual -ne $expected[$path]) { throw "Independent Git blob mismatch: $path" }
             [pscustomobject]@{ path=$path; blob=$actual }
           }

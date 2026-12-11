@@ -1,4 +1,5 @@
 fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a  tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json
-f2eb393ad16ddb876bf267cdaa67ea3faa262c028f26c5e9892e4a83948b04b9  tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json
+cd4ebd63a5aa2b3fb48d1bba15ead1af0465c34533787c00071cc158a1eb0e22  tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json
+12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7  tests/rea6-1b2/b3/Verify-B3RE-Corpus.js
 823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719  tests/rea6-1b2/b3/Verify-B3RE-Corpus.ps1
-f426cd32a6f67bf8cc085e8983f9c904d12468b4352ede6f4aa99e5c91d4163d  docs/Implementation/REA6.1B.3-B3-0-RE-C1-Corpus-Closure.md
+d896eb26410b525dab64d8651ac7e9ab30a55e786ef602639347668e1290d43d  docs/Implementation/REA6.1B.3-B3-0-RE-C1-Corpus-Closure.md

@@ -38,13 +38,13 @@ Author-side direct PE parsing of the downloaded DLL observed AMD64 PE32+, one na
 
 | Record set | Path | Identity |
 |---|---|---|
-| 69 tagged core cases | `tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json` | Git blob `d7acb4612ddb0e4010166645896173a1767cbf05` |
+| 69 tagged core cases | `tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json` | 114,537 bytes; SHA-256 `73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c`; Git blob `d7acb4612ddb0e4010166645896173a1767cbf05` |
 | 28 exact-byte candidates | `tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json` | SHA-256 `e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470` |
 | Normative contract | `docs/Implementation/REA6.1B.3-B3-0-Backward-Compatible-SHNP1-Interface.md` | Git blob `7972de0171636e0005e804b18798b8dd161619b2` |
 | RE source report | `docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md` | Git blob `ccb4fdbb2784b454181030cecd273ce1517fb647` |
 | Existing C1 portable verifier | `tests/rea6-1b2/b3/Verify-B3RE-Corpus.js` | SHA-256 `12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7` |
 
-C1 has already corrected its corpus provenance to the full 40-character compiler commit above. Its portable verifier has been replayed against the corrected corpus: 69 core IDs, 28 candidate IDs, zero overlap, 28/28 request and response hash/length checks, request-layout checks, and SHP1 field/capacity checks PASS. This only re-establishes C1 fixture integrity. **Do not reuse the C1 verifier's PASS status as independent semantic evidence or as a substitute for C2 reconstruction.**
+The exact 69-case oracle file was re-fetched and its SHA-256 was recomputed from the 114,537 UTF-8 bytes: `73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c`. The older `973a6937b35ef473c53f2989fa04c5683077e9bf5d179371456868b87b08a0d9` value previously stated in issue #59 does not match this file and must not be used. C1 has already corrected its corpus provenance to the full 40-character compiler commit above. Its portable verifier has been replayed against the corrected corpus: 69 core IDs, 28 candidate IDs, zero overlap, 28/28 request and response hash/length checks, request-layout checks, and SHP1 field/capacity checks PASS. This only re-establishes C1 fixture integrity. **Do not reuse the C1 verifier's PASS status as independent semantic evidence or as a substitute for C2 reconstruction.**
 
 ## 4. Required independent review procedure
 

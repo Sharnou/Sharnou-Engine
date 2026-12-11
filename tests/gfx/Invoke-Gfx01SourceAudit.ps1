@@ -29,12 +29,12 @@ $Pins=[ordered]@{
  '.github/workflows/windows-build.yml'='91e7618babff8269b8f541908761dffc68e87344'
  'assets/textures/README.md'='3bf6bc74e9f34cda077f85e2db2a639ccb409df0'
 }
-function Git([string[]]$GitArgs){$v=& git -C $SourceRoot @GitArgs;if($LASTEXITCODE-ne 0){throw "git failed: $($GitArgs-join ' ')"};return ([string]$v).Trim()}
-$head=Git @('rev-parse','HEAD')
+function Invoke-GitCommand([string[]]$GitArgs){$v=& git -C $SourceRoot @GitArgs;if($LASTEXITCODE-ne 0){throw "git failed: $($GitArgs-join ' ')"};return ([string]$v).Trim()}
+$head=Invoke-GitCommand @('rev-parse','HEAD')
 if($head-ne $ExpectedHead){throw "GFX01_BASELINE_HEAD:$head"}
 $records=[Collections.Generic.List[object]]::new()
 foreach($path in $Pins.Keys){
- $actual=Git @('rev-parse',"HEAD:$path")
+ $actual=Invoke-GitCommand @('rev-parse',"HEAD:$path")
  if($actual-ne $Pins[$path]){throw "GFX01_SOURCE_BLOB_MISMATCH:$($path):$actual"}
  $file=Join-Path $SourceRoot $path
  if(-not(Test-Path -LiteralPath $file -PathType Leaf)){throw "GFX01_SOURCE_FILE_MISSING:$path"}
@@ -59,7 +59,7 @@ if($upload-match 'ID3D11|ID3D12|Fence|CopyResource|CopyTextureRegion'){throw 'GF
 if($stream-notmatch 'filesystem::exists'-or $stream-notmatch 'State::Resident'){throw 'GFX01_STREAMING_SOURCE_CLASSIFICATION_CHANGED'}
 $compilerCandidates=@('toolchain/bin/sharnou-cxx.exe','toolchain/bin/sharnoucc.exe','Build/Toolchain/sharnou-cxx.exe','Build/Toolchain/sharnoucc.exe')
 $compilerPresent=@($compilerCandidates|Where-Object {Test-Path (Join-Path $env:GITHUB_WORKSPACE $_) -PathType Leaf}).Count-gt 0
-$assets=Git @('ls-tree','-r','--name-only','HEAD','--','assets')
+$assets=Invoke-GitCommand @('ls-tree','-r','--name-only','HEAD','--','assets')
 $visualAssetFiles=@($assets -split [regex]::Escape([Environment]::NewLine)|Where-Object {$_ -match '\.(gltf|glb|ktx2|avif|png|tif|tiff|exr)$'})
 if($visualAssetFiles.Count-ne 0){throw "GFX01_BASELINE_ASSET_POPULATION_CHANGED:$($visualAssetFiles -join ',')"}
 [IO.Directory]::CreateDirectory($EvidenceRoot)|Out-Null

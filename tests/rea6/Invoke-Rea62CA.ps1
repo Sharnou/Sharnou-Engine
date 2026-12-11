@@ -203,7 +203,7 @@ function Assert-Reject([string]$Name,[string]$ExpectedPrefix,[scriptblock]$Actio
         & $Action | Out-Null
     } catch {
         $message=$_.Exception.Message
-        if(-not $message.StartsWith($ExpectedPrefix,[StringComparison]::Ordinal)){ throw "MUTATION_WRONG_DISPOSITION:$Name:$message" }
+        if(-not $message.StartsWith($ExpectedPrefix,[StringComparison]::Ordinal)){ throw "MUTATION_WRONG_DISPOSITION:${Name}:$message" }
         $Results.Add([pscustomobject]@{name=$Name;expected=$ExpectedPrefix;actual=$message;passed=$true})
         return
     }

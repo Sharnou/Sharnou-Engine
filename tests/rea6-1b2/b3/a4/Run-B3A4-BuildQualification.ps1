@@ -207,6 +207,7 @@ if($legacyStart -lt 0 -or $legacyEnd -lt $legacyStart){throw 'Exact E4-C legacy 
 $legacyBlock=$baselineLexer.Substring($legacyStart,$legacyEnd-$legacyStart)
 $expectedLexer=@'
 export fn Lexer(string input_source, string output_response) {
+    // Preserve the original two-pointer null observation and response-capacity order.
     let input_is_null = sh_string_is_null(input_source);
     let output_is_null = sh_string_is_null(output_response);
     let pointer_is_null = 0;
@@ -219,6 +220,8 @@ export fn Lexer(string input_source, string output_response) {
     let tag_byte_2 = 0;
     let tag_byte_3 = 0;
     let tag_byte_4 = 0;
+
+    // Keep the established legacy lexer state and return behavior unchanged.
     let write_a = 0;
     let write_b = 0;
     let write_c = 0;
@@ -243,6 +246,7 @@ export fn Lexer(string input_source, string output_response) {
         if (output_capacity < 36) {
             result = -2;
         } else {
+            // This is the first input-length observation. Tag reads are gated by >=5.
             source_length = sh_string_length(input_source);
             if (source_length >= 5) {
                 tag_byte_0 = sh_span_read_u8_at(input_source, 0);
@@ -261,6 +265,8 @@ export fn Lexer(string input_source, string output_response) {
                 }
             }
             if (is_shnp1 == 1) {
+                // A tagged request must bypass the legacy one-megabyte raw-source guard.
+                // B3A3Analyze owns the frozen SHNP1 envelope, macro, source and SHP1 phases.
                 result = B3A3Analyze(input_source, output_response);
             } else {
                 // Every non-tagged request follows the byte-identical accepted E4-C path.

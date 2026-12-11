@@ -46,6 +46,7 @@ class Diagnostic(Exception):
         self.line, self.col, self.payload, self.domain = line, col, payload, domain
 
 def sha(data): return hashlib.sha256(data).hexdigest()
+sha256 = sha
 def git_blob(data): return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
 def pos(src, off):
     before = src[:off]

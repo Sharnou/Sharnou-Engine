@@ -1,0 +1,53 @@
+{
+  "schema": "sharnou-gfx-c1-candidate-record/1",
+  "status": "MATERIALIZED_LOCAL_STRUCTURAL_PASS_NOT_INDEPENDENTLY_ACCEPTED",
+  "issue": 90,
+  "archive": {
+    "name": "Sharnou-GFX-0.1C1-AuthoredGeometry-r1.zip",
+    "bytes": 67620,
+    "sha256": "960175616897719e66a65039ba4e1eb1fa61243307cdf9bcf8f3929034a0ef07"
+  },
+  "geometry": {
+    "path": "geometry/HonourWar_VisualFixture_C1.glb",
+    "bytes": 289224,
+    "sha256": "8298efca4423bfd6af8d2f6ac859d18bae50ae05a384dba98142d7ea692b5acb"
+  },
+  "source": {
+    "path": "geometry/HonourWar_VisualFixture_C1.source.json",
+    "bytes": 18267,
+    "sha256": "2460a6010a362e8a61e118637078c1c698c33667cc10bc4b9d837f49d67c5922"
+  },
+  "innerManifestSha256": "9680defab54b13e6314d840f016ad9fb9d70599cf97d0e3b43bdf107be738da3",
+  "generatorSha256": "85d3d7525c320372dfbe67f4663f7f53879279751b97ccd47c831261a516dada",
+  "verifierSha256": "58ec24916fbc7ccbb30350181378c71978cd3e021b7bfae81b472e1b99593ed0",
+  "counts": {
+    "objects": 43,
+    "vertices": 4955,
+    "indices": 22716,
+    "nodes": 46,
+    "meshes": 43,
+    "materials": 7,
+    "accessors": 172,
+    "bufferViews": 172
+  },
+  "checks": {
+    "zipIntegrity": "PASS",
+    "manifestClosure": "PASS",
+    "glbStructural": "PASS",
+    "indexBounds": "PASS",
+    "separateTrimeshParse": "PASS"
+  },
+  "knownLimits": [
+    "static only",
+    "no rig or skin weights",
+    "no animation clips",
+    "no C2 textures bound",
+    "KHR_lights_punctual is required",
+    "not Engine importer/runtime evidence",
+    "not a production character asset"
+  ],
+  "sourceFixes": [
+    "per-mesh index streams corrected from global to mesh-local indices",
+    "GLB JSON padding corrected to legal whitespace rather than NUL"
+  ]
+}

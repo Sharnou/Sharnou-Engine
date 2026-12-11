@@ -83,7 +83,7 @@ jobs:
             'src/render/GpuSkinning.hpp'='10c0664dad414a8c1739d3764db6448f9ee2a69a'
             'src/render/GpuTimestampProfiler.hpp'='428e82fe722b2aea81fdded2a22732b4768d4dc9'
             'src/render/FrustumLOD.hpp'='55fb0adf45fd27eab47167aab770caa4fc8b9c6e'
-            'src/render/HiZOcclusion.hpp'='e06fe9b1a03e3a71d714cec64e04b379212079f4'
+            'src/render/HiZOcclusion.hpp'='e06fe9b1a03a3e71d714cec64e04b379212079f4'
             'src/render/MaterialBatcher.hpp'='da7953de00a6f9bfa8babf1aba17da6ac538eea0'
             'src/render/ProductionGpuVisibility.hpp'='bd85476c98f411f9f4ac41e9e678457243aecd20'
             'src/render/RenderFrameGraph.hpp'='d8d151abe8767cb3a2d2e247c5f9b2da5a820c10'

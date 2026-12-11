@@ -128,7 +128,7 @@
     },
     {
       "path": "src/render/HiZOcclusion.hpp",
-      "blob": "e06fe9b1a03e3a71d714cec64e04b379212079f4",
+      "blob": "e06fe9b1a03a3e71d714cec64e04b379212079f4",
       "bytes": 1916,
       "role": "CPU reference Hi-Z; occlusion query uses top-level scalar sample and ignores supplied rectangle"
     },

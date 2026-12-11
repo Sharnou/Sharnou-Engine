@@ -1,0 +1,90 @@
+name: REA6.1B.3 B3-A4 Independent Downloaded Artifact Review
+
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-a4-lexer-integration-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-a4-independent-review.yml"
+      - "tests/rea6-1b2/b3/a4/review/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  independent-downloaded-artifact-review:
+    name: Download, inspect and independently replay A4 Lexer evidence
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout independent A4 reviewer
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download immutable primary A4 artifact by run ID
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A4-Native-primary
+          path: review-input
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 48772670730
+
+      - name: Checkout exact accepted B3-0 frozen corpus
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: a8d7d800b8d9635f8aef335c91c97372445edd8a
+          path: b3-frozen
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify downloaded primary ancestry and immutable corpus
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'review-input\B3A4-Evidence'
+          $nativeReportPath = Join-Path $evidence 'B3A4-Native-Report.json'
+          $buildReportPath = Join-Path $evidence 'B3A4-Build-Report.json'
+          if (-not (Test-Path -LiteralPath $nativeReportPath -PathType Leaf)) { throw 'Downloaded A4 native report missing.' }
+          if (-not (Test-Path -LiteralPath $buildReportPath -PathType Leaf)) { throw 'Downloaded A4 build report missing.' }
+          $native = Get-Content -LiteralPath $nativeReportPath -Raw | ConvertFrom-Json
+          $build = Get-Content -LiteralPath $buildReportPath -Raw | ConvertFrom-Json
+          if ($native.runner.run_id -ne '48772670730' -or $native.ancestry.engine_commit -ne 'd7215cc313926bc38ebd97aa7278bdbda1ac1008') { throw 'Downloaded primary artifact has unexpected run/commit identity.' }
+          if ($build.runner.run_id -ne '48772670730' -or $build.ancestry.compiler_commit -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67') { throw 'Downloaded build report has unexpected compiler/run identity.' }
+          $corpus = Join-Path $env:GITHUB_WORKSPACE 'b3-frozen\tests\rea6-1b2\b3\REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json'
+          $sha = (Get-FileHash -LiteralPath $corpus -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sha -ne '78491fab6b9c1173d665ef03c4691e6d009c23638867e026299b2cb238f87bad') { throw "Frozen B3 corpus SHA mismatch: $sha" }
+
+      - name: Independently parse A4 reviewer script
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reviewer = Join-Path $env:GITHUB_WORKSPACE 'tests\rea6-1b2\b3\a4\review\Run-B3A4-IndependentReview.ps1'
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($reviewer,[ref]$tokens,[ref]$errors)
+          if ($errors.Count -gt 0) { throw (($errors | ForEach-Object { "$($_.Extent.StartLineNumber):$($_.Extent.StartColumnNumber): $($_.Message)" }) -join [Environment]::NewLine) }
+
+      - name: Independently inspect PE and replay 97 B3 plus 48 B.2 cases
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $reviewer = Join-Path $root 'tests\rea6-1b2\b3\a4\review\Run-B3A4-IndependentReview.ps1'
+          & $reviewer -EvidenceRoot (Join-Path $root 'review-input\B3A4-Evidence') -FrozenCorpusPath (Join-Path $root 'b3-frozen\tests\rea6-1b2\b3\REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json') -ReviewOutput (Join-Path $root 'B3A4-Independent-Review')
+
+      - name: Upload independent A4 review report and replay ledgers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A4-Independent-Review
+          path: |
+            B3A4-Independent-Review/
+            REA6.1B.3-B3-A4-Independent-Review.zip
+          if-no-files-found: warn
+          retention-days: 90

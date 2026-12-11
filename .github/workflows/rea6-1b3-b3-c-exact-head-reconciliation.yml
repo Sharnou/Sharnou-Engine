@@ -1,0 +1,139 @@
+name: REA6.1B.3 B3-C Exact-Head Final Aggregate Reconciliation
+
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-c-exact-head-reconciliation-20261211
+    paths:
+      - .github/workflows/rea6-1b3-b3-c-exact-head-reconciliation.yml
+      - tests/rea6-1b2/b3/b3c/**
+      - docs/Implementation/REA6.1B.3-B3-C-Exact-Head-Reconciliation.md
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: b3-c-exact-head-reconciliation-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  exact-head-reconciliation:
+    name: Windows AMD64 primary/independent artifact closure
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout B3-C reviewer source at exact workflow SHA
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact B3-A5 Engine source
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: 4b570a462543dcee3f16287219236727e4b2c5ff
+          path: engine-source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout immutable accepted B3-0 corpus
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: a8d7d800b8d9635f8aef335c91c97372445edd8a
+          path: b3-frozen
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Bind independent B3-C reviewer provenance
+        id: provenance
+        shell: pwsh
+        run: |
+          $reviewer = (git rev-parse HEAD).Trim()
+          if ($reviewer -ne $env:GITHUB_SHA) { throw 'B3-C reviewer checkout does not match exact workflow SHA.' }
+          $engine = (git -C engine-source rev-parse HEAD).Trim()
+          if ($engine -ne '4b570a462543dcee3f16287219236727e4b2c5ff') { throw 'B3-C Engine checkout SHA mismatch.' }
+          $workflowBlob = (git rev-parse 'HEAD:.github/workflows/rea6-1b3-b3-c-exact-head-reconciliation.yml').Trim()
+          $scriptBlob = (git rev-parse 'HEAD:tests/rea6-1b2/b3/b3c/Invoke-B3C-FinalReconciliation.ps1').Trim()
+          "reviewer_sha=$reviewer" >> $env:GITHUB_OUTPUT
+          "engine_sha=$engine" >> $env:GITHUB_OUTPUT
+          "workflow_blob=$workflowBlob" >> $env:GITHUB_OUTPUT
+          "script_blob=$scriptBlob" >> $env:GITHUB_OUTPUT
+
+      - name: Resolve immutable upstream workflow run identities
+        id: upstream
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $primary = Invoke-RestMethod -Uri 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/runs/48777526209' -Headers $headers
+          $independent = Invoke-RestMethod -Uri 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/runs/48807232319' -Headers $headers
+          if ($primary.status -ne 'completed' -or $primary.conclusion -ne 'success' -or
+              $primary.head_sha -ne '4b570a462543dcee3f16287219236727e4b2c5ff' -or
+              $primary.path -ne '.github/workflows/rea6-1b3-b3-a5-exact-head-qualification.yml') {
+            throw 'B3-A5 primary workflow run metadata does not match its immutable source identity.'
+          }
+          if ($independent.status -ne 'completed' -or $independent.conclusion -ne 'success' -or
+              $independent.head_sha -ne '998969aad3515ef7df32b1eb5ca7970912f74c0b' -or
+              $independent.path -ne '.github/workflows/rea6-1b3-b3-b-independent-review.yml') {
+            throw 'B3-B independent workflow run metadata does not match its reviewer identity.'
+          }
+          "primary_head_sha=$($primary.head_sha)" >> $env:GITHUB_OUTPUT
+          "independent_head_sha=$($independent.head_sha)" >> $env:GITHUB_OUTPUT
+
+      - name: Download immutable B3-A5 and B3-B artifacts by ID
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $primary = Join-Path $env:RUNNER_TEMP 'B3-A5-Primary-Artifact-16519522584.zip'
+          $independent = Join-Path $env:RUNNER_TEMP 'B3-B-Independent-Artifact-16534952957.zip'
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16519522584/zip' -Headers $headers -OutFile $primary -MaximumRedirection 10
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16534952957/zip' -Headers $headers -OutFile $independent -MaximumRedirection 10
+          if (-not (Test-Path -LiteralPath $primary -PathType Leaf) -or
+              -not (Test-Path -LiteralPath $independent -PathType Leaf)) {
+            throw 'B3-C immutable upstream artifact download failed.'
+          }
+          Write-Host "Primary artifact bytes=$((Get-Item $primary).Length)"
+          Write-Host "Independent artifact bytes=$((Get-Item $independent).Length)"
+
+      - name: Verify both immutable packages and reconcile 97 + 48 rows
+        shell: pwsh
+        run: |
+          $primary = Join-Path $env:RUNNER_TEMP 'B3-A5-Primary-Artifact-16519522584.zip'
+          $independent = Join-Path $env:RUNNER_TEMP 'B3-B-Independent-Artifact-16534952957.zip'
+          $evidence = Join-Path $env:RUNNER_TEMP 'B3C-Final-Evidence'
+          $parameters = @{
+            PrimaryArtifactZip = $primary
+            IndependentArtifactZip = $independent
+            EngineSourceRoot = (Join-Path $env:GITHUB_WORKSPACE 'engine-source')
+            FrozenCorpusRoot = (Join-Path $env:GITHUB_WORKSPACE 'b3-frozen')
+            EvidenceRoot = $evidence
+            ReviewerWorkflowSha = '\${{ steps.provenance.outputs.reviewer_sha }}'
+            ReviewerWorkflowBlobSha = '\${{ steps.provenance.outputs.workflow_blob }}'
+            ReviewerScriptBlobSha = '\${{ steps.provenance.outputs.script_blob }}'
+            PrimaryWorkflowHeadSha = '\${{ steps.upstream.outputs.primary_head_sha }}'
+            IndependentWorkflowRunHeadSha = '\${{ steps.upstream.outputs.independent_head_sha }}'
+          }
+          ./tests/rea6-1b2/b3/b3c/Invoke-B3C-FinalReconciliation.ps1 @parameters
+          $report = Get-Content (Join-Path $evidence 'B3C-Final-Reconciliation-Report.json') -Raw | ConvertFrom-Json -Depth 100
+          if ($report.disposition -ne 'ACCEPT' -or $report.b3_aggregate_accepted -ne $true -or
+              $report.reconciliation.b3_case_rows -ne 97 -or $report.reconciliation.b2_case_rows -ne 48 -or
+              $report.reconciliation.discrepancies -ne 0 -or $report.reconciliation.failed_checks -ne 0) {
+            throw 'B3-C final aggregate report does not satisfy acceptance.'
+          }
+
+      - name: Upload immutable B3-C aggregate evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-C-Final-Aggregate-Reconciliation
+          path: \${{ runner.temp }}/B3C-Final-Evidence
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90

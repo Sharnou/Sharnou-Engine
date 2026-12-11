@@ -146,6 +146,22 @@ $Forbidden=@('D3DCompile','D3DPreprocess','D3DReflect','D3DDisassemble','D3DGetB
 foreach($Name in $Forbidden){if($Name -in $AllNames){throw "PE_FORBIDDEN_IMPORT_PRESENT:$Name"}}
 foreach($Name in @('delay_import','bound_import','tls','clr')){if($Dirs[$Name].rva -ne 0 -or $Dirs[$Name].size -ne 0){throw "PE_UNEXPECTED_DIRECTORY:$Name"}}
 
+$Canonical=[Collections.Generic.List[string]]::new()
+$Canonical.Add(("H|{0}|{1}|{2}|{3}|{4}|{5}|{6}" -f $Machine,$Magic,$Entry,$ImageBase,$Subsystem,$SizeOfImage,$SizeOfHeaders))
+foreach($S in $Sections){
+    $Flags=[uint32]::Parse($S.characteristics.Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $Canonical.Add(("S|{0}|{1}|{2}|{3}|{4}|{5}|{6}" -f $S.name,$S.virtual_size,$S.virtual_address,$S.raw_size,$S.raw_pointer,$Flags,$S.characteristics))
+}
+foreach($Index in @(0,1,2,3,4,5,6,9,10,11,12,13,14)){
+    $D=Directory $B $DirStart $DirCount $Index
+    $Canonical.Add(("D|{0}|{1}|{2}" -f $Index,$D.rva,$D.size))
+}
+$Pairs=[Collections.Generic.List[string]]::new()
+foreach($Descriptor in $Imports){foreach($Function in $Descriptor.names){$Pairs.Add($Descriptor.dll.ToUpperInvariant()+'!'+$Function.ToUpperInvariant())}}
+$SortedPairs=[string[]]$Pairs.ToArray()
+[Array]::Sort($SortedPairs,[StringComparer]::Ordinal)
+$Canonical.Add(("T|{0}|{1}" -f $Imports.Count,($DllNames -join ',')))
+foreach($Pair in $SortedPairs){$Canonical.Add('I|'+$Pair)}
 $Sha=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 $Report=[ordered]@{
     schema='sharnou-gfx-0-1b-a1-pe-report/1'
@@ -174,6 +190,7 @@ $Report=[ordered]@{
     import_names=$AllNames
     import_descriptor_terminator=$Terminated
     data_directories=$Dirs
+    canonical_rows=$Canonical.ToArray()
     dynamic_loader_imports_present=$false
     d3dcompiler_import_present=$false
 }

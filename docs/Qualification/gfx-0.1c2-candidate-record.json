@@ -1,0 +1,67 @@
+{
+  "schema": "sharnou-gfx-c2-candidate-record/1",
+  "status": "MATERIALIZED_LOCAL_STRUCTURAL_PASS_NOT_INDEPENDENTLY_ACCEPTED",
+  "issue": 91,
+  "archive": {
+    "name": "Sharnou-GFX-0.1C2-AuthoredMaterials-r1.zip",
+    "bytes": 56349,
+    "sha256": "0affe475a4c2c6d4644d85efa784a458381e5c32f0de54f1cf2649bba8887c82"
+  },
+  "source": {
+    "path": "materials/GFX_C2_Material_Source.json",
+    "bytes": 15853,
+    "sha256": "84148b613235855d3206d334ef437d87f50b582fe88baae4cfb9fb7a6a7f7f09"
+  },
+  "generatorSha256": "85d3d7525c320372dfbe67f4663f7f53879279751b97ccd47c831261a516dada",
+  "verifierSha256": "58ec24916fbc7ccbb30350181378c71978cd3e021b7bfae81b472e1b99593ed0",
+  "counts": {
+    "materials": 6,
+    "editableSvg": 6,
+    "ktx2Maps": 18,
+    "resolution": "64x64",
+    "channels": "RGBA8",
+    "mipLevels": 1
+  },
+  "semantics": {
+    "baseColor": {
+      "vkFormat": 43,
+      "format": "VK_FORMAT_R8G8B8A8_SRGB",
+      "transfer": "sRGB",
+      "alpha": "straight"
+    },
+    "normal": {
+      "vkFormat": 37,
+      "format": "VK_FORMAT_R8G8B8A8_UNORM",
+      "transfer": "linear",
+      "convention": "tangent +Y OpenGL"
+    },
+    "orm": {
+      "vkFormat": 37,
+      "format": "VK_FORMAT_R8G8B8A8_UNORM",
+      "transfer": "linear",
+      "channels": {
+        "R": "AO",
+        "G": "roughness",
+        "B": "metallic",
+        "A": 1
+      }
+    }
+  },
+  "checks": {
+    "zipIntegrity": "PASS",
+    "manifestClosure": "PASS",
+    "ktx2HeaderAndLevelRanges": "PASS",
+    "dfdAndChannelStructure": "PASS",
+    "vkFormatTransferConsistency": "PASS",
+    "svgXml": "PASS"
+  },
+  "knownLimits": [
+    "64x64 fixture only",
+    "one mip only",
+    "uncompressed RGBA8 KTX2",
+    "no Basis ETC1S/UASTC",
+    "no GPU upload/streaming/runtime evidence",
+    "not a third-party Khronos validator",
+    "not an independent reviewer acceptance"
+  ]
+}

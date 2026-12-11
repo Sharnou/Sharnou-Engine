@@ -123,7 +123,7 @@ A compiler feature is available only when an exact pinned Sharnou-native probe c
 
 ### B3-A5 acceptance population
 
-The active tagged candidate core is the existing 69-case set. The 28 B3RE candidates enter B3-A5 only if B3-0-RE-C explicitly ACCEPTS them into the frozen B3-0 corpus. Cases marked REVISE must be regenerated and re-audited; DEFER cases block B3-0 ACCEPT; EXCLUDE cases are recorded with rationale and remain outside B3 acceptance. There is no automatic 97-case population.
+The active tagged candidate core is the existing 69-case set. Each B3RE candidate may enter the B3-A5 acceptance population only if C2 (#67) explicitly ACCEPTS it into the frozen B3-0 corpus and B3-0 aggregate acceptance is achieved. Cases marked REVISE must be regenerated and re-audited; DEFER cases block aggregate ACCEPT; EXCLUDE cases remain outside B3 acceptance. There is no automatic 97-case population.
 
 
 
@@ -133,7 +133,7 @@ The following issues decompose the already-authorized sequential work. These are
 
 | Order | Milestone | Tracking issue | Entry condition |
 |---:|---|---:|---|
-| 1 | B3-0-RE-C — separate contract and 69-core/B3RE case adjudication | [#58](https://github.com/Sharnou/Sharnou-Engine/issues/58) | **SOLE NEXT MILESTONE.** Independent review and per-case ACCEPT / REVISE / DEFER / EXCLUDE results. |
+| 1 | B3-0-RE-C2 — separate independent review of the 69 core and 28 B3RE candidates | [#67](https://github.com/Sharnou/Sharnou-Engine/issues/67) | **SOLE NEXT MILESTONE.** Independent per-case ACCEPT / REVISE / DEFER / EXCLUDE dispositions; B3-0 remains DEFER. |
 | 2 | B3-0 aggregate — protocol and oracle closure | [#59](https://github.com/Sharnou/Sharnou-Engine/issues/59) | #58 ACCEPT; all normative conflicts and corpus dispositions reconciled. |
 | 3 | B3-A0 — Sharnou-native compiler capability closure | [#60](https://github.com/Sharnou/Sharnou-Engine/issues/60) | #59 ACCEPT. First authorized native compiler probe stage. |
 | 4 | B3-A1 — native SHNP envelope parser | [#61](https://github.com/Sharnou/Sharnou-Engine/issues/61) | #60 ACCEPT. |

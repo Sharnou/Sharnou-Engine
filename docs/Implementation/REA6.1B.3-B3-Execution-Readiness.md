@@ -172,7 +172,7 @@ B3-0-RE-C1 (#66) produced a canonical, machine-readable 28-case corpus and repla
 
 ## 15. C2 execution package prepared — independent review still pending
 
-The sole next milestone remains B3-0-RE-C2 (#67). Its reviewer packet is `docs/Implementation/REA6.1B.3-B3-0-RE-C2-Independent-Reviewer-Packet.md` (Git blob `ddb4f35fe3d2166a7b51e15ec0fb3bea1090f6a5`). The complete case worksheet is `tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json` (Git blob `b9d043b1d3ba2af3f7604fd909bc6a316d6a0a64`). It includes all 69 core and 28 B3RE candidate records; all 97 reviewer disposition fields remain unset.
+The sole next milestone remains B3-0-RE-C2 (#67). Its reviewer packet is `docs/Implementation/REA6.1B.3-B3-0-RE-C2-Independent-Reviewer-Packet.md` (Git blob `df82bc85c4c36d6b801bf178af2fea1d5133a8ea`). The complete case worksheet is `tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json` (Git blob `b9d043b1d3ba2af3f7604fd909bc6a316d6a0a64`). It includes all 69 core and 28 B3RE candidate records; all 97 reviewer disposition fields remain unset.
 
 This preparation is not C2 evidence. A separate reviewer process must independently reproduce the E4-C product pins, the 69+28 exact-byte expectations, semantic precedence and diagnostics, then record per-case ACCEPT / REVISE / DEFER / EXCLUDE outcomes and reproducible provenance. C2 remains OPEN / NOT ACCEPTED, B3-0 aggregate remains blocked, and B3-A remains blocked.
 

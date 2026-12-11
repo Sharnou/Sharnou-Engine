@@ -13,6 +13,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+trap { Write-Host ('B3C_ERROR_STACKTRACE=' + $_.ScriptStackTrace); throw }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -73,7 +74,7 @@ function ZipCountAndCrc([string]$path){
    $stream=$entry.Open();$sha=[Security.Cryptography.SHA256]::Create()
    try{$null=$sha.ComputeHash($stream)}finally{$sha.Dispose();$stream.Dispose()}
   }
-  return $zip.Entries.Count
+  return @($zip.Entries).Count
  }finally{$zip.Dispose()}
 }
 function ExpandZip([string]$zipPath,[string]$destination,[int]$expectedEntries){
@@ -81,7 +82,7 @@ function ExpandZip([string]$zipPath,[string]$destination,[int]$expectedEntries){
  [IO.Directory]::CreateDirectory($destination)|Out-Null
  $zip=[IO.Compression.ZipFile]::OpenRead($zipPath)
  try{
-  if($zip.Entries.Count-ne $expectedEntries){throw "B3C_ZIP_ENTRY_COUNT:$($zip.Entries.Count)/$expectedEntries"}
+  if(@($zip.Entries).Count-ne $expectedEntries){throw "B3C_ZIP_ENTRY_COUNT:$(@($zip.Entries).Count)/$expectedEntries"}
   $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
   foreach($entry in $zip.Entries){
    $relative=SafeRelative ([string]$entry.FullName)
@@ -96,11 +97,11 @@ function ExpandZip([string]$zipPath,[string]$destination,[int]$expectedEntries){
    try{$entryStream.CopyTo($output)}finally{$output.Dispose();$entryStream.Dispose()}
   }
  }finally{$zip.Dispose()}
- return $zip.Entries.Count
+ return @($zip.Entries).Count
 }
 function VerifyPrimaryManifest([string]$root,[string]$manifestPath){
  $manifest=Get-Content -LiteralPath $manifestPath -Raw|ConvertFrom-Json -Depth 100
- if($manifest.entries.Count-ne 359-or $manifest.file_count-ne 359){throw "B3C_PRIMARY_MANIFEST_COUNT:$($manifest.entries.Count)"}
+ if(@($manifest.entries).Count-ne 359-or $manifest.file_count-ne 359){throw "B3C_PRIMARY_MANIFEST_COUNT:$(@($manifest.entries).Count)"}
  $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
  foreach($entry in $manifest.entries){
   $relative=SafeRelative ([string]$entry.path)
@@ -112,16 +113,16 @@ function VerifyPrimaryManifest([string]$root,[string]$manifestPath){
  $manifestFull=[IO.Path]::GetFullPath($manifestPath)
  $rootFull=[IO.Path]::GetFullPath($root).TrimEnd([IO.Path]::DirectorySeparatorChar)
  $actual=@(Get-ChildItem -LiteralPath $root -File -Recurse|Where-Object {$_.FullName-ne $manifestFull})
- if($actual.Count-ne 359){throw "B3C_PRIMARY_CLOSED_MEMBERSHIP_COUNT:$($actual.Count)"}
+ if(@($actual).Count-ne 359){throw "B3C_PRIMARY_CLOSED_MEMBERSHIP_COUNT:$(@($actual).Count)"}
  foreach($file in $actual){
   $relative=$file.FullName.Substring($rootFull.Length+1).Replace('\','/')
   if(-not $seen.Contains($relative)){throw "B3C_PRIMARY_UNMANIFESTED_MEMBER:$relative"}
  }
- return [pscustomobject]@{entries=$manifest.entries.Count;manifest_sha256=(HashFile $manifestPath);closed_membership=$true}
+ return [pscustomobject]@{entries=@($manifest.entries).Count;manifest_sha256=(HashFile $manifestPath);closed_membership=$true}
 }
 function VerifyIndependentManifest([string]$root,[string]$manifestPath){
  $rows=@(Get-Content -LiteralPath $manifestPath|Where-Object {-not [string]::IsNullOrWhiteSpace($_)})
- if($rows.Count-ne 754){throw "B3C_INDEPENDENT_MANIFEST_COUNT:$($rows.Count)"}
+ if(@($rows).Count-ne 754){throw "B3C_INDEPENDENT_MANIFEST_COUNT:$(@($rows).Count)"}
  $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
  foreach($line in $rows){
   if($line-notmatch '^\s*([0-9a-fA-F]{64})\s+(\d+)\s+(.+?)\s*$'){throw "B3C_INDEPENDENT_MANIFEST_ROW:$line"}
@@ -135,12 +136,12 @@ function VerifyIndependentManifest([string]$root,[string]$manifestPath){
  $reportFull=[IO.Path]::GetFullPath((Join-Path $root 'B3B-Independent-Review-Report.json'))
  $rootFull=[IO.Path]::GetFullPath($root).TrimEnd([IO.Path]::DirectorySeparatorChar)
  $actual=@(Get-ChildItem -LiteralPath $root -File -Recurse|Where-Object {$_.FullName-ne $manifestFull-and $_.FullName-ne $reportFull})
- if($actual.Count-ne 754){throw "B3C_INDEPENDENT_CLOSED_MEMBERSHIP_COUNT:$($actual.Count)"}
+ if(@($actual).Count-ne 754){throw "B3C_INDEPENDENT_CLOSED_MEMBERSHIP_COUNT:$(@($actual).Count)"}
  foreach($file in $actual){
   $relative=$file.FullName.Substring($rootFull.Length+1).Replace('\','/')
   if(-not $seen.Contains($relative)){throw "B3C_INDEPENDENT_UNMANIFESTED_MEMBER:$relative"}
  }
- return [pscustomobject]@{entries=$rows.Count;closed_membership=$true}
+ return [pscustomobject]@{entries=@($rows).Count;closed_membership=$true}
 }
 function AssertEqual([object]$left,[object]$right,[string]$label){
  if([string]$left -cne [string]$right){throw "B3C_VALUE_MISMATCH:$($label):left=$left;right=$right"}
@@ -223,12 +224,12 @@ $independentB3=@(Get-Content -LiteralPath $independentB3Path -Raw|ConvertFrom-Js
 $independentB2=@(Get-Content -LiteralPath $independentB2Path -Raw|ConvertFrom-Json -Depth 100)
 $candidateAudit=Get-Content -LiteralPath $candidateAuditPath -Raw|ConvertFrom-Json -Depth 100
 $controlAudit=Get-Content -LiteralPath $controlAuditPath -Raw|ConvertFrom-Json -Depth 100
-Check 'Primary/independent B3 ledgers and B2 matrices have exact expected row counts' ($primaryLedger.Count-eq 97-and $independentB3.Count-eq 97-and $primaryB2.Count-eq 48-and $independentB2.Count-eq 48-and $matrix.Count-eq 48) ''
-Check 'Independent candidate/control PE and unwind evidence match pinned DLL images' ($candidateAudit.sha256-eq $E.CandidateSha-and $controlAudit.sha256-eq $E.ControlSha-and $candidateAudit.unwind_records.Count-eq 35-and $controlAudit.unwind_records.Count-eq 13) ''
+Check 'Primary/independent B3 ledgers and B2 matrices have exact expected row counts' (@($primaryLedger).Count-eq 97-and @($independentB3).Count-eq 97-and @($primaryB2).Count-eq 48-and @($independentB2).Count-eq 48-and @($matrix).Count-eq 48) ''
+Check 'Independent candidate/control PE and unwind evidence match pinned DLL images' ($candidateAudit.sha256-eq $E.CandidateSha-and $controlAudit.sha256-eq $E.ControlSha-and @($candidateAudit.unwind_records).Count-eq 35-and @($controlAudit.unwind_records).Count-eq 13) ''
 AssertPe $candidateAudit 'candidate' $E.CandidateSha $E.CandidateBytes 35
 AssertPe $controlAudit 'control' $E.ControlSha $E.ControlBytes 13
-Check 'Candidate PE boundary has one Lexer export, zero imports and 35 unwind records' ($candidateAudit.exports.Count-eq 1-and $candidateAudit.exports[0]-eq 'Lexer'-and $candidateAudit.imports-eq 0-and $candidateAudit.iat-eq 0-and $candidateAudit.tls-eq 0-and $candidateAudit.bound_imports-eq 0-and $candidateAudit.delay_imports-eq 0-and $candidateAudit.clr-eq 0-and $candidateAudit.runtime_functions-eq 35) ''
-Check 'E4-C control PE boundary has one Lexer export, zero imports and 13 unwind records' ($controlAudit.exports.Count-eq 1-and $controlAudit.exports[0]-eq 'Lexer'-and $controlAudit.imports-eq 0-and $controlAudit.iat-eq 0-and $controlAudit.tls-eq 0-and $controlAudit.bound_imports-eq 0-and $controlAudit.delay_imports-eq 0-and $controlAudit.clr-eq 0-and $controlAudit.runtime_functions-eq 13) ''
+Check 'Candidate PE boundary has one Lexer export, zero imports and 35 unwind records' (@($candidateAudit.exports).Count-eq 1-and $candidateAudit.exports[0]-eq 'Lexer'-and $candidateAudit.imports-eq 0-and $candidateAudit.iat-eq 0-and $candidateAudit.tls-eq 0-and $candidateAudit.bound_imports-eq 0-and $candidateAudit.delay_imports-eq 0-and $candidateAudit.clr-eq 0-and $candidateAudit.runtime_functions-eq 35) ''
+Check 'E4-C control PE boundary has one Lexer export, zero imports and 13 unwind records' (@($controlAudit.exports).Count-eq 1-and $controlAudit.exports[0]-eq 'Lexer'-and $controlAudit.imports-eq 0-and $controlAudit.iat-eq 0-and $controlAudit.tls-eq 0-and $controlAudit.bound_imports-eq 0-and $controlAudit.delay_imports-eq 0-and $controlAudit.clr-eq 0-and $controlAudit.runtime_functions-eq 13) ''
 
 $primaryIds=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $independentIds=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -258,7 +259,7 @@ for($i=0;$i-lt 97;$i++){
  }
  $script:b3rows.Add([pscustomobject]@{index=$i+1;case_id=$p.case_id;population=$p.population;request_sha256=$p.request_sha256;primary_response_sha256=$p.actual_response_sha256;independent_response_sha256=$r.response_sha256;transport_return=$r.transport_return;result_code=$r.result_code;payload_sha256=$r.payload_sha256;disposition='MATCH'})
 }
-Check 'All 97 primary and independent B3 case rows reconcile one-to-one in corpus order' ($script:b3rows.Count-eq 97-and $primaryIds.Count-eq 97-and $independentIds.Count-eq 97) ''
+Check 'All 97 primary and independent B3 case rows reconcile one-to-one in corpus order' (@($script:b3rows).Count-eq 97-and $primaryIds.Count-eq 97-and $independentIds.Count-eq 97) ''
 
 $matrixById=@{};foreach($m in $matrix){if($matrixById.ContainsKey([string]$m.case_id)){throw "B3C_MATRIX_DUP:$($m.case_id)"};$matrixById[[string]$m.case_id]=$m}
 for($i=0;$i-lt 48;$i++){
@@ -284,7 +285,7 @@ for($i=0;$i-lt 48;$i++){
  }
  $script:b2rows.Add([pscustomobject]@{index=$i+1;case_id=$p.case_id;mode=$p.mode;input_sha256=$p.input_sha256;primary_candidate_output_sha256=$p.a4_sha256;independent_candidate_output_sha256=$r.candidate_output_sha256;primary_control_output_sha256=$p.control_sha256;independent_control_output_sha256=$r.control_output_sha256;candidate_return=$r.candidate_return;control_return=$r.control_return;byte_identical=$true;disposition='MATCH'})
 }
-Check 'All 48 primary/independent B2 calls reconcile input, mode, return, full output hashes and guards' ($script:b2rows.Count-eq 48) ''
+Check 'All 48 primary/independent B2 calls reconcile input, mode, return, full output hashes and guards' (@($script:b2rows).Count-eq 48) ''
 Check 'B3-A5 and B3-B preserve identical Engine, E4-C, Compiler and B3-0 corpus pins' ($closure.engine_commit-eq $independentReport.source.engine_source_sha-and $closure.engine_commit-eq $independentReport.source.engine_source_sha-and $closure.compiler_commit-eq $independentReport.source.compiler_pin-and $closure.frozen_corpus_sha256-eq $independentReport.source.corpus_sha256) ''
 
 $corpusFile=Join-Path $FrozenCorpusRoot 'tests/rea6-1b2/b3/REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json'
@@ -293,7 +294,7 @@ Check 'Frozen corpus checkout exact SHA-256' ((HashBytes $corpusBytes)-eq $E.Cor
 $corpus=Get-Content -LiteralPath $corpusFile -Raw|ConvertFrom-Json -Depth 100
 $core=@($corpus.cases|Where-Object {$_.population-eq 'B3O_CORE'})
 $b3re=@($corpus.cases|Where-Object {$_.population-eq 'B3RE_CANDIDATE'})
-Check 'Frozen B3-0 corpus is 97 ACCEPT cases with 69 core and 28 B3RE' ($corpus.disposition-eq 'ACCEPT'-and $corpus.cases.Count-eq 97-and $core.Count-eq 69-and $b3re.Count-eq 28) ''
+Check 'Frozen B3-0 corpus is 97 ACCEPT cases with 69 core and 28 B3RE' ($corpus.disposition-eq 'ACCEPT'-and @($corpus.cases).Count-eq 97-and @($core).Count-eq 69-and @($b3re).Count-eq 28) ''
 for($i=0;$i-lt 97;$i++){AssertEqual $corpus.cases[$i].case_id $primaryLedger[$i].case_id "CORPUS_ORDER.$i"}
 
 [IO.Directory]::CreateDirectory($EvidenceRoot)|Out-Null
@@ -308,7 +309,7 @@ $report=[ordered]@{
  primary=[ordered]@{artifact_id=$E.PrimaryArtifactId;workflow_run_id=$E.PrimaryRunId;workflow_commit_sha=$PrimaryWorkflowHeadSha;outer_bytes=$E.PrimaryOuterBytes;outer_sha256=$E.PrimaryOuterSha;inner_bytes=$E.PrimaryInnerBytes;inner_sha256=$E.PrimaryInnerSha;manifest_entries=359;primary_native_cases=97;primary_b2_cases=48}
  independent=[ordered]@{artifact_id=$E.IndependentArtifactId;workflow_run_id=$E.IndependentRunId;artifact_bytes=$E.IndependentBytes;artifact_sha256=$E.IndependentSha;reviewer_workflow_commit_sha=$independentReport.reviewer.workflow_commit_sha;reviewer_workflow_blob_sha=$independentReport.reviewer.workflow_blob_sha;reviewer_script_blob_sha=$independentReport.reviewer.script_blob_sha;manifest_entries=754;independent_native_cases=97;independent_b2_cases=48;checks=$independentReport.replay.checks;failed_checks=$independentReport.replay.failed_checks;discrepancies=$independentReport.replay.discrepancies}
  reviewer=[ordered]@{workflow_commit_sha=$ReviewerWorkflowSha;workflow_blob_sha=$ReviewerWorkflowBlobSha;script_blob_sha=$ReviewerScriptBlobSha;run_id=$env:GITHUB_RUN_ID;job=$env:GITHUB_JOB;os=$env:RUNNER_OS;process_architecture=[Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()}
- reconciliation=[ordered]@{b3_case_rows=$script:b3rows.Count;b3_case_discrepancies=0;b2_case_rows=$script:b2rows.Count;b2_case_discrepancies=0;candidate_dll_sha256=$E.CandidateSha;candidate_runtime_functions=35;control_dll_sha256=$E.ControlSha;control_runtime_functions=13;candidate_imports=0;candidate_iat=0;candidate_tls=0;candidate_bound_imports=0;candidate_delay_imports=0;candidate_clr=0;control_imports=0;control_iat=0;control_tls=0;control_bound_imports=0;control_delay_imports=0;control_clr=0;manifest_entries_primary=359;manifest_entries_independent=754;checks=$script:checks.Count;failed_checks=0;discrepancies=0}
+ reconciliation=[ordered]@{b3_case_rows=@($script:b3rows).Count;b3_case_discrepancies=0;b2_case_rows=@($script:b2rows).Count;b2_case_discrepancies=0;candidate_dll_sha256=$E.CandidateSha;candidate_runtime_functions=35;control_dll_sha256=$E.ControlSha;control_runtime_functions=13;candidate_imports=0;candidate_iat=0;candidate_tls=0;candidate_bound_imports=0;candidate_delay_imports=0;candidate_clr=0;control_imports=0;control_iat=0;control_tls=0;control_bound_imports=0;control_delay_imports=0;control_clr=0;manifest_entries_primary=359;manifest_entries_independent=754;checks=@($script:checks).Count;failed_checks=0;discrepancies=0}
  non_authorizations=@('B3-C does not authorize B.4.','B.4 requires its own qualification and separate explicit authorization.','No production source/DLL replacement, merge, release or default-branch promotion was performed.')
  hashes_are_integrity_evidence_not_signatures=$true
 }

@@ -123,11 +123,11 @@ function Find-Chunk([byte[]]$Container,[string]$FourCC){
 function Add-Canonical([System.Collections.Generic.List[string]]$Rows,[string]$Value){$Rows.Add($Value)}
 function Read-TypeRecord(
  [byte[]]$Data,[uint32]$Offset,[int]$Depth,[hashtable]$Seen,
- [System.Collections.Generic.List[object]]$Types,
- [System.Collections.Generic.List[object]]$Members,
- [System.Collections.Generic.List[string]]$Rows,
- [System.Collections.Generic.List[object]]$Ranges,
- [System.Collections.Generic.List[object]]$Strings
+ [System.Collections.Generic.List[object]]$TypeRecords,
+ [System.Collections.Generic.List[object]]$MemberRecords,
+ [System.Collections.Generic.List[string]]$CanonicalRows,
+ [System.Collections.Generic.List[object]]$RegionRanges,
+ [System.Collections.Generic.List[object]]$StringRecords
 ){
  if($Depth -gt 16){throw "TYPE_DEPTH_LIMIT:$Offset"}
  if($Offset -lt 60 -or ($Offset%4) -ne 0){throw "TYPE_OFFSET_INVALID:$Offset"}
@@ -137,7 +137,7 @@ function Read-TypeRecord(
   if($Seen[$key] -eq 'DONE'){return}
  }
  Assert-Range $Data $Offset 36 "RDEF.type[$Offset]"
- Add-Range $Ranges $Data $Offset 36 "type[$Offset]"
+ Add-Range $RegionRanges $Data $Offset 36 "type[$Offset]"
  $Seen[$key]='ACTIVE'
  $klass=U16 $Data $Offset 'type.class'
  $type=U16 $Data ($Offset+2) 'type.type'
@@ -152,26 +152,26 @@ function Read-TypeRecord(
  $name=''
  if($nameOffset -ne 0){
   $nameRecord=Read-AsciiZ $Data $nameOffset 'type.name'
-  $name=$nameRecord.value;$Strings.Add($nameRecord)
+  $name=$nameRecord.value;$StringRecords.Add($nameRecord)
  }
  if($memberCount -gt 128){throw "TYPE_MEMBER_COUNT:$Offset"}
  if($memberCount -gt 0){
   if($memberOffset -lt 60 -or ($memberOffset%4) -ne 0){throw "TYPE_MEMBER_OFFSET:$Offset"}
-  Add-Range $Ranges $Data $memberOffset ([uint64]$memberCount*12) "typeMembers[$Offset]"
+  Add-Range $RegionRanges $Data $memberOffset ([uint64]$memberCount*12) "typeMembers[$Offset]"
  }elseif($memberOffset -ne 0){throw "TYPE_MEMBER_OFFSET_WITH_ZERO_COUNT:$Offset"}
- $Types.Add([pscustomobject]@{offset=$Offset;class=$klass;type=$type;rows=$rows;columns=$cols;elements=$elements;member_count=$memberCount;member_offset=$memberOffset;unknown=$unknown;name_offset=$nameOffset;name=$name})
- Add-Canonical $Rows ("T|$Offset|$klass|$type|$rows|$cols|$elements|$memberCount|$memberOffset|$($unknown -join ',')|$nameOffset|$name")
+ $TypeRecords.Add([pscustomobject]@{offset=$Offset;class=$klass;type=$type;rows=$rows;columns=$cols;elements=$elements;member_count=$memberCount;member_offset=$memberOffset;unknown=$unknown;name_offset=$nameOffset;name=$name})
+ Add-Canonical $CanonicalRows ("T|$Offset|$klass|$type|$rows|$cols|$elements|$memberCount|$memberOffset|$($unknown -join ',')|$nameOffset|$name")
  for($i=0;$i -lt $memberCount;$i++){
   $o=[uint64]$memberOffset+[uint64]$i*12
   $mn=U32 $Data $o 'member.nameOffset'
   $mt=U32 $Data ($o+4) 'member.typeOffset'
   $mo=U32 $Data ($o+8) 'member.memberOffset'
   $memberNameRecord=Read-AsciiZ $Data $mn 'member.name'
-  $memberName=$memberNameRecord.value;$Strings.Add($memberNameRecord)
+  $memberName=$memberNameRecord.value;$StringRecords.Add($memberNameRecord)
   if($mo -gt 1048576){throw "TYPE_MEMBER_OFFSET_LIMIT:$Offset"}
-  $Members.Add([pscustomobject]@{parent_type_offset=$Offset;index=$i;name_offset=$mn;name=$memberName;type_offset=$mt;member_offset=$mo})
-  Add-Canonical $Rows ("M|$Offset|$i|$mn|$memberName|$mt|$mo")
-  Read-TypeRecord $Data $mt ($Depth+1) $Seen $Types $Members $Rows $Ranges $Strings
+  $MemberRecords.Add([pscustomobject]@{parent_type_offset=$Offset;index=$i;name_offset=$mn;name=$memberName;type_offset=$mt;member_offset=$mo})
+  Add-Canonical $CanonicalRows ("M|$Offset|$i|$mn|$memberName|$mt|$mo")
+  Read-TypeRecord $Data $mt ($Depth+1) $Seen $TypeRecords $MemberRecords $CanonicalRows $RegionRanges $StringRecords
  }
  $Seen[$key]='DONE'
 }
@@ -216,12 +216,12 @@ function Parse-Rdef([byte[]]$Data,[string]$Fixture){
  Add-Canonical $rows ("H|$targetVersion|$stage|$flags|$creatorOffset|$creator|$rd11|$headerSize|$cbStride|$resourceStride|$variableStride|$typeStride|$memberStride|$reserved")
  for($i=0;$i -lt $resourceCount;$i++){
   $o=[uint64]$resourceOffset+[uint64]$i*$resourceStride
-  $no=U32 $Data $o 'resource.nameOffset';$type=U32 $Data ($o+4) 'resource.type';$ret=U32 $Data ($o+8) 'resource.returnType'
+  $no=U32 $Data $o 'resource.nameOffset';$resourceInputType=U32 $Data ($o+4) 'resource.type';$ret=U32 $Data ($o+8) 'resource.returnType'
   $dim=U32 $Data ($o+12) 'resource.dimension';$samples=I32 $Data ($o+16) 'resource.sampleCount'
   $bindPoint=U32 $Data ($o+20) 'resource.bindPoint';$bindCount=U32 $Data ($o+24) 'resource.bindCount';$resourceFlags=U32 $Data ($o+28) 'resource.flags'
   $nameRecord=Read-AsciiZ $Data $no 'resource.name';$name=$nameRecord.value;$strings.Add($nameRecord)
-  $resources.Add([pscustomobject]@{index=$i;record_offset=$o;name_offset=$no;name=$name;type=$type;return_type=$ret;dimension=$dim;sample_count=$samples;bind_point=$bindPoint;bind_count=$bindCount;flags=$resourceFlags})
-  Add-Canonical $rows ("R|$i|$no|$name|$type|$ret|$dim|$samples|$bindPoint|$bindCount|$resourceFlags")
+  $resources.Add([pscustomobject]@{index=$i;record_offset=$o;name_offset=$no;name=$name;type=$resourceInputType;return_type=$ret;dimension=$dim;sample_count=$samples;bind_point=$bindPoint;bind_count=$bindCount;flags=$resourceFlags})
+  Add-Canonical $rows ("R|$i|$no|$name|$resourceInputType|$ret|$dim|$samples|$bindPoint|$bindCount|$resourceFlags")
  }
  for($i=0;$i -lt $cbCount;$i++){
   $o=[uint64]$cbOffset+[uint64]$i*$cbStride

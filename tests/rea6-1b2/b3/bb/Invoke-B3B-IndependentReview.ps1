@@ -35,7 +35,7 @@ function Check([string]$n,[bool]$ok,[string]$detail=''){
  $script:checks.Add([pscustomobject]@{name=$n;passed=$ok;detail=$detail})
  if(-not $ok){$script:diff.Add([pscustomobject]@{check=$n;detail=$detail});throw "B3B_REVIEW:$($n):$detail"}
 }
-function H([byte[]]$b){$a=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($a.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$a.Dispose()}}
+function HashBytes([byte[]]$b){$a=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($a.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$a.Dispose()}}
 function HF([string]$p){$s=[IO.File]::OpenRead($p);$a=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($a.ComputeHash($s))).Replace('-','').ToLowerInvariant()}finally{$s.Dispose();$a.Dispose()}}
 function U16([byte[]]$b,[int]$o){if($o-lt 0-or $o-gt $b.Length-2){throw "U16_RANGE:$o"};[BitConverter]::ToUInt16($b,$o)}
 function U32([byte[]]$b,[int]$o){if($o-lt 0-or $o-gt $b.Length-4){throw "U32_RANGE:$o"};[BitConverter]::ToUInt32($b,$o)}
@@ -92,7 +92,7 @@ function VerifyTextManifest([string]$root,[string]$name,[int]$expected){
  return $rows.Count
 }
 function AuditPe([string]$path,[string]$sidecar,[string]$sha,[int]$bytes,[int]$expectedFunctions){
- $b=[IO.File]::ReadAllBytes($path);if($b.Length-ne $bytes-or (H $b)-ne $sha){throw "PE_ID:$path"}
+ $b=[IO.File]::ReadAllBytes($path);if($b.Length-ne $bytes-or (HashBytes $b)-ne $sha){throw "PE_ID:$path"}
  if($b.Length-lt 512-or $b[0]-ne 0x4d-or $b[1]-ne 0x5a){throw 'PE_DOS'}
  $pe=[int](U32 $b 0x3c);if((U32 $b $pe)-ne 0x4550){throw 'PE_SIGNATURE'}
  $machine=U16 $b ($pe+4);$ns=U16 $b ($pe+6);$os=U16 $b ($pe+20);$chars=U16 $b ($pe+22);$opt=$pe+24
@@ -117,7 +117,7 @@ function AuditPe([string]$path,[string]$sidecar,[string]$sha,[int]$bytes,[int]$e
  if($null-eq $pd-or $null-eq $xd-or $d[3][0]-ne $pd.va-or $d[3][1]-ne $pd.vs-or $d[3][1]%12-ne 0){throw 'PE_EXCEPTION_TABLE'}
  $count=[int]($d[3][1]/12);if($count-ne $expectedFunctions){throw "PE_FUNCTION_COUNT:$count"}
  $side=[IO.File]::ReadAllBytes($sidecar);if($side.Length-ne $xd.vs){throw 'PE_SIDECAR_LENGTH'}
- $embedded=[byte[]]::new($side.Length);[Buffer]::BlockCopy($b,[int]$xd.ro,$embedded,0,$side.Length);if((H $embedded)-ne (H $side)){throw 'PE_SIDECAR_HASH'}
+ $embedded=[byte[]]::new($side.Length);[Buffer]::BlockCopy($b,[int]$xd.ro,$embedded,0,$side.Length);if((HashBytes $embedded)-ne (HashBytes $side)){throw 'PE_SIDECAR_HASH'}
  $prior=[uint32]0;$records=@()
  for($i=0;$i-lt $count;$i++){
   $o=[int]$pd.ro+$i*12;$begin=U32 $b $o;$end=U32 $b ($o+4);$uw=U32 $b ($o+8)
@@ -129,7 +129,7 @@ function AuditPe([string]$path,[string]$sidecar,[string]$sha,[int]$bytes,[int]$e
   while($ci-lt $ncode){$opb=$b[$u+5+$ci*2];$op=$opb-band 15;$info=$opb-shr 4;$extra=switch($op){0{0}1{if($info-eq 0){1}else{2}}2{0}3{0}4{1}5{2}6{0}8{1}9{2}10{0}default{-1}};if($extra-lt 0-or $ci+$extra-ge $ncode){throw "PE_UNWIND_OPCODE:$i/$op"};$ci+=1+$extra}
   $records+=,[pscustomobject]@{index=$i;begin=$begin;end=$end;unwind_rva=$uw;version=$ver;flags=$flags;codes=$ncode;record_bytes=$need};$prior=$end
  }
- [pscustomobject]@{bytes=$b.Length;sha256=(H $b);machine=$machine;pe32plus=$true;entrypoint_rva=$entry;sections=@($secs|ForEach-Object name);exports=$names;function_rva=$fRva;imports=0;iat=0;tls=0;bound_imports=0;delay_imports=0;clr=0;zero_idata=512;runtime_functions=$count;unwind_sidecar_sha256=(H $side);unwind_records=$records}
+ [pscustomobject]@{bytes=$b.Length;sha256=(HashBytes $b);machine=$machine;pe32plus=$true;entrypoint_rva=$entry;sections=@($secs|ForEach-Object name);exports=$names;function_rva=$fRva;imports=0;iat=0;tls=0;bound_imports=0;delay_imports=0;clr=0;zero_idata=512;runtime_functions=$count;unwind_sidecar_sha256=(HashBytes $side);unwind_records=$records}
 }
 function NewSpan([int]$cap,[byte]$fill){
  if($cap-lt 0-or $cap-gt 16777216){throw "SPAN_SIZE:$cap"};$total=[Math]::Max(64,$cap+64);$p=[Runtime.InteropServices.Marshal]::AllocHGlobal($total)
@@ -178,7 +178,7 @@ Check 'Nested build/native SHA256SUMS manifests close every archive member' ((Ve
 
 $corpusPath=Join-Path $FrozenCorpusRoot 'tests/rea6-1b2/b3/REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json'
 $corpusBytes=[IO.File]::ReadAllBytes($corpusPath)
-Check 'Frozen 97-case corpus SHA-256' ((H $corpusBytes)-eq $E.Corpus) (H $corpusBytes)
+Check 'Frozen 97-case corpus SHA-256' ((HashBytes $corpusBytes)-eq $E.Corpus) (HashBytes $corpusBytes)
 $corpus=Get-Content $corpusPath -Raw|ConvertFrom-Json -Depth 100
 $core=@($corpus.cases|Where-Object population -eq 'B3O_CORE');$re=@($corpus.cases|Where-Object population -eq 'B3RE_CANDIDATE')
 Check 'B3-0 ACCEPT corpus has exact 69 core plus 28 B3RE population' ($corpus.schema-eq 'sharnou-rea61b3-b3-0-canonical-exact-byte-corpus/1'-and $corpus.disposition-eq 'ACCEPT'-and $corpus.cases.Count-eq 97-and $core.Count-eq 69-and $re.Count-eq 28) ''
@@ -206,7 +206,7 @@ try{
  $idx=0
  foreach($c in $corpus.cases){
   $idx++;[byte[]]$req=[Convert]::FromBase64String([string]$c.request.base64);[byte[]]$expected=[Convert]::FromBase64String([string]$c.response.base64);[byte[]]$payloadExpected=[Convert]::FromBase64String([string]$c.response.payload.base64)
-  if($req.Length-ne $c.request.bytes-or (H $req)-ne $c.request.sha256-or $expected.Length-ne $c.response.bytes-or (H $expected)-ne $c.response.sha256){throw "B3_CORPUS_HASH:$($c.case_id)"}
+  if($req.Length-ne $c.request.bytes-or (HashBytes $req)-ne $c.request.sha256-or $expected.Length-ne $c.response.bytes-or (HashBytes $expected)-ne $c.response.sha256){throw "B3_CORPUS_HASH:$($c.case_id)"}
   $cap=$expected.Length;if($null-ne $c.request.capacity){$cap=[int]$c.request.capacity};if($cap-lt $expected.Length){throw "B3_CAPACITY:$($c.case_id)"}
   $ins=NewSpan $req.Length 0;$outs=NewSpan $cap 0xa5
   try{
@@ -221,10 +221,10 @@ try{
    foreach($k in $fields.Keys){if([string]$fields[$k]-ne [string]$c.response.fields.$k){throw "B3_HEADER_FIELD:$($c.case_id):$k"}}
    if($fields.payload_bytes-ne $payloadExpected.Length){throw "B3_PAYLOAD_SIZE:$($c.case_id)"}
    [byte[]]$payload=[byte[]]::new([int]$fields.payload_bytes);if($payload.Length){[Buffer]::BlockCopy($actual,36,$payload,0,$payload.Length)}
-   if(-not(Eq $payload $payloadExpected)-or (H $payload)-ne $c.response.payload.sha256){throw "B3_PAYLOAD_HASH:$($c.case_id)"}
-   if($null-ne $c.response.diagnostic){$d=$c.response.diagnostic;if($fields.diagnostic_offset-ne $d.offset-or $fields.diagnostic_length-ne $d.length-or $fields.diagnostic_line-ne $d.line-or $fields.diagnostic_column-ne $d.column-or $d.payload_bytes-ne $payload.Length-or $d.payload_sha256-ne (H $payload)){throw "B3_DIAGNOSTIC_TUPLE:$($c.case_id)"}}
-   $script:b3.Add([pscustomobject]@{index=$idx;case_id=$c.case_id;population=$c.population;request_bytes=$req.Length;request_sha256=(H $req);response_bytes=$actual.Length;response_sha256=(H $actual);transport_return=$ret;result_code=$fields.result_code;diagnostic_offset=$fields.diagnostic_offset;diagnostic_length=$fields.diagnostic_length;diagnostic_line=$fields.diagnostic_line;diagnostic_column=$fields.diagnostic_column;payload_bytes=$payload.Length;payload_sha256=(H $payload);source_immutable=$stable;tail_untouched=$tail;guards_preserved=$guard;disposition='PASS'})
-   Check "B3 replay $($c.case_id)" $true (H $actual)
+   if(-not(Eq $payload $payloadExpected)-or (HashBytes $payload)-ne $c.response.payload.sha256){throw "B3_PAYLOAD_HASH:$($c.case_id)"}
+   if($null-ne $c.response.diagnostic){$d=$c.response.diagnostic;if($fields.diagnostic_offset-ne $d.offset-or $fields.diagnostic_length-ne $d.length-or $fields.diagnostic_line-ne $d.line-or $fields.diagnostic_column-ne $d.column-or $d.payload_bytes-ne $payload.Length-or $d.payload_sha256-ne (HashBytes $payload)){throw "B3_DIAGNOSTIC_TUPLE:$($c.case_id)"}}
+   $script:b3.Add([pscustomobject]@{index=$idx;case_id=$c.case_id;population=$c.population;request_bytes=$req.Length;request_sha256=(HashBytes $req);response_bytes=$actual.Length;response_sha256=(HashBytes $actual);transport_return=$ret;result_code=$fields.result_code;diagnostic_offset=$fields.diagnostic_offset;diagnostic_length=$fields.diagnostic_length;diagnostic_line=$fields.diagnostic_line;diagnostic_column=$fields.diagnostic_column;payload_bytes=$payload.Length;payload_sha256=(HashBytes $payload);source_immutable=$stable;tail_untouched=$tail;guards_preserved=$guard;disposition='PASS'})
+   Check "B3 replay $($c.case_id)" $true (HashBytes $actual)
   }finally{FreeSpan $ins;FreeSpan $outs}
  }
  Check 'All 97 frozen B3 cases replay exactly once and in corpus order' ($script:b3.Count-eq 97)
@@ -236,7 +236,7 @@ try{
  for($i=0;$i-lt 48;$i++){
   $m=$matrix[$i];if($m.case_id-ne $a4[$i].case_id-or $m.case_id-ne $e4[$i].case_id-or $m.mode-ne $a4[$i].mode-or $m.mode-ne $e4[$i].mode){throw "B2_ORDER:$i"}
   $data=[byte[]]@();if(-not [bool]$m.null_input){$p=Join-Path $ev ('b2-matrix/inputs/'+[string]$m.input_path);$data=[IO.File]::ReadAllBytes($p)}
-  if($data.Length-ne [int]$m.input_bytes-or (H $data)-ne [string]$m.input_sha256){throw "B2_INPUT_HASH:$($m.case_id)"}
+  if($data.Length-ne [int]$m.input_bytes-or (HashBytes $data)-ne [string]$m.input_sha256){throw "B2_INPUT_HASH:$($m.case_id)"}
   $cap=[int]$m.capacity;$ci=$null;$coi=$null;$outc=$null;$outb=$null
   try{
    if(-not [bool]$m.null_input){$ci=NewSpan $data.Length 0;Put $ci $data;$coi=NewSpan $data.Length 0;Put $coi $data}
@@ -250,12 +250,12 @@ try{
    $src1=$true;$src2=$true;if($null-ne $ci){$src1=Eq (GetBytes $ci) $data;$src2=Eq (GetBytes $coi) $data}
    $guard=$true;foreach($s in @($ci,$coi,$outc,$outb)){if($null-ne $s-and -not(Guards $s)){$guard=$false}}
    if(-not $src1-or -not $src2-or -not $guard){throw "B2_GUARD_INPUT:$($m.case_id)"}
-   $written=[int]$m.expected_written_length;$header=@();$tc=0;$th=H ([byte[]]@())
+   $written=[int]$m.expected_written_length;$header=@();$tc=0;$th=HashBytes ([byte[]]@())
    if($null-ne $outc){if($written-gt $cap){throw 'B2_WRITTEN_GT_CAPACITY'};for($t=$written;$t-lt $cap;$t++){if($cb[$t]-ne 0xa5-or $bb[$t]-ne 0xa5){throw "B2_TAIL:$($m.case_id)"}}
-    if($written-ge 36){$header=@(for($d=0;$d-lt 9;$d++){U32 $cb ($d*4)});if(($header-join '|')-ne ($m.expected_header_fields-join '|')){throw "B2_HEADER:$($m.case_id)"};$tc=[int]$header[3];$n=$written-36;if($n-ne $tc*24){throw "B2_TOKEN_LENGTH:$($m.case_id)"};$tokens=[byte[]]::new($n);if($n){[Buffer]::BlockCopy($cb,36,$tokens,0,$n)};$th=H $tokens;if($tc-ne [int]$m.expected_token_count-or $th-ne [string]$m.expected_token_sha256){throw "B2_TOKEN_HASH:$($m.case_id)"}}
+    if($written-ge 36){$header=@(for($d=0;$d-lt 9;$d++){U32 $cb ($d*4)});if(($header-join '|')-ne ($m.expected_header_fields-join '|')){throw "B2_HEADER:$($m.case_id)"};$tc=[int]$header[3];$n=$written-36;if($n-ne $tc*24){throw "B2_TOKEN_LENGTH:$($m.case_id)"};$tokens=[byte[]]::new($n);if($n){[Buffer]::BlockCopy($cb,36,$tokens,0,$n)};$th=HashBytes $tokens;if($tc-ne [int]$m.expected_token_count-or $th-ne [string]$m.expected_token_sha256){throw "B2_TOKEN_HASH:$($m.case_id)"}}
    }elseif($written-ne 0){throw "B2_NULL_OUTPUT_WRITE:$($m.case_id)"}
    if($m.lane-like 'HIGH_*'){if($null-eq $ci-or $null-eq $outc-or $ci.ptr.ToInt64()-le 0xffffffff-or $outc.ptr.ToInt64()-le 0xffffffff){throw "B2_HIGH_ADDRESS:$($m.case_id)"}}
-   $script:b2.Add([pscustomobject]@{index=$i+1;lane=$m.lane;case_id=$m.case_id;mode=$m.mode;input_sha256=(H $data);input_bytes=$data.Length;capacity=$cap;candidate_return=$cr;control_return=$br;expected_return=$m.expected_return;candidate_output_sha256=$(if($cb.Length){H $cb}else{''});control_output_sha256=$(if($bb.Length){H $bb}else{''});byte_identical=$true;input_immutable=($src1-and $src2);guards_preserved=$guard;header_fields=$header;token_count=$tc;token_sha256=$th;disposition='PASS'})
+   $script:b2.Add([pscustomobject]@{index=$i+1;lane=$m.lane;case_id=$m.case_id;mode=$m.mode;input_sha256=(HashBytes $data);input_bytes=$data.Length;capacity=$cap;candidate_return=$cr;control_return=$br;expected_return=$m.expected_return;candidate_output_sha256=$(if($cb.Length){HashBytes $cb}else{''});control_output_sha256=$(if($bb.Length){HashBytes $bb}else{''});byte_identical=$true;input_immutable=($src1-and $src2);guards_preserved=$guard;header_fields=$header;token_count=$tc;token_sha256=$th;disposition='PASS'})
    Check "B2 parity $($m.case_id)" $true "return=$cr"
   }finally{FreeSpan $ci;FreeSpan $coi;FreeSpan $outc;FreeSpan $outb}
  }

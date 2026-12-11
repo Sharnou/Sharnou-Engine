@@ -41,3 +41,20 @@ B3-C may set `b3_aggregate_accepted=true` only when:
 - there are zero failed checks and zero unexplained discrepancies.
 
 The workflow emits the original downloaded artifacts, final report, 97-row reconciliation ledger, 48-row reconciliation ledger, input-closure record, checks and a SHA-256 manifest. A passing B3-C aggregate does not itself authorize B.4; that next milestone remains separately gated and requires separate explicit authorization.
+
+
+## Execution and downloaded-artifact review — 2026-12-11
+
+**Result: ACCEPT.** Windows AMD64 exact-head run `48810534222` completed successfully. It downloaded and reconciled the immutable B3-A5 primary artifact and B3-B independent artifact by their fixed IDs, after verifying both upstream Actions run identities.
+
+The final B3-C artifact is ID `16537327627`, 10,905,181 bytes, SHA-256 `a9a610159f66bce5f7d996e23a205004089abdb035703ea584b2f84890bc418a`. A separate post-download inspection validated the ZIP CRC for all 1,126 entries and independently recomputed all 1,125 SHA256SUMS rows; every path, byte count and file hash matched.
+
+The downloaded report records `disposition=ACCEPT` and `b3_aggregate_accepted=true`. The primary artifact copy and independent artifact copy embedded in B3-C were re-hashed and matched their pinned size and SHA-256 values. The report and reconciliation ledgers verified:
+- 97/97 B3 rows MATCH (69 core + 28 B3RE);
+- 48/48 inherited B2 rows MATCH;
+- 28 aggregate checks, 0 failed checks;
+- 0 B3 discrepancies, 0 B2 discrepancies and 0 total discrepancies;
+- exact Engine source, E4-C ancestry, Compiler and frozen corpus identities;
+- candidate/control PE and unwind boundaries at 35/13 runtime-function records.
+
+No production source or DLL was replaced, and no merge, release or default-branch promotion occurred. B3 aggregate acceptance is limited to the immutable artifact/source identities recorded by the report. **B.4 remains not started and separately unauthorized**; this result does not authorize it.

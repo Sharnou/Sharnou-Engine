@@ -199,7 +199,11 @@ function Parse-Rdef([byte[]]$Data,[string]$Fixture){
  if($resourceCount -gt 0){
   if($resourceOffset -lt 60 -or ($resourceOffset%4) -ne 0){throw 'RDEF_RESOURCE_ALIGNMENT'}
   Add-Range $ranges $Data $resourceOffset ([uint64]$resourceCount*$resourceStride) 'resourceTable'
- }elseif($resourceOffset -ne 0){throw 'RDEF_RESOURCE_OFFSET_WITH_ZERO_COUNT'}
+ }elseif($resourceOffset -ne 0){
+  # RD11 fixtures may retain a nonzero, aligned, in-range offset even when the resource count is zero.
+  # Preserve that raw field; do not interpret it as a table because the count is authoritative.
+  if(($resourceOffset%4) -ne 0 -or $resourceOffset -ge $Data.Length){throw 'RDEF_RESOURCE_OFFSET_WITH_ZERO_COUNT_INVALID'}
+ }
  if($cbCount -gt 0){
   if($cbOffset -lt 60 -or ($cbOffset%4) -ne 0){throw 'RDEF_CBUFFER_ALIGNMENT'}
   Add-Range $ranges $Data $cbOffset ([uint64]$cbCount*$cbStride) 'cbufferTable'

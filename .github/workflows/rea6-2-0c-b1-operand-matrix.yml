@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rea6-2-0c-b1-observed-operand-matrix-20261211
+      - rea6-2-0c-b1-observed-operand-matrix-r2-20261211
     paths:
       - .github/workflows/rea6-2-0c-b1-operand-matrix.yml
       - tests/rea6/b1/**

@@ -261,7 +261,7 @@ for($i=0;$i-lt 97;$i++){
 }
 Check 'All 97 primary and independent B3 case rows reconcile one-to-one in corpus order' (@($script:b3rows).Count-eq 97-and $primaryIds.Count-eq 97-and $independentIds.Count-eq 97) ''
 
-$matrixIds=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal);foreach($matrixRow in $matrix){if(-not $matrixIds.Add([string]$matrixRow.case_id)){throw "B3C_MATRIX_DUP:$($matrixRow.case_id)"}};if($matrixIds.Count-ne 48){throw 'B3C_MATRIX_ID_COUNT'}
+# The 48-call matrix intentionally repeats some corpus inputs across distinct mode/lane records; order and mode are reconciled below.
 for($i=0;$i-lt 48;$i++){
  $p=$primaryB2[$i];$r=$independentB2[$i];$m=$matrix[$i]
  if($p.index-ne $i+1-or $r.index-ne $i+1-or $p.case_id-ne $r.case_id-or $p.case_id-ne $m.case_id-or $p.mode-ne $r.mode-or $p.mode-ne $m.mode){throw "B3C_B2_ORDER:$i"}

@@ -1,7 +1,7 @@
 # REA6.1B.3 — B3-A2 Native Macro Admission and Source-Byte Validation
 
 **Tracking issue:** #62  
-**Current disposition:** IN PROGRESS — implementation source and qualification harness are prepared; no Windows native result has yet been qualified.  
+**Current disposition:** ACCEPT — exact-head Windows native qualification completed and downloaded evidence independently inspected (2026-12-11).  
 **Required ancestor:** E4-C Engine source `2d96f2525d7d57cb4ba0a141af34af666472c701`  
 **Compiler pin:** `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`
 
@@ -89,3 +89,39 @@ B3-A2 is ACCEPT only after a successful Windows run on an exact Engine commit an
 A source commit, successful compilation alone, report declaration, or partial test pass does not establish acceptance. Unknown or incomplete evidence remains IN PROGRESS/REVISE.
 
 B3-A3 (#63) remains blocked until B3-A2 receives ACCEPT. B3-A4 (#64), B3-A5 (#65), B3-B (#46), and B3-C (#47) remain behind their existing gates. No next-stage implementation is included here.
+
+
+---
+
+## Final qualification result — ACCEPT (2026-12-11)
+
+### Exact run and artifact
+
+- Qualified Engine source commit: `39c6c57a5236d96c76c98dbe5af7a1229681cb2f`
+- Windows x64 workflow run: [48709901161](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48709901161), attempt 1, SUCCESS.
+- GitHub-hosted runner: `1000023187`.
+- Compiler commit: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; Stage0 blob: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
+- Artifact ID: `16483794972`; 494,453 bytes; SHA-256 `84003aa95eaa3cf21ed32718d6879ac6a187cec07d817399bc2a9363512ae608`.
+- Nested evidence archive: 252,696 bytes; SHA-256 `b817596f719c3ebf08cd95cb3a60f4455ad9b9246fca904b2ef3c5d6617d78b5`.
+- All 29 SHA-256 manifest rows were recomputed successfully. The nested archive's file content matched the corresponding outer artifact entries byte-for-byte.
+
+### Case and check accounting
+
+- Frozen B3-0 population: 97 requests (69 core + 28 B3RE).
+- A2-eligible frozen inputs: 71/71 ACCEPT; 26 A1-invalid/resource inputs classified upstream and not passed to A2.
+- A2 adversarial matrix: 34 requests; 30 A2-eligible inputs ACCEPT; 4 A1-upstream inputs not applicable.
+- Total eligible native cases: 101/101 exact native-output matches.
+- Qualification check ledger: 149 PASS / 0 FAIL. The case ledger has 131 rows, no discrepancies.
+- Coverage includes absent versus defined zero; decimal grammar and leading zeroes; signed-Int32 bounds and overflow; invalid definitions; empty/max/over-limit names and definitions; duplicate/additional records; function-like and non-ASCII macro forms; whole-source NUL/BOM/non-ASCII validation; inactive content; CR/LF/TAB byte columns; macro/source precedence; first-offending-byte precedence; the 1 MiB source boundary; capacity thresholds; null pointers; immutability and guard/canary checks.
+
+### Actual native image inspection
+
+The downloaded test DLL `B3A2-MacroSourceProbe.dll` is 51,712 bytes, SHA-256 `448cf29f283a0e8fb6475133b0768aea6016c69b3e487ce5f2a6a76509022048`. Its only named export is `B3A2Validate`; import/IAT/TLS/bound/delay/CLR directories are zero; its 512-byte `.idata` is zero-filled. Its 10 `.pdata` records exactly map to a 120-byte exception directory; its 120-byte embedded `.xdata` equals the unwind sidecar.
+
+The separate candidate `Sharnou-A2-Candidate.dll` is 119,808 bytes, SHA-256 `18e5bcb6cedd3396641c463b375fa27990c9bc1bf97174953e4114da5402a73a`. Its actual PE export table contains only `Lexer`. Import/IAT/TLS/bound/delay/CLR directories are zero; `.idata` is 512 zero bytes. Its 22 `.pdata` runtime-function records exactly map to the 264-byte exception directory, and its embedded 264-byte `.xdata` equals the binary unwind sidecar. Both actual PE images were independently parsed after download.
+
+### Boundary and limitations
+
+Only the isolated test DLL was loaded. The candidate was compiled and inspected but not loaded or called. The accepted E4-C product DLL was not modified, loaded or called. This stage does not implement conditional evaluation, directive parsing, projection, or Lexer dispatch integration; it does not claim final `SharnouEngine.exe` dependency closure or runtime exception dispatch / `RtlVirtualUnwind`.
+
+**Downstream:** issue #63 (B3-A3) is READY / SOLE NEXT GATE. B3-A4, A5, B3-B and B3-C remain blocked by their existing dependencies.

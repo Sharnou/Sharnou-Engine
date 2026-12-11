@@ -12,7 +12,7 @@ if(-not [Environment]::Is64BitProcess -or $env:RUNNER_OS-ne 'Windows'){throw 'A1
 if(-not [BitConverter]::IsLittleEndian){throw 'A1 requires little-endian.'}
 function Sha([byte[]]$b){$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}
 function FileSha([string]$p){$s=[IO.File]::OpenRead($p);$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($s))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose();$s.Dispose()}}
-function Git([string]$root,[string[]]$args){$old=Get-Location;try{Set-Location $root;$v=& git @args 2>&1;if($LASTEXITCODE-ne 0){throw "git failed $($args -join ' '): $($v -join ' ')" };return (($v|Out-String).Trim())}finally{Set-Location $old}}
+function GitValue([string]$root,[string[]]$Arguments){$old=Get-Location;try{Set-Location $root;$v=& git.exe @Arguments 2>&1;if($LASTEXITCODE-ne 0){throw "git.exe failed $($Arguments -join ' '): $($v -join ' ')" };return (($v|Out-String).Trim())}finally{Set-Location $old}}
 function Hex([string]$s){if([string]::IsNullOrEmpty($s)){return ,([byte[]]@())};return ,([Convert]::FromHexString($s))}
 function Gen([object]$r){$p=Hex ([string]$r.prefix_hex);$u=Hex ([string]$r.repeat_byte_hex);$n=[int]$r.repeat_count;$b=[byte[]]::new($p.Length+$n);if($p.Length){[Buffer]::BlockCopy($p,0,$b,0,$p.Length)};for($i=0;$i-lt$n;$i++){$b[$p.Length+$i]=$u[0]};return ,$b}
 function Pack([byte[]]$src,[object[]]$macros){
@@ -55,7 +55,7 @@ $null=New-Item -ItemType Directory -Force -Path $EvidenceRoot
 $build=Join-Path $EvidenceRoot 'native';$null=New-Item -ItemType Directory -Force -Path $build
 $script:checks=[Collections.Generic.List[object]]::new();$script:failures=[Collections.Generic.List[string]]::new();$script:allocations=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero
 try{
- $head=Git $CompilerRoot @('rev-parse','HEAD');$stageBlob=Git $CompilerRoot @('rev-parse','HEAD:Stage0/SharnouCompiler.ps1')
+ $head=GitValue $CompilerRoot @('rev-parse','HEAD');$stageBlob=GitValue $CompilerRoot @('rev-parse','HEAD:Stage0/SharnouCompiler.ps1')
  Check 'Pinned compiler exact commit' ($head-eq$CompilerPin) $head
  Check 'Pinned Stage0 source blob' ($stageBlob-eq '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469') $stageBlob
  $cb=[IO.File]::ReadAllBytes($CoreFixture);$db=[IO.File]::ReadAllBytes($CandidateFixture)

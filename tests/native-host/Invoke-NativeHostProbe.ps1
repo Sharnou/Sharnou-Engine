@@ -49,7 +49,7 @@ function Get-PEImports([string]$path){
   for($t=0;$t -lt 4096;$t++){
    $thunk=U64 $b (Rva ([UInt32]($lookup+$t*8)) 8 $sections.ToArray() $b.Length)
    if($thunk -eq 0){$terminated=$true;break}
-   if(($thunk -band [UInt64]0x8000000000000000) -ne 0){$imports.Add([pscustomobject]@{dll=$dll;name=('ORDINAL_'+([UInt16]($thunk -band 0xFFFF)))})}
+   if(($thunk -band ([UInt64]::MaxValue - [UInt64]0x7FFFFFFFFFFFFFFF)) -ne 0){$imports.Add([pscustomobject]@{dll=$dll;name=('ORDINAL_'+([UInt16]($thunk -band 0xFFFF)))})}
    else{$hint=Rva ([UInt32]($thunk -band [UInt64]0x7FFFFFFF)) 3 $sections.ToArray() $b.Length;$imports.Add([pscustomobject]@{dll=$dll;name=(ZStr $b ($hint+2))})}
   }
   if(-not $terminated){throw 'PE_THUNK_UNTERMINATED'}
@@ -88,7 +88,7 @@ $report=[ordered]@{
  exclusions=@('full Engine C++ translation unit build','general FFI or COM','application WndProc callbacks','persistent event loop','shader compilation or geometry draw','physical GPU adapter identification','selected-root filesystem sandbox','capability permission enforcement')
 }
 $reportPath=Join-Path $EvidenceRoot 'PrimaryReport.json';[IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
-$prefix=$EvidenceRoot.TrimEnd('\','/')+'\';$files=[Collections.Generic.List[object]]::new()
+$prefix=$EvidenceRoot.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar))+[IO.Path]::DirectorySeparatorChar;$files=[Collections.Generic.List[object]]::new()
 foreach($item in (Get-ChildItem -LiteralPath $EvidenceRoot -File -Recurse|Sort-Object FullName)){
  if($item.Name -eq 'evidence-manifest.json'){continue}
  $relative=$item.FullName.Substring($prefix.Length).Replace('\','/')

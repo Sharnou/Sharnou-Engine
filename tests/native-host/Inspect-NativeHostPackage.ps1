@@ -13,7 +13,7 @@ $manifestPath=Join-Path $PackageRoot 'evidence-manifest.json'
 if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){throw 'MANIFEST_MISSING'}
 $manifest=Get-Content -LiteralPath $manifestPath -Raw|ConvertFrom-Json
 if($manifest.schema -cne 'sharnou-native-host-evidence-manifest/1' -or $manifest.engine_head -cne $ExpectedEngineHead){throw 'MANIFEST_IDENTITY_MISMATCH'}
-$prefix=$PackageRoot.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
+$prefix=$PackageRoot.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar))+[IO.Path]::DirectorySeparatorChar
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach($row in $manifest.files){
  $rel=[string]$row.path
@@ -63,7 +63,7 @@ function Inspect-PE([string]$path){
   for($j=0;$j -lt 4096;$j++){
    $value=U64 $image (Raw ([UInt32]($lookup+8*$j)) 8 $sections.ToArray() $image.Length)
    if($value -eq 0){$thunkTerminated=$true;break}
-   if(($value -band [UInt64]0x8000000000000000) -ne 0){$imports.Add([pscustomobject]@{Dll=$dll;Name=('ORDINAL_'+([UInt16]($value -band 0xFFFF)))})}
+   if(($value -band ([UInt64]::MaxValue - [UInt64]0x7FFFFFFFFFFFFFFF)) -ne 0){$imports.Add([pscustomobject]@{Dll=$dll;Name=('ORDINAL_'+([UInt16]($value -band 0xFFFF)))})}
    else{$hint=Raw ([UInt32]($value -band [UInt64]0x7FFFFFFFFFFFFFFF)) 3 $sections.ToArray() $image.Length;$imports.Add([pscustomobject]@{Dll=$dll;Name=(ZStr $image ($hint+2))})}
   }
   if(-not $thunkTerminated){throw 'IMPORT_THUNK_UNTERMINATED'}

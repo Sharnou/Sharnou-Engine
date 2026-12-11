@@ -11,12 +11,13 @@
     "existing_core_oracle": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
     "existing_core_oracle_git_blob": "d7acb4612ddb0e4010166645896173a1767cbf05",
     "e4c_engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
-    "e4c_compiler_pin": "915ca1cfd9b6bd2644744a6964db5319ebf4e67",
+    "e4c_compiler_pin": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
     "e4c_source_blob": "4f7fa39c7ee53861134f3150905aad449a46acf5",
     "e4c_source_sha256": "9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed",
     "e4c_dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
     "e4c_artifact_id": 16421122136,
-    "e4c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f"
+    "e4c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
+    "compiler_pin_verified_against": "https://github.com/Sharnou/Sharnou-Compiler/commit/915ca1cfd9b6bd2644744a6964cdb5319ebf4e67"
   },
   "population": {
     "existing_tagged_core": {

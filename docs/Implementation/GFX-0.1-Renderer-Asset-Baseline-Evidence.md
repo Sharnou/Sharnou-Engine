@@ -59,3 +59,12 @@ The required boundary remains: Sharnou-owned shader compiler output, no external
 ## Decision
 
 GFX-0.1 remains **OPEN / NOT ACCEPTED**. The source-only partial evidence is useful and exact, but cannot replace the missing product build, import table, hardware run, authored scene assets or independent runtime reproduction. GFX-0.2 through GFX-0.6 already exist as the subsequent roadmap gates; this work does not duplicate or promote them.
+
+
+## Source-baseline subgate execution record — 2026-12-11
+
+Workflow run `48807000616` completed with all three jobs successful: source-only pinned audit, independent Git object identity inventory, and exact-head path/blob reconciliation. The downloaded primary ZIP (artifact `16535035369`, 2,451 bytes, SHA-256 `e7467c883ae36a8a499b46b1bb9bfe0c21ce5d05ae305f1179f79e975f283e86`) passed CRC inspection; its SHA256SUMS record matched the 5,346-byte JSON source audit report. The downloaded independent ZIP (artifact `16532963573`, 1,253 bytes, SHA-256 `fa578cc3cc88ea824f3eb00d1fcf46fbf8fc295aa733afc79e1a08109cbe09c4`) passed CRC inspection. Their 24 source path/blob records matched exactly.
+
+The verified source-level counts are: 2 `D3DCompile` calls in `src/SharnouEngine.cpp`, 1 AVIF decoder creation call, 0 direct render-helper includes in that production entry, and 10 render-helper includes in the separate self-test translation unit. The baseline has no approved Sharnou compiler executable in the pinned tree, its current Windows build workflow does not invoke the product build script, and its asset tree contains no authored texture or scene fixture.
+
+**Source-baseline subgate ACCEPT; GFX-0.1 overall remains NOT ACCEPTED.** The workflow did not build the proprietary compiler or product executable, did not produce an object/link map or final EXE/DLL import inventory, did not execute on a real adapter, and did not materialize authored visual assets. Those are hard remaining gates; source references alone do not establish runtime imports or product capabilities.

@@ -5,6 +5,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$culture=[Globalization.CultureInfo]::InvariantCulture
+[Threading.Thread]::CurrentThread.CurrentCulture=$culture
+[Threading.Thread]::CurrentThread.CurrentUICulture=$culture
 
 function R16([byte[]]$B,[int]$O,[string]$N) {
     if($O -lt 0 -or ([uint64]$O+2) -gt [uint64]$B.Length){throw "PE_BOUNDS:$N"}

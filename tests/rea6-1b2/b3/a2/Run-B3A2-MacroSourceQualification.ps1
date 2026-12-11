@@ -227,7 +227,7 @@ try{
  $a2AbiRows=@()
  foreach($fm in $a2FunctionMatches){
   $slots=0
-  if(-not[string]::IsNullOrWhiteSpace($fm.Groups[2].Value)){
+  if(-not [string]::IsNullOrWhiteSpace($fm.Groups[2].Value)){
    foreach($parameter in $fm.Groups[2].Value.Split(',')){
     $pt=$parameter.Trim()
     if($pt -match '^string\s+'){$slots+=2}
@@ -247,7 +247,7 @@ try{
    if($pt -match '^string\s+'){$probeAbiSlots+=2}elseif($pt -match '^int\s+'){$probeAbiSlots+=1}else{$probeAbiSlots=99}
   }
  }
- Check 'A2 test-only export stays within four Win64 argument slots' ($probeFunctionMatches.Count-eq 1-and$probeFunctionMatches[0].Groups[1].Value-eq'B3A2Validate'-and$probeAbiSlots-le 4) "slots=$probeAbiSlots"
+ Check 'A2 test-only export stays within four Win64 argument slots' ($probeFunctionMatches.Count-eq 1-and$probeFunctionMatches[0].Groups[1].Value -eq 'B3A2Validate'-and$probeAbiSlots-le 4) "slots=$probeAbiSlots"
  Check 'A2 candidate declares exactly the original Lexer public export' (([regex]::Matches($productionText,'(?m)^\s*export\s+fn\s+')).Count-eq 1-and$productionText.Contains('export fn Lexer(')) ''
  Check 'A2 helpers remain private and A2 probe wrapper is absent from candidate' (-not$productionText.Contains('export fn B3A2Validate(')-and$productionText.Contains('fn B3A2Analyze(')) ''
 

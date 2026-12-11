@@ -1,5 +1,5 @@
 {
-  "schema": "sharnou-engine-project/2",
+  "schema": "sharnou-engine-project/3",
   "engine_id": "SharnouEngine",
   "engine_name": "Sharnou Engine",
   "canonical_game": {
@@ -9,7 +9,8 @@
   "canonical_ide": {
     "id": "Sharnou-IDE",
     "repository": "https://github.com/Sharnou/Sharnou-IDE",
-    "authority": "exclusive"
+    "authority": "optional-authoring-client",
+    "role": "optional-authoring-migration-and-review-client"
   },
   "project_protocol": "Sharnou Project Protocol (SPP)",
   "ide_migration": {
@@ -20,23 +21,83 @@
   "external_tool_policy": {
     "network_downloads": false,
     "external_tool_bootstrap": false,
-    "rejected": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"]
+    "rejected": [
+      "Visual Studio",
+      "MSBuild",
+      "Windows SDK",
+      "CMake",
+      "vcpkg",
+      "Unity",
+      "Unreal Engine"
+    ]
   },
   "asset_format_policy": {
-    "scene_containers": [".gltf", ".glb"],
+    "scene_containers": [
+      ".gltf",
+      ".glb"
+    ],
     "scene_container_standard": "glTF 2.x",
     "three_d_texture_container": ".ktx2",
     "three_d_texture_standard": "KTX 2.0",
     "three_d_texture_glTF_extension": "KHR_texture_basisu",
     "two_d_visual_format": ".avif",
-    "two_d_visual_uses": ["UI", "2D art", "menu backgrounds", "skyboxes", "distribution images"],
-    "source_model_intake": [".fbx", ".obj"],
+    "two_d_visual_uses": [
+      "UI",
+      "2D art",
+      "menu backgrounds",
+      "skyboxes",
+      "distribution images"
+    ],
+    "source_model_intake": [
+      ".fbx",
+      ".obj"
+    ],
     "shipped_source_models": false,
-    "rejected_texture_formats": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".dds", ".tga"],
-    "rejected_runtime_model_formats": [".fbx", ".obj", ".blend"]
+    "rejected_texture_formats": [
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".webp",
+      ".gif",
+      ".bmp",
+      ".dds",
+      ".tga"
+    ],
+    "rejected_runtime_model_formats": [
+      ".fbx",
+      ".obj",
+      ".blend"
+    ]
   },
   "runtime": {
-    "control": "Sharnou-IDE",
-    "commands": ["--self-test", "--runtime-test=300"]
+    "control": "SharnouEngine",
+    "commands": [
+      "--self-test",
+      "--runtime-test=300"
+    ],
+    "ide_bridge": "optional-convenience-launch-and-review"
+  },
+  "product_launch_contract": {
+    "direct_engine_launch": "required",
+    "local_folder_workspace": "required",
+    "ide_required_for_engine_launch": false,
+    "player_game_executable": "project-named-standalone-executable",
+    "player_game_requires_engine_or_ide": false,
+    "current_qualification": {
+      "direct_engine_launch": "NOT_YET_QUALIFIED",
+      "local_folder_workspace": "NOT_YET_QUALIFIED",
+      "standalone_game_executable": "NOT_YET_QUALIFIED"
+    },
+    "implementation_gates": [
+      "#101",
+      "#102",
+      "#115",
+      "#118",
+      "#83",
+      "#88",
+      "#89",
+      "#76",
+      "#96"
+    ]
   }
 }

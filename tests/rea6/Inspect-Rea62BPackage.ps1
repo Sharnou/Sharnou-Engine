@@ -92,8 +92,8 @@ public static class SharnouRea62BReference
         public string Value;
         public ulong Start, End;
     }
-    static Str AsciiZ(byte[] b, uint off, string label) {
-        if (off < 60 || off >= b.Length) throw new InvalidDataException("STRING_OFFSET:" + label);
+    static Str AsciiZ(byte[] b, uint off, string label, uint minimumOffset=60) {
+        if (off < minimumOffset || off >= b.Length) throw new InvalidDataException("STRING_OFFSET:" + label);
         int p=(int)off, limit=Math.Min(b.Length,p+512);
         while (p < limit && b[p] != 0) {
             if (b[p] > 0x7f) throw new InvalidDataException("STRING_NON_ASCII:" + label);
@@ -301,7 +301,7 @@ public static class SharnouRea62BReference
             uint ct=U32(d,p+12,"sigComponentType"), reg=U32(d,p+16,"sigRegister");
             byte mask=d[p+20], rw=d[p+21];
             if(no<end) throw new InvalidDataException("SIGNATURE_STRING_OVERLAPS_RECORDS");
-            Str name=AsciiZ(d,no,"signatureName"); strings.Add(name);
+            Str name=AsciiZ(d,no,"signatureName",(uint)end); strings.Add(name);
             string tail=Hex2(d[p+22],d[p+23]);
             rows.Add("S|" + tag + "|" + N(i) + "|" + N(no) + "|" + name.Value + "|" + N(si) +
                 "|" + N(sv) + "|" + N(ct) + "|" + N(reg) + "|" + N(mask) + "|" + N(rw) + "|" + tail);

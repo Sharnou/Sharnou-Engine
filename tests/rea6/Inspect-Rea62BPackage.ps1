@@ -504,10 +504,21 @@ $review=[ordered]@{
 $outDir=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ReviewOutput))
 [IO.Directory]::CreateDirectory($outDir)|Out-Null
 $review|ConvertTo-Json -Depth 40|Set-Content -LiteralPath $ReviewOutput -Encoding UTF8
+$manifestPath=Join-Path $outDir 'evidence-manifest.tsv'
+$manifestFullPath=[IO.Path]::GetFullPath($manifestPath)
+$reviewFullPath=[IO.Path]::GetFullPath($ReviewOutput)
 $manifestRows=New-Object 'System.Collections.Generic.List[string]'
-Get-ChildItem -LiteralPath $outDir -File -Recurse|Where-Object{$_.FullName -ne [IO.Path]::GetFullPath($ReviewOutput)}|Sort-Object FullName|ForEach-Object{
- $rel=$_.FullName.Substring($outDir.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
+Get-ChildItem -LiteralPath $outDir -File -Recurse|Where-Object{$_.FullName -ne $manifestFullPath}|Sort-Object FullName|ForEach-Object{
+ $rel=$_.FullName.Substring($outDir.TrimEnd([IO.Path]::DirectorySeparatorChar).Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
  $manifestRows.Add((Sha-File $_.FullName)+[string][char]9+$_.Length+[string][char]9+$rel)
 }
-[IO.File]::WriteAllLines((Join-Path $outDir 'evidence-manifest.tsv'),$manifestRows,[Text.Encoding]::UTF8)
-Write-Host ("REA6.2-0B independent review PASS; checks={0}; fixtures={1}; mutations={2}" -f $checks.Count,$canonicalMatch,$reviewMutationResults.Count)
+$reviewRelative=$reviewFullPath.Substring($outDir.TrimEnd([IO.Path]::DirectorySeparatorChar).Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
+if($manifestRows.Count -ne 1 -or $manifestRows[0].Split([char]9)[2] -ne $reviewRelative){throw 'INDEPENDENT_REVIEW_MANIFEST_CARDINALITY_OR_PATH'}
+$reviewParts=$manifestRows[0].Split([char]9)
+if($reviewParts.Length -ne 3 -or [long]$reviewParts[1] -ne (Get-Item -LiteralPath $reviewFullPath).Length -or $reviewParts[0] -ne (Sha-File $reviewFullPath)){throw 'INDEPENDENT_REVIEW_MANIFEST_IDENTITY'}
+[IO.File]::WriteAllLines($manifestPath,$manifestRows,[Text.Encoding]::UTF8)
+$writtenRows=@([IO.File]::ReadAllLines($manifestPath,[Text.Encoding]::UTF8)|Where-Object{-not [string]::IsNullOrWhiteSpace($_)})
+if($writtenRows.Count -ne 1 -or $writtenRows[0] -ne $manifestRows[0]){throw 'INDEPENDENT_REVIEW_MANIFEST_READBACK'}
+$payloadFiles=@(Get-ChildItem -LiteralPath $outDir -File -Recurse|Where-Object{$_.FullName -ne $manifestFullPath})
+if($payloadFiles.Count -ne 1 -or [IO.Path]::GetFullPath($payloadFiles[0].FullName) -ne $reviewFullPath){throw 'INDEPENDENT_REVIEW_PACKAGE_EXTRA_OR_MISSING_FILE'}
+Write-Host ("REA6.2-0B independent review PASS; checks={0}; fixtures={1}; mutations={2}; packageManifestRows={3}" -f $checks.Count,$canonicalMatch,$reviewMutationResults.Count,$writtenRows.Count)

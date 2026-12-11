@@ -424,7 +424,7 @@ try {
         checks=$script:checks.ToArray()
         failures=$script:failures.ToArray()
         boundary='Downloaded native and build evidence was independently hash-checked and independently PE-inspected. Only the isolated B3A3Validate probe DLL was loaded and called. The A3 candidate DLL was inspected, never loaded or called. E4-C product DLL was never modified, loaded, or called. No Lexer export integration is included.'
-        limitations=@('This review is scoped to B3-A3 and does not qualify lexer export integration.','The independent runtime matrix is separate from the primary 53-case matrix and re-executes 37 additional exact-response cases.','The native probe is isolated; the candidate DLL is not invoked.')
+        limitations=@('This review is scoped to B3-A3 and does not qualify lexer export integration.','The independent runtime matrix is separate from the primary 53-case matrix and re-executes 36 additional exact-response cases.','The native probe is isolated; the candidate DLL is not invoked.')
     }
     $reportPath=Join-Path $ReviewOutput 'B3A3-Independent-Review-Report.json'
     $report|ConvertTo-Json -Depth 18|Set-Content -LiteralPath $reportPath -Encoding utf8

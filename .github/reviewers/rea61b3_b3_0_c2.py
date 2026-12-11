@@ -7,7 +7,7 @@ normative preprocessing subset, serializes SHP1 responses, verifies every
 core/candidate row, downloads the immutable E4-C artifact, and parses PE32+.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, io, json, os, platform, re, struct, sys
+import argparse, csv, hashlib, io, json, os, platform, re, struct, sys, subprocess
 import urllib.request, zipfile
 from pathlib import Path
 
@@ -48,6 +48,12 @@ class Diagnostic(Exception):
 def sha(data): return hashlib.sha256(data).hexdigest()
 sha256 = sha
 def git_blob(data): return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+def git_file(path):
+    result = subprocess.run(
+        ["git", "show", "HEAD:" + path],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    return result.stdout
 def pos(src, off):
     before = src[:off]
     last = before.rfind(b"\n")
@@ -712,9 +718,13 @@ def main():
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
         raise RuntimeError("GITHUB_TOKEN is required for read-only Actions artifact retrieval")
-    core_bytes = (root / "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json").read_bytes()
-    corpus_bytes = (root / "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json").read_bytes()
-    worksheet_bytes = (root / "tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json").read_bytes()
+    core_path = "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json"
+    corpus_path = "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json"
+    worksheet_path = "tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json"
+    # Read exact Git object bytes. This avoids Windows working-tree EOL conversion.
+    core_bytes, corpus_bytes, worksheet_bytes = (
+        git_file(core_path), git_file(corpus_path), git_file(worksheet_path)
+    )
     core, corpus, worksheet = json.loads(core_bytes), json.loads(corpus_bytes), json.loads(worksheet_bytes)
     inputs = {
         "core_bytes": len(core_bytes), "core_git_blob": git_blob(core_bytes), "core_sha256": sha256(core_bytes),

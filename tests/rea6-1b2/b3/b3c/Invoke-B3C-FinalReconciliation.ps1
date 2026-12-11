@@ -281,7 +281,13 @@ for($i=0;$i-lt 48;$i++){
  AssertEqual $p.a4_bytes $expectedAllocatedOutputBytes "B2.$i.candidate_output_capacity_bytes"
  AssertEqual $p.control_bytes $expectedAllocatedOutputBytes "B2.$i.control_output_capacity_bytes"
  if([bool]$m.null_output -and $m.expected_written_length-ne 0){throw "B3C_NULL_OUTPUT_EXPECTED_WRITE:$($p.case_id)"}
- if(-not [bool]$m.null_output -and ($m.expected_written_length-lt 36-or $m.expected_written_length-gt $m.capacity)){throw "B3C_OUTPUT_LENGTH_PROFILE:$($p.case_id)"}
+ if($null-eq $m.expected_header_fields){
+  if($m.expected_written_length-ne 0){throw "B3C_NO_HEADER_EXPECTED_WRITE:$($p.case_id)"}
+ }else{
+  $expectedWrittenLength=36+(24*[int]$m.expected_token_count)
+  AssertEqual $m.expected_written_length $expectedWrittenLength "B2.$i.expected_written_length"
+  if($m.expected_written_length-lt 36-or $m.expected_written_length-gt $m.capacity){throw "B3C_OUTPUT_LENGTH_PROFILE:$($p.case_id)"}
+ }
  AssertEqual $r.capacity $m.capacity "B2.$i.capacity"
  AssertEqual $r.expected_return $m.expected_return "B2.$i.expected_return"
  AssertEqual $p.a4_return $m.expected_return "B2.$i.matrix_candidate_return"

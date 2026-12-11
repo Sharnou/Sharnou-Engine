@@ -1,0 +1,78 @@
+name: REA6.1B.3 B3-A1 Native SHNP Envelope Qualification
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-a1-native-envelope-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-a1-envelope.yml"
+      - "tests/rea6-1b2/b3/a1/**"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  b3-a1:
+    name: Pinned Sharnou native envelope parser matrix
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout E4-C-descendant Engine test branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Execute A1 native envelope parser qualification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $script = Join-Path $root 'tests\rea6-1b2\b3\a1\Run-B3A1-EnvelopeQualification.ps1'
+          $probe = Join-Path $root 'tests\rea6-1b2\b3\a1\B3A1-EnvelopeProbe.sharnou'
+          $core = Join-Path $root 'tests\rea6-1b2\b3\a1\fixtures\B3-Core-Oracle.json'
+          $candidate = Join-Path $root 'tests\rea6-1b2\b3\a1\fixtures\B3RE-Candidate-Corpus.json'
+          $evidence = Join-Path $root 'B3A1-Evidence'
+          & $script -CompilerRoot (Join-Path $root 'compiler') -ProbeSource $probe -CoreFixture $core -CandidateFixture $candidate -EvidenceRoot $evidence
+      - name: Record runner provenance and evidence hashes
+        if: always()
+        shell: pwsh
+        run: |
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'B3A1-Evidence'
+          if (Test-Path -LiteralPath $evidence) {
+            $files = Get-ChildItem -LiteralPath $evidence -File -Recurse | Sort-Object FullName
+            $rows = foreach ($file in $files) {
+              [pscustomobject]@{
+                path = $file.FullName.Substring($evidence.Length).TrimStart('\','/')
+                bytes = $file.Length
+                sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+            }
+            $provenance = [ordered]@{
+              workflow_run_id = "${{ github.run_id }}"
+              attempt = "${{ github.run_attempt }}"
+              engine_commit = "${{ github.sha }}"
+              runner_os = "${{ runner.os }}"
+              runner_name = "${{ runner.name }}"
+              runner_environment = "GitHub-hosted ephemeral Windows 2022"
+              compiler_commit = "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67"
+              e4c_engine_ancestor = "2d96f2525d7d57cb4ba0a141af34af666472c701"
+              captured_at_utc = (Get-Date).ToUniversalTime().ToString("o")
+            }
+            $provenance | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $evidence 'runner-provenance.json')
+            $rows | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $evidence 'workflow-file-hashes.json')
+          }
+      - name: Upload immutable A1 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A1-envelope-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            B3A1-Evidence/
+            REA6.1B.3-B3-A1-Envelope-Evidence.zip
+          if-no-files-found: error
+          retention-days: 90

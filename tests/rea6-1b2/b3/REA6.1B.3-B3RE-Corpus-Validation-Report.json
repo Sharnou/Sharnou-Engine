@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b3-b3-0-b3re-corpus-validation/1",
-  "disposition": "AUTHOR_GENERATION_SELF_VALIDATION_PASS_PENDING_C2",
+  "disposition": "AUTHOR_SOURCE_REPLAY_PASS_PENDING_SEPARATE_C2_REVIEW",
   "corpus_path": "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json",
   "corpus_sha256": "fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a",
   "source_document_git_blob": "ccb4fdbb2784b454181030cecd273ce1517fb647",
@@ -739,6 +739,32 @@
     "native_dll_calls": 0,
     "compiler_invocations": 0,
     "workflow_dispatches": 0,
-    "statement": "Validation report reflects byte/hash/layout checks performed during corpus construction. The committed PowerShell verifier is provided for independent replay; it was not executed in the authoring environment."
+    "powershell_script_executed": false,
+    "statement": "The committed portable ECMAScript verifier was fetched from the branch and executed against the committed 28-case corpus and 69-case core in an isolated JavaScript runtime. The Windows PowerShell verifier is also committed but was not executed in this environment. No native SHNP1 or E4-C DLL call occurred."
+  },
+  "source_verifier": {
+    "path": "tests/rea6-1b2/b3/Verify-B3RE-Corpus.js",
+    "git_blob_sha": "7e4a1728bccf99df1088040c0318c335ce48896b",
+    "sha256": "12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7",
+    "language": "portable ECMAScript; no Node APIs or external packages",
+    "executed_from_commit_content": true,
+    "execution_runtime": "functions V8 isolated JavaScript runtime"
+  },
+  "source_verifier_result": {
+    "sha256_self_test": "PASS",
+    "core_case_count": 69,
+    "b3re_case_count": 28,
+    "combined_proposed_candidate_count": 97,
+    "frozen_acceptance_count": null,
+    "core_id_overlap_count": 0,
+    "request_layout_counts": {
+      "INVALID_REQUEST": 14,
+      "VALID_CANONICAL": 13,
+      "RESOURCE_LIMIT": 1
+    },
+    "request_hash_and_length_checks": "28/28 PASS",
+    "response_hash_and_length_checks": "28/28 PASS",
+    "request_body_count_and_layout_checks": "28/28 PASS",
+    "response_field_and_capacity_checks": "28/28 PASS"
   }
 }

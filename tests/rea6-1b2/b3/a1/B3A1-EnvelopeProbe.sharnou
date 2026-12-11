@@ -33,15 +33,9 @@ fn B3A1WriteU32(string output, int offset, int value) {
                 let b2 = q1 - q2 * 256;
                 let b3 = q2;
                 result = sh_span_write_u8(output, offset, b0);
-                if (result >= 0) {
-                    result = sh_span_write_u8(output, offset + 1, b1);
-                }
-                if (result >= 0) {
-                    result = sh_span_write_u8(output, offset + 2, b2);
-                }
-                if (result >= 0) {
-                    result = sh_span_write_u8(output, offset + 3, b3);
-                }
+                if (result >= 0) { result = sh_span_write_u8(output, offset + 1, b1); }
+                if (result >= 0) { result = sh_span_write_u8(output, offset + 2, b2); }
+                if (result >= 0) { result = sh_span_write_u8(output, offset + 3, b3); }
             }
         }
     }
@@ -107,9 +101,8 @@ fn B3A1WriteValidRecord(string input, string output) {
     return result;
 }
 
-// Returns 0 for a structurally canonical request, 1 for a hard resource
-// limit, and 2 for an invalid request. It deliberately performs no macro
-// semantic validation, directive processing, or source projection.
+// Structural validator only. Macro policy, source semantics, directives,
+// projection and the public Lexer integration are intentionally out of scope.
 fn B3A1Classify(string input) {
     let status = 0;
     let outer_bytes = sh_string_length(input);
@@ -205,8 +198,7 @@ fn B3A1Classify(string input) {
         if (source_bytes > 1048576) { size_limit_exceeded = 1; }
     }
 
-    // First pass: validate every macro span and source overlap. Do not use
-    // canonical cursor rules until all supplied ranges have been checked.
+    // First pass: bound every macro field and reject source overlap.
     let record_index = 0;
     while (record_index < macro_count) {
         if (status == 0) {
@@ -251,7 +243,6 @@ fn B3A1Classify(string input) {
         record_index = record_index + 1;
     }
 
-    // Canonical table geometry is checked after all individual spans.
     if (status == 0) {
         if (macro_count == 0) {
             if (macro_table_offset != 0) { status = 2; }
@@ -264,8 +255,7 @@ fn B3A1Classify(string input) {
         }
     }
 
-    // Second pass: exact contiguous source/name/definition packing and no
-    // unreferenced bytes. This is deliberately separate from range checks.
+    // Second pass: canonical cursor progression and exact end-of-body.
     let cursor = source_end;
     record_index = 0;
     while (record_index < macro_count) {
@@ -285,7 +275,6 @@ fn B3A1Classify(string input) {
     if (status == 0) {
         if (cursor != request_bytes) { status = 2; }
     }
-
     if (status == 0) {
         if (size_limit_exceeded != 0) { status = 1; }
     }

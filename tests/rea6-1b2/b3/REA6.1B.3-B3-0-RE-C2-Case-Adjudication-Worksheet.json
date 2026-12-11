@@ -12,7 +12,9 @@
     "b3re_corpus_git_blob": "a91edbcf8272dee928c6b1c636d582322a3c710c",
     "b3re_corpus_sha256": "e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470",
     "normative_contract_git_blob": "7972de0171636e0005e804b18798b8dd161619b2",
-    "reverse_engineering_report_git_blob": "ccb4fdbb2784b454181030cecd273ce1517fb647"
+    "reverse_engineering_report_git_blob": "ccb4fdbb2784b454181030cecd273ce1517fb647",
+    "core_oracle_bytes": 114537,
+    "core_oracle_sha256": "73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c"
   },
   "population": {
     "core_count": 69,

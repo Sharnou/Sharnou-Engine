@@ -241,7 +241,7 @@ try{
  Check 'B2 prepared matrix and both historical ledgers contain 48 ordered records' ($matrix.Count-eq 48-and $a4.Count-eq 48-and $e4.Count-eq 48-and @($matrix|ForEach-Object {"$($_.lane)|$($_.case_id)|$($_.mode)"}|Sort-Object -Unique).Count-eq 48)
  for($i=0;$i-lt 48;$i++){
   $m=$matrix[$i];if($m.case_id-ne $a4[$i].case_id-or $m.case_id-ne $e4[$i].case_id-or $m.mode-ne $a4[$i].mode-or $m.mode-ne $e4[$i].mode){throw "B2_ORDER:$i"}
-  $data=[byte[]]@();if(-not [bool]$m.null_input){$p=Join-Path $ev ('b2-matrix/inputs/'+[string]$m.input_path);$data=[IO.File]::ReadAllBytes($p)}
+  $data=[byte[]]@();if(-not [bool]$m.null_input){$p=Join-Path $ev ('b2-matrix/'+[string]$m.input_path);$data=[IO.File]::ReadAllBytes($p)}
   if($data.Length-ne [int]$m.input_bytes-or (HashBytes $data)-ne [string]$m.input_sha256){throw "B2_INPUT_HASH:$($m.case_id)"}
   $cap=[int]$m.capacity;$ci=$null;$coi=$null;$outc=$null;$outb=$null
   try{

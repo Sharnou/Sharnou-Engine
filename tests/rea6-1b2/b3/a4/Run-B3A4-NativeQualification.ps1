@@ -162,13 +162,13 @@ try {
         $returnOk=($ret -eq [int]$case.response.transport_return)
         $bytesOk=EqBytes $written $expected
         $ok=$returnOk -and $bytesOk -and $tailClean -and $sourceClean -and $guards
-        if(-not $ok){throw "B3 native mismatch $($case.case_id): return=$ret expected=$($case.response.transport_return), bytes=$bytesOk, tail=$tailClean, source=$sourceClean, guards=$guards"}
-        Check "B3 native Lexer case $($case.case_id)" $true "result=$($case.response.fields.result_code); response_sha256=$(HashBytes $written)"
-        $responseRel=('responses/{0:D3}-{1}.bin' -f $b3Index,$case.case_id)
-        WriteBytes (Join-Path $b3Root $responseRel) $written
         $fields=$case.response.fields
         $payloadBytes=if($null -eq $fields){0}else{[int]$fields.payload_bytes}
         $resultCode=if($null -eq $fields){$null}else{[int]$fields.result_code}
+        if(-not $ok){throw "B3 native mismatch $($case.case_id): return=$ret expected=$($case.response.transport_return), bytes=$bytesOk, tail=$tailClean, source=$sourceClean, guards=$guards"}
+        Check "B3 native Lexer case $($case.case_id)" $true "result=$resultCode; response_sha256=$(HashBytes $written)"
+        $responseRel=('responses/{0:D3}-{1}.bin' -f $b3Index,$case.case_id)
+        WriteBytes (Join-Path $b3Root $responseRel) $written
         [byte[]]$payload=[byte[]]::new($payloadBytes)
         if($payloadBytes -gt 0){
             if($expectedLength -lt 36+$payloadBytes){throw "SHP1 payload length exceeds response: $($case.case_id)"}

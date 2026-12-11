@@ -1,134 +1,70 @@
-export fn B3A0Nested32() {
+fn B3A0Nested32() {
     let reached = 0;
-    if (1) {
-        let gate_00 = 1;
-        if (gate_00 == 1) {
-            if (1) {
-                let gate_01 = 1;
-                if (gate_01 == 1) {
-                    if (1) {
-                        let gate_02 = 1;
-                        if (gate_02 == 1) {
-                            if (1) {
-                                let gate_03 = 1;
-                                if (gate_03 == 1) {
-                                    if (1) {
-                                        let gate_04 = 1;
-                                        if (gate_04 == 1) {
-                                            if (1) {
-                                                let gate_05 = 1;
-                                                if (gate_05 == 1) {
-                                                    if (1) {
-                                                        let gate_06 = 1;
-                                                        if (gate_06 == 1) {
-                                                            if (1) {
-                                                                let gate_07 = 1;
-                                                                if (gate_07 == 1) {
-                                                                    if (1) {
-                                                                        let gate_08 = 1;
-                                                                        if (gate_08 == 1) {
-                                                                            if (1) {
-                                                                                let gate_09 = 1;
-                                                                                if (gate_09 == 1) {
-                                                                                    if (1) {
-                                                                                        let gate_10 = 1;
-                                                                                        if (gate_10 == 1) {
-                                                                                            if (1) {
-                                                                                                let gate_11 = 1;
-                                                                                                if (gate_11 == 1) {
-                                                                                                    if (1) {
-                                                                                                        let gate_12 = 1;
-                                                                                                        if (gate_12 == 1) {
-                                                                                                            if (1) {
-                                                                                                                let gate_13 = 1;
-                                                                                                                if (gate_13 == 1) {
-                                                                                                                    if (1) {
-                                                                                                                        let gate_14 = 1;
-                                                                                                                        if (gate_14 == 1) {
-                                                                                                                            if (1) {
-                                                                                                                                let gate_15 = 1;
-                                                                                                                                if (gate_15 == 1) {
-                                                                                                                                    if (1) {
-                                                                                                                                        let gate_16 = 1;
-                                                                                                                                        if (gate_16 == 1) {
-                                                                                                                                            if (1) {
-                                                                                                                                                let gate_17 = 1;
-                                                                                                                                                if (gate_17 == 1) {
-                                                                                                                                                    if (1) {
-                                                                                                                                                        let gate_18 = 1;
-                                                                                                                                                        if (gate_18 == 1) {
-                                                                                                                                                            if (1) {
-                                                                                                                                                                let gate_19 = 1;
-                                                                                                                                                                if (gate_19 == 1) {
-                                                                                                                                                                    if (1) {
-                                                                                                                                                                        let gate_20 = 1;
-                                                                                                                                                                        if (gate_20 == 1) {
-                                                                                                                                                                            if (1) {
-                                                                                                                                                                                let gate_21 = 1;
-                                                                                                                                                                                if (gate_21 == 1) {
-                                                                                                                                                                                    if (1) {
-                                                                                                                                                                                        let gate_22 = 1;
-                                                                                                                                                                                        if (gate_22 == 1) {
-                                                                                                                                                                                            if (1) {
-                                                                                                                                                                                                let gate_23 = 1;
-                                                                                                                                                                                                if (gate_23 == 1) {
-                                                                                                                                                                                                    if (1) {
-                                                                                                                                                                                                        let gate_24 = 1;
-                                                                                                                                                                                                        if (gate_24 == 1) {
-                                                                                                                                                                                                            if (1) {
-                                                                                                                                                                                                                let gate_25 = 1;
-                                                                                                                                                                                                                if (gate_25 == 1) {
-                                                                                                                                                                                                                    if (1) {
-                                                                                                                                                                                                                        let gate_26 = 1;
-                                                                                                                                                                                                                        if (gate_26 == 1) {
-                                                                                                                                                                                                                            if (1) {
-                                                                                                                                                                                                                                let gate_27 = 1;
-                                                                                                                                                                                                                                if (gate_27 == 1) {
-                                                                                                                                                                                                                                    if (1) {
-                                                                                                                                                                                                                                        let gate_28 = 1;
-                                                                                                                                                                                                                                        if (gate_28 == 1) {
-                                                                                                                                                                                                                                            if (1) {
-                                                                                                                                                                                                                                                let gate_29 = 1;
-                                                                                                                                                                                                                                                if (gate_29 == 1) {
-                                                                                                                                                                                                                                                    if (1) {
-                                                                                                                                                                                                                                                        let gate_30 = 1;
-                                                                                                                                                                                                                                                        if (gate_30 == 1) {
-                                                                                                                                                                                                                                                            if (1) {
-                                                                                                                                                                                                                                                                let gate_31 = 1;
-                                                                                                                                                                                                                                                                if (gate_31 == 1) {
-                                                                                                                                                                                                                                                                    reached = reached + 1;
-                                                                                                                                                                                                                                                                }
-                                                                                                                                                                                                                                                            }
-                                                                                                                                                                                                                                                        }
-                                                                                                                                                                                                                                                    }
-                                                                                                                                                                                                                                                }
-                                                                                                                                                                                                                                            }
-                                                                                                                                                                                                                                        }
-                                                                                                                                                                                                                                    }
-                                                                                                                                                                                                                                }
-                                                                                                                                                                                                                            }
-                                                                                                                                                                                                                        }
-                                                                                                                                                                                                                    }
-                                                                                                                                                                                                                }
-                                                                                                                                                                                                            }
-                                                                                                                                                                                                        }
-                                                                                                                                                                                                    }
-                                                                                                                                                                                                }
-                                                                                                                                                                                            }
-                                                                                                                                                                                        }
-                                                                                                                                                                                    }
-                                                                                                                                                                                }
-                                                                                                                                                                            }
-                                                                                                                                                                        }
-                                                                                                                                                                    }
-                                                                                                                                                                }
-                                                                                                                                                            }
-                                                                                                                                                        }
-                                                                                                                                                    }
-                                                                                                                                                }
-                                                                                                                                            }
-                                                                                                                                        }
-                                                                                                                                    }
+    let gate_00 = 1;
+    if (gate_00 == 1) {
+        let gate_01 = 1;
+        if (gate_01 == 1) {
+            let gate_02 = 1;
+            if (gate_02 == 1) {
+                let gate_03 = 1;
+                if (gate_03 == 1) {
+                    let gate_04 = 1;
+                    if (gate_04 == 1) {
+                        let gate_05 = 1;
+                        if (gate_05 == 1) {
+                            let gate_06 = 1;
+                            if (gate_06 == 1) {
+                                let gate_07 = 1;
+                                if (gate_07 == 1) {
+                                    let gate_08 = 1;
+                                    if (gate_08 == 1) {
+                                        let gate_09 = 1;
+                                        if (gate_09 == 1) {
+                                            let gate_10 = 1;
+                                            if (gate_10 == 1) {
+                                                let gate_11 = 1;
+                                                if (gate_11 == 1) {
+                                                    let gate_12 = 1;
+                                                    if (gate_12 == 1) {
+                                                        let gate_13 = 1;
+                                                        if (gate_13 == 1) {
+                                                            let gate_14 = 1;
+                                                            if (gate_14 == 1) {
+                                                                let gate_15 = 1;
+                                                                if (gate_15 == 1) {
+                                                                    let gate_16 = 1;
+                                                                    if (gate_16 == 1) {
+                                                                        let gate_17 = 1;
+                                                                        if (gate_17 == 1) {
+                                                                            let gate_18 = 1;
+                                                                            if (gate_18 == 1) {
+                                                                                let gate_19 = 1;
+                                                                                if (gate_19 == 1) {
+                                                                                    let gate_20 = 1;
+                                                                                    if (gate_20 == 1) {
+                                                                                        let gate_21 = 1;
+                                                                                        if (gate_21 == 1) {
+                                                                                            let gate_22 = 1;
+                                                                                            if (gate_22 == 1) {
+                                                                                                let gate_23 = 1;
+                                                                                                if (gate_23 == 1) {
+                                                                                                    let gate_24 = 1;
+                                                                                                    if (gate_24 == 1) {
+                                                                                                        let gate_25 = 1;
+                                                                                                        if (gate_25 == 1) {
+                                                                                                            let gate_26 = 1;
+                                                                                                            if (gate_26 == 1) {
+                                                                                                                let gate_27 = 1;
+                                                                                                                if (gate_27 == 1) {
+                                                                                                                    let gate_28 = 1;
+                                                                                                                    if (gate_28 == 1) {
+                                                                                                                        let gate_29 = 1;
+                                                                                                                        if (gate_29 == 1) {
+                                                                                                                            let gate_30 = 1;
+                                                                                                                            if (gate_30 == 1) {
+                                                                                                                                let gate_31 = 1;
+                                                                                                                                if (gate_31 == 1) {
+                                                                                                                                    reached = reached + 1;
                                                                                                                                 }
                                                                                                                             }
                                                                                                                         }
@@ -164,7 +100,7 @@ export fn B3A0Nested32() {
     return reached;
 }
 
-export fn B3A0StackSlots(int seed) {
+fn B3A0StackSlots(int seed) {
     let slot_00 = seed;
     let slot_01 = seed;
     let slot_02 = seed;

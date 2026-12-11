@@ -13,7 +13,7 @@ if(-not(Test-Path -LiteralPath $stage0 -PathType Leaf)){throw 'STAGE0_MISSING'}
 if(-not(Test-Path -LiteralPath (Join-Path $CompilerRoot 'Tools\SharnouPEVerify.ps1') -PathType Leaf)){throw 'PE_VERIFIER_MISSING'}
 $compilerHead=(& git -C $CompilerRoot rev-parse HEAD).Trim()
 $stage0Blob=(& git -C $CompilerRoot rev-parse 'HEAD:Stage0/SharnouCompiler.ps1').Trim()
-if($LASTEXITCODE -ne 0 -or $compilerHead -cne $ExpectedCompilerHead -or $stage0Blob -cne $ExpectedStage0Blob){throw "COMPILER_PIN_MISMATCH:$compilerHead:$stage0Blob"}
+if($LASTEXITCODE -ne 0 -or $compilerHead -cne $ExpectedCompilerHead -or $stage0Blob -cne $ExpectedStage0Blob){throw ("COMPILER_PIN_MISMATCH:{0}:{1}" -f $compilerHead,$stage0Blob)}
 $sourceOriginal=Join-Path $RepositoryRoot 'tests\native-host\NativeHostProbe.sharnou'
 if(-not(Test-Path -LiteralPath $sourceOriginal -PathType Leaf)){throw 'SOURCE_FIXTURE_MISSING'}
 $sourceDir=Join-Path $EvidenceRoot 'source';New-Item -ItemType Directory -Path $sourceDir -Force|Out-Null

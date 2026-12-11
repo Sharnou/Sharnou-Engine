@@ -205,6 +205,9 @@ $legacyStart=$baselineLexer.IndexOf('            if (source_length > 1048576) {'
 $legacyEnd=$baselineLexer.LastIndexOf(([string][char]10+'    return result;'))
 if($legacyStart -lt 0 -or $legacyEnd -lt $legacyStart){throw 'Exact E4-C legacy lexer branch not found.'}
 $legacyBlock=$baselineLexer.Substring($legacyStart,$legacyEnd-$legacyStart)
+$outerClosures=([string][char]10+'        }'+[string][char]10+'    }')
+if(-not $legacyBlock.EndsWith($outerClosures)){throw 'Baseline legacy branch outer closures differ from frozen E4-C layout.'}
+$legacyBlock=$legacyBlock.Substring(0,$legacyBlock.Length-$outerClosures.Length)
 $candidateLexerStart=$candidateText.IndexOf('export fn Lexer(string input_source, string output_response) {')
 if($candidateLexerStart -lt 0){throw 'Integrated Lexer export declaration missing.'}
 $candidateLexer=$candidateText.Substring($candidateLexerStart)

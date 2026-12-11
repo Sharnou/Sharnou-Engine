@@ -33,8 +33,8 @@ function Verify-ZipArchive([string]$Path) {
         $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         $count=0
         foreach($entry in $archive.Entries){
-            $name=$entry.FullName.Replace('\\','/')
-            if([string]::IsNullOrWhiteSpace($name) -or $name.StartsWith('/') -or $name -match '^[A-Za-z]:' -or $name -match '(^|/)\\.\\.(/|$)'){ throw "ZIP_UNSAFE_PATH:$name" }
+            $name=$entry.FullName
+            if($name.Contains('\') -or [string]::IsNullOrWhiteSpace($name) -or $name.StartsWith('/') -or $name -match '^[A-Za-z]:' -or $name -match '(^|/)\.\.(/|$)'){ throw "ZIP_UNSAFE_PATH:$name" }
             if(-not $seen.Add($name)){ throw "ZIP_DUPLICATE_PATH:$name" }
             if($name.EndsWith('/')){ continue }
             $stream=$entry.Open()

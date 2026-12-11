@@ -2986,30 +2986,34 @@ fn B3A2Analyze(string input, string output) {
                                 let line = 1;
                                 let column = 1;
                                 while (position < source_bytes) {
-                                    let source_byte = sh_span_read_u8_at(input, 1 + source_offset + position);
-                                    if (source_byte == 0) {
-                                        result_code = 8193;
-                                        diagnostic_offset = position;
-                                        diagnostic_length = 1;
-                                        diagnostic_line = line;
-                                        diagnostic_column = column;
-                                        message_kind = 2;
-                                    } else {
-                                        if (source_byte > 127) {
-                                            result_code = 8196;
+                                    // Freeze the first offending byte. Once a diagnostic exists,
+                                    // do not read later source bytes or overwrite its location.
+                                    if (result_code == 0) {
+                                        let source_byte = sh_span_read_u8_at(input, 1 + source_offset + position);
+                                        if (source_byte == 0) {
+                                            result_code = 8193;
                                             diagnostic_offset = position;
                                             diagnostic_length = 1;
                                             diagnostic_line = line;
                                             diagnostic_column = column;
-                                            message_kind = 3;
-                                        }
-                                    }
-                                    if (result_code == 0) {
-                                        if (source_byte == 10) {
-                                            line = line + 1;
-                                            column = 1;
+                                            message_kind = 2;
                                         } else {
-                                            column = column + 1;
+                                            if (source_byte > 127) {
+                                                result_code = 8196;
+                                                diagnostic_offset = position;
+                                                diagnostic_length = 1;
+                                                diagnostic_line = line;
+                                                diagnostic_column = column;
+                                                message_kind = 3;
+                                            }
+                                        }
+                                        if (result_code == 0) {
+                                            if (source_byte == 10) {
+                                                line = line + 1;
+                                                column = 1;
+                                            } else {
+                                                column = column + 1;
+                                            }
                                         }
                                     }
                                     position = position + 1;
@@ -3017,7 +3021,25 @@ fn B3A2Analyze(string input, string output) {
                             }
 
                             if (result_code != 0) {
-                                write_status = B3A2WriteDiagnostic(output, output_capacity, result_code, diagnostic_offset, diagnostic_length, diagnostic_line, diagnostic_column, message_kind);
+                                // The A2 private helper ABI is capped at four Win64 argument slots.
+                                // Emit the fixed SHP1 diagnostic inline rather than passing eight scalars.
+                                let diagnostic_payload_bytes = 19;
+                                if (message_kind == 3) { diagnostic_payload_bytes = 21; }
+                                let diagnostic_required_bytes = 36 + diagnostic_payload_bytes;
+                                if (output_capacity < diagnostic_required_bytes) {
+                                    write_status = B3A1WriteResourceResponse(output, diagnostic_required_bytes);
+                                } else {
+                                    write_status = B3A2WriteDiagnosticText(output, message_kind);
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 0, 827344979); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 4, 36); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 8, result_code); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 12, diagnostic_offset); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 16, diagnostic_length); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 20, diagnostic_line); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 24, diagnostic_column); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 28, diagnostic_payload_bytes); }
+                                    if (write_status >= 0) { write_status = B3A1WriteU32(output, 32, diagnostic_required_bytes); }
+                                }
                             } else {
                                 write_status = B3A2WriteSuccessMarker(output, macro_count, macro_value);
                                 if (write_status >= 0) { write_status = B3A1WriteU32(output, 20, source_bytes); }

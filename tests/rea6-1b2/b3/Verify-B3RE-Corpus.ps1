@@ -114,6 +114,17 @@ foreach ($vector in $core.vectors) { $coreIds[$vector.id] = $true }
 $seen = @{}
 $results = New-Object System.Collections.Generic.List[object]
 $pass = 0
+$resultCodes = @{
+    "SHP_SUCCESS" = [uint32]0
+    "SHP_RESOURCE_OR_CAPACITY" = [uint32]1
+    "SHP_INVALID_REQUEST" = [uint32]2
+    "SHN_PP_UNSUPPORTED_DIRECTIVE" = [uint32]4097
+    "SHN_PP_CONDITIONAL_STRUCTURE" = [uint32]4098
+    "SHN_PP_MACRO_TABLE" = [uint32]4099
+    "SHN_PP_ERROR_DIRECTIVE" = [uint32]4100
+    "SHN_LEX_INVALID_CHARACTER" = [uint32]8193
+    "SHN_LEX_NON_ASCII_SOURCE" = [uint32]8196
+}
 foreach ($case in $corpus.cases) {
     if ($seen.ContainsKey($case.id)) { throw "Duplicate B3RE ID: $($case.id)" }
     $seen[$case.id] = $true
@@ -147,7 +158,9 @@ foreach ($case in $corpus.cases) {
         line = (Read-U32 $response 20)
         column = (Read-U32 $response 24)
     }
+    if (-not $resultCodes.ContainsKey([string]$case.expected.result)) { throw "Unknown result label: $($case.id)" }
     if ((Read-U32 $response 8) -ne $case.expected.result_code -or
+        (Read-U32 $response 8) -ne $resultCodes[[string]$case.expected.result] -or
         $diagnostic.byte_offset -ne $case.expected.diagnostic.byte_offset -or
         $diagnostic.byte_length -ne $case.expected.diagnostic.byte_length -or
         $diagnostic.line -ne $case.expected.diagnostic.line -or
@@ -157,6 +170,11 @@ foreach ($case in $corpus.cases) {
         throw "SHP1 field mismatch: $($case.id)"
     }
     if ($response.Length -ne (36 + (Read-U32 $response 28))) { throw "SHP1 payload length mismatch: $($case.id)" }
+    if ((Read-U32 $response 8) -eq 1) {
+        if ((Read-U32 $response 32) -ne 0) { throw "Hard resource response must report RequiredBytes=0: $($case.id)" }
+    } elseif ($response.Length -ne (Read-U32 $response 32)) {
+        throw "SHP1 RequiredBytes does not equal complete response length: $($case.id)"
+    }
     if ($case.output_capacity -lt 36 -or $case.output_capacity -lt $response.Length) { throw "Output capacity mismatch: $($case.id)" }
 
     if ($OutputDirectory) {

@@ -2,4 +2,4 @@ e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470  tests/rea6-1b2
 c243f37c98c6cb922602bd5bf23d8a6ddd0c9ea9263f0c32f79f14d13a80d3fc  tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json
 12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7  tests/rea6-1b2/b3/Verify-B3RE-Corpus.js
 823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719  tests/rea6-1b2/b3/Verify-B3RE-Corpus.ps1
-2e0567ec60bef19c93881ec59a4f1883d507749aa77f83077ce7ce252db1b5e8  docs/Implementation/REA6.1B.3-B3-0-RE-C1-Corpus-Closure.md
+5a948c472fb8be9143f8abc48587610c4190a8b0a7a748786551f0d4c3ca9b45  docs/Implementation/REA6.1B.3-B3-0-RE-C1-Corpus-Closure.md

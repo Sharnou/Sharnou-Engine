@@ -726,5 +726,19 @@
       },
       "status": "PASS"
     }
-  ]
+  ],
+  "reproducer": {
+    "path": "tests/rea6-1b2/b3/Verify-B3RE-Corpus.ps1",
+    "git_blob_sha": "39f0ed39ffda71f3be3c92e783746e30fecf1f7e",
+    "sha256": "823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719",
+    "execution_environment": "Windows PowerShell 5.1 with built-in .NET SHA256",
+    "author_powerShell_execution": "NOT_RUN_IN_THIS_ENVIRONMENT",
+    "independent_replay": "PENDING_C2"
+  },
+  "execution_boundary": {
+    "native_dll_calls": 0,
+    "compiler_invocations": 0,
+    "workflow_dispatches": 0,
+    "statement": "Validation report reflects byte/hash/layout checks performed during corpus construction. The committed PowerShell verifier is provided for independent replay; it was not executed in the authoring environment."
+  }
 }

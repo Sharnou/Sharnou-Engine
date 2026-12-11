@@ -25,9 +25,6 @@ function Read-U32([byte[]]$Bytes,[int]$Offset,[string]$Label) {
     if($Offset -lt 0 -or ([uint64]$Offset+4) -gt [uint64]$Bytes.Length){ throw "BOUNDS:$Label" }
     return [BitConverter]::ToUInt32($Bytes,$Offset)
 }
-function Set-U32([byte[]]$Bytes,[int]$Offset,[uint32]$Value) {
-    [Buffer]::BlockCopy([BitConverter]::GetBytes($Value),0,$Bytes,$Offset,4)
-}
 function Verify-ClosedManifest([string]$Root,[string]$ManifestName) {
     $manifestPath=Join-Path $Root $ManifestName
     if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){ throw "MANIFEST_MISSING:$ManifestName" }
@@ -172,6 +169,11 @@ function Parse-Shex([byte[]]$Bytes,[string]$FixtureId,[int]$ExpectedProgramType,
         words=$words
     }
 }
+function Convert-WordsToBytes([uint32[]]$Words) {
+    $bytes=[byte[]]::new($Words.Length*4)
+    for($i=0;$i -lt $Words.Length;$i++){ [Buffer]::BlockCopy([BitConverter]::GetBytes($Words[$i]),0,$bytes,$i*4,4) }
+    return ,$bytes
+}
 function Assert-Reject([string]$Name,[string]$ExpectedPrefix,[scriptblock]$Action,[Collections.Generic.List[object]]$Results) {
     try {
         & $Action | Out-Null
@@ -218,7 +220,7 @@ foreach($fixture in $matrix.fixtures){
     if((Get-Sha256Bytes $chunk.bytes) -cne $fixture.shex_sha256){ throw "SHEX_DIGEST:$($fixture.id)" }
     $parsed=Parse-Shex $chunk.bytes $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames
     if($parsed.version_token -cne $fixture.version_token -or $parsed.actual_dwords -ne $fixture.shex_dwords){ throw "SHEX_PROGRAM_IDENTITY:$($fixture.id)" }
-    foreach($instruction in $parsed.instructions){ $instruction | Add-Member -NotePropertyName container_byte_offset -NotePropertyValue ($chunk.payload_offset+$instruction.token_byte_offset) }
+    foreach($instruction in $parsed.instructions){ $instruction.container_byte_offset=$chunk.payload_offset+$instruction.token_byte_offset }
     $parsed | Add-Member -NotePropertyName dxbc_bytes -NotePropertyValue $container.Length
     $parsed | Add-Member -NotePropertyName dxbc_sha256 -NotePropertyValue $fixture.sha256
     $parsed | Add-Member -NotePropertyName shex_chunk_offset -NotePropertyValue $chunk.chunk_offset
@@ -229,20 +231,20 @@ foreach($fixture in $matrix.fixtures){
 
     $words=[uint32[]]$parsed.words
     $bad=[uint32[]]$words.Clone()
-    Set-U32 -Bytes ([ref]$bad) -Offset 4 -Value ([uint32]($bad.Length-1))
-    Assert-Reject "$($fixture.id)-declared-length" 'SHEX_DECLARED_LENGTH' { Parse-Shex ([BitConverter]::GetBytes($bad)) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
+    $bad[1]=[uint32]($bad.Length-1)
+    Assert-Reject "$($fixture.id)-declared-length" 'SHEX_DECLARED_LENGTH' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     $bad=[uint32[]]$words.Clone()
-    Set-U32 -Bytes ([ref]$bad) -Offset 0 -Value ([uint32]0)
-    Assert-Reject "$($fixture.id)-wrong-stage-version" 'SHEX_VERSION_OR_STAGE' { Parse-Shex ([BitConverter]::GetBytes($bad)) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
+    $bad[0]=[uint32]0
+    Assert-Reject "$($fixture.id)-wrong-stage-version" 'SHEX_VERSION_OR_STAGE' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     $bad=[uint32[]]$words.Clone()
     $bad[2]=[uint32]($bad[2] -band [uint32]0x80ffffff)
-    Assert-Reject "$($fixture.id)-zero-instruction-length" 'INSTRUCTION_LENGTH_ZERO' { Parse-Shex ([BitConverter]::GetBytes($bad)) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
+    Assert-Reject "$($fixture.id)-zero-instruction-length" 'INSTRUCTION_LENGTH_ZERO' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     $bad=[uint32[]]$words.Clone()
     $bad[2]=[uint32](($bad[2] -band [uint32]0x80ffffff) -bor [uint32]0x7f000000)
-    Assert-Reject "$($fixture.id)-instruction-overrun" 'INSTRUCTION_LENGTH_OVERRUN' { Parse-Shex ([BitConverter]::GetBytes($bad)) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
+    Assert-Reject "$($fixture.id)-instruction-overrun" 'INSTRUCTION_LENGTH_OVERRUN' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     if($fixture.id -eq 'baseline-ps-001'){
         $sample=$parsed.instructions | Where-Object { $_.opcode_id -eq 69 -and $_.extended_opcode_present } | Select-Object -First 1
@@ -250,7 +252,7 @@ foreach($fixture in $matrix.fixtures){
         $bad=[uint32[]]$words.Clone()
         $index=[int]$sample.token_index
         $bad[$index]=[uint32](($bad[$index] -band [uint32]0x80ffffff) -bor [uint32]0x01000000)
-        Assert-Reject 'baseline-ps-001-extended-chain-truncated' 'EXTENDED_OPCODE_TRUNCATED' { Parse-Shex ([BitConverter]::GetBytes($bad)) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
+        Assert-Reject 'baseline-ps-001-extended-chain-truncated' 'EXTENDED_OPCODE_TRUNCATED' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
     }
 }
 $expectedMutations=13
@@ -265,6 +267,9 @@ New-Item -ItemType Directory -Path $fixtureOutput -Force | Out-Null
 foreach($fixture in $matrix.fixtures){
     Copy-Item -LiteralPath (Join-Path $fixtureRoot $fixture.file) -Destination (Join-Path $fixtureOutput $fixture.file) -Force
 }
+$pixelFixture=$fixtureResults | Where-Object {$_.fixture_id -eq 'baseline-ps-001'} | Select-Object -First 1
+$pixelExtended=$pixelFixture.instructions | Where-Object {$_.extended_opcode_present} | Select-Object -First 1
+if($null -eq $pixelExtended -or ($pixelExtended.extended_opcode_tokens -join '|') -cne '0x800000c2|0x00155543'){ throw 'EXTENDED_OPCODE_RAW_SAMPLE_MISMATCH' }
 $report=[ordered]@{
     schema='sharnou-rea6-2-0c-a-primary-report/1'
     status='PASS_REA6_2_0C_A_PRIMARY'
@@ -283,7 +288,7 @@ $report=[ordered]@{
     fixtures=$fixtureResults.ToArray()
     sample_extended_chain=[ordered]@{
         fixture_id='baseline-ps-001'
-        token_index=($fixtureResults | Where-Object {$_.fixture_id -eq 'baseline-ps-001'}).instructions | Where-Object {$_.extended_opcode_present} | Select-Object -ExpandProperty token_index -First 1
+        token_index=$pixelExtended.token_index
         expected_raw_tokens=@('0x800000c2','0x00155543')
     }
     scope='Frozen SM5.0 fixture identity, SHEX program headers, exact token words, instruction boundaries, opcode IDs, length/control bits, and raw extended-opcode tokens. Operand semantics are not qualified.'

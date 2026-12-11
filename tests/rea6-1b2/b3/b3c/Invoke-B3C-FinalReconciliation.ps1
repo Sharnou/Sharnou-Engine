@@ -8,7 +8,8 @@ param(
  [Parameter(Mandatory=$true)][string]$ReviewerWorkflowSha,
  [Parameter(Mandatory=$true)][string]$ReviewerWorkflowBlobSha,
  [Parameter(Mandatory=$true)][string]$ReviewerScriptBlobSha,
- [Parameter(Mandatory=$true)][string]$PrimaryWorkflowHeadSha
+ [Parameter(Mandatory=$true)][string]$PrimaryWorkflowHeadSha,
+ [Parameter(Mandatory=$true)][string]$IndependentWorkflowRunHeadSha
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -45,7 +46,7 @@ $script:b3rows=[Collections.Generic.List[object]]::new()
 $script:b2rows=[Collections.Generic.List[object]]::new()
 function Check([string]$checkName,[bool]$passed,[string]$detail=''){
  $script:checks.Add([pscustomobject]@{name=$checkName;passed=$passed;detail=$detail})
- if(-not $passed){throw "B3C_RECONCILIATION_FAILED:$checkName:$detail"}
+ if(-not $passed){throw "B3C_RECONCILIATION_FAILED:$($checkName):$detail"}
 }
 function HashBytes([byte[]]$bytes){
  $sha=[Security.Cryptography.SHA256]::Create()
@@ -91,8 +92,8 @@ function ExpandZip([string]$zipPath,[string]$destination,[int]$expectedEntries){
    if(-not $target.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)){throw "B3C_ZIP_PATH_ESCAPE:$relative"}
    if($entry.FullName.EndsWith('/')){[IO.Directory]::CreateDirectory($target)|Out-Null;continue}
    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))|Out-Null
-   $input=$entry.Open();$output=[IO.File]::Open($target,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-   try{$input.CopyTo($output)}finally{$output.Dispose();$input.Dispose()}
+   $entryStream=$entry.Open();$output=[IO.File]::Open($target,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+   try{$entryStream.CopyTo($output)}finally{$output.Dispose();$entryStream.Dispose()}
   }
  }finally{$zip.Dispose()}
  return $zip.Entries.Count
@@ -142,7 +143,7 @@ function VerifyIndependentManifest([string]$root,[string]$manifestPath){
  return [pscustomobject]@{entries=$rows.Count;closed_membership=$true}
 }
 function AssertEqual([object]$left,[object]$right,[string]$label){
- if([string]$left -cne [string]$right){throw "B3C_VALUE_MISMATCH:$label:left=$left;right=$right"}
+ if([string]$left -cne [string]$right){throw "B3C_VALUE_MISMATCH:$($label):left=$left;right=$right"}
 }
 function AssertPe([object]$audit,[string]$role,[string]$expectedSha,[int]$expectedBytes,[int]$expectedFunctions){
  AssertEqual $audit.sha256 $expectedSha "$role.sha256"
@@ -157,7 +158,7 @@ function AssertPe([object]$audit,[string]$role,[string]$expectedSha,[int]$expect
  AssertEqual (@($audit.unwind_records).Count) $expectedFunctions "$role.unwind_records.count"
  $previous=[uint32]0
  foreach($record in $audit.unwind_records){
-  if($record.version-ne 1-or $record.flags-ne 0-or $record.begin-ge $record.end-or $record.begin-lt $previous){throw "B3C_UNWIND_RECORD:$role:$($record.index)"}
+  if($record.version-ne 1-or $record.flags-ne 0-or $record.begin-ge $record.end-or $record.begin-lt $previous){throw "B3C_UNWIND_RECORD:$($role):$($record.index)"}
   $previous=[uint32]$record.end
  }
 }
@@ -167,7 +168,8 @@ Check 'Exact Engine source checkout' ($engineHead-eq $E.EngineSha) $engineHead
 $e4Ancestor=(& git -C $EngineSourceRoot merge-base $E.E4BaseSha HEAD).Trim()
 if($LASTEXITCODE-ne 0){throw 'B3C_ENGINE_GIT_ANCESTRY'}
 Check 'Engine source descends from accepted E4-C base' ($e4Ancestor-eq $E.E4BaseSha) $e4Ancestor
-Check 'Primary workflow identity is pinned to the Engine build head' ($PrimaryWorkflowHeadSha-eq $E.EngineSha) $PrimaryWorkflowHeadSha
+Check 'Primary qualification workflow completed on exact Engine head' ($PrimaryWorkflowHeadSha-eq $E.EngineSha) $PrimaryWorkflowHeadSha
+Check 'Independent B3-B workflow completed on its pinned reviewer commit' ($IndependentWorkflowRunHeadSha-eq $E.IndependentReviewerSha) $IndependentWorkflowRunHeadSha
 Check 'B3-C reviewer workflow provenance is separate and exact' ($ReviewerWorkflowSha-match '^[0-9a-f]{40}$'-and $ReviewerWorkflowBlobSha-match '^[0-9a-f]{40}$'-and $ReviewerScriptBlobSha-match '^[0-9a-f]{40}$') "reviewer=$ReviewerWorkflowSha"
 
 Check 'Primary artifact exact byte count and SHA-256' ((Get-Item -LiteralPath $PrimaryArtifactZip).Length-eq $E.PrimaryOuterBytes-and (HashFile $PrimaryArtifactZip)-eq $E.PrimaryOuterSha) "bytes=$((Get-Item -LiteralPath $PrimaryArtifactZip).Length)"
@@ -222,7 +224,7 @@ $independentB2=@(Get-Content -LiteralPath $independentB2Path -Raw|ConvertFrom-Js
 $candidateAudit=Get-Content -LiteralPath $candidateAuditPath -Raw|ConvertFrom-Json -Depth 100
 $controlAudit=Get-Content -LiteralPath $controlAuditPath -Raw|ConvertFrom-Json -Depth 100
 Check 'Primary/independent B3 ledgers and B2 matrices have exact expected row counts' ($primaryLedger.Count-eq 97-and $independentB3.Count-eq 97-and $primaryB2.Count-eq 48-and $independentB2.Count-eq 48-and $matrix.Count-eq 48) ''
-Check 'Independent candidate/control PE and unwind evidence match pinned DLL images' ($true) ''
+Check 'Independent candidate/control PE and unwind evidence match pinned DLL images' ($candidateAudit.sha256-eq $E.CandidateSha-and $controlAudit.sha256-eq $E.ControlSha-and $candidateAudit.unwind_records.Count-eq 35-and $controlAudit.unwind_records.Count-eq 13) ''
 AssertPe $candidateAudit 'candidate' $E.CandidateSha $E.CandidateBytes 35
 AssertPe $controlAudit 'control' $E.ControlSha $E.ControlBytes 13
 Check 'Candidate PE boundary has one Lexer export, zero imports and 35 unwind records' ($candidateAudit.exports.Count-eq 1-and $candidateAudit.exports[0]-eq 'Lexer'-and $candidateAudit.imports-eq 0-and $candidateAudit.iat-eq 0-and $candidateAudit.tls-eq 0-and $candidateAudit.bound_imports-eq 0-and $candidateAudit.delay_imports-eq 0-and $candidateAudit.clr-eq 0-and $candidateAudit.runtime_functions-eq 35) ''

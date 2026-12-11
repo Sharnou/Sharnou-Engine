@@ -1,0 +1,75 @@
+name: REA6.1B.3 B3-A0 Native Capability Qualification
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-0-reverse-engineering-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-a0-capability.yml"
+      - "tests/rea6-1b2/b3/a0/**"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  b3-a0:
+    name: Pinned Sharnou Compiler capability qualification
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Engine branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run native A0 probes
+        shell: pwsh
+        run: |
+          $root = $env:GITHUB_WORKSPACE
+          $runner = Join-Path $root 'tests\rea6-1b2\b3\a0\Run-B3A0-CapabilityQualification.ps1'
+          $probe = Join-Path $root 'tests\rea6-1b2\b3\a0\B3A0-Probes.sharnou'
+          $control = Join-Path $root 'tests\rea6-1b2\b3\a0\B3A0-ControlFlow-32.sharnou'
+          $evidence = Join-Path $root 'B3A0-Evidence'
+          & $runner -CompilerRoot (Join-Path $root 'compiler') -ProbeSource $probe -ControlFlowSource $control -EvidenceRoot $evidence
+      - name: Write provenance and workflow hash manifest
+        if: always()
+        shell: pwsh
+        run: |
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'B3A0-Evidence'
+          if (Test-Path -LiteralPath $evidence) {
+            $files = Get-ChildItem -LiteralPath $evidence -File -Recurse | Sort-Object FullName
+            $rows = foreach ($file in $files) {
+              [pscustomobject]@{
+                path = $file.FullName.Substring($evidence.Length).TrimStart('\','/')
+                bytes = $file.Length
+                sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+            }
+            $provenance = [ordered]@{
+              workflow_run_id = "${{ github.run_id }}"
+              attempt = "${{ github.run_attempt }}"
+              engine_commit = "${{ github.sha }}"
+              runner_os = "${{ runner.os }}"
+              runner_name = "${{ runner.name }}"
+              runner_environment = "GitHub-hosted ephemeral Windows 2022"
+              compiler_commit = "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67"
+              captured_at_utc = (Get-Date).ToUniversalTime().ToString("o")
+            }
+            $provenance | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $evidence 'runner-provenance.json')
+            $rows | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $evidence 'workflow-file-hashes.json')
+          }
+      - name: Upload A0 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A0-capability-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            B3A0-Evidence/
+            REA6.1B.3-B3-A0-Capability-Evidence.zip
+          if-no-files-found: error
+          retention-days: 90

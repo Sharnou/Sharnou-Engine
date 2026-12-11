@@ -151,12 +151,19 @@ if(-not(Test-Path -LiteralPath $Exe -PathType Leaf) -or (Hash-File $Exe) -cne $P
 $Canonical=[Gfx01B1PeReference]::Parse([IO.File]::ReadAllBytes($Exe))
 $PeReport=Get-Content -LiteralPath (Join-Path $Root 'PEReport.json') -Raw -Encoding UTF8|ConvertFrom-Json
 if($PeReport.image_sha256 -cne $Primary.output_executable.sha256 -or
+   $Primary.pe_report_sha256 -cne (Hash-File (Join-Path $Root 'PEReport.json')) -or
    $PeReport.machine -ne 'AMD64' -or
    $PeReport.optional_header -ne 'PE32+' -or
    (($PeReport.imported_dlls -join '|') -cne 'D3D11.DLL|DXGI.DLL|KERNEL32.DLL|USER32.DLL') -or
    $PeReport.import_descriptor_terminator -ne $true){throw 'PRIMARY_PE_REPORT_BINDING'}
+if(($Canonical -join [Environment]::NewLine) -cne (@($PeReport.canonical_rows) -join [Environment]::NewLine)){throw 'INDEPENDENT_PE_CANONICAL_DISCREPANCY'}
 $SidecarNames=@('SharnouGfx01SolidClear.exe.nc3b3a.json','SharnouGfx01SolidClear.exe.unwindinfo.bin','SharnouGfx01SolidClear.exe.unwindinfo.json','SharnouGfx01SolidClear.exe.unwind-linkmap.json')
-foreach($Name in $SidecarNames){if(-not(Test-Path -LiteralPath (Join-Path $Root "Build/$Name") -PathType Leaf)){throw "SIDECAR_MISSING:$Name"}}
+foreach($Name in $SidecarNames){
+    $SidecarPath=Join-Path $Root "Build/$Name"
+    if(-not(Test-Path -LiteralPath $SidecarPath -PathType Leaf)){throw "SIDECAR_MISSING:$Name"}
+    $SidecarRecord=@($Primary.sidecars|Where-Object{$_.path -ceq $Name})
+    if($SidecarRecord.Count -ne 1 -or $SidecarRecord[0].bytes -ne (Get-Item -LiteralPath $SidecarPath).Length -or $SidecarRecord[0].sha256 -cne (Hash-File $SidecarPath)){throw "SIDECAR_IDENTITY:$Name"}
+}
 $Checks=@(
     [pscustomobject]@{name='closed-primary-manifest';passed=$true;detail="$ManifestCount payload rows matched exact bytes and hashes"},
     [pscustomobject]@{name='pinned-compiler-and-stage0-blob';passed=$true;detail="Compiler $CompilerHead; Stage0 blob $Blob"},

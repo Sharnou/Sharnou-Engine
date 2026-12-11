@@ -1,0 +1,51 @@
+name: REA6.1B.3 B3-0 Aggregate Corpus Build
+
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-0-reverse-engineering-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-0-aggregate-corpus.yml"
+      - ".github/reviewers/rea61b3_b3_0_aggregate.py"
+      - "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json"
+      - "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json"
+permissions:
+  actions: read
+  contents: read
+jobs:
+  aggregate:
+    name: Reconcile exact 97-case B3-0 corpus
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout aggregate inputs
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preserve exact Git object inputs
+        shell: pwsh
+        run: |
+          git config --local core.autocrlf false
+          git config --local core.eol lf
+          git reset --hard HEAD
+      - name: Set up isolated Python runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+      - name: Build and audit canonical aggregate corpus
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path aggregate-output | Out-Null
+          python .github/reviewers/rea61b3_b3_0_aggregate.py --output aggregate-output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload aggregate corpus and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-0-aggregate-candidate
+          path: aggregate-output/
+          if-no-files-found: error
+          retention-days: 90

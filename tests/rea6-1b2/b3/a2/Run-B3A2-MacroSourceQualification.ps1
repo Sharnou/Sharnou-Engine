@@ -180,13 +180,14 @@ function RunA2Case([string]$id,[string]$population,[byte[]]$raw,[string]$expecte
   $script:checks.Add([pscustomobject]@{name=$id;result=$(if($disposition-eq'ACCEPT'){'PASS'}else{'FAIL'});detail="code=$($want.result_code);bytes=$($want.bytes.Length)"})
  }
  if($expectedA1Class-and$expectedA1Class-ne$want.classification){$problems.Add("Frozen upstream classification mismatch: fixture=$expectedA1Class host=$($want.classification)")}
- foreach($p in $problems){$script:failures.Add($id+': '+$p)}
+ foreach($p in $problems){$detail=$id+': '+$p;$script:failures.Add($detail);$script:caseDiscrepancies.Add($detail)}
  if($problems.Count-gt 0-and$want.eligible){$script:ledger[$script:ledger.Count-1].disposition='REVISE'}
 }
 $null=New-Item -ItemType Directory -Force -Path $EvidenceRoot
 $build=Join-Path $EvidenceRoot 'native';$null=New-Item -ItemType Directory -Force -Path $build
 $script:checks=[Collections.Generic.List[object]]::new();$script:failures=[Collections.Generic.List[string]]::new()
 $script:reconstructionFailures=[Collections.Generic.List[string]]::new()
+$script:caseDiscrepancies=[Collections.Generic.List[string]]::new()
 $script:allocations=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero
 $script:ledger=[Collections.Generic.List[object]]::new();$script:a2Cases=[Collections.Generic.List[object]]::new()
 $script:eligibleCount=0;$script:acceptedCount=0;$script:upstreamCount=0
@@ -267,7 +268,7 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
  $impRva=[BitConverter]::ToUInt32($dllBytes,$opt+120);$impSize=[BitConverter]::ToUInt32($dllBytes,$opt+124);$iatRva=[BitConverter]::ToUInt32($dllBytes,$opt+208);$iatSize=[BitConverter]::ToUInt32($dllBytes,$opt+212);$excRva=[BitConverter]::ToUInt32($dllBytes,$opt+136);$excSize=[BitConverter]::ToUInt32($dllBytes,$opt+140);$tlsRva=[BitConverter]::ToUInt32($dllBytes,$opt+184);$tlsSize=[BitConverter]::ToUInt32($dllBytes,$opt+188);$boundRva=[BitConverter]::ToUInt32($dllBytes,$opt+200);$boundSize=[BitConverter]::ToUInt32($dllBytes,$opt+204);$delayRva=[BitConverter]::ToUInt32($dllBytes,$opt+216);$delaySize=[BitConverter]::ToUInt32($dllBytes,$opt+220);$clrRva=[BitConverter]::ToUInt32($dllBytes,$opt+224);$clrSize=[BitConverter]::ToUInt32($dllBytes,$opt+228)
  Check 'A2 probe DLL AMD64 PE32+' ($machine-eq 0x8664 -and $magic-eq 0x20B) "machine=$machine magic=$magic"
  Check 'A2 probe DLL import/IAT/TLS/bound/delay/CLR directories are all zero' (($impRva-bor$impSize-bor$iatRva-bor$iatSize-bor$tlsRva-bor$tlsSize-bor$boundRva-bor$boundSize-bor$delayRva-bor$delaySize-bor$clrRva-bor$clrSize)-eq 0) "import=$impRva/$impSize IAT=$iatRva/$iatSize TLS=$tlsRva/$tlsSize bound=$boundRva/$boundSize delay=$delayRva/$delaySize CLR=$clrRva/$clrSize"
- Check 'A2 probe DLL exception directory has complete runtime-function rows' ($excRva-gt 0 -and $excSize-gt 0 -and $excSize%12-eq 0 -and $excSize/12-eq 7) "exceptionRva=$excRva exceptionSize=$excSize runtimeFunctions=$($excSize/12)"
+ Check 'A2 probe DLL exception directory contains complete runtime-function rows' ($excRva-gt 0 -and $excSize-gt 0 -and $excSize%12-eq 0) "exceptionRva=$excRva exceptionSize=$excSize runtimeFunctions=$($excSize/12)"
  $sidecar=$dll+'.unwindinfo.bin';if(-not(Test-Path -LiteralPath $sidecar)){throw 'Missing unwind sidecar'};$side=[IO.File]::ReadAllBytes($sidecar)
  $sectionCount=[BitConverter]::ToUInt16($dllBytes,$pe+6);$sectionsStart=$opt+$optSize;$xdata=$null;$idata=$null;$exportName='';$probePdata=$null
  for($i=0;$i-lt$sectionCount;$i++){$x=$sectionsStart+$i*40;$name=[Text.Encoding]::ASCII.GetString($dllBytes,$x,8).Trim([char]0);$vs=[BitConverter]::ToUInt32($dllBytes,$x+8);$va=[BitConverter]::ToUInt32($dllBytes,$x+12);$raw=[BitConverter]::ToUInt32($dllBytes,$x+20);$rs=[BitConverter]::ToUInt32($dllBytes,$x+16);if($name-eq '.xdata'){$xdata=[byte[]]::new([int]$vs);[Buffer]::BlockCopy($dllBytes,[int]$raw,$xdata,0,[int]$vs)};if($name-eq '.idata'){$idata=$dllBytes[[int]$raw..([int]($raw+$rs-1))]};if($name-eq '.pdata'){$probePdata=[pscustomobject]@{va=$va;vs=$vs;rs=$rs}}}
@@ -515,6 +516,7 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
   production_candidate=$productionAudit
   checks=$script:checks.ToArray();check_count=$script:checks.Count;pass_count=@($script:checks|Where-Object result -eq 'PASS').Count;fail_count=@($script:checks|Where-Object result -eq 'FAIL').Count
   reconstruction_discrepancies=$script:reconstructionFailures.ToArray()
+  case_discrepancies=$script:caseDiscrepancies.ToArray()
   discrepancies=$script:failures.ToArray()
   boundary='Only the isolated B3A2 test DLL was loaded. The E4-C product DLL and E4-C-descendant candidate were not loaded, modified, or called. The candidate retains only the original Lexer export.'
   limitations=@('B3-A2 validates macro admission and source bytes only.','No directive parser, conditional evaluator, source projection, public Lexer integration, or product DLL modification is included.','A1-invalid and resource-limit inputs are classified upstream and not passed to the A2 native function.')

@@ -66,8 +66,6 @@ foreach($Suffix in $SidecarSuffixes) {
     $Sidecars.Add([pscustomobject]@{path=[IO.Path]::GetFileName($Sidecar);bytes=(Get-Item -LiteralPath $Sidecar).Length;sha256=(Hash-File $Sidecar)})
 }
 $Ownership=Get-Content -LiteralPath ($Exe+'.nc3b3a.json') -Raw -Encoding UTF8|ConvertFrom-Json
-$Unwind=Get-Content -LiteralPath ($Exe+'.unwindinfo.json') -Raw -Encoding UTF8|ConvertFrom-Json
-$LinkMap=Get-Content -LiteralPath ($Exe+'.unwind-linkmap.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $AuditScript=Join-Path $PSScriptRoot 'Inspect-Gfx01B-A1Pe.ps1'
 if(-not(Test-Path -LiteralPath $AuditScript -PathType Leaf)){throw 'INDEPENDENT_PE_AUDITOR_MISSING'}
 try {
@@ -101,8 +99,6 @@ $Report=[ordered]@{
     runner_os=[Environment]::OSVersion.VersionString
     output_executable=[ordered]@{name=[IO.Path]::GetFileName($Exe);bytes=(Get-Item -LiteralPath $Exe).Length;sha256=(Hash-File $Exe)}
     stage0_ownership_ledger=[ordered]@{schema_version=$Ownership.schema_version;text_sha256=$Ownership.text_sha256;text_size_bytes=$Ownership.text_size_bytes;function_count=@($Ownership.functions).Count;leaf_range_count=@($Ownership.leaf_ranges).Count}
-    stage0_unwind=[ordered]@{schema=$Unwind.schema;records=@($Unwind.records).Count;function_count=@($Unwind.functions).Count}
-    stage0_exception_link_map=[ordered]@{schema=$LinkMap.schema;function_count=@($LinkMap.functions).Count}
     pe_report_sha256=(Hash-File $PeReport)
     pe_import_dlls=$Pe.imported_dlls
     pe_import_descriptors=$Pe.import_descriptor_count

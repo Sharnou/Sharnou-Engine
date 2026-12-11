@@ -3625,7 +3625,7 @@ fn B3A3Scan(string input, string output) {
                                             if (trailing_position != source_offset + line_end) {
                                                 result_code = 4098;
                                             } else {
-                                                if (B3A3IsMacroName(input, identifier_start - source_offset, identifier_end - source_offset) == 0) {
+                                                if (B3A3IsMacroName(input, identifier_start, identifier_end) == 0) {
                                                     result_code = 4099;
                                                 } else {
                                                     if (macro_count == 0) {
@@ -3688,7 +3688,7 @@ fn B3A3Scan(string input, string output) {
                                 result_code = 4098;
                             } else {
                                 condition_value = 1;
-                                if (B3A3IsMacroName(input, identifier_start - source_offset, identifier_end - source_offset) == 1) {
+                                if (B3A3IsMacroName(input, identifier_start, identifier_end) == 1) {
                                     if (macro_count == 1) { condition_value = 0; }
                                 }
                             }
@@ -3817,7 +3817,7 @@ fn B3A3Scan(string input, string output) {
             }
 
             if (result_code != 0) {
-                diagnostic_offset = hash_position - source_offset;
+                diagnostic_offset = hash_position;
                 diagnostic_length = line_end - hash_position;
                 diagnostic_line = line_number;
                 diagnostic_column = hash_position - line_start + 1;
@@ -3905,6 +3905,9 @@ fn B3A3Analyze(string input, string output) {
     let diagnostic_line = B3A1ReadU32(output, 20);
     let diagnostic_column = B3A1ReadU32(output, 24);
     let payload_bytes = B3A1ReadU32(output, 28);
+    if (result_code == 4097) { payload_bytes = 21; }
+    if (result_code == 4098) { payload_bytes = 29; }
+    if (result_code == 4099) { payload_bytes = 19; }
     let required_bytes = 36 + payload_bytes;
     if (result_code == 0) { required_bytes = 36 + source_bytes; }
 

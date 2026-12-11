@@ -189,7 +189,9 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-independent'
           $report = Join-Path $root 'IndependentReport.json'
           $manifest = Join-Path $root 'evidence-manifest.tsv'
-          $row = (Get-Content -LiteralPath $manifest | Where-Object { $_.Trim() })[0].Split([char]9)
+          $manifestLines = @(Get-Content -LiteralPath $manifest | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($manifestLines.Count -ne 1) { throw "INDEPENDENT_MANIFEST_ROW_COUNT:$($manifestLines.Count)" }
+          $row = $manifestLines[0].Split([char]9)
           $sha = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item -LiteralPath $report).Length
           if ($row.Count -ne 3 -or $row[0] -ne $sha -or [long]$row[1] -ne $size -or $row[2] -ne 'IndependentReport.json') { throw 'INDEPENDENT_MANIFEST_REPORT_MISMATCH' }

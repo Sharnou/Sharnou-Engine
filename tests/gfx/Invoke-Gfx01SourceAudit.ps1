@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$EvidenceRoot)
+param([Parameter(Mandatory=$true)][string]$EvidenceRoot,[string]$SourceRoot=$env:GITHUB_WORKSPACE)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $ExpectedHead='4b570a462543dcee3f16287219236727e4b2c5ff'
@@ -29,24 +29,24 @@ $Pins=[ordered]@{
  '.github/workflows/windows-build.yml'='91e7618babff8269b8f541908761dffc68e87344'
  'assets/textures/README.md'='3bf6bc74e9f34cda077f85e2db2a639ccb409df0'
 }
-function Git([string[]]$GitArgs){$v=& git @GitArgs;if($LASTEXITCODE-ne 0){throw "git failed: $($GitArgs-join ' ')"};return ([string]$v).Trim()}
+function Git([string[]]$GitArgs){$v=& git -C $SourceRoot @GitArgs;if($LASTEXITCODE-ne 0){throw "git failed: $($GitArgs-join ' ')"};return ([string]$v).Trim()}
 $head=Git @('rev-parse','HEAD')
 if($head-ne $ExpectedHead){throw "GFX01_BASELINE_HEAD:$head"}
 $records=[Collections.Generic.List[object]]::new()
 foreach($path in $Pins.Keys){
  $actual=Git @('rev-parse',"HEAD:$path")
- if($actual-ne $Pins[$path]){throw "GFX01_SOURCE_BLOB_MISMATCH:$path:$actual"}
- $file=Join-Path $env:GITHUB_WORKSPACE $path
+ if($actual-ne $Pins[$path]){throw "GFX01_SOURCE_BLOB_MISMATCH:$($path):$actual"}
+ $file=Join-Path $SourceRoot $path
  if(-not(Test-Path -LiteralPath $file -PathType Leaf)){throw "GFX01_SOURCE_FILE_MISSING:$path"}
  $records.Add([pscustomobject]@{path=$path;git_blob=$actual;bytes=(Get-Item $file).Length})
 }
-$entry=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'src/SharnouEngine.cpp') -Raw
-$self=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'src/RuntimeSelfTest.cpp') -Raw
-$build=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'toolchain/build-sharnou-engine.ps1') -Raw
-$ci=Get-Content (Join-Path $env:GITHUB_WORKSPACE '.github/workflows/windows-build.yml') -Raw
-$ktx=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'src/asset/Ktx2Container.hpp') -Raw
-$upload=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'src/world/StreamingUploadQueue.hpp') -Raw
-$stream=Get-Content (Join-Path $env:GITHUB_WORKSPACE 'src/world/AsyncWorldStreaming.hpp') -Raw
+$entry=Get-Content (Join-Path $SourceRoot 'src/SharnouEngine.cpp') -Raw
+$self=Get-Content (Join-Path $SourceRoot 'src/RuntimeSelfTest.cpp') -Raw
+$build=Get-Content (Join-Path $SourceRoot 'toolchain/build-sharnou-engine.ps1') -Raw
+$ci=Get-Content (Join-Path $SourceRoot '.github/workflows/windows-build.yml') -Raw
+$ktx=Get-Content (Join-Path $SourceRoot 'src/asset/Ktx2Container.hpp') -Raw
+$upload=Get-Content (Join-Path $SourceRoot 'src/world/StreamingUploadQueue.hpp') -Raw
+$stream=Get-Content (Join-Path $SourceRoot 'src/world/AsyncWorldStreaming.hpp') -Raw
 $avifCount=([regex]::Matches($entry,'avifDecoderCreate')).Count
 $d3dCount=([regex]::Matches($entry,'D3DCompile\(')).Count
 $renderIncludes=([regex]::Matches($entry,'#include\s+"render/')).Count

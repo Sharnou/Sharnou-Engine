@@ -42,7 +42,7 @@ jobs:
           $expectedStage0Blob = '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
           $head = (git -C compiler rev-parse HEAD).Trim()
           $blob = (git -C compiler rev-parse 'HEAD:Stage0/SharnouCompiler.ps1').Trim()
-          if ($head -cne $expectedCompiler -or $blob -cne $expectedStage0Blob) { throw "COMPILER_PIN_MISMATCH:$head:$blob" }
+          if ($head -cne $expectedCompiler -or $blob -cne $expectedStage0Blob) { throw ("COMPILER_PIN_MISMATCH:{0}:{1}" -f $head,$blob) }
           $required = @('compiler/Stage0/SharnouCompiler.ps1','compiler/Tools/SharnouPEVerify.ps1','tests/gfx/Invoke-Gfx01B-A1Primary.ps1','tests/gfx/Inspect-Gfx01B-A1Pe.ps1','tests/gfx/fixtures/Gfx01NativeD3D11SolidClear.sharnou')
           foreach ($p in $required) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "A1_REQUIRED_INPUT_MISSING:$p" } }
           "ENGINE_HEAD=$env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_ENV -Append

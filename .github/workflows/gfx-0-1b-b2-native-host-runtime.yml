@@ -1,0 +1,116 @@
+name: GFX-0.1B-B2 Sharnou Native Host Runtime Qualification
+
+on:
+  push:
+    branches:
+      - gfx-0-1b-b2-native-host-runtime-20261212
+    paths:
+      - .github/workflows/gfx-0-1b-b2-native-host-runtime.yml
+      - tests/native-host/**
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  primary:
+    name: Exact-pin Sharnou source build and host-service execution
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine source head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Checkout pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 0
+      - name: Compile and execute Sharnou native host fixture
+        shell: pwsh
+        run: |
+          ./tests/native-host/Invoke-NativeHostProbe.ps1 -RepositoryRoot $env:GITHUB_WORKSPACE -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EvidenceRoot (Join-Path $env:RUNNER_TEMP 'native-host-primary') -EngineHead $env:GITHUB_SHA
+          $report = Get-Content (Join-Path $env:RUNNER_TEMP 'native-host-primary/PrimaryReport.json') -Raw | ConvertFrom-Json
+          if ($report.engine_head -ne $env:GITHUB_SHA -or $report.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or $report.disposition -ne 'PASS_NATIVE_HOST_RUNTIME_PRIMARY') { throw 'PRIMARY_IDENTITY_OR_DISPOSITION' }
+      - name: Upload immutable primary package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-NativeHost-primary
+          path: ${{ runner.temp }}/native-host-primary
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+  independent-review:
+    name: Downloaded PE parse and native re-execution
+    runs-on: windows-2022
+    timeout-minutes: 45
+    needs: primary
+    steps:
+      - name: Checkout exact review source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Download primary package
+        uses: actions/download-artifact@v4
+        with:
+          name: Sharnou-NativeHost-primary
+          path: ${{ runner.temp }}/native-host-primary-download
+      - name: Independently parse and re-run downloaded executable
+        shell: pwsh
+        run: |
+          ./tests/native-host/Inspect-NativeHostPackage.ps1 -PackageRoot (Join-Path $env:RUNNER_TEMP 'native-host-primary-download') -ReviewOutput (Join-Path $env:RUNNER_TEMP 'native-host-independent/IndependentReport.json') -ExpectedEngineHead $env:GITHUB_SHA
+          $report = Get-Content (Join-Path $env:RUNNER_TEMP 'native-host-independent/IndependentReport.json') -Raw | ConvertFrom-Json
+          if ($report.engine_head -ne $env:GITHUB_SHA -or $report.disposition -ne 'PASS_NATIVE_HOST_RUNTIME_INDEPENDENT' -or $report.failures -ne 0) { throw 'INDEPENDENT_REVIEW_FAILED' }
+      - name: Upload independent review output
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-NativeHost-independent
+          path: ${{ runner.temp }}/native-host-independent
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    name: Same-head binary and evidence reconciliation
+    runs-on: windows-2022
+    timeout-minutes: 20
+    needs:
+      - primary
+      - independent-review
+    steps:
+      - name: Download both evidence lanes
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Sharnou-NativeHost-*
+          path: ${{ runner.temp }}/native-host-reconcile
+          merge-multiple: false
+      - name: Reconcile source heads and executable identity
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'native-host-reconcile'
+          $p = Get-Content (Join-Path $root 'Sharnou-NativeHost-primary/PrimaryReport.json') -Raw | ConvertFrom-Json
+          $i = Get-Content (Join-Path $root 'Sharnou-NativeHost-independent/IndependentReport.json') -Raw | ConvertFrom-Json
+          if ($p.engine_head -ne $env:GITHUB_SHA -or $i.engine_head -ne $env:GITHUB_SHA) { throw 'SAME_HEAD_MISMATCH' }
+          if ($p.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or $i.compiler_head -ne $p.compiler_head) { throw 'COMPILER_PIN_MISMATCH' }
+          if ($p.executable.sha256 -ne $i.executable.sha256 -or $p.executable.bytes -ne $i.executable.bytes) { throw 'EXECUTABLE_IDENTITY_MISMATCH' }
+          if ($p.disposition -ne 'PASS_NATIVE_HOST_RUNTIME_PRIMARY' -or $i.disposition -ne 'PASS_NATIVE_HOST_RUNTIME_INDEPENDENT') { throw 'DISPOSITION_MISMATCH' }
+          $result = [ordered]@{ schema='sharnou-native-host-runtime-final/1'; disposition='PASS_PRIMARY_INDEPENDENT_AND_EXACT_HEAD_RECONCILIATION'; engine_head=$env:GITHUB_SHA; compiler_head=$p.compiler_head; executable=$p.executable; primary_runtime=$p.runtime; independent_runtime_exit_code=$i.runtime_exit_code; full_cpp_engine_build=$false; general_ffi=$false; hardware_adapter_identity='NOT_OBSERVED'; failures=0 }
+          $out = Join-Path $env:RUNNER_TEMP 'native-host-final'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $reportPath = Join-Path $out 'FinalReconciliation.json'
+          [IO.File]::WriteAllText($reportPath,($result | ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
+          $hash = (Get-FileHash $reportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes = (Get-Item $reportPath).Length
+          [IO.File]::WriteAllText((Join-Path $out 'evidence-manifest.tsv'),$hash+[string][char]9+$bytes+[string][char]9+'FinalReconciliation.json',[Text.UTF8Encoding]::new($false))
+      - name: Upload exact-head reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-NativeHost-final
+          path: ${{ runner.temp }}/native-host-final
+          if-no-files-found: error
+          retention-days: 90

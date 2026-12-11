@@ -27,6 +27,13 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Preserve exact committed input bytes
+        shell: pwsh
+        run: |
+          git config --local core.autocrlf false
+          git config --local core.eol lf
+          git reset --hard HEAD
+
       - name: Set up isolated Python runtime
         uses: actions/setup-python@v5
         with:

@@ -32,11 +32,11 @@ function Check([string]$name, [bool]$ok, [string]$detail='') {
     $script:checks.Add([pscustomobject]@{name=$name;result=$(if($ok){'PASS'}else{'FAIL'});detail=$detail})
     if (-not $ok) { $script:failures.Add($name + ': ' + $detail) }
 }
-function Pack([byte[]]$source, [string]$macroDefinition) {
+function Pack([byte[]]$source, [AllowNull()][string]$macroDefinition, [bool]$includeMacro=$true) {
     $macroCount = 0
     $name = [byte[]]@()
     $definition = [byte[]]@()
-    if ($null -ne $macroDefinition) {
+    if ($includeMacro) {
         $macroCount = 1
         $name = [Text.Encoding]::ASCII.GetBytes('REA4_TINT_MODE')
         $definition = [Text.Encoding]::ASCII.GetBytes($macroDefinition)
@@ -172,7 +172,7 @@ function AddEofError([string]$id, [string]$sourceText, [byte[]]$payload, [string
     $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=4098;expected_payload=$payload;diagnostic=$d})
 }
 function TestCase([object]$case, [System.Delegate]$fn) {
-    $request = Pack $case.source $case.macro
+    $request = Pack $case.source $case.macro ($null -ne $case.macro)
     $inputSpan = Span $request.Length 0
     $outputCapacity = $case.expected.Length + 24
     $outputSpan = Span $outputCapacity 0xA5

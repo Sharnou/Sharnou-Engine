@@ -42,22 +42,21 @@ fn B3A1WriteU32(string output, int offset, int value) {
     return result;
 }
 
-fn B3A1WriteSHP1Header(string output, int result_code, int payload_bytes, int required_bytes) {
+fn B3A1WriteResourceResponse(string output, int required_bytes) {
     let result = B3A1WriteU32(output, 0, 827344979);
     if (result >= 0) { result = B3A1WriteU32(output, 4, 36); }
-    if (result >= 0) { result = B3A1WriteU32(output, 8, result_code); }
+    if (result >= 0) { result = B3A1WriteU32(output, 8, 1); }
     if (result >= 0) { result = B3A1WriteU32(output, 12, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 16, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 20, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 24, 0); }
-    if (result >= 0) { result = B3A1WriteU32(output, 28, payload_bytes); }
+    if (result >= 0) { result = B3A1WriteU32(output, 28, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 32, required_bytes); }
     return result;
 }
 
 fn B3A1WriteInvalidResponse(string output) {
-    let result = 1;
-    result = sh_span_write_u8(output, 36, 83);
+    let result = sh_span_write_u8(output, 36, 83);
     if (result >= 0) { result = sh_span_write_u8(output, 37, 72); }
     if (result >= 0) { result = sh_span_write_u8(output, 38, 78); }
     if (result >= 0) { result = sh_span_write_u8(output, 39, 80); }
@@ -78,12 +77,16 @@ fn B3A1WriteInvalidResponse(string output) {
     if (result >= 0) { result = sh_span_write_u8(output, 54, 101); }
     if (result >= 0) { result = sh_span_write_u8(output, 55, 115); }
     if (result >= 0) { result = sh_span_write_u8(output, 56, 116); }
-    if (result >= 0) { result = B3A1WriteSHP1Header(output, 2, 21, 57); }
+    if (result >= 0) { result = B3A1WriteU32(output, 0, 827344979); }
+    if (result >= 0) { result = B3A1WriteU32(output, 4, 36); }
+    if (result >= 0) { result = B3A1WriteU32(output, 8, 2); }
+    if (result >= 0) { result = B3A1WriteU32(output, 12, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 16, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 20, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 24, 0); }
+    if (result >= 0) { result = B3A1WriteU32(output, 28, 21); }
+    if (result >= 0) { result = B3A1WriteU32(output, 32, 57); }
     return result;
-}
-
-fn B3A1WriteResourceResponse(string output, int required_bytes) {
-    return B3A1WriteSHP1Header(output, 1, 0, required_bytes);
 }
 
 fn B3A1WriteValidRecord(string input, string output) {

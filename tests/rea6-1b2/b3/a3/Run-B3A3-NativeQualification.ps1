@@ -157,7 +157,7 @@ function AddSuccess([string]$id, [string]$sourceText, [int[]]$keepLines, [AllowN
     $response = SHP1 0 0 0 0 0 $payload
     $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=0;expected_payload=$payload;diagnostic=$null})
 }
-function AddLineError([string]$id, [string]$sourceText, [int]$hashOffset, [int]$code, [byte[]]$payload, [string]$macroDefinition='7') {
+function AddLineError([string]$id, [string]$sourceText, [int]$hashOffset, [int]$code, [byte[]]$payload, [AllowNull()][string]$macroDefinition='7') {
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
     $d = LineTuple $src $hashOffset
     $response = SHP1 $code $d.offset $d.length $d.line $d.column $payload

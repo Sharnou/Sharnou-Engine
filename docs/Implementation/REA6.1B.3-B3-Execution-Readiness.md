@@ -9,7 +9,7 @@
 The first implementation commit for B3-A must descend directly from the accepted E4-C Engine source:
 
 - Engine SHA: `2d96f2525d7d57cb4ba0a141af34af666472c701`
-- Compiler pin: `915ca1cfd9b6bd2644744a6964db5319ebf4e67`
+- Compiler pin: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`
 - E4-C artifact ID: `16421122136`
 - E4-C artifact SHA-256: `321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f`
 - Accepted product DLL SHA-256: `00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f`

@@ -163,13 +163,13 @@ function AddLineError([string]$id, [string]$sourceText, [int]$hashOffset, [int]$
     $response = SHP1 $code $d.offset $d.length $d.line $d.column $payload
     $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;include_macro=$includeMacro;expected=$response;expected_result=$code;expected_payload=$payload;diagnostic=$d})
 }
-function AddEofError([string]$id, [string]$sourceText, [byte[]]$payload, [string]$macroDefinition='7') {
+function AddEofError([string]$id, [string]$sourceText, [byte[]]$payload, [string]$macroDefinition='7', [bool]$includeMacro=$true) {
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
     $line = 1; $lastLf = -1
     for ($i=0; $i -lt $src.Length; $i++) { if ($src[$i] -eq 10) { $line++; $lastLf=$i } }
     $d = [pscustomobject]@{offset=$src.Length;length=0;line=$line;column=1}
     $response = SHP1 4098 $d.offset 0 $d.line $d.column $payload
-    $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=4098;expected_payload=$payload;diagnostic=$d})
+    $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;include_macro=$includeMacro;expected=$response;expected_result=4098;expected_payload=$payload;diagnostic=$d})
 }
 function TestCase([object]$case, [System.Delegate]$fn) {
     $request = Pack $case.source $case.macro $case.include_macro

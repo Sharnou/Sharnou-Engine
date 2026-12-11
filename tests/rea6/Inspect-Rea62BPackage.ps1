@@ -223,7 +223,12 @@ public static class SharnouRea62BReference
         if(resourceCount>0) {
             if(resourceOff<60 || (resourceOff&3U)!=0) throw new InvalidDataException("RDEF_RESOURCE_ALIGNMENT");
             AddRegion(ranges,d,resourceOff,(ulong)resourceCount*resourceStride,"resourceTable");
-        } else if(resourceOff!=0) throw new InvalidDataException("RDEF_RESOURCE_OFFSET_WITH_ZERO_COUNT");
+        } else if(resourceOff!=0) {
+            // RD11 may preserve a nonzero aligned offset when the descriptor count is zero.
+            // No table bytes are read; retain the raw offset and validate it is bounded.
+            if ((resourceOff & 3U) != 0 || resourceOff >= d.Length)
+                throw new InvalidDataException("RDEF_RESOURCE_OFFSET_WITH_ZERO_COUNT_INVALID");
+        }
         if(cbCount>0) {
             if(cbOff<60 || (cbOff&3U)!=0) throw new InvalidDataException("RDEF_CBUFFER_ALIGNMENT");
             AddRegion(ranges,d,cbOff,(ulong)cbCount*cbStride,"cbufferTable");

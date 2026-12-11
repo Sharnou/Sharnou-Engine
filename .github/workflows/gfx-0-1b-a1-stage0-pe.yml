@@ -1,0 +1,201 @@
+name: GFX-0.1B-A1 Pinned Sharnou Stage0 D3D11 Solid-Clear Build and PE Qualification
+
+on:
+  push:
+    branches:
+      - gfx-0-1b-a1-d3d11-solid-clear-20261211
+    paths:
+      - .github/workflows/gfx-0-1b-a1-stage0-pe.yml
+      - tests/gfx/Invoke-Gfx01B-A1Primary.ps1
+      - tests/gfx/Inspect-Gfx01B-A1Package.ps1
+      - tests/gfx/Inspect-Gfx01B-A1Pe.ps1
+      - tests/gfx/fixtures/Gfx01NativeD3D11SolidClear.sharnou
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  primary:
+    name: Pinned Stage0 build and primary PE audit - Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine gate head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout exact Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 0
+
+      - name: Verify immutable Compiler and fixture inputs
+        shell: pwsh
+        run: |
+          $expectedCompiler = '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
+          $expectedStage0Blob = '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469'
+          $head = (git -C compiler rev-parse HEAD).Trim()
+          $blob = (git -C compiler rev-parse 'HEAD:Stage0/SharnouCompiler.ps1').Trim()
+          if ($head -cne $expectedCompiler -or $blob -cne $expectedStage0Blob) { throw "COMPILER_PIN_MISMATCH:$head:$blob" }
+          $required = @('compiler/Stage0/SharnouCompiler.ps1','compiler/Tools/SharnouPEVerify.ps1','tests/gfx/Invoke-Gfx01B-A1Primary.ps1','tests/gfx/Inspect-Gfx01B-A1Pe.ps1','tests/gfx/fixtures/Gfx01NativeD3D11SolidClear.sharnou')
+          foreach ($p in $required) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "A1_REQUIRED_INPUT_MISSING:$p" } }
+          "ENGINE_HEAD=$env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Pinned Compiler=$head; Stage0 blob=$blob; Engine head=$env:GITHUB_SHA"
+
+      - name: Execute pinned Sharnou Stage0 compiler and PE qualification
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'gfx-0-1b-a1-primary'
+          ./tests/gfx/Invoke-Gfx01B-A1Primary.ps1 -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -FixturePath (Join-Path $env:GITHUB_WORKSPACE 'tests/gfx/fixtures/Gfx01NativeD3D11SolidClear.sharnou') -EvidenceRoot $root -EngineHead $env:GITHUB_SHA
+          $reportPath = Join-Path $root 'PrimaryReport.json'
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'A1_PRIMARY_REPORT_MISSING' }
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.engine_gate_head -ne $env:GITHUB_SHA -or $report.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or $report.status -ne 'PASS_GFX_0_1B_A1_PRIMARY') { throw 'A1_PRIMARY_REPORT_IDENTITY' }
+          if ($report.runtime_executed -ne $false -or $report.hardware_adapter_qualified -ne $false) { throw 'A1_SCOPE_FLAG_MISMATCH' }
+
+      - name: Upload immutable primary evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: GFX-0.1B-A1-primary
+          path: ${{ runner.temp }}/gfx-0-1b-a1-primary
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+  independent-review:
+    name: Independent downloaded PE/import review - Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 45
+    needs: primary
+    steps:
+      - name: Checkout exact Engine reviewer source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Checkout exact Sharnou Compiler pin
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 0
+
+      - name: Download actual primary package
+        uses: actions/download-artifact@v4
+        with:
+          name: GFX-0.1B-A1-primary
+          path: ${{ runner.temp }}/gfx-0-1b-a1-primary-download
+
+      - name: Independently parse downloaded PE and package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'gfx-0-1b-a1-primary-download'
+          $out = Join-Path $env:RUNNER_TEMP 'gfx-0-1b-a1-independent/IndependentReport.json'
+          ./tests/gfx/Inspect-Gfx01B-A1Package.ps1 -PackageRoot $package -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EngineHead $env:GITHUB_SHA -ReviewOutput $out
+          $report = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+          if ($report.engine_gate_head -ne $env:GITHUB_SHA -or $report.review_disposition -ne 'PASS_INDEPENDENT_GFX_0_1B_A1_PE_REVIEW' -or $report.failed -ne 0) { throw 'A1_INDEPENDENT_REVIEW_FAILED' }
+          $root = Split-Path -Parent $out
+          $manifest = Join-Path $root 'evidence-manifest.tsv'
+          $row = [IO.File]::ReadAllText($manifest,[Text.Encoding]::UTF8).Trim().Split([char]9)
+          $sha = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes = (Get-Item -LiteralPath $out).Length
+          if ($row.Count -ne 3 -or $row[0] -ne $sha -or [long]$row[1] -ne $bytes -or $row[2] -ne 'IndependentReport.json') { throw 'A1_INDEPENDENT_MANIFEST_IDENTITY' }
+          $files = @(Get-ChildItem -LiteralPath $root -File -Recurse)
+          if ($files.Count -ne 2) { throw 'A1_INDEPENDENT_PACKAGE_CLOSURE' }
+
+      - name: Upload independent review report
+        uses: actions/upload-artifact@v4
+        with:
+          name: GFX-0.1B-A1-independent
+          path: ${{ runner.temp }}/gfx-0-1b-a1-independent
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    name: Exact-head A1 primary / reviewer reconciliation
+    runs-on: windows-2022
+    timeout-minutes: 20
+    needs:
+      - primary
+      - independent-review
+    steps:
+      - name: Checkout exact Engine gate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download primary and independent packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: GFX-0.1B-A1-*
+          path: ${{ runner.temp }}/gfx-0-1b-a1-packages
+          merge-multiple: false
+
+      - name: Reconcile exact heads, hashes, and review disposition
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'gfx-0-1b-a1-packages'
+          $primaryRoot = Join-Path $base 'GFX-0.1B-A1-primary'
+          $reviewRoot = Join-Path $base 'GFX-0.1B-A1-independent'
+          $primaryPath = Join-Path $primaryRoot 'PrimaryReport.json'
+          $reviewPath = Join-Path $reviewRoot 'IndependentReport.json'
+          $p = Get-Content -LiteralPath $primaryPath -Raw | ConvertFrom-Json
+          $i = Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json
+          $pSha = (Get-FileHash -LiteralPath $primaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($p.engine_gate_head -ne $env:GITHUB_SHA -or $i.engine_gate_head -ne $env:GITHUB_SHA) { throw 'A1_EXACT_ENGINE_HEAD_MISMATCH' }
+          if ($i.primary_report_sha256 -ne $pSha -or $i.review_disposition -ne 'PASS_INDEPENDENT_GFX_0_1B_A1_PE_REVIEW' -or $i.failed -ne 0) { throw 'A1_PRIMARY_REVIEW_BINDING_MISMATCH' }
+          if ($p.output_executable.sha256 -ne $i.executable_sha256 -or $p.output_executable.bytes -ne $i.executable_bytes) { throw 'A1_OUTPUT_IDENTITY_MISMATCH' }
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts?per_page=100"
+          $response = Invoke-RestMethod -Uri $uri -Headers $headers
+          $pa = @($response.artifacts | Where-Object { $_.name -eq 'GFX-0.1B-A1-primary' -and -not $_.expired })
+          $ia = @($response.artifacts | Where-Object { $_.name -eq 'GFX-0.1B-A1-independent' -and -not $_.expired })
+          if ($pa.Count -ne 1 -or $ia.Count -ne 1) { throw 'A1_ARTIFACT_IDENTITY_MISSING' }
+          $out = Join-Path $env:RUNNER_TEMP 'gfx-0-1b-a1-final'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $final = [ordered]@{
+            schema='sharnou-gfx-0-1b-a1-final-reconciliation/1'
+            disposition='PASS_PRIMARY_AND_INDEPENDENT_RECONCILIATION_PENDING_EXTERNAL_ARCHIVE_INSPECTION'
+            engine_gate_head=$env:GITHUB_SHA
+            compiler_head=$p.compiler_head
+            stage0_git_blob=$p.stage0_git_blob
+            primary_artifact=[ordered]@{id=$pa[0].id;name=$pa[0].name;size_in_bytes=$pa[0].size_in_bytes;digest=$pa[0].digest}
+            independent_artifact=[ordered]@{id=$ia[0].id;name=$ia[0].name;size_in_bytes=$ia[0].size_in_bytes;digest=$ia[0].digest}
+            primary_report_sha256=$pSha
+            independent_report_sha256=(Get-FileHash -LiteralPath $reviewPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            executable=$p.output_executable
+            imports=$p.pe_import_dlls
+            sidecars=$p.sidecars
+            runtime_executed=$false
+            hardware_adapter_qualified=$false
+            full_engine_cpp_build_qualified=$false
+            general_ffi_qualified=$false
+            discrepancies=0
+            failures=0
+          }
+          $report = Join-Path $out 'FinalReconciliation.json'
+          $final | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $report -Encoding UTF8
+          $sha = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $report).Length
+          [IO.File]::WriteAllText((Join-Path $out 'evidence-manifest.tsv'),$sha + [string][char]9 + $size + [string][char]9 + 'FinalReconciliation.json',[Text.Encoding]::UTF8)
+          $files = @(Get-ChildItem -LiteralPath $out -File)
+          if ($files.Count -ne 2) { throw 'A1_FINAL_PACKAGE_CLOSURE' }
+
+      - name: Upload final reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: GFX-0.1B-A1-final
+          path: ${{ runner.temp }}/gfx-0-1b-a1-final
+          if-no-files-found: error
+          retention-days: 90

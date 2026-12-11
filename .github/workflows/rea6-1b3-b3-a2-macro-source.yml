@@ -99,3 +99,5 @@ jobs:
             B3A2-Execution-Failure.txt
           if-no-files-found: error
           retention-days: 90
+
+# Revision 2: ensure the exact-head diagnostic-enabled qualification reruns on this push.

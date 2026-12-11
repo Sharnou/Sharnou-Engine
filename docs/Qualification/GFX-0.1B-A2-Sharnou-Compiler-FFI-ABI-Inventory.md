@@ -1,0 +1,97 @@
+# GFX-0.1B-A2 — Sharnou Compiler FFI/ABI Capability Inventory
+
+**Disposition:** STATIC SOURCE INVENTORY COMPLETE AS A REVIEW CANDIDATE; #88 remains OPEN / NOT ACCEPTED.  
+**Engine repository:** `Sharnou/Sharnou-Engine`  
+**Engine inspection head:** `4102ae293b1e9fa2c44e271c3f3b4f425603e924`  
+**Compiler revision required by #88:** `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`  
+**Compiler Stage 0 source blob:** `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`  
+**Compiler README blob:** `cb43aaddc6a11438e74e8bd93deca5118f38e215`  
+**Engine source blob:** `41eed35c2f676d9e65d2b7184718728264ea1243`  
+**Engine build-script blob:** `506b9595b817e90e5ba48b12d05fcd3d90451547`  
+**Engine toolchain-contract blob:** `2fff6bb8420991a87e7a0797580d362df9b3c2d7`
+
+## 1. Scope and evidence discipline
+
+This is a bounded static inspection of the exact Stage 0 compiler revision cited by #88. It is not a Windows execution, new compiler test, native FFI qualification, product build, or Engine runtime test. The current Compiler default-branch tip observed separately was `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`; the inventory below deliberately stays on the pin that #88 names and must be refreshed if that pin changes.
+
+The Stage 0 product entry is `Stage0/SharnouCompiler.ps1`. Its parameters (lines 1–12) are `-Source`, `-Output`, `-OutputKind` (`Executable` or `DynamicLibrary`) plus explicitly scoped internal ABI/SEH test switches. The compiler is a PowerShell/.NET bootstrap that emits AMD64 PE32+ images; it is not a C++ compiler and is not a native self-hosted compiler executable.
+
+## 2. Source-language and ABI findings
+
+### 2.1 Types and values
+
+The accepted language model visible in the pinned Stage 0 parser/type paths is restricted to `Integer` and `String`. Function parameters may be untyped/default integer or explicitly `int` / `string`; a string consumes two Windows x64 integer argument-register slots (pointer plus 32-bit byte length). The `Collect-FunctionHeaders` path enforces no more than four integer-register slots (lines 368–427). Function return expressions are integer-only; a return must be the final top-level statement in the function body (lines 548–562), and a `return` inside a nested block is rejected (lines 486–493).
+
+A `String` is a narrow compiler-managed pointer/length representation. It is not a general-purpose pointer type, general slice type, arbitrary span descriptor, or evidence of a complete memory-safe pointer model. Span/memory access is exposed through named compiler intrinsics, not a general pointer expression or FFI declaration.
+
+### 2.2 Records, aggregates and memory layout
+
+No Sharnou source-level record/struct, union, enum-layout, array, slice, arbitrary aggregate, packed layout or user-defined alignment declaration is present in the inspected Stage 0 source language. Stack-frame slots and 16-byte String storage pairs are compiler implementation details; they do not constitute a public C ABI aggregate-layout contract. General `sizeof`/`offsetof` or cross-module structure-layout reflection is not established by this source inventory.
+
+### 2.3 Function declarations and calls
+
+Sharnou functions are source-language functions. Code generation for a call evaluates and stores arguments, moves values into the Microsoft x64 integer argument registers, allocates the 32-byte caller home/shadow area, emits the call, then restores the stack (lines 1420–1463). The bounded register-slot rule is enforced before emission. This is a narrow implemented calling path, not a general signature-driven foreign-call marshaller.
+
+No general source syntax for `extern` functions, arbitrary imported function signatures, `DllImport`, variadic calls, alternate calling conventions, function pointers, callback registration, or foreign aggregate returns was found in the pinned Stage 0 source. Searches for `extern` and `DllImport` returned no matches. Absence in this bounded source tree is reported as unsupported/deferred; it is not generalized into a claim about every future compiler revision.
+
+### 2.4 Imports and module loading
+
+The source `import "relative-module.sharnou";` facility loads Sharnou source modules and rejects rooted module paths (lines 330–367). It is not a native DLL import declaration. The executable linker's Windows import map is hard-coded: KERNEL32.dll, USER32.dll, D3D11.dll and DXGI.dll plus fixed named APIs (lines 2115–2125). `Emit-CallIat` addresses fixed import slots (lines 606–615); no general dynamic loader or runtime resolution interface is exposed by the inspected source. No `LoadLibrary` / `GetProcAddress` implementation was identified.
+
+### 2.5 Windows x64 ABI
+
+The compiler has explicit internal code paths for the Microsoft x64 integer-register argument convention and caller shadow space. A String uses two slots. The normal Sharnou function path is limited to four integer-register slots; this means it does not establish general stack-passed foreign arguments or arbitrary mixed scalar/vector/aggregate signatures. Function code generation uses dedicated prologue/epilogue and frame-slot logic. A public generic ABI descriptor, externally consumable struct packing/alignment contract, vector ABI, aggregate return convention, or full foreign exception boundary is not established by this Stage 0 interface.
+
+### 2.6 Windows APIs, COM and callbacks
+
+The built-in `sh_d3d11_render_demo` intrinsic is declared in the built-in table with exactly `(String, Integer) -> Integer` (lines 1813–1830). Its implementation is a hard-coded backend routine (`Emit-D3D11RenderDemo`, lines 1135–1343): it emits a fixed Win32 window/DXGI/D3D11 device/swap-chain path, calls selected COM methods through literal vtable slot offsets, sets a render target, clears it, presents frames, and manually releases the COM references in that routine. It retries WARP after the hardware device path fails. This is `HARD_CODED_INTRINSIC_ONLY`, not general COM, GUID, vtable, callback or graphics FFI support.
+
+The window probe uses the predefined `STATIC` class (lines 1070–1094); the inspected path does not register a Sharnou callback/WndProc function pointer. The D3D11 routine is limited to clear/present. The compiler's final warning explicitly states that shader/geometry rendering, device-loss recovery, resize handling and persistent window/event loops are unsupported in this demo path (line 2405). The accepted A1 solid-clear PE test does not extend this feature set.
+
+### 2.7 Ownership, error and lifecycle semantics
+
+The built-in graphics path manually owns/releases the COM pointers it creates; this does not establish general ownership annotations, RAII, COM smart-pointer semantics, callback lifetime, or exception-safe cleanup for user-defined FFI. Most builtin status/return paths use integer values. This does not establish a typed `Result`/error ABI, arbitrary OS status mapping, cross-language exception propagation, or general callback error semantics.
+
+## 3. Capability matrix
+
+| Capability | Source disposition | Evidence location / qualification limit |
+|---|---|---|
+| Sharnou source frontend | IMPLEMENTED_NOT_TESTED by this static audit | `Stage0/SharnouCompiler.ps1`; no new Windows run in this task |
+| Integer and String types | IMPLEMENTED_NOT_TESTED by this static audit | Header collection/type checks and expression paths |
+| String pointer + byte-length pair | IMPLEMENTED_NOT_TESTED; compiler-specific only | Function parameter slots and call lowering |
+| Microsoft x64 register slots + 32-byte shadow space | IMPLEMENTED_NOT_TESTED; bounded call path | Lines 406–408, 1439–1461 |
+| General pointer type | UNSUPPORTED in inspected language surface | No first-class pointer declaration/type path; only String/intrinsic bridges |
+| General arrays/slices/spans | UNSUPPORTED / DEFERRED | No source aggregate/slice type; named span intrinsics are not a slice type |
+| Struct/union/enum ABI layout | UNSUPPORTED / DEFERRED | No source declaration or public layout contract identified |
+| Function pointers/callbacks | UNSUPPORTED / DEFERRED | No source-level callable pointer or callback registration path identified |
+| General `extern` / FFI signatures | UNSUPPORTED / DEFERRED | No `extern` / `DllImport` source path found |
+| Static PE imports | IMPLEMENTED_NOT_TESTED by this audit | Hard-coded linker import sets, lines 2115–2125 |
+| Dynamic DLL loading / symbol lookup | UNSUPPORTED / DEFERRED | No `LoadLibrary` / `GetProcAddress` path identified |
+| General COM / vtable calls | UNSUPPORTED; specific intrinsic only | `sh_d3d11_render_demo` emits literal vtable slots |
+| General Windows API binding | UNSUPPORTED; named builtins/import map only | Fixed API/import tables and intrinsic dispatch |
+| D3D11 clear/present probe | HARD_CODED_INTRINSIC_ONLY | `sh_d3d11_render_demo`; no geometry/shader draw qualification |
+| Generic error/result ABI | UNSUPPORTED / DEFERRED | Integer returns and compiler runtime-failure branches only |
+| General ownership/lifetime model for foreign handles | UNSUPPORTED / DEFERRED | Local builtin cleanup is not a general type/ownership system |
+
+## 4. Engine/compiler mismatch
+
+The Engine build script at the inspected head requests `sharnou-cxx.exe` / `sharnoucc.exe` and supplies a C++ translation unit plus GNU-like options such as `--target`, `--subsystem`, `--source-root`, `--entry` and `--output`. The pinned Sharnou Compiler entry instead accepts `-Source`, `-Output` and `-OutputKind` and compiles Sharnou source. The two interfaces are incompatible. Placing an arbitrary AMD64 PE at the Engine's configured compiler path cannot repair this mismatch.
+
+This report therefore does **not** authorize, recommend or claim a full Engine C++ build. #83 and its A3 child #89 remain the required Sharnou-native source/build route decision. #76 remains blocked until the exact compiler/Engine compatibility prerequisite passes.
+
+## 5. Required next proof before #88 can ACCEPT
+
+1. Re-pin/reconcile the exact Engine source tree and compiler source tree used for this inventory; confirm the compiler pin remains the intended one.
+2. Reproduce the listed parser, call-lowering, import-map and builtin findings using an independent source inventory (not a copied table or owner assertion).
+3. Attach exact positive/negative test files for every capability marked implemented; run the relevant pinned Windows tests on an exact source head and record exit code/totals.
+4. Inspect actual emitted PEs for the fixed builtin import map and ABI probes; the A1 solid-clear executable only qualifies its narrow fixture.
+5. Keep every missing generic FFI primitive explicitly unsupported/deferred. Derive minimum future compiler milestones from the demonstrated Engine requirements, not from generic feature wishlists.
+6. Preserve the existing Engine source and compiler regression baselines; no external compiler, assembler, linker, C++ wrapper or hidden toolchain substitution.
+
+## 6. Disposition
+
+**A2 static inventory:** REPOSITORY PRESENT / STATIC REVIEWED.  
+**Native Windows execution in this task:** NOT RUN.  
+**General native FFI/ABI qualification:** NOT ESTABLISHED.  
+**Recommended #88 outcome:** DEFER pending independent exact-head replay and Windows/binary evidence.  
+**#83 / #89 / #76:** unchanged; #76 stays blocked.

@@ -1,0 +1,51 @@
+{
+  "schema": "sharnou-compiler-ffi-abi-inventory/1",
+  "disposition": "STATIC_REVIEW_CANDIDATE_NOT_ACCEPTED",
+  "native_execution": "NOT_RUN",
+  "engine": {
+    "repository": "Sharnou/Sharnou-Engine",
+    "head": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+    "source": {
+      "path": "src/SharnouEngine.cpp",
+      "blob": "41eed35c2f676d9e65d2b7184718728264ea1243"
+    },
+    "build_script_blob": "506b9595b817e90e5ba48b12d05fcd3d90451547",
+    "toolchain_contract_blob": "2fff6bb8420991a87e7a0797580d362df9b3c2d7"
+  },
+  "compiler": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "pinned_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "stage0_path": "Stage0/SharnouCompiler.ps1",
+    "stage0_blob": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "readme_blob": "cb43aaddc6a11438e74e8bd93deca5118f38e215",
+    "default_branch_head_separately_observed": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "entry_parameters": ["Source", "Output", "OutputKind"],
+    "output_kinds": ["Executable", "DynamicLibrary"],
+    "compiler_implementation": "PowerShell/.NET Stage 0 bootstrap emitting AMD64 PE32+ images"
+  },
+  "capabilities": [
+    {"name":"Integer and String language types","status":"IMPLEMENTED_NOT_TESTED_IN_THIS_AUDIT","source":"Stage0/SharnouCompiler.ps1","lines":"368-427"},
+    {"name":"Microsoft x64 register argument lowering and 32-byte shadow space","status":"IMPLEMENTED_NOT_TESTED_IN_THIS_AUDIT","source":"Stage0/SharnouCompiler.ps1","lines":"406-408,1420-1463","limits":"At most four integer-register slots; String consumes pointer+length pair"},
+    {"name":"General pointer, struct, union, array, slice and aggregate layout","status":"UNSUPPORTED_OR_DEFERRED","source":"Stage0/SharnouCompiler.ps1","limits":"No public first-class declaration/layout surface identified in pinned frontend"},
+    {"name":"General extern/foreign function declarations","status":"UNSUPPORTED_OR_DEFERRED","source":"Stage0/SharnouCompiler.ps1","limits":"No extern or DllImport source path identified"},
+    {"name":"Static executable PE imports","status":"IMPLEMENTED_NOT_TESTED_IN_THIS_AUDIT","source":"Stage0/SharnouCompiler.ps1","lines":"2115-2125","limits":"Hard-coded KERNEL32, USER32, D3D11 and DXGI import sets"},
+    {"name":"Dynamic DLL loading and symbol lookup","status":"UNSUPPORTED_OR_DEFERRED","source":"Stage0/SharnouCompiler.ps1","limits":"No LoadLibrary/GetProcAddress path identified"},
+    {"name":"Function pointers and callbacks","status":"UNSUPPORTED_OR_DEFERRED","source":"Stage0/SharnouCompiler.ps1","limits":"No first-class callable pointer or callback registration surface identified"},
+    {"name":"General COM/vtable binding","status":"UNSUPPORTED; HARD_CODED_INTRINSIC_ONLY_FOR_D3D11_DEMO","source":"Stage0/SharnouCompiler.ps1","lines":"1135-1343,1813-1830"},
+    {"name":"D3D11 window/device/swapchain/clear/present probe","status":"HARD_CODED_INTRINSIC_ONLY","source":"Stage0/SharnouCompiler.ps1","lines":"1135-1343","limits":"No general shader/vertex/index draw interface; compiler warning at line 2405"},
+    {"name":"General typed result/error/ownership model","status":"UNSUPPORTED_OR_DEFERRED","source":"Stage0/SharnouCompiler.ps1","limits":"Integer return/error paths; resource cleanup specific to builtins"}
+  ],
+  "compiler_engine_contract": {
+    "engine_build_request": "C++ translation unit and GNU-like sharnou-cxx/sharnoucc CLI contract",
+    "pinned_stage0_contract": "Sharnou source through -Source/-Output/-OutputKind",
+    "status": "INCOMPATIBLE; DO NOT SUBSTITUTE ARBITRARY AMD64 PE",
+    "gate_chain": [83,88,89,76]
+  },
+  "acceptance_boundary": {
+    "issue_88": "OPEN / NOT ACCEPTED",
+    "issue_83": "IN PROGRESS",
+    "issue_89": "BLOCKED UNTIL A1 AND A2 ACCEPT",
+    "issue_76": "BLOCKED",
+    "requires": ["independent exact-source replay","pinned Windows tests","actual emitted PE inspection","independent binary evidence review"]
+  }
+}

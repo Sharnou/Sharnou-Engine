@@ -1,3 +1,18 @@
+fn B3A0ReadInt32(string bytes, int offset) {
+    let b0 = sh_span_read_u8_at(bytes, offset);
+    let b1 = sh_span_read_u8_at(bytes, offset + 1);
+    let b2 = sh_span_read_u8_at(bytes, offset + 2);
+    let b3 = sh_span_read_u8_at(bytes, offset + 3);
+    if (b0 < 0) { return 0; }
+    if (b1 < 0) { return 0; }
+    if (b2 < 0) { return 0; }
+    if (b3 < 0) { return 0; }
+    if (b3 >= 128) {
+        return (b3 - 256) * 16777216 + b2 * 65536 + b1 * 256 + b0;
+    }
+    return b3 * 16777216 + b2 * 65536 + b1 * 256 + b0;
+}
+
 fn B3A0WriteU32(string output, int offset, int value) {
     let q0 = value / 256;
     let b0 = value - q0 * 256;
@@ -17,23 +32,56 @@ fn B3A0WriteU32(string output, int offset, int value) {
     return 1;
 }
 
-export fn B3A0StringIsNull(string value) {
+fn B3A0AddOverflowValue(int left, int right) {
+    if (right > 0) {
+        if (left > 2147483647 - right) { return 1; }
+    } else {
+        if (right < 0) {
+            if (left < -2147483648 - right) { return 1; }
+        }
+    }
+    return 0;
+}
+
+fn B3A0MultiplyOverflowValue(int left, int right) {
+    if (left == 0) { return 0; }
+    if (right == 0) { return 0; }
+    if (left > 0) {
+        if (right > 0) {
+            if (left > 2147483647 / right) { return 1; }
+        } else {
+            if (right < -2147483648 / left) { return 1; }
+        }
+    } else {
+        if (right > 0) {
+            if (left < -2147483648 / right) { return 1; }
+        } else {
+            if (left < 2147483647 / right) { return 1; }
+        }
+    }
+    return 0;
+}
+
+export fn B3A0StringIsNull(string value, string unused) {
     return sh_string_is_null(value);
 }
 
-export fn B3A0StringLength(string value) {
+export fn B3A0StringLength(string value, string unused) {
     return sh_string_length(value);
 }
 
-export fn B3A0ReadByte(string span, int index) {
+export fn B3A0ReadByte(string span, string arguments) {
+    let index = B3A0ReadInt32(arguments, 0);
     return sh_span_read_u8_at(span, index);
 }
 
-export fn B3A0WriteByte(string span, int index, int value) {
+export fn B3A0WriteByte(string span, string arguments) {
+    let index = B3A0ReadInt32(arguments, 0);
+    let value = B3A0ReadInt32(arguments, 4);
     return sh_span_write_u8(span, index, value);
 }
 
-export fn B3A0SumSpan(string span) {
+export fn B3A0SumSpan(string span, string unused) {
     let length = sh_string_length(span);
     if (length > 512) { return -1; }
     let index = 0;
@@ -63,51 +111,41 @@ export fn B3A0CopySpan(string source, string output) {
     return index;
 }
 
-export fn B3A0ScratchProbe(int fill_length, int fill_value, int read_index) {
+export fn B3A0ScratchProbe(string arguments, string unused) {
+    let fill_length = B3A0ReadInt32(arguments, 0);
+    let fill_value = B3A0ReadInt32(arguments, 4);
+    let read_index = B3A0ReadInt32(arguments, 8);
     let filled = sh_memory_fill(fill_length, fill_value);
     if (filled < 0) { return -1; }
     return sh_memory_byte_at(read_index);
 }
 
-export fn B3A0AddOverflow(int left, int right) {
-    if (right > 0) {
-        if (left > 2147483647 - right) { return 1; }
-    } else {
-        if (right < 0) {
-            if (left < -2147483648 - right) { return 1; }
-        }
-    }
-    return 0;
+export fn B3A0AddOverflow(string arguments, string unused) {
+    let left = B3A0ReadInt32(arguments, 0);
+    let right = B3A0ReadInt32(arguments, 4);
+    return B3A0AddOverflowValue(left, right);
 }
 
-export fn B3A0Add(int left, int right) {
+export fn B3A0Add(string arguments, string unused) {
+    let left = B3A0ReadInt32(arguments, 0);
+    let right = B3A0ReadInt32(arguments, 4);
     return left + right;
 }
 
-export fn B3A0MultiplyOverflow(int left, int right) {
-    if (left == 0) { return 0; }
-    if (right == 0) { return 0; }
-    if (left > 0) {
-        if (right > 0) {
-            if (left > 2147483647 / right) { return 1; }
-        } else {
-            if (right < -2147483648 / left) { return 1; }
-        }
-    } else {
-        if (right > 0) {
-            if (left < -2147483648 / right) { return 1; }
-        } else {
-            if (left < 2147483647 / right) { return 1; }
-        }
-    }
-    return 0;
+export fn B3A0MultiplyOverflow(string arguments, string unused) {
+    let left = B3A0ReadInt32(arguments, 0);
+    let right = B3A0ReadInt32(arguments, 4);
+    return B3A0MultiplyOverflowValue(left, right);
 }
 
-export fn B3A0Multiply(int left, int right) {
+export fn B3A0Multiply(string arguments, string unused) {
+    let left = B3A0ReadInt32(arguments, 0);
+    let right = B3A0ReadInt32(arguments, 4);
     return left * right;
 }
 
-export fn B3A0PrepareResponse(string output, int capacity) {
+export fn B3A0PrepareResponse(string output, string arguments) {
+    let capacity = B3A0ReadInt32(arguments, 0);
     if (capacity < 39) { return -1; }
     if (sh_string_is_null(output) != 0) { return -2; }
     if (sh_string_length(output) < 39) { return -3; }
@@ -115,7 +153,7 @@ export fn B3A0PrepareResponse(string output, int capacity) {
     if (status < 0) { return -4; }
     status = B3A0WriteU32(output, 4, 36);
     if (status < 0) { return -5; }
-    // Offset 8 is deliberately reserved for the final result-code commit.
+    // Offset 8 remains untouched until the final result-code commit.
     status = B3A0WriteU32(output, 12, 24);
     if (status < 0) { return -6; }
     status = B3A0WriteU32(output, 16, 7);
@@ -137,8 +175,9 @@ export fn B3A0PrepareResponse(string output, int capacity) {
     return 1;
 }
 
-export fn B3A0CommitResult(string output, int result_code) {
+export fn B3A0CommitResult(string output, string arguments) {
     if (sh_string_is_null(output) != 0) { return -1; }
     if (sh_string_length(output) < 12) { return -2; }
+    let result_code = B3A0ReadInt32(arguments, 0);
     return B3A0WriteU32(output, 8, result_code);
 }

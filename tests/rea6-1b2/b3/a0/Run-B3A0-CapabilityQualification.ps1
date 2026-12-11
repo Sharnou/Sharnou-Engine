@@ -100,20 +100,173 @@ function VerifyPe([string]$p,[string]$kind,[string]$log){
  try{Set-Location $CompilerRoot;$lines=& $verifier -Path $p -ImageKind $kind *>&1;$lines|Out-File -LiteralPath $log -Encoding utf8;$t=$lines -join [Environment]::NewLine;if($t -notmatch 'PE verifier: PASS'){throw "PE verification failed: $t"};return $t}
  finally{Set-Location $old}
 }
+function Get-RvaOffset([byte[]]$bytes,[object[]]$sections,[UInt32]$rva){
+ foreach($section in $sections){
+  $start=[UInt64]$section.rva
+  $extent=[UInt64][Math]::Max([UInt64]$section.virtual_size,[UInt64]$section.raw_size)
+  if(([UInt64]$rva -ge $start) -and ([UInt64]$rva -lt ($start+$extent))){
+   $delta=[UInt64]$rva-$start
+   if($delta -ge [UInt64]$section.raw_size){throw ("RVA points to virtual-only section data: 0x{0:X}" -f $rva)}
+   $offset=[UInt64]$section.raw+$delta
+   if($offset -ge [UInt64]$bytes.Length){throw ("RVA offset outside file: 0x{0:X}" -f $rva)}
+   return [int]$offset
+  }
+ }
+ throw ("Unmapped PE RVA 0x{0:X}" -f $rva)
+}
+function Get-RvaCString([byte[]]$bytes,[object[]]$sections,[UInt32]$rva){
+ $offset=Get-RvaOffset $bytes $sections $rva
+ $end=$offset
+ while($end -lt $bytes.Length -and $bytes[$end] -ne 0){$end++}
+ if($end -ge $bytes.Length){throw ("Unterminated PE string at RVA 0x{0:X}" -f $rva)}
+ return [Text.Encoding]::ASCII.GetString($bytes,$offset,$end-$offset)
+}
 function PeSummary([string]$p){
  $b=[IO.File]::ReadAllBytes($p)
  if($b.Length -lt 512 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A){throw 'Invalid MZ image.'}
  $pe=[BitConverter]::ToInt32($b,0x3C)
  if($pe -lt 0 -or $pe+24 -gt $b.Length -or $b[$pe] -ne 0x50 -or $b[$pe+1] -ne 0x45 -or $b[$pe+2] -ne 0 -or $b[$pe+3] -ne 0){throw 'Invalid PE header.'}
- $machine=[BitConverter]::ToUInt16($b,$pe+4);$count=[BitConverter]::ToUInt16($b,$pe+6);$optSize=[BitConverter]::ToUInt16($b,$pe+20);$opt=$pe+24;$magic=[BitConverter]::ToUInt16($b,$opt)
+ $machine=[BitConverter]::ToUInt16($b,$pe+4)
+ $count=[BitConverter]::ToUInt16($b,$pe+6)
+ $characteristics=[BitConverter]::ToUInt16($b,$pe+22)
+ $optSize=[BitConverter]::ToUInt16($b,$pe+20)
+ $opt=$pe+24
+ $magic=[BitConverter]::ToUInt16($b,$opt)
  if($machine -ne 0x8664 -or $magic -ne 0x20B){throw 'Expected AMD64 PE32+.'}
- $entry=[BitConverter]::ToUInt32($b,$opt+16);$nDirs=[BitConverter]::ToUInt32($b,$opt+108)
- $map=@{1='import';3='exception';9='tls';11='bound_import';12='iat';13='delay_import';14='clr'};$dirs=@{}
- foreach($i in $map.Keys){if($nDirs -gt [int]$i){$dirs[$map[$i]]=@([BitConverter]::ToUInt32($b,$opt+112+([int]$i*8)),[BitConverter]::ToUInt32($b,$opt+116+([int]$i*8)))}else{$dirs[$map[$i]]=@(0,0)}}
- $sectionNames=@();$start=$opt+$optSize
- for($i=0;$i -lt $count;$i++){$o=$start+$i*40;$sectionNames += [Text.Encoding]::ASCII.GetString($b,$o,8).Trim([char]0)}
- $exc=[UInt32]$dirs['exception'][1]
- return [pscustomobject]@{path=$p;bytes=$b.Length;sha256=(HashFile $p);machine=('0x{0:X4}' -f $machine);pe32_plus=($magic -eq 0x20B);sections=$sectionNames;section_count=$count;entrypoint_rva=('0x{0:X}' -f $entry);directories=$dirs;runtime_function_count=$(if(($exc%12)-eq 0){[int]($exc/12)}else{-1})}
+ if($opt+$optSize -gt $b.Length){throw 'Optional header extends outside PE image.'}
+ $entry=[BitConverter]::ToUInt32($b,$opt+16)
+ $nDirs=[BitConverter]::ToUInt32($b,$opt+108)
+ $map=@{0='export';1='import';3='exception';9='tls';11='bound_import';12='iat';13='delay_import';14='clr'}
+ $dirs=@{}
+ foreach($i in $map.Keys){
+  if($nDirs -gt [int]$i){
+   $dirs[$map[$i]]=@(
+    [BitConverter]::ToUInt32($b,$opt+112+([int]$i*8)),
+    [BitConverter]::ToUInt32($b,$opt+116+([int]$i*8))
+   )
+  }else{$dirs[$map[$i]]=@(0,0)}
+ }
+ $sections=@()
+ $start=$opt+$optSize
+ if($start+($count*40) -gt $b.Length){throw 'Section headers extend beyond file.'}
+ for($i=0;$i -lt $count;$i++){
+  $o=$start+$i*40
+  $name=[Text.Encoding]::ASCII.GetString($b,$o,8).Trim([char]0)
+  $vs=[BitConverter]::ToUInt32($b,$o+8)
+  $va=[BitConverter]::ToUInt32($b,$o+12)
+  $rs=[BitConverter]::ToUInt32($b,$o+16)
+  $raw=[BitConverter]::ToUInt32($b,$o+20)
+  if(([UInt64]$raw+[UInt64]$rs) -gt [UInt64]$b.Length){throw "Section $name raw range exceeds file."}
+  $sections+= [pscustomobject]@{name=$name;virtual_size=$vs;rva=$va;raw_size=$rs;raw=$raw}
+ }
+ # Export table: retain names, ordinal indexes and target RVAs.
+ $exports=@()
+ $exportFunctions=0
+ $exportNames=0
+ $exportForwarders=0
+ $exportRva=[UInt32]$dirs['export'][0]
+ if($exportRva -ne 0 -and $dirs['export'][1] -ge 40){
+  $eo=Get-RvaOffset $b $sections $exportRva
+  $exportFunctions=[BitConverter]::ToUInt32($b,$eo+20)
+  $exportNames=[BitConverter]::ToUInt32($b,$eo+24)
+  $functionsRva=[BitConverter]::ToUInt32($b,$eo+28)
+  $namesRva=[BitConverter]::ToUInt32($b,$eo+32)
+  $ordinalsRva=[BitConverter]::ToUInt32($b,$eo+36)
+  for($i=0;$i -lt $exportNames;$i++){
+   $no=Get-RvaOffset $b $sections ([UInt32]([BitConverter]::ToUInt32($b,(Get-RvaOffset $b $sections $namesRva)+($i*4))))
+   $nameEnd=$no
+   while($nameEnd -lt $b.Length -and $b[$nameEnd] -ne 0){$nameEnd++}
+   if($nameEnd -ge $b.Length){throw 'Unterminated PE export name.'}
+   $name=[Text.Encoding]::ASCII.GetString($b,$no,$nameEnd-$no)
+   $ordinalIndex=[BitConverter]::ToUInt16($b,(Get-RvaOffset $b $sections $ordinalsRva)+($i*2))
+   if($ordinalIndex -ge $exportFunctions){throw "Export $name ordinal index outside function table."}
+   $functionRva=[BitConverter]::ToUInt32($b,(Get-RvaOffset $b $sections $functionsRva)+($ordinalIndex*4))
+   if($functionRva -ge $exportRva -and $functionRva -lt ($exportRva+[UInt32]$dirs['export'][1])){$exportForwarders++}
+   $exports+= [pscustomobject]@{name=$name;ordinal_index=$ordinalIndex;function_rva=$functionRva}
+  }
+ }
+ # Import table: parse every descriptor and every 64-bit thunk; group by DLL name.
+ $importDescriptors=@()
+ $importMap=@{}
+ $importSymbolCount=0
+ $importRva=[UInt32]$dirs['import'][0]
+ if($importRva -ne 0){
+  $io=Get-RvaOffset $b $sections $importRva
+  $terminated=$false
+  for($descriptor=0;$descriptor -lt 256;$descriptor++){
+   $d=$io+($descriptor*20)
+   if($d+20 -gt $b.Length){throw 'Import descriptor table exceeds file.'}
+   $original=[BitConverter]::ToUInt32($b,$d)
+   $timestamp=[BitConverter]::ToUInt32($b,$d+4)
+   $forwarder=[BitConverter]::ToUInt32($b,$d+8)
+   $nameRva=[BitConverter]::ToUInt32($b,$d+12)
+   $firstThunk=[BitConverter]::ToUInt32($b,$d+16)
+   if(($original -bor $timestamp -bor $forwarder -bor $nameRva -bor $firstThunk) -eq 0){$terminated=$true;break}
+   if($nameRva -eq 0 -or $firstThunk -eq 0){throw 'Import descriptor has missing DLL name or IAT.'}
+   $dllName=Get-RvaCString $b $sections $nameRva
+   $thunkRva=if($original -ne 0){[UInt32]$original}else{[UInt32]$firstThunk}
+   $thunkOffset=Get-RvaOffset $b $sections $thunkRva
+   $symbols=@()
+   for($index=0;$index -lt 65536;$index++){
+    $at=$thunkOffset+($index*8)
+    if($at+8 -gt $b.Length){throw "Import thunk table for $dllName exceeds file."}
+    $value=[BitConverter]::ToUInt64($b,$at)
+    if($value -eq 0){break}
+    $ordinalMask=[UInt64]::Parse('9223372036854775808')
+    if(($value -band $ordinalMask) -ne 0){
+     $symbol='#'+([UInt16]($value -band 0xFFFF)).ToString()
+    }else{
+     $byName=Get-RvaOffset $b $sections ([UInt32]$value)
+     if($byName+2 -ge $b.Length){throw 'Import-by-name record exceeds file.'}
+     $symbolEnd=$byName+2
+     while($symbolEnd -lt $b.Length -and $b[$symbolEnd] -ne 0){$symbolEnd++}
+     if($symbolEnd -ge $b.Length){throw 'Unterminated imported symbol name.'}
+     $symbol=[Text.Encoding]::ASCII.GetString($b,$byName+2,$symbolEnd-($byName+2))
+    }
+    $symbols+= $symbol
+    $importSymbolCount++
+   }
+   if(-not $importMap.ContainsKey($dllName)){$importMap[$dllName]=@()}
+   $importMap[$dllName]+=$symbols
+   $importDescriptors+= [pscustomobject]@{module=$dllName;symbols=$symbols}
+  }
+  if(-not $terminated){throw 'Import descriptor table has no null terminator within 256 entries.'}
+ }
+ $imports=@()
+ foreach($moduleName in ($importMap.Keys | Sort-Object)){
+  $uniqueSymbols=@($importMap[$moduleName] | Sort-Object -Unique)
+  $imports+= [pscustomobject]@{module=$moduleName;symbols=$uniqueSymbols}
+ }
+ $idata=$sections | Where-Object name -eq '.idata' | Select-Object -First 1
+ $idataBytes=0
+ $idataZero=$false
+ $idataSha=$null
+ if($null -ne $idata){
+  $idataData=$b[[int]$idata.raw..([int]($idata.raw+$idata.raw_size-1))]
+  $idataBytes=$idataData.Length
+  $idataZero=($idataData | Where-Object {$_ -ne 0} | Measure-Object).Count -eq 0
+  $h=[Security.Cryptography.SHA256]::Create()
+  try{$idataSha=([BitConverter]::ToString($h.ComputeHash([byte[]]$idataData))).Replace('-','').ToLowerInvariant()}
+  finally{$h.Dispose()}
+ }
+ $exceptionSize=[UInt32]$dirs['exception'][1]
+ if(($exceptionSize%12)-ne 0){$runtimeFunctions=-1}else{$runtimeFunctions=[int]($exceptionSize/12)}
+ return [pscustomobject]@{
+  path=$p;bytes=$b.Length;sha256=(HashFile $p)
+  machine=('0x{0:X4}' -f $machine);pe32_plus=($magic -eq 0x20B)
+  image_is_dll=(($characteristics -band 0x2000)-ne 0)
+  sections=@($sections | ForEach-Object name);section_count=$count
+  entrypoint_rva=('0x{0:X}' -f $entry)
+  directories=$dirs
+  export_function_count=$exportFunctions;export_name_count=$exportNames
+  exports=@($exports | ForEach-Object name)
+  export_forwarder_count=$exportForwarders
+  import_descriptor_count=$importDescriptors.Count
+  import_symbol_count=$importSymbolCount
+  imports=$imports
+  idata_raw_bytes=$idataBytes;idata_all_zero=$idataZero;idata_sha256=$idataSha
+  exception_directory_size=$exceptionSize;runtime_function_count=$runtimeFunctions
+ }
 }
 function NegativeCompile([string]$name,[string]$text,[string]$kind,[string]$build){
  $src=Join-Path $build ($name+'.sharnou');$out=Join-Path $build ($name+'.out');$log=Join-Path $build ($name+'.log')
@@ -127,7 +280,7 @@ function NegativeCompile([string]$name,[string]$text,[string]$kind,[string]$buil
 
 $null=New-Item -ItemType Directory -Force -Path $EvidenceRoot
 $build=Join-Path $EvidenceRoot 'native-probes';$nullRoot=Join-Path $EvidenceRoot 'null-observation';$null=New-Item -ItemType Directory -Force -Path $build
-$script:checks=[Collections.Generic.List[object]]::new();$script:allocs=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero;$native=$null
+$script:checks=[Collections.Generic.List[object]]::new();$script:allocs=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero
 try{
  $head=GitValue $CompilerRoot @('rev-parse','HEAD')
  Check 'Pinned compiler HEAD' ($head -eq $Pin) "actual=$head"
@@ -149,18 +302,56 @@ try{
  $null=VerifyPe $dll 'DynamicLibrary' (Join-Path $build 'probe-pe.log')
  $null=VerifyPe $exe 'Executable' (Join-Path $build 'control-pe.log')
  $dllPe=PeSummary $dll;$exePe=PeSummary $exe
- Check 'Generated probe DLL AMD64 PE32+ with unwind records' ($dllPe.pe32_plus -and $dllPe.runtime_function_count -gt 0) ($dllPe|ConvertTo-Json -Compress)
+ Check 'Generated probe DLL AMD64 PE32+ with embedded unwind records' ($dllPe.pe32_plus -and $dllPe.image_is_dll -and $dllPe.runtime_function_count -gt 0 -and $dllPe.exception_directory_size -eq ($dllPe.runtime_function_count*12)) ($dllPe|ConvertTo-Json -Depth 8 -Compress)
  $zeroDirs=$true
  foreach($n in @('import','iat','tls','bound_import','delay_import','clr')){if($dllPe.directories[$n][0] -ne 0 -or $dllPe.directories[$n][1] -ne 0){$zeroDirs=$false}}
- Check 'Generated DLL has zero imports/IAT/TLS/bound/delay/CLR directories' $zeroDirs ($dllPe.directories|ConvertTo-Json -Compress)
- Check 'Control executable AMD64 PE32+ with unwind records' ($exePe.pe32_plus -and $exePe.runtime_function_count -gt 0) ($exePe|ConvertTo-Json -Compress)
+ Check 'Probe DLL import/IAT/TLS/bound/delay/CLR directories are zero' ($zeroDirs -and $dllPe.import_symbol_count -eq 0 -and $dllPe.idata_all_zero -and $dllPe.idata_raw_bytes -eq 512) ($dllPe|ConvertTo-Json -Depth 8 -Compress)
+ $expectedExports=@('B3A0Add','B3A0AddOverflow','B3A0CommitResult','B3A0CopySpan','B3A0Multiply','B3A0MultiplyOverflow','B3A0PrepareResponse','B3A0ReadByte','B3A0ScratchProbe','B3A0StringIsNull','B3A0StringLength','B3A0SumSpan','B3A0WriteByte' | Sort-Object)
+ $actualExports=@($dllPe.exports | Sort-Object)
+ Check 'Probe DLL exports exactly the 13 declared two-String entrypoints' (
+  $dllPe.export_function_count -eq 13 -and $dllPe.export_name_count -eq 13 -and
+  $dllPe.export_forwarder_count -eq 0 -and (($actualExports -join '|') -eq ($expectedExports -join '|'))
+ ) ($actualExports -join ',')
+ Check 'Control executable is AMD64 PE32+ with embedded unwind records' ($exePe.pe32_plus -and -not $exePe.image_is_dll -and $exePe.runtime_function_count -gt 0 -and $exePe.exception_directory_size -eq ($exePe.runtime_function_count*12)) ($exePe|ConvertTo-Json -Depth 8 -Compress)
+ $expectedImports=@(
+  'KERNEL32.dll!GetStdHandle','KERNEL32.dll!WriteFile','KERNEL32.dll!ExitProcess',
+  'KERNEL32.dll!CreateFileA','KERNEL32.dll!GetFileSizeEx','KERNEL32.dll!ReadFile',
+  'KERNEL32.dll!CloseHandle','KERNEL32.dll!GetModuleHandleA','KERNEL32.dll!CreateThread',
+  'KERNEL32.dll!WaitForSingleObject','KERNEL32.dll!CreateMutexA','KERNEL32.dll!ReleaseMutex',
+  'KERNEL32.dll!QueryPerformanceCounter','KERNEL32.dll!QueryPerformanceFrequency',
+  'USER32.dll!wsprintfA','USER32.dll!CreateWindowExA','USER32.dll!ShowWindow',
+  'USER32.dll!UpdateWindow','USER32.dll!PeekMessageA','USER32.dll!TranslateMessage',
+  'USER32.dll!DispatchMessageA','USER32.dll!DestroyWindow','USER32.dll!IsWindow',
+  'D3D11.dll!D3D11CreateDeviceAndSwapChain','DXGI.dll!CreateDXGIFactory'
+ )
+ $actualImports=@()
+ foreach($record in $exePe.imports){foreach($symbol in $record.symbols){$actualImports+=("$($record.module)!$symbol")}}
+ $expectedImports=@($expectedImports | ForEach-Object {$_.ToLowerInvariant()} | Sort-Object)
+ $actualImports=@($actualImports | ForEach-Object {$_.ToLowerInvariant()} | Sort-Object)
+ Check 'Control executable full import table equals pinned Windows runtime allow-list' (
+  $exePe.import_symbol_count -eq 25 -and (($actualImports -join '|') -eq ($expectedImports -join '|')) -and
+  $exePe.imports.Count -eq 4
+ ) ($actualImports -join ',')
+ Check 'Control executable has no TLS/bound/delay/CLR directories' (
+  @('tls','bound_import','delay_import','clr') | Where-Object {
+   $exePe.directories[$_][0] -ne 0 -or $exePe.directories[$_][1] -ne 0
+  } | Measure-Object | ForEach-Object Count | ForEach-Object { $_ -eq 0 }
+ ) ($exePe.directories|ConvertTo-Json -Compress)
  $out=@(& $exe 2>&1);$exit=$LASTEXITCODE;$lines=@($out|ForEach-Object{"$($_)".Trim()}|Where-Object{$_ -ne ''})
  $lines|Out-File -LiteralPath (Join-Path $build 'control-flow-stdout.txt') -Encoding utf8
  Check '32 nested branches, 96 locals and 512 loop exact output' ($exit -eq 0 -and ($lines -join '|') -eq '1|288|130816|528|B3A0_CONTROL_FLOW_PASS') "exit=$exit output=$($lines -join '|')"
 
  $delegate=NewPairDelegate;$load=[object[]]::new(1);$load[0]=$dll
- $module=[IntPtr][Runtime.InteropServices.NativeLibrary]::Load([string]$dll)
- if($module -eq [IntPtr]::Zero){throw 'Could not load generated A0 test DLL.'}
+ $isolatedDirectory=Join-Path $build 'isolated-load'
+ $null=New-Item -ItemType Directory -Force -Path $isolatedDirectory
+ $isolatedDll=Join-Path $isolatedDirectory 'Sharnou.dll'
+ Copy-Item -LiteralPath $dll -Destination $isolatedDll -Force
+ $isolatedEntries=@(Get-ChildItem -LiteralPath $isolatedDirectory -Force)
+ Check 'Isolated runtime-load directory contains only the PE image, no sidecars' (
+  $isolatedEntries.Count -eq 1 -and $isolatedEntries[0].Name -eq 'Sharnou.dll'
+ ) ($isolatedEntries.Name -join ',')
+ $module=[IntPtr][Runtime.InteropServices.NativeLibrary]::Load([string]$isolatedDll)
+ if($module -eq [IntPtr]::Zero){throw 'Could not load isolated A0 probe DLL.'}
  $calls=@{}
  foreach($n in @('B3A0StringIsNull','B3A0StringLength','B3A0ReadByte','B3A0WriteByte','B3A0SumSpan','B3A0CopySpan','B3A0ScratchProbe','B3A0AddOverflow','B3A0Add','B3A0MultiplyOverflow','B3A0Multiply','B3A0PrepareResponse','B3A0CommitResult')){$calls[$n]=ExportCall $module $delegate $n}
  $dummy=NewSpan 1 0

@@ -73,6 +73,10 @@ C2 is ACCEPT only when every one of the 97 records has a documented disposition,
 
 No B3-A source implementation, compiler invocation, native DLL call, workflow dispatch, PR, merge, or promotion before C2 qualifies, RE-C (#58) is accepted, and the B3-0 aggregate (#59) is independently ACCEPTed. B3-A remains blocked.
 
-## 8. Empty adjudication worksheet
+## 8. Author-side artifact intake record
+
+The static archive-manifest and PE parse from the C2 preparation stage are recorded at `tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Author-Side-Artifact-Intake.json` (Git blob `a8dfdc53c0d408806ccefee13993dfedd4dc1ccd`). It is explicitly marked author-side / non-independent / not C2 acceptance. The separate reviewer must reproduce the actual artifact parse rather than cite this intake as their own work.
+
+## 9. Empty adjudication worksheet
 
 Use `tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json`. It contains all 97 source records with all reviewer decisions unset. It is a blank worksheet, not evidence of review or an implied ACCEPT.

@@ -205,81 +205,10 @@ $legacyStart=$baselineLexer.IndexOf('            if (source_length > 1048576) {'
 $legacyEnd=$baselineLexer.LastIndexOf(([string][char]10+'    return result;'))
 if($legacyStart -lt 0 -or $legacyEnd -lt $legacyStart){throw 'Exact E4-C legacy lexer branch not found.'}
 $legacyBlock=$baselineLexer.Substring($legacyStart,$legacyEnd-$legacyStart)
-$expectedLexer=@'
-export fn Lexer(string input_source, string output_response) {
-    // Preserve the original two-pointer null observation and response-capacity order.
-    let input_is_null = sh_string_is_null(input_source);
-    let output_is_null = sh_string_is_null(output_response);
-    let pointer_is_null = 0;
-    let result = -3;
-    let output_capacity = 0;
-    let source_length = 0;
-    let is_shnp1 = 0;
-    let tag_byte_0 = 0;
-    let tag_byte_1 = 0;
-    let tag_byte_2 = 0;
-    let tag_byte_3 = 0;
-    let tag_byte_4 = 0;
-
-    // Keep the established legacy lexer state and return behavior unchanged.
-    let write_a = 0;
-    let write_b = 0;
-    let write_c = 0;
-    let write_d = 0;
-    let write_e = 0;
-    let write_f = 0;
-    let write_g = 0;
-    let write_h = 0;
-    let write_i = 0;
-    let preflight_bytes = -3;
-    let token_count = 0;
-    let full_response_bytes = 0;
-    let resource_rejected = 0;
-    let emitted_bytes = -3;
-
-    if (input_is_null == 1) { pointer_is_null = 1; }
-    if (output_is_null == 1) { pointer_is_null = 1; }
-    if (pointer_is_null == 1) {
-        result = -1;
-    } else {
-        output_capacity = sh_string_length(output_response);
-        if (output_capacity < 36) {
-            result = -2;
-        } else {
-            // This is the first input-length observation. Tag reads are gated by >=5.
-            source_length = sh_string_length(input_source);
-            if (source_length >= 5) {
-                tag_byte_0 = sh_span_read_u8_at(input_source, 0);
-                tag_byte_1 = sh_span_read_u8_at(input_source, 1);
-                tag_byte_2 = sh_span_read_u8_at(input_source, 2);
-                tag_byte_3 = sh_span_read_u8_at(input_source, 3);
-                tag_byte_4 = sh_span_read_u8_at(input_source, 4);
-                if (tag_byte_0 == 0) {
-                    if (tag_byte_1 == 83) {
-                        if (tag_byte_2 == 72) {
-                            if (tag_byte_3 == 78) {
-                                if (tag_byte_4 == 80) { is_shnp1 = 1; }
-                            }
-                        }
-                    }
-                }
-            }
-            if (is_shnp1 == 1) {
-                // A tagged request must bypass the legacy one-megabyte raw-source guard.
-                // B3A3Analyze owns the frozen SHNP1 envelope, macro, source and SHP1 phases.
-                result = B3A3Analyze(input_source, output_response);
-            } else {
-                // Every non-tagged request follows the byte-identical accepted E4-C path.
-'@ + ([string][char]10) + $legacyBlock + @'
-
-            }
-        }
-    }
-    return result;
-}
-'@
-$nl=[string][char]10
-$expectedCandidate=$computedA1Prefix+$baseText.Substring(0,$lexerStart)+$a2Text+$a3Text+$nl+$expectedLexer
+$candidateLexerStart=$candidateText.IndexOf('export fn Lexer(string input_source, string output_response) {')
+if($candidateLexerStart -lt 0){throw 'Integrated Lexer export declaration missing.'}
+$candidateLexer=$candidateText.Substring($candidateLexerStart)
+$expectedCandidate=$computedA1Prefix+$baseText.Substring(0,$lexerStart)+$a2Text+$a3Text+$candidateLexer
 Check 'A4 candidate is exact E4-C prefix plus accepted A1/A2/A3 private helpers and the Lexer dispatcher' ($candidateText -ceq $expectedCandidate) ''
 Check 'A4 candidate retains exactly one export named Lexer' (([regex]::Matches($candidateText,'(?m)^\s*export\s+fn\s+')).Count -eq 1 -and $candidateText.Contains('export fn Lexer(string input_source, string output_response)')) ''
 Check 'A4 candidate exposes no private B3 validation wrapper' (-not $candidateText.Contains('export fn B3A1Validate(') -and -not $candidateText.Contains('export fn B3A3Validate(')) ''

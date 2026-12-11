@@ -33,7 +33,7 @@ $script:b2=[Collections.Generic.List[object]]::new()
 $script:diff=[Collections.Generic.List[object]]::new()
 function Check([string]$n,[bool]$ok,[string]$detail=''){
  $script:checks.Add([pscustomobject]@{name=$n;passed=$ok;detail=$detail})
- if(-not $ok){$script:diff.Add([pscustomobject]@{check=$n;detail=$detail});throw "B3B_REVIEW:$n:$detail"}
+ if(-not $ok){$script:diff.Add([pscustomobject]@{check=$n;detail=$detail});throw "B3B_REVIEW:$($n):$detail"}
 }
 function H([byte[]]$b){$a=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($a.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$a.Dispose()}}
 function HF([string]$p){$s=[IO.File]::OpenRead($p);$a=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($a.ComputeHash($s))).Replace('-','').ToLowerInvariant()}finally{$s.Dispose();$a.Dispose()}}

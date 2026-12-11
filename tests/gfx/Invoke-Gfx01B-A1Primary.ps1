@@ -40,6 +40,7 @@ $Sources=Join-Path $EvidenceRoot 'Sources'
 New-Item -ItemType Directory -Path $BuildRoot,$Logs,$Sources -Force|Out-Null
 $Exe=Join-Path $BuildRoot 'SharnouGfx01SolidClear.exe'
 $CompilerLog=Join-Path $Logs 'Stage0-Compiler.log'
+$PeVerifyLog=Join-Path $Logs 'Pinned-SharnouPEVerify.log'
 $PeAuditLog=Join-Path $Logs 'Independent-PowerShell-PE-Audit.log'
 $PeReport=Join-Path $EvidenceRoot 'PEReport.json'
 $OldExactHead=$env:SHARNOU_EXACT_HEAD_SHA
@@ -58,6 +59,12 @@ try {
     else{$env:SHARNOU_EXACT_HEAD_SHA=$OldExactHead}
 }
 if(-not(Test-Path -LiteralPath $Exe -PathType Leaf)){throw 'STAGE0_COMPILER_DID_NOT_EMIT_EXE'}
+try {
+    & $PeVerifier -Path $Exe -ImageKind Executable *>&1 | Tee-Object -FilePath $PeVerifyLog
+} catch {
+    ($_|Out-String)|Add-Content -LiteralPath $PeVerifyLog
+    throw
+}
 $SidecarSuffixes=@('.nc3b3a.json','.unwindinfo.bin','.unwindinfo.json','.unwind-linkmap.json')
 $Sidecars=[Collections.Generic.List[object]]::new()
 foreach($Suffix in $SidecarSuffixes) {

@@ -99,7 +99,7 @@ jobs:
           if ($p.engine_head -ne $env:GITHUB_SHA -or $i.engine_head -ne $env:GITHUB_SHA) { throw 'B3_ENGINE_HEAD_MISMATCH' }
           if ($p.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or $i.compiler_head -ne $p.compiler_head) { throw 'B3_COMPILER_PIN_MISMATCH' }
           if ($p.dll.sha256 -ne $i.dll.sha256 -or $p.dll.bytes -ne $i.dll.bytes) { throw 'B3_DLL_IDENTITY_MISMATCH' }
-          if ($p.passed -ne $i.passed -or $p.failed -ne 0 -or $i.failed -ne 0 -or $p.test_count -ne 28 -or $i.test_count -ne 28) { throw 'B3_VECTOR_COUNT_OR_RESULT_MISMATCH' }
+          if ($p.passed -ne $i.passed -or $p.failed -ne 0 -or $i.failed -ne 0 -or $p.test_count -ne 32 -or $i.test_count -ne 32) { throw 'B3_VECTOR_COUNT_OR_RESULT_MISMATCH' }
           if ($i.disposition -ne 'PASS_B3_BUILTIN_INDEPENDENT' -or $p.disposition -ne 'PASS_B3_BUILTIN_PRIMARY') { throw 'B3_DISPOSITION_MISMATCH' }
           $result = [ordered]@{ schema='sharnou-stage0-builtin-conformance-final/1'; disposition='PASS_PRIMARY_INDEPENDENT_AND_EXACT_HEAD_RECONCILIATION'; engine_head=$env:GITHUB_SHA; compiler_head=$p.compiler_head; dll=$p.dll; passed=$p.passed; failed=0; test_count=$p.test_count; primary_manifest_sha256=(Get-FileHash (Join-Path $root 'Sharnou-B3-primary/evidence-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant(); independent_report_sha256=(Get-FileHash (Join-Path $root 'Sharnou-B3-independent/IndependentReport.json') -Algorithm SHA256).Hash.ToLowerInvariant() }
           $out = Join-Path $env:RUNNER_TEMP 'stage0-b3-final'

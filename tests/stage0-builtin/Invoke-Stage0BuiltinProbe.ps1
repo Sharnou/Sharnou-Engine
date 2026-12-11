@@ -42,19 +42,13 @@ try{
 }
 if(-not(Test-Path -LiteralPath $dll -PathType Leaf)){throw 'B3_DLL_MISSING'}
 $verifyLog=Join-Path $EvidenceRoot 'pe-verifier-output.txt'
-try{
-    & $verifier -Path $dll -ImageKind DynamicLibrary *> $verifyLog
-}catch{
-    $_|Out-String|Add-Content -LiteralPath $verifyLog
-    throw "SHARNOU_PE_VERIFIER_FAILED:$($_.Exception.Message)"
-}
+try{& $verifier -Path $dll -ImageKind DynamicLibrary *> $verifyLog}
+catch{$_|Out-String|Add-Content -LiteralPath $verifyLog;throw "SHARNOU_PE_VERIFIER_FAILED:$($_.Exception.Message)"}
 
-$script:Passed=0
-$script:Failed=0
+$script:Passed=0;$script:Failed=0
 $script:Allocations=[Collections.Generic.List[IntPtr]]::new()
 $script:Exports=@{}
 $script:ModuleHandle=[IntPtr]::Zero
-$script:EmitModule=$null
 function Record([string]$Name,[bool]$Success,[string]$Detail=''){
     if($Success){$script:Passed++;Write-Host ("PASS: "+$Name)}
     else{$script:Failed++;Write-Host ("FAIL: "+$Name+" — "+$Detail)}
@@ -70,99 +64,91 @@ function New-Buffer([string]$Text){
     if($bytes.Length -gt 0){[Runtime.InteropServices.Marshal]::Copy($bytes,0,$ptr,$bytes.Length)}
     return [pscustomobject]@{Pointer=$ptr;Length=[UInt32]$bytes.Length;Bytes=$bytes}
 }
-function New-ExportDelegateType([Reflection.Emit.ModuleBuilder]$Module,[string]$Name,[Type]$ReturnType,[Type[]]$ParameterTypes){
+function New-NullBuffer(){
+    return [pscustomobject]@{Pointer=[IntPtr]::Zero;Length=[UInt32]0;Bytes=[byte[]]@()}
+}
+function New-ExportDelegateType([Reflection.Emit.ModuleBuilder]$Module){
     $attrs=[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Class -bor [Reflection.TypeAttributes]::Sealed
-    $builder=$Module.DefineType($Name,$attrs,[MulticastDelegate])
+    $builder=$Module.DefineType('B3StringPairExport',[Reflection.TypeAttributes]$attrs,[MulticastDelegate])
     $ctorAttrs=[Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::HideBySig -bor [Reflection.MethodAttributes]::RTSpecialName
     $ctor=$builder.DefineConstructor($ctorAttrs,[Reflection.CallingConventions]::Standard,[Type[]]@([object],[IntPtr]))
     $ctor.SetImplementationFlags([Reflection.MethodImplAttributes]::Runtime -bor [Reflection.MethodImplAttributes]::Managed)
     $invokeAttrs=[Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::HideBySig -bor [Reflection.MethodAttributes]::Virtual
-    $invoke=$builder.DefineMethod('Invoke',$invokeAttrs,$ReturnType,$ParameterTypes)
+    $parameters=[Type[]]@([IntPtr],[UInt32],[IntPtr],[UInt32])
+    $invoke=$builder.DefineMethod('Invoke',$invokeAttrs,[int],$parameters)
     $invoke.SetImplementationFlags([Reflection.MethodImplAttributes]::Runtime -bor [Reflection.MethodImplAttributes]::Managed)
     $unmanagedCtor=[Runtime.InteropServices.UnmanagedFunctionPointerAttribute].GetConstructor([Type[]]@([Runtime.InteropServices.CallingConvention]))
     $custom=[Reflection.Emit.CustomAttributeBuilder]::new($unmanagedCtor,[object[]]@([Runtime.InteropServices.CallingConvention]::Winapi))
     $builder.SetCustomAttribute($custom)
     return $builder.CreateType()
 }
-function Get-B3Export([string]$Name,[Type]$ReturnType,[Type[]]$ParameterTypes){
-    if(-not $script:Exports.ContainsKey($Name)){
-        $address=[Runtime.InteropServices.NativeLibrary]::GetExport($script:ModuleHandle,$Name)
-        $delegateType=New-ExportDelegateType -Module $script:EmitModule -Name ("B3_"+$Name) -ReturnType $ReturnType -ParameterTypes $ParameterTypes
-        $script:Exports[$Name]=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($address,$delegateType)
-    }
-    return $script:Exports[$Name]
+function Invoke-B3([string]$Name,$InputBuffer,$SecondBuffer){
+    return [int]$script:Exports[$Name].Invoke($InputBuffer.Pointer,$InputBuffer.Length,$SecondBuffer.Pointer,$SecondBuffer.Length)
 }
 
 $reportPath=Join-Path $EvidenceRoot 'PrimaryReport.json'
 $moduleHandle=[IntPtr]::Zero
+$expectedExports=@(
+    'B3_StringLength','B3_StringIsNull','B3_StringEqual','B3_Log',
+    'B3_SpanRead0','B3_SpanRead14','B3_SpanRead15','B3_SpanReadNegative','B3_SpanReadNull',
+    'B3_SpanReadAt15','B3_SpanReadAtEnd','B3_SpanReadAtNegative','B3_SpanReadAtNull',
+    'B3_SpanWriteValid','B3_SpanWriteNegativeIndex','B3_SpanWriteEnd','B3_SpanWriteOverflowValue','B3_SpanWriteNegativeValue','B3_SpanWriteNull',
+    'B3_MemoryFillAndRead','B3_MemoryFillNegativeLength','B3_MemoryFillLengthOverflow','B3_MemoryFillMaxCapacity','B3_MemoryFillValueOverflow','B3_MemoryReadNegative','B3_MemoryReadEnd',
+    'B3_WindowPumpOnce'
+)
 try{
     $assemblyName=[Reflection.AssemblyName]::new('SharnouB3IntrinsicInterop')
     $assembly=[Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run)
-    $script:EmitModule=$assembly.DefineDynamicModule('SharnouB3IntrinsicInteropModule')
+    $emitModule=$assembly.DefineDynamicModule('SharnouB3IntrinsicInteropModule')
+    $delegateType=New-ExportDelegateType -Module $emitModule
     $moduleHandle=[Runtime.InteropServices.NativeLibrary]::Load($dll)
     $script:ModuleHandle=$moduleHandle
+    foreach($name in $expectedExports){
+        $address=[Runtime.InteropServices.NativeLibrary]::GetExport($moduleHandle,$name)
+        $script:Exports[$name]=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($address,$delegateType)
+    }
+    $alpha=New-Buffer 'Alpha';$alpha2=New-Buffer 'Alpha';$different=New-Buffer 'AlphB'
+    $empty=New-Buffer ''; $unused=New-Buffer ''; $nullBuffer=New-NullBuffer
+    $span=New-Buffer 'ABCDEFGHIJKLMNOP';$writeBuffer=New-Buffer '................'
 
-    $sigString=[Type[]]@([IntPtr],[UInt32])
-    $sigEqual=[Type[]]@([IntPtr],[UInt32],[IntPtr],[UInt32])
-    $sigIndex=[Type[]]@([IntPtr],[UInt32],[int])
-    $sigWrite=[Type[]]@([IntPtr],[UInt32],[int],[int])
-    $sigTwoInt=[Type[]]@([int],[int])
-    $sigThreeInt=[Type[]]@([int],[int],[int])
-    $sigOneInt=[Type[]]@([int])
-    $sigNone=[Type[]]@()
+    Assert-Equal 'StringLength returns supplied byte length' (Invoke-B3 'B3_StringLength' $alpha $unused) 5
+    Assert-Equal 'StringLength handles empty input' (Invoke-B3 'B3_StringLength' $empty $unused) 0
+    Assert-Equal 'StringIsNull detects null pointer' (Invoke-B3 'B3_StringIsNull' $nullBuffer $unused) 1
+    Assert-Equal 'StringIsNull preserves non-null empty string' (Invoke-B3 'B3_StringIsNull' $empty $unused) 0
+    Assert-Equal 'StringEqual matches equal content' (Invoke-B3 'B3_StringEqual' $alpha $alpha2) 1
+    Assert-Equal 'StringEqual rejects unequal content' (Invoke-B3 'B3_StringEqual' $alpha $different) 0
+    Assert-Equal 'StringEqual considers zero-length strings equal' (Invoke-B3 'B3_StringEqual' $nullBuffer $empty) 1
 
-    $stringLength=Get-B3Export 'B3_StringLength' ([int]) $sigString
-    $stringNull=Get-B3Export 'B3_StringIsNull' ([int]) $sigString
-    $stringEqual=Get-B3Export 'B3_StringEqual' ([int]) $sigEqual
-    $log=Get-B3Export 'B3_Log' ([int]) $sigString
-    $spanRead=Get-B3Export 'B3_SpanRead' ([int]) $sigIndex
-    $spanReadAt=Get-B3Export 'B3_SpanReadAt' ([int]) $sigIndex
-    $spanWrite=Get-B3Export 'B3_SpanWrite' ([int]) $sigWrite
-    $memoryFillAndRead=Get-B3Export 'B3_MemoryFillAndRead' ([int]) $sigThreeInt
-    $memoryFillInvalid=Get-B3Export 'B3_MemoryFillInvalid' ([int]) $sigTwoInt
-    $memoryRead=Get-B3Export 'B3_MemoryRead' ([int]) $sigOneInt
-    $windowPump=Get-B3Export 'B3_WindowPumpOnce' ([int]) $sigNone
+    Assert-Equal 'SpanReadByte offset 0' (Invoke-B3 'B3_SpanRead0' $span $unused) 65
+    Assert-Equal 'SpanReadByte offset 14' (Invoke-B3 'B3_SpanRead14' $span $unused) 79
+    Assert-Equal 'SpanReadByte fixed 15-byte ceiling' (Invoke-B3 'B3_SpanRead15' $span $unused) -1
+    Assert-Equal 'SpanReadByte rejects negative index' (Invoke-B3 'B3_SpanReadNegative' $span $unused) -1
+    Assert-Equal 'SpanReadByte rejects null span' (Invoke-B3 'B3_SpanReadNull' $nullBuffer $unused) -1
 
-    $alpha=New-Buffer 'Alpha'
-    $alpha2=New-Buffer 'Alpha'
-    $other=New-Buffer 'AlphB'
-    $empty=New-Buffer ''
-    $span=New-Buffer 'ABCDEFGHIJKLMNOP'
-    $writeBuffer=New-Buffer '................'
+    Assert-Equal 'SpanReadByteAt offset 15' (Invoke-B3 'B3_SpanReadAt15' $span $unused) 80
+    Assert-Equal 'SpanReadByteAt rejects end index' (Invoke-B3 'B3_SpanReadAtEnd' $span $unused) -1
+    Assert-Equal 'SpanReadByteAt rejects negative index' (Invoke-B3 'B3_SpanReadAtNegative' $span $unused) -1
+    Assert-Equal 'SpanReadByteAt rejects null span' (Invoke-B3 'B3_SpanReadAtNull' $nullBuffer $unused) -1
 
-    Assert-Equal 'StringLength returns caller byte length' $stringLength.Invoke($alpha.Pointer,$alpha.Length) 5
-    Assert-Equal 'StringIsNull detects null pointer' $stringNull.Invoke([IntPtr]::Zero,[UInt32]0) 1
-    Assert-Equal 'StringIsNull preserves non-null empty String' $stringNull.Invoke($empty.Pointer,[UInt32]0) 0
-    Assert-Equal 'StringEqual matches byte-identical strings' $stringEqual.Invoke($alpha.Pointer,$alpha.Length,$alpha2.Pointer,$alpha2.Length) 1
-    Assert-Equal 'StringEqual rejects different bytes' $stringEqual.Invoke($alpha.Pointer,$alpha.Length,$other.Pointer,$other.Length) 0
-    Assert-Equal 'StringEqual treats zero-length strings as equal' $stringEqual.Invoke([IntPtr]::Zero,[UInt32]0,$empty.Pointer,[UInt32]0) 1
+    Assert-Equal 'SpanWriteByte returns success for writable buffer' (Invoke-B3 'B3_SpanWriteValid' $writeBuffer $unused) 1
+    Assert-Equal 'SpanWriteByte mutates requested byte' ([Runtime.InteropServices.Marshal]::ReadByte($writeBuffer.Pointer,2)) 222
+    Assert-Equal 'SpanWriteByte rejects negative index' (Invoke-B3 'B3_SpanWriteNegativeIndex' $writeBuffer $unused) -1
+    Assert-Equal 'SpanWriteByte rejects capacity-end index' (Invoke-B3 'B3_SpanWriteEnd' $writeBuffer $unused) -1
+    Assert-Equal 'SpanWriteByte rejects value above 255' (Invoke-B3 'B3_SpanWriteOverflowValue' $writeBuffer $unused) -1
+    Assert-Equal 'SpanWriteByte rejects negative value' (Invoke-B3 'B3_SpanWriteNegativeValue' $writeBuffer $unused) -1
+    Assert-Equal 'SpanWriteByte rejects null span' (Invoke-B3 'B3_SpanWriteNull' $nullBuffer $unused) -1
 
-    Assert-Equal 'SpanReadByte reads byte at offset 0' $spanRead.Invoke($span.Pointer,$span.Length,[int]0) 65
-    Assert-Equal 'SpanReadByte reads byte at offset 14' $spanRead.Invoke($span.Pointer,$span.Length,[int]14) 79
-    Assert-Equal 'SpanReadByte rejects offset 15 (fixed 15-byte window)' $spanRead.Invoke($span.Pointer,$span.Length,[int]15) -1
-    Assert-Equal 'SpanReadByte rejects negative offset' $spanRead.Invoke($span.Pointer,$span.Length,([int]-1)) -1
-    Assert-Equal 'SpanReadByteAt reads byte at offset 15' $spanReadAt.Invoke($span.Pointer,$span.Length,[int]15) 80
-    Assert-Equal 'SpanReadByteAt rejects offset equal to length' $spanReadAt.Invoke($span.Pointer,$span.Length,[int]16) -1
-    Assert-Equal 'SpanReadByteAt rejects null pointer' $spanReadAt.Invoke([IntPtr]::Zero,[UInt32]0,[int]0) -1
+    Assert-Equal 'MemoryFill and MemoryByteAt same active function frame' (Invoke-B3 'B3_MemoryFillAndRead' $unused $unused) 170
+    Assert-Equal 'MemoryFill rejects negative length' (Invoke-B3 'B3_MemoryFillNegativeLength' $unused $unused) -1
+    Assert-Equal 'MemoryFill rejects length above 4096' (Invoke-B3 'B3_MemoryFillLengthOverflow' $unused $unused) -1
+    Assert-Equal 'MemoryFill fills maximum 4096-byte scratch area' (Invoke-B3 'B3_MemoryFillMaxCapacity' $unused $unused) 4351
+    Assert-Equal 'MemoryFill rejects value above 255' (Invoke-B3 'B3_MemoryFillValueOverflow' $unused $unused) -1
+    Assert-Equal 'MemoryByteAt rejects negative index' (Invoke-B3 'B3_MemoryReadNegative' $unused $unused) -1
+    Assert-Equal 'MemoryByteAt rejects index 4096' (Invoke-B3 'B3_MemoryReadEnd' $unused $unused) -1
 
-    Assert-Equal 'SpanWriteByte returns success for writable buffer' $spanWrite.Invoke($writeBuffer.Pointer,$writeBuffer.Length,[int]2,[int]222) 1
-    Assert-Equal 'SpanWriteByte mutates exactly the requested byte' ([Runtime.InteropServices.Marshal]::ReadByte($writeBuffer.Pointer,2)) 222
-    Assert-Equal 'SpanWriteByte rejects negative offset' $spanWrite.Invoke($writeBuffer.Pointer,$writeBuffer.Length,([int]-1),[int]90) -1
-    Assert-Equal 'SpanWriteByte rejects offset equal to capacity' $spanWrite.Invoke($writeBuffer.Pointer,$writeBuffer.Length,[int]16,[int]90) -1
-    Assert-Equal 'SpanWriteByte rejects value greater than 255' $spanWrite.Invoke($writeBuffer.Pointer,$writeBuffer.Length,[int]0,[int]256) -1
-    Assert-Equal 'SpanWriteByte rejects negative value' $spanWrite.Invoke($writeBuffer.Pointer,$writeBuffer.Length,[int]0,([int]-1)) -1
-    Assert-Equal 'SpanWriteByte rejects null pointer' $spanWrite.Invoke([IntPtr]::Zero,[UInt32]0,[int]0,[int]90) -1
-
-    Assert-Equal 'MemoryFill plus MemoryByteAt reads the filled byte' $memoryFillAndRead.Invoke([int]5,[int]165,[int]4) 170
-    Assert-Equal 'MemoryFill rejects negative length' $memoryFillInvalid.Invoke(([int]-1),[int]90) -1
-    Assert-Equal 'MemoryFill rejects length above 4096' $memoryFillInvalid.Invoke([int]4097,[int]90) -1
-    Assert-Equal 'MemoryFill rejects value above 255' $memoryFillInvalid.Invoke([int]5,[int]256) -1
-    Assert-Equal 'MemoryByteAt rejects negative index' $memoryRead.Invoke(([int]-1)) -1
-    Assert-Equal 'MemoryByteAt rejects index 4096' $memoryRead.Invoke([int]4096) -1
-
-    Assert-Equal 'Log builtin returns success after host output' $log.Invoke($alpha.Pointer,$alpha.Length) 1
-    $pumpResult=$windowPump.Invoke()
-    Record 'WindowPumpOnce returns a bounded boolean result' ($pumpResult -eq 0 -or $pumpResult -eq 1) ("actual={0}" -f $pumpResult)
+    Assert-Equal 'Log builtin returns success' (Invoke-B3 'B3_Log' $alpha $unused) 1
+    $pumpResult=Invoke-B3 'B3_WindowPumpOnce' $unused $unused
+    Record 'WindowPumpOnce returns bounded boolean' ($pumpResult -eq 0 -or $pumpResult -eq 1) ("actual={0}" -f $pumpResult)
 
     $dllBytes=[IO.File]::ReadAllBytes($dll)
     $report=[ordered]@{
@@ -171,22 +157,23 @@ try{
         engine_head=$EngineHead
         compiler_head=$compilerHead
         stage0_blob=$stage0Blob
-        powershell_version=$PSVersionTable.PSVersion.ToString()
         os_caption=(Get-CimInstance Win32_OperatingSystem).Caption
         os_build=(Get-CimInstance Win32_OperatingSystem).BuildNumber
+        powershell_version=$PSVersionTable.PSVersion.ToString()
         source=[ordered]@{path='source/Stage0BuiltinProbe.sharnou';bytes=(Get-Item $source).Length;sha256=$sourceSha}
         dll=[ordered]@{path='Stage0BuiltinProbe.dll';bytes=$dllBytes.Length;sha256=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()}
+        exports=$expectedExports
         passed=$script:Passed
         failed=$script:Failed
         test_count=($script:Passed+$script:Failed)
-        tested_services=@('sh_string_length','sh_string_is_null','sh_string_equal','sh_log','sh_memory_fill','sh_memory_byte_at','sh_span_read_u8','sh_span_read_u8_at','sh_span_write_u8','sh_window_pump_once')
     }
     [IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
-    if($script:Failed -ne 0){throw "B3_PRIMARY_TEST_FAILURES:$($script:Failed)"}
+    if($script:Failed -ne 0){throw "B3_PRIMARY_FAILURES:$($script:Failed)"}
 }finally{
     if($moduleHandle -ne [IntPtr]::Zero){[Runtime.InteropServices.NativeLibrary]::Free($moduleHandle)}
     foreach($ptr in $script:Allocations){if($ptr -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($ptr)}}
 }
+
 $prefix=$EvidenceRoot.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar))+[IO.Path]::DirectorySeparatorChar
 $files=[Collections.Generic.List[object]]::new()
 foreach($item in (Get-ChildItem -LiteralPath $EvidenceRoot -File -Recurse|Sort-Object FullName)){
@@ -197,4 +184,4 @@ foreach($item in (Get-ChildItem -LiteralPath $EvidenceRoot -File -Recurse|Sort-O
 }
 $manifest=[ordered]@{schema='sharnou-stage0-builtin-evidence-manifest/1';engine_head=$EngineHead;compiler_head=$compilerHead;files=@($files.ToArray())}
 [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'evidence-manifest.json'),($manifest|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
-Write-Host ("PASS: B3 Stage0 builtin corpus "+$script:Passed+"/"+($script:Passed+$script:Failed))
+Write-Host ('PASS: B3 fixed Stage0 intrinsic corpus '+$script:Passed+'/'+($script:Passed+$script:Failed))

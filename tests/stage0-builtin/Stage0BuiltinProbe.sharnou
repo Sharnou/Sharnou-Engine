@@ -1,35 +1,85 @@
-export fn B3_StringLength(string input) {
+export fn B3_StringLength(string input, string unused) {
     return sh_string_length(input);
 }
-export fn B3_StringIsNull(string input) {
+export fn B3_StringIsNull(string input, string unused) {
     return sh_string_is_null(input);
 }
 export fn B3_StringEqual(string left, string right) {
     return sh_string_equal(left, right);
 }
-export fn B3_Log(string input) {
+export fn B3_Log(string input, string unused) {
     return sh_log(input);
 }
-export fn B3_SpanRead(string input, int index) {
-    return sh_span_read_u8(input, index);
+export fn B3_SpanRead0(string input, string unused) {
+    return sh_span_read_u8(input, 0);
 }
-export fn B3_SpanReadAt(string input, int index) {
-    return sh_span_read_u8_at(input, index);
+export fn B3_SpanRead14(string input, string unused) {
+    return sh_span_read_u8(input, 14);
 }
-export fn B3_SpanWrite(string output, int index, int value) {
-    return sh_span_write_u8(output, index, value);
+export fn B3_SpanRead15(string input, string unused) {
+    return sh_span_read_u8(input, 15);
 }
-export fn B3_MemoryFillAndRead(int length, int value, int index) {
-    let fillCount = sh_memory_fill(length, value);
-    let observed = sh_memory_byte_at(index);
+export fn B3_SpanReadNegative(string input, string unused) {
+    return sh_span_read_u8(input, -1);
+}
+export fn B3_SpanReadNull(string input, string unused) {
+    return sh_span_read_u8(input, 0);
+}
+export fn B3_SpanReadAt15(string input, string unused) {
+    return sh_span_read_u8_at(input, 15);
+}
+export fn B3_SpanReadAtEnd(string input, string unused) {
+    return sh_span_read_u8_at(input, 16);
+}
+export fn B3_SpanReadAtNegative(string input, string unused) {
+    return sh_span_read_u8_at(input, -1);
+}
+export fn B3_SpanReadAtNull(string input, string unused) {
+    return sh_span_read_u8_at(input, 0);
+}
+export fn B3_SpanWriteValid(string output, string unused) {
+    return sh_span_write_u8(output, 2, 222);
+}
+export fn B3_SpanWriteNegativeIndex(string output, string unused) {
+    return sh_span_write_u8(output, -1, 90);
+}
+export fn B3_SpanWriteEnd(string output, string unused) {
+    return sh_span_write_u8(output, 16, 90);
+}
+export fn B3_SpanWriteOverflowValue(string output, string unused) {
+    return sh_span_write_u8(output, 0, 256);
+}
+export fn B3_SpanWriteNegativeValue(string output, string unused) {
+    return sh_span_write_u8(output, 0, -1);
+}
+export fn B3_SpanWriteNull(string output, string unused) {
+    return sh_span_write_u8(output, 0, 90);
+}
+export fn B3_MemoryFillAndRead(string input, string unused) {
+    let fillCount = sh_memory_fill(5, 165);
+    let observed = sh_memory_byte_at(4);
     return fillCount + observed;
 }
-export fn B3_MemoryFillInvalid(int length, int value) {
-    return sh_memory_fill(length, value);
+export fn B3_MemoryFillNegativeLength(string input, string unused) {
+    return sh_memory_fill(-1, 90);
 }
-export fn B3_MemoryRead(int index) {
-    return sh_memory_byte_at(index);
+export fn B3_MemoryFillLengthOverflow(string input, string unused) {
+    return sh_memory_fill(4097, 90);
 }
-export fn B3_WindowPumpOnce() {
+export fn B3_MemoryFillMaxCapacity(string input, string unused) {
+    let fillCount = sh_memory_fill(4096, 255);
+    let observed = sh_memory_byte_at(4095);
+    return fillCount + observed;
+}
+export fn B3_MemoryFillValueOverflow(string input, string unused) {
+    return sh_memory_fill(5, 256);
+}
+export fn B3_MemoryReadNegative(string input, string unused) {
+    return sh_memory_byte_at(-1);
+}
+export fn B3_MemoryReadEnd(string input, string unused) {
+    return sh_memory_byte_at(4096);
+}
+export fn B3_WindowPumpOnce(string input, string unused) {
     return sh_window_pump_once();
 }

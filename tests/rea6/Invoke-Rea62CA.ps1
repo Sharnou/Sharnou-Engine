@@ -244,7 +244,7 @@ $innerRoot=Join-Path ([IO.Path]::GetTempPath()) ('rea62c-a-inner-'+[guid]::NewGu
 New-Item -ItemType Directory -Path $innerRoot -Force | Out-Null
 try {
     Expand-Archive -LiteralPath $embeddedArchive -DestinationPath $innerRoot -Force
-    $innerManifestRoot=Join-Path $innerRoot 'Build/Evidence/DG-0.2C.1/REA.4'
+    $innerManifestRoot=Join-Path $innerRoot 'extracted/Build/Evidence/DG-0.2C.1/REA.4'
     $innerRows=Verify-ClosedManifest $innerManifestRoot 'evidence-manifest.tsv'
     if($innerRows -ne 33){ throw "REA4_INNER_MANIFEST_ENTRY_COUNT:$innerRows" }
 } finally {

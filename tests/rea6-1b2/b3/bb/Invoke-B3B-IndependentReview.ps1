@@ -216,6 +216,12 @@ try{
    $tail=$true;for($t=$expected.Length;$t-lt $all.Length;$t++){if($all[$t]-ne 0xa5){$tail=$false;break}}
    $stable=Eq (GetBytes $ins) $before;$guard=(Guards $ins)-and (Guards $outs)
    if($ret-ne [int]$c.response.transport_return-or -not(Eq $actual $expected)-or -not $tail-or -not $stable-or -not $guard){throw "B3_NATIVE_REPLAY:$($c.case_id)"}
+   if($expected.Length-eq 0){
+    if($ret-ne [int]$c.response.transport_return-or $null-ne $c.response.fields-or $payloadExpected.Length-ne 0){throw "B3_NO_WRITE_EXPECTATION:$($c.case_id)"}
+    $script:b3.Add([pscustomobject]@{index=$idx;case_id=$c.case_id;population=$c.population;request_bytes=$req.Length;request_sha256=(HashBytes $req);response_bytes=0;response_sha256=(HashBytes $actual);transport_return=$ret;result_code=$null;diagnostic_offset=$null;diagnostic_length=$null;diagnostic_line=$null;diagnostic_column=$null;payload_bytes=0;payload_sha256=(HashBytes ([byte[]]@()));source_immutable=$stable;tail_untouched=$tail;guards_preserved=$guard;disposition='PASS_NO_WRITE'})
+    Check "B3 no-write $($c.case_id)" $true 'Zero-byte response; full output remained sentinel-filled.'
+    continue
+   }
    if($actual.Length-lt 36-or [Text.Encoding]::ASCII.GetString($actual,0,4)-ne 'SHP1'){throw "B3_HEADER:$($c.case_id)"}
    $fields=[ordered]@{magic='SHP1';header_bytes=(U32 $actual 4);result_code=(U32 $actual 8);diagnostic_offset=(U32 $actual 12);diagnostic_length=(U32 $actual 16);diagnostic_line=(U32 $actual 20);diagnostic_column=(U32 $actual 24);payload_bytes=(U32 $actual 28);required_bytes=(U32 $actual 32)}
    foreach($k in $fields.Keys){if([string]$fields[$k]-ne [string]$c.response.fields.$k){throw "B3_HEADER_FIELD:$($c.case_id):$k"}}

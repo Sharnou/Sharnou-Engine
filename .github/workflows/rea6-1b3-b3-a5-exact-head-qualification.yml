@@ -1,0 +1,142 @@
+name: REA6.1B.3 B3-A5 Exact-Head Native DLL Qualification
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-a5-exact-head-qualification-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-a5-exact-head-qualification.yml"
+      - "tests/rea6-1b2/b3/a5/**"
+      - "tests/rea6-1b2/b3/a4/**"
+      - "tests/rea6-1b2/e4/**"
+      - "tests/rea6-1b2/e3-5/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: b3-a5-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-head-native-qualification:
+    name: Exact-head build and native qualification
+    runs-on: windows-2022
+    timeout-minutes: 100
+    steps:
+      - name: Checkout exact A5 Engine qualification head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify Engine source ancestry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --local core.autocrlf false
+          git config --local core.eol lf
+          git reset --hard HEAD
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Engine checkout differs from exact workflow head.' }
+          $base = '2d96f2525d7d57cb4ba0a141af34af666472c701'
+          if ((git merge-base HEAD $base) -ne $base) { throw 'A5 head is not descended from accepted E4-C.' }
+      - name: Checkout exact pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout immutable accepted B3-0 frozen corpus
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: a8d7d800b8d9635f8aef335c91c97372445edd8a
+          path: b3-frozen
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify compiler and corpus identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C compiler rev-parse HEAD) -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67') { throw 'Pinned Compiler commit mismatch.' }
+          if ((git -C compiler rev-parse HEAD:Stage0/SharnouCompiler.ps1) -ne '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469') { throw 'Pinned Stage0 blob mismatch.' }
+          $corpus = Join-Path $env:GITHUB_WORKSPACE 'b3-frozen\tests\rea6-1b2\b3\REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json'
+          $sha = (Get-FileHash -LiteralPath $corpus -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sha -ne '78491fab6b9c1173d665ef03c4691e6d009c23638867e026299b2cb238f87bad') { throw "Frozen corpus SHA mismatch: $sha" }
+          $null = New-Item -ItemType Directory -Force -Path B3A4-Evidence
+      - name: Parse qualification scripts before execution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $paths = @(
+            'tests\rea6-1b2\b3\a4\Run-B3A4-BuildQualification.ps1',
+            'tests\rea6-1b2\b3\a4\Run-B3A4-NativeQualification.ps1',
+            'tests\rea6-1b2\b3\a5\Finalize-B3A5.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $env:GITHUB_WORKSPACE $path),[ref]$tokens,[ref]$errors)
+            if ($errors.Count -gt 0) { throw "$path parse failure: $(($errors | ForEach-Object { "$($_.Extent.StartLineNumber):$($_.Message)" }) -join '; ')" }
+          }
+      - name: Rebuild E4-C control and integrated Lexer candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          & (Join-Path $root 'tests\rea6-1b2\b3\a4\Run-B3A4-BuildQualification.ps1') -CompilerRoot (Join-Path $root 'compiler') -EvidenceRoot (Join-Path $root 'B3A4-Evidence')
+      - name: Execute all frozen B3 and inherited B.2 native cases
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          & (Join-Path $root 'tests\rea6-1b2\b3\a4\Run-B3A4-NativeQualification.ps1') -CompilerRoot (Join-Path $root 'compiler') -EvidenceRoot (Join-Path $root 'B3A4-Evidence') -FrozenCorpusRoot (Join-Path $root 'b3-frozen')
+      - name: Close exact-head evidence and build A5 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/jobs?per_page=100"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $jobs = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers
+          $job = @($jobs.jobs | Where-Object name -eq 'Exact-head build and native qualification' | Select-Object -First 1)
+          if ($job.Count -ne 1 -or $null -eq $job[0].id) { throw 'Could not bind exact Actions job ID.' }
+          $root = $env:GITHUB_WORKSPACE
+          $params = @{
+            EngineRoot = $root
+            CompilerRoot = (Join-Path $root 'compiler')
+            EvidenceRoot = (Join-Path $root 'B3A4-Evidence')
+            FrozenCorpusPath = (Join-Path $root 'b3-frozen\tests\rea6-1b2\b3\REA6.1B.3-B3-0-Canonical-Exact-Byte-Corpus.json')
+            PackageRoot = (Join-Path $root 'B3A5-Package')
+            PackagePath = (Join-Path $root 'REA6.1B.3-B3-A5-Exact-Head-Package.zip')
+            ClosurePath = (Join-Path $root 'B3A5-Artifact-Closure.json')
+            JobId = ([string]$job[0].id)
+          }
+          & (Join-Path $root 'tests\rea6-1b2\b3\a5\Finalize-B3A5.ps1') @params
+      - name: Upload immutable B3-A5 primary qualification package
+        id: upload-a5
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A5-Exact-Head-Primary
+          path: |
+            REA6.1B.3-B3-A5-Exact-Head-Package.zip
+            B3A5-Artifact-Closure.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish artifact identity to job summary
+        shell: pwsh
+        env:
+          A5_ARTIFACT_ID: ${{ steps.upload-a5.outputs.artifact-id }}
+          A5_ARTIFACT_DIGEST: ${{ steps.upload-a5.outputs.artifact-digest }}
+        run: |
+          @(
+            '## B3-A5 Exact-Head Native DLL Qualification',
+            '',
+            "- Engine commit: $env:GITHUB_SHA",
+            "- Workflow run: $env:GITHUB_RUN_ID",
+            "- Job: $env:GITHUB_JOB",
+            "- Artifact ID: $env:A5_ARTIFACT_ID",
+            "- Artifact digest: $env:A5_ARTIFACT_DIGEST",
+            '',
+            'Primary qualification only. B3-B independent review and B3-C exact-head reconciliation remain mandatory.'
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY

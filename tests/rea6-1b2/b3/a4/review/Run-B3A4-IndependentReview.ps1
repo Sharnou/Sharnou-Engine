@@ -28,10 +28,14 @@ $script:allocations=[Collections.Generic.List[IntPtr]]::new()
 $script:loadedModules=[Collections.Generic.List[IntPtr]]::new()
 $script:reviewLedger=[Collections.Generic.List[object]]::new()
 
-function HashBytes([byte[]]$data){
+function HashBytes([AllowNull()][AllowEmptyCollection()][byte[]]$data){
+    if($null -eq $data){$data=[byte[]]::new(0)}
+    [byte[]]$normalized=$data
     $h=[Security.Cryptography.SHA256]::Create()
-    try{return ([BitConverter]::ToString($h.ComputeHash($data))).Replace('-','').ToLowerInvariant()}
-    finally{$h.Dispose()}
+    try{
+        [byte[]]$digest=$h.ComputeHash([byte[]]$normalized)
+        return ([BitConverter]::ToString($digest)).Replace('-','').ToLowerInvariant()
+    }finally{$h.Dispose()}
 }
 function HashFile([string]$path){return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function BytesEqual([byte[]]$a,[byte[]]$b){

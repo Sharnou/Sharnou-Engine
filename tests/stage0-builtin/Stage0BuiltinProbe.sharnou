@@ -1,0 +1,35 @@
+export fn B3_StringLength(string input) {
+    return sh_string_length(input);
+}
+export fn B3_StringIsNull(string input) {
+    return sh_string_is_null(input);
+}
+export fn B3_StringEqual(string left, string right) {
+    return sh_string_equal(left, right);
+}
+export fn B3_Log(string input) {
+    return sh_log(input);
+}
+export fn B3_SpanRead(string input, int index) {
+    return sh_span_read_u8(input, index);
+}
+export fn B3_SpanReadAt(string input, int index) {
+    return sh_span_read_u8_at(input, index);
+}
+export fn B3_SpanWrite(string output, int index, int value) {
+    return sh_span_write_u8(output, index, value);
+}
+export fn B3_MemoryFillAndRead(int length, int value, int index) {
+    let fillCount = sh_memory_fill(length, value);
+    let observed = sh_memory_byte_at(index);
+    return fillCount + observed;
+}
+export fn B3_MemoryFillInvalid(int length, int value) {
+    return sh_memory_fill(length, value);
+}
+export fn B3_MemoryRead(int index) {
+    return sh_memory_byte_at(index);
+}
+export fn B3_WindowPumpOnce() {
+    return sh_window_pump_once();
+}

@@ -1,0 +1,118 @@
+name: GFX-0.1B-B3 Remaining Stage0 Intrinsic Runtime Conformance
+
+on:
+  push:
+    branches:
+      - gfx-0-1b-b3-stage0-builtin-conformance-20261212
+    paths:
+      - .github/workflows/gfx-0-1b-b3-stage0-intrinsics.yml
+      - tests/stage0-builtin/**
+      - docs/Qualification/GFX-0.1B-B3-Remaining-Stage0-Intrinsics.md
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  primary:
+    name: Pinned Stage0 DLL compile and intrinsic runtime vectors
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Engine fixture head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Checkout exact pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 0
+      - name: Compile and run Stage0 exported intrinsic corpus
+        shell: pwsh
+        run: |
+          ./tests/stage0-builtin/Invoke-Stage0BuiltinProbe.ps1 -RepositoryRoot $env:GITHUB_WORKSPACE -CompilerRoot (Join-Path $env:GITHUB_WORKSPACE 'compiler') -EvidenceRoot (Join-Path $env:RUNNER_TEMP 'stage0-b3-primary') -EngineHead $env:GITHUB_SHA
+          $report = Get-Content (Join-Path $env:RUNNER_TEMP 'stage0-b3-primary/PrimaryReport.json') -Raw | ConvertFrom-Json
+          if ($report.engine_head -ne $env:GITHUB_SHA -or $report.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or $report.disposition -ne 'PASS_B3_BUILTIN_PRIMARY' -or $report.failed -ne 0) { throw 'B3_PRIMARY_IDENTITY_OR_DISPOSITION' }
+      - name: Upload primary DLL and evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-B3-primary
+          path: ${{ runner.temp }}/stage0-b3-primary
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+  independent-review:
+    name: Independent PE export inspection and downloaded DLL replay
+    runs-on: windows-2022
+    timeout-minutes: 45
+    needs: primary
+    steps:
+      - name: Checkout exact review source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Download primary evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: Sharnou-B3-primary
+          path: ${{ runner.temp }}/stage0-b3-primary-download
+      - name: Parse downloaded PE and independently replay intrinsic vectors
+        shell: pwsh
+        run: |
+          ./tests/stage0-builtin/Inspect-Stage0BuiltinPackage.ps1 -PackageRoot (Join-Path $env:RUNNER_TEMP 'stage0-b3-primary-download') -ReviewOutput (Join-Path $env:RUNNER_TEMP 'stage0-b3-independent/IndependentReport.json') -ExpectedEngineHead $env:GITHUB_SHA
+          $report = Get-Content (Join-Path $env:RUNNER_TEMP 'stage0-b3-independent/IndependentReport.json') -Raw | ConvertFrom-Json
+          if ($report.engine_head -ne $env:GITHUB_SHA -or $report.disposition -ne 'PASS_B3_BUILTIN_INDEPENDENT' -or $report.failed -ne 0) { throw 'B3_INDEPENDENT_IDENTITY_OR_DISPOSITION' }
+      - name: Upload independent review result
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-B3-independent
+          path: ${{ runner.temp }}/stage0-b3-independent
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    name: Same-head compiler, DLL and vector reconciliation
+    runs-on: windows-2022
+    timeout-minutes: 20
+    needs:
+      - primary
+      - independent-review
+    steps:
+      - name: Download primary and independent reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Sharnou-B3-*
+          path: ${{ runner.temp }}/stage0-b3-reconcile
+          merge-multiple: false
+      - name: Reconcile exact source and binary identities
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'stage0-b3-reconcile'
+          $p = Get-Content (Join-Path $root 'Sharnou-B3-primary/PrimaryReport.json') -Raw | ConvertFrom-Json
+          $i = Get-Content (Join-Path $root 'Sharnou-B3-independent/IndependentReport.json') -Raw | ConvertFrom-Json
+          if ($p.engine_head -ne $env:GITHUB_SHA -or $i.engine_head -ne $env:GITHUB_SHA) { throw 'B3_ENGINE_HEAD_MISMATCH' }
+          if ($p.compiler_head -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -or $i.compiler_head -ne $p.compiler_head) { throw 'B3_COMPILER_PIN_MISMATCH' }
+          if ($p.dll.sha256 -ne $i.dll.sha256 -or $p.dll.bytes -ne $i.dll.bytes) { throw 'B3_DLL_IDENTITY_MISMATCH' }
+          if ($p.passed -ne $i.passed -or $p.failed -ne 0 -or $i.failed -ne 0 -or $p.test_count -ne 28 -or $i.test_count -ne 28) { throw 'B3_VECTOR_COUNT_OR_RESULT_MISMATCH' }
+          if ($i.disposition -ne 'PASS_B3_BUILTIN_INDEPENDENT' -or $p.disposition -ne 'PASS_B3_BUILTIN_PRIMARY') { throw 'B3_DISPOSITION_MISMATCH' }
+          $result = [ordered]@{ schema='sharnou-stage0-builtin-conformance-final/1'; disposition='PASS_PRIMARY_INDEPENDENT_AND_EXACT_HEAD_RECONCILIATION'; engine_head=$env:GITHUB_SHA; compiler_head=$p.compiler_head; dll=$p.dll; passed=$p.passed; failed=0; test_count=$p.test_count; primary_manifest_sha256=(Get-FileHash (Join-Path $root 'Sharnou-B3-primary/evidence-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant(); independent_report_sha256=(Get-FileHash (Join-Path $root 'Sharnou-B3-independent/IndependentReport.json') -Algorithm SHA256).Hash.ToLowerInvariant() }
+          $out = Join-Path $env:RUNNER_TEMP 'stage0-b3-final'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $path = Join-Path $out 'FinalReconciliation.json'
+          [IO.File]::WriteAllText($path,($result | ConvertTo-Json -Depth 28),[Text.UTF8Encoding]::new($false))
+          $hash = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes = (Get-Item $path).Length
+          [IO.File]::WriteAllText((Join-Path $out 'evidence-manifest.tsv'),$hash+[string][char]9+$bytes+[string][char]9+'FinalReconciliation.json',[Text.UTF8Encoding]::new($false))
+      - name: Upload exact-head reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-B3-final
+          path: ${{ runner.temp }}/stage0-b3-final
+          if-no-files-found: error
+          retention-days: 90

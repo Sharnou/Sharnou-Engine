@@ -1,0 +1,1946 @@
+{
+  "schema": "sharnou-rea61b3-b3-0-b3re-exact-byte-corpus/1",
+  "disposition": "PROPOSED_CANONICAL_CORPUS_PENDING_SEPARATE_INDEPENDENT_REVIEW",
+  "provenance": {
+    "repository": "Sharnou/Sharnou-Engine",
+    "branch": "rea6-1b3-b3-0-reverse-engineering-20261211",
+    "source_document": "docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md",
+    "source_document_git_blob": "ccb4fdbb2784b454181030cecd273ce1517fb647",
+    "normative_contract": "docs/Implementation/REA6.1B.3-B3-0-Backward-Compatible-SHNP1-Interface.md",
+    "normative_contract_git_blob": "7972de0171636e0005e804b18798b8dd161619b2",
+    "existing_core_oracle": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json",
+    "existing_core_oracle_git_blob": "d7acb4612ddb0e4010166645896173a1767cbf05",
+    "e4c_engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "e4c_compiler_pin": "915ca1cfd9b6bd2644744a6964db5319ebf4e67",
+    "e4c_source_blob": "4f7fa39c7ee53861134f3150905aad449a46acf5",
+    "e4c_source_sha256": "9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed",
+    "e4c_dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
+    "e4c_artifact_id": 16421122136,
+    "e4c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f"
+  },
+  "population": {
+    "existing_tagged_core": {
+      "count": 69,
+      "ids": [
+        "B3O-001_EMPTY_SOURCE",
+        "B3O-002_MACRO_PROBE_VALUE_7",
+        "B3O-003_TRUTH_EQ_TRUE",
+        "B3O-004_TRUTH_EQ_FALSE",
+        "B3O-005_TRUTH_NE_FALSE",
+        "B3O-006_TRUTH_NE_TRUE",
+        "B3O-007_IFNDEF_DEFINED",
+        "B3O-008_IFNDEF_UNDEFINED",
+        "B3O-009_ACTIVE_ERROR",
+        "B3O-010_INACTIVE_ERROR",
+        "B3O-011_UNSUPPORTED_INCLUDE_ACTIVE",
+        "B3O-012_UNSUPPORTED_INCLUDE_INACTIVE",
+        "B3O-013_UNKNOWN_DIRECTIVE",
+        "B3O-014_IF_MISSING_OPERAND",
+        "B3O-015_IF_EXTRA_OPERAND",
+        "B3O-016_STRAY_ELSE",
+        "B3O-017_STRAY_ENDIF",
+        "B3O-018_DUPLICATE_ELSE",
+        "B3O-019_UNTERMINATED_IF",
+        "B3O-020_NESTING_DEPTH_32",
+        "B3O-021_NESTING_DEPTH_33",
+        "B3O-022_INACTIVE_PARENT_NESTED_VALID",
+        "B3O-073_INACTIVE_IF_UNDEFINED_MACRO",
+        "B3O-023_INDENTED_DIRECTIVE",
+        "B3O-024_HASH_AFTER_NONWHITESPACE_ACTIVE",
+        "B3O-025_HASH_AFTER_NONWHITESPACE_INACTIVE",
+        "B3O-026_CRLF_LINE_MAP",
+        "B3O-027_SOURCE_NUL_IN_INACTIVE",
+        "B3O-028_SOURCE_NONASCII_IN_INACTIVE",
+        "B3O-029_SOURCE_BOM",
+        "B3O-030_MISSING_MACRO_IN_IF",
+        "B3O-031_DUPLICATE_MACRO_RECORDS",
+        "B3O-032_ADDITIONAL_MACRO_NAME",
+        "B3O-033_EMPTY_MACRO_NAME",
+        "B3O-034_EMPTY_MACRO_VALUE",
+        "B3O-035_FUNCTION_LIKE_MACRO",
+        "B3O-036_NONASCII_MACRO_NAME",
+        "B3O-037_MACRO_VALUE_OVERFLOW",
+        "B3O-038_CAPACITY_35_NO_WRITE",
+        "B3O-039_CAPACITY_HEADER_ONLY_RETRY",
+        "B3O-040_CAPACITY_EXACT",
+        "B3O-041_CAPACITY_ONE_SHORT",
+        "B3O-047_INHERITED_P001_ENGINE_VERTEX",
+        "B3O-048_INHERITED_P002_ENGINE_PIXEL",
+        "B3O-049_INHERITED_P004_COMMENT_TRIVIA",
+        "B3O-050_INHERITED_N001_MACRO_MISSING",
+        "B3O-051_INHERITED_N002_MACRO_WRONG_VALUE",
+        "B3O-052_INHERITED_N003_DUPLICATE_MACRO",
+        "B3O-053_INHERITED_N004_UNSUPPORTED_INCLUDE",
+        "B3O-054_INHERITED_N005_UNSUPPORTED_ELIF",
+        "B3O-055_INHERITED_N006_UNMATCHED_ENDIF",
+        "B3O-063_NONASCII_MACRO_DEFINITION",
+        "B3O-064_IF_OPERAND_OVERFLOW",
+        "B3O-065_MACRO_NAME_LIMIT_PLUS_ONE",
+        "B3O-066_MACRO_DEFINITION_LIMIT_PLUS_ONE",
+        "B3O-067_MACRO_COUNT_32_SEMANTIC_REJECT",
+        "B3O-068_MACRO_COUNT_33_RESOURCE_REJECT",
+        "B3O-042_SOURCE_LIMIT_EXACT",
+        "B3O-043_SOURCE_LIMIT_PLUS_ONE",
+        "B3O-056_UNSUPPORTED_VERSION",
+        "B3O-057_REQUEST_BYTES_MISMATCH",
+        "B3O-058_SOURCE_RANGE_OUT_OF_BOUNDS",
+        "B3O-059_RESERVED_NONZERO",
+        "B3O-060_NONCANONICAL_SOURCE_OFFSET",
+        "B3O-061_MACRO_NAME_OVERLAPS_SOURCE",
+        "B3O-062_TRUNCATED_SHNP1_HEADER",
+        "B3O-069_CAPACITY_35_TAGGED_NO_WRITE",
+        "B3O-070_CAPACITY_EXACT_ERROR",
+        "B3O-071_CAPACITY_ONE_SHORT_ERROR"
+      ],
+      "git_blob": "d7acb4612ddb0e4010166645896173a1767cbf05"
+    },
+    "b3re_candidates": {
+      "count": 28,
+      "first_id": "B3RE-001",
+      "last_id": "B3RE-028",
+      "retained_for_candidate_review": 28,
+      "deferred": 0,
+      "excluded": 0,
+      "freeze_status": "NOT_FROZEN_PENDING_C2"
+    },
+    "combined_proposed_candidate_count": 97,
+    "frozen_acceptance_count": null,
+    "overlap_count": 0,
+    "overlap_ids": [],
+    "note": "97 is a proposed review population only; no B3RE case is frozen or native-runtime-qualified."
+  },
+  "normative_resolutions": {
+    "B3RE-026": "Retained as candidate, not deferred: the current normative interface requires a non-empty #error message and states that malformed empty #error syntax is SHN_PP_CONDITIONAL_STRUCTURE in active and inactive branches (interface specification §4 and §5 items 3 and 6). C2 must independently verify.",
+    "leading_zero_decimal": "The normative interface expressly permits [0-9]+ with leading zeroes, supporting B3RE-020 and B3RE-022 (interface specification §5 item 7)."
+  },
+  "byte_contract": {
+    "outer_request": "one 0x00 discriminator byte followed by SHNP1_BODY; body offsets relative to the first SHNP byte",
+    "body_header_bytes": 64,
+    "request_body_limit": 1100000,
+    "source_limit": 1048576,
+    "macro_record_bytes": 16,
+    "macro_record_structural_limit": 32,
+    "response_header_bytes": 36,
+    "response_magic": "SHP1",
+    "endianness": "unsigned 32-bit little-endian fields",
+    "encoding": "Hex records are literal bytes. Segment records concatenate in order; repeat_byte emits exactly count copies. No implicit terminator, padding or newline."
+  },
+  "validation_summary": {
+    "case_count": 28,
+    "request_lengths_and_sha256": "28/28 PASS",
+    "response_lengths_and_sha256": "28/28 PASS",
+    "body_request_bytes": "28/28 PASS",
+    "request_layout": {
+      "invalid_request": 14,
+      "valid_canonical": 13,
+      "resource_limit": 1
+    },
+    "response_header_and_field_decode": "28/28 PASS",
+    "output_capacity": "28/28 PASS",
+    "unique_b3re_ids": true,
+    "core_id_overlap_count": 0,
+    "limitations": "Fixture integrity/layout validation only; no native SHNP1 execution, no proof that candidate result was observed from E4-C. C2 independent review remains mandatory."
+  },
+  "cases": [
+    {
+      "id": "B3RE-001",
+      "name": "HeaderBytes differs from 64",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e503f0000000000010000000000400000004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "outer_bytes": 65,
+        "body_bytes": 64,
+        "sha256": "ec2ce55696b102a7f652412c08e3b8842398fa06b4006866cd11f4736c6ff6bb",
+        "body_request_bytes": 64,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "HeaderBytes",
+          "body_bytes": 64,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 63,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 64,
+            "source_offset": 64,
+            "source_bytes": 0,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Base: empty canonical SHNP1 request; mutate body HeaderBytes at offset 4 from 64 to 63."
+    },
+    {
+      "id": "B3RE-002",
+      "name": "Nonzero request flags",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010001000000400000004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "outer_bytes": 65,
+        "body_bytes": 64,
+        "sha256": "0ce4e800f69106c4e55e4845bc8a58bc740fa16765f60da3cb99adcf74cb7acf",
+        "body_request_bytes": 64,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "Flags",
+          "body_bytes": 64,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 1,
+            "request_bytes": 64,
+            "source_offset": 64,
+            "source_bytes": 0,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Base: empty canonical request; set Flags at body offset 12 to 1."
+    },
+    {
+      "id": "B3RE-003",
+      "name": "Invalid macro record is reported before source NUL",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000550000005000000001000000400000000100000010000000000000000000000000000000000000000000000000000000510000000300000054000000010000000042414437"
+        },
+        "outer_bytes": 86,
+        "body_bytes": 85,
+        "sha256": "0d5b5e50e7ea5e89252f674e32c9191791f0bddc56c955521c8e057b2f0687e7",
+        "body_request_bytes": 85,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 85,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 85,
+            "source_offset": 80,
+            "source_bytes": 1,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 81,
+              "name_bytes": 3,
+              "definition_offset": 84,
+              "definition_bytes": 1
+            }
+          ]
+        }
+      },
+      "output_capacity": 55,
+      "expected": {
+        "result": "SHN_PP_MACRO_TABLE",
+        "result_code": 4099,
+        "diagnostic": {
+          "byte_offset": 81,
+          "byte_length": 3,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 19,
+        "required_bytes": 55,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000003100000510000000300000000000000000000001300000037000000696e76616c6964206d6163726f207461626c65",
+          "bytes": 55,
+          "sha256": "ac9d61f06358685942cc56823d94382f7fe8af2a56d883d2556666a91ba58857"
+        }
+      },
+      "construction": "Request layout is canonical. The name BAD violates the one-name macro policy; the source is NUL. Macro admission precedes full-source byte validation, so the macro error wins."
+    },
+    {
+      "id": "B3RE-004",
+      "name": "Source NUL outranks an earlier active #error",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e504000000000000100000000004f000000400000000f000000000000000000000000000000000000000000000000000000000000000000000000000000236572726f72206265666f72650a00"
+        },
+        "outer_bytes": 80,
+        "body_bytes": 79,
+        "sha256": "7009ebf668153bc47396173811612a6488182c1818148bbfdd116b65fc37dab8",
+        "body_request_bytes": 79,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 79,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 79,
+            "source_offset": 64,
+            "source_bytes": 15,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 55,
+      "expected": {
+        "result": "SHN_LEX_INVALID_CHARACTER",
+        "result_code": 8193,
+        "diagnostic": {
+          "byte_offset": 14,
+          "byte_length": 1,
+          "line": 2,
+          "column": 1
+        },
+        "payload_bytes": 19,
+        "required_bytes": 55,
+        "response": {
+          "encoding": "hex",
+          "hex": "5348503124000000012000000e0000000100000002000000010000001300000037000000696e76616c696420736f757263652062797465",
+          "bytes": 55,
+          "sha256": "c9fded10108b1fbb35bb20c32d79885272d0ef9d4815f08249a17ff828b64a50"
+        }
+      },
+      "construction": "The source starts with an otherwise active #error and contains NUL on line 2. Whole-source byte validation precedes directive evaluation."
+    },
+    {
+      "id": "B3RE-005",
+      "name": "Zero-record table offset must be zero",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000400000004000000000000000400000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "outer_bytes": 65,
+        "body_bytes": 64,
+        "sha256": "df3ee64ca2772d4b9cf0ec2dd4e3f832547bfdf3703797f0e8044ea41dff2fcb",
+        "body_request_bytes": 64,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "empty table offsets/stride",
+          "body_bytes": 64,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 64,
+            "source_offset": 64,
+            "source_bytes": 0,
+            "macro_table_offset": 64,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Base: empty request; with MacroCount=0, set MacroTableOffset=64."
+    },
+    {
+      "id": "B3RE-006",
+      "name": "Source non-ASCII outranks earlier unsupported include",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e504000000000000100000000004e000000400000000e00000000000000000000000000000000000000000000000000000000000000000000000000000023696e636c756465202278220a80"
+        },
+        "outer_bytes": 79,
+        "body_bytes": 78,
+        "sha256": "0a2c1b6f261af9ece5b66643e716b291912d8b0e4172fd5465f39e8dd7ee5043",
+        "body_request_bytes": 78,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 78,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 78,
+            "source_offset": 64,
+            "source_bytes": 14,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHN_LEX_NON_ASCII_SOURCE",
+        "result_code": 8196,
+        "diagnostic": {
+          "byte_offset": 13,
+          "byte_length": 1,
+          "line": 2,
+          "column": 1
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "5348503124000000042000000d00000001000000020000000100000015000000390000006e6f6e2d415343494920736f757263652062797465",
+          "bytes": 57,
+          "sha256": "22e3cd5c7f945f1477a041c135e017c6902b8a5406dcc2f7cb32293ae999cd6f"
+        }
+      },
+      "construction": "An unsupported #include appears on line 1, but a non-ASCII byte is on line 2. Full-source encoding validation precedes directive scan."
+    },
+    {
+      "id": "B3RE-007",
+      "name": "Nonempty macro table offset is not 64",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e5040000000000001000000000067000000540000000400000044000000010000001000000000000000000000000000000000000000000000000000000000000000580000000e00000066000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 104,
+        "body_bytes": 103,
+        "sha256": "add0f88a63b437bf5392e6df90ababc301d239508817ff28d8ff090a6997c5d9",
+        "body_request_bytes": 103,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "table canonical offset/stride",
+          "body_bytes": 103,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 103,
+            "source_offset": 84,
+            "source_bytes": 4,
+            "macro_table_offset": 68,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "A physically valid one-record table is placed at body offset 68; SourceOffset=84 and all spans are in-bounds/non-overlapping. The contract requires MacroTableOffset=64."
+    },
+    {
+      "id": "B3RE-008",
+      "name": "Macro record stride is not 16",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e5040000000000001000000000063000000500000000400000040000000010000000c000000000000000000000000000000000000000000000000000000540000000e00000062000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "a682e342a8db582ed703a7f859dedee0b04ad611e93578cc0c717d67274e4ec2",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "table canonical offset/stride",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 12,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Base: one-record request; set MacroEntryBytes to 12."
+    },
+    {
+      "id": "B3RE-009",
+      "name": "SourceOffset is not canonical after macro table",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000670000005400000004000000400000000100000010000000000000000000000000000000000000000000000000000000580000000e0000006600000001000000000000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 104,
+        "body_bytes": 103,
+        "sha256": "1a426c77fdfd0ac382dee6a5aaed6969072245e50134d2d66430105166e283f1",
+        "body_request_bytes": 103,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "table canonical offset/stride",
+          "body_bytes": 103,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 103,
+            "source_offset": 84,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "The table at body offset 64 and all spans are valid, but a four-byte gap places SourceOffset at 84 instead of the required 80."
+    },
+    {
+      "id": "B3RE-010",
+      "name": "NameOffset plus NameBytes overflows u32",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000630000005000000004000000400000000100000010000000000000000000000000000000000000000000000000000000f8ffffff0e00000062000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "d758df255d1ba2cc9ee04cbc1824c323f74fbb832ef2b2a28ac6ad4ba1cf4a6f",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "record span",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Set NameOffset=0xFFFFFFF8 while NameBytes=14; checked end arithmetic must reject before any range read."
+    },
+    {
+      "id": "B3RE-011",
+      "name": "DefinitionOffset plus DefinitionBytes overflows u32",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000630000005000000004000000400000000100000010000000000000000000000000000000000000000000000000000000540000000e000000ffffffff010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "6d592e04abfb8d8d533e71a07a01bdc14ccbebd845d7788ed9e5e46d2ea83e7c",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "record span",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Set DefinitionOffset=0xFFFFFFFF while DefinitionBytes=1."
+    },
+    {
+      "id": "B3RE-012",
+      "name": "Name span extends beyond RequestBytes",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000630000005000000004000000400000000100000010000000000000000000000000000000000000000000000000000000610000000e00000062000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "c382413b589588363067c73730ca9a50fdabb6cb76afb537c5507f1be79a0be6",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "record span",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Set NameOffset=body RequestBytes-2 with NameBytes=14; the span is outside the counted body."
+    },
+    {
+      "id": "B3RE-013",
+      "name": "Definition span starts at RequestBytes",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000630000005000000004000000400000000100000010000000000000000000000000000000000000000000000000000000540000000e00000063000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "06cb80005ce4eeed4c51174382184dfba8e9aba998f62d2118bcdae4db569a49",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "record span",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Set DefinitionOffset equal to RequestBytes with DefinitionBytes=1."
+    },
+    {
+      "id": "B3RE-014",
+      "name": "Name and definition spans overlap",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000630000005000000004000000400000000100000010000000000000000000000000000000000000000000000000000000540000000e00000058000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "56d7c033c1bde7a4d89a254979a1caad03e5affce6e39f3bed925e53e298d0e3",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "record canonical cursor",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Move DefinitionOffset four bytes into the admitted name span; both arithmetic ranges remain in-bounds."
+    },
+    {
+      "id": "B3RE-015",
+      "name": "Definition span overlaps source bytes",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000630000005000000004000000400000000100000010000000000000000000000000000000000000000000000000000000540000000e00000053000000010000002f2f780a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 100,
+        "body_bytes": 99,
+        "sha256": "170b8d13d4f4e5564da89dd69216d9c2217da67a26aa662502f87721e176accf",
+        "body_request_bytes": 99,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "record canonical cursor",
+          "body_bytes": 99,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 99,
+            "source_offset": 80,
+            "source_bytes": 4,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Move DefinitionOffset to the final byte of the source span; leave the name span after source unchanged."
+    },
+    {
+      "id": "B3RE-016",
+      "name": "Canonical empty request plus unreferenced trailing byte",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e504000000000000100000000004100000040000000000000000000000000000000000000000000000000000000000000000000000000000000000000005a"
+        },
+        "outer_bytes": 66,
+        "body_bytes": 65,
+        "sha256": "c30d8c5b165f19d9c6fe4aa6ae5271070984dd241412e9f58aa5c9440ed0498f",
+        "body_request_bytes": 65,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "trailing/unreferenced bytes",
+          "body_bytes": 65,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 65,
+            "source_offset": 64,
+            "source_bytes": 0,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Append one byte to the canonical empty request and update RequestBytes; final cursor remains 64, so the appended byte is unreferenced."
+    },
+    {
+      "id": "B3RE-017",
+      "name": "Request body exactly at ceiling with unreferenced padding",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "segments",
+          "segments": [
+            {
+              "kind": "hex",
+              "hex": "0053484e50400000000000010000000000e0c810004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "kind": "repeat_byte",
+              "byte_hex": "00",
+              "count": 1099936
+            }
+          ]
+        },
+        "outer_bytes": 1100001,
+        "body_bytes": 1100000,
+        "sha256": "cc866bf6aae19c03ff935f8ac17e6606ed0209eb4aca3d483968df4f73b6e051",
+        "body_request_bytes": 1100000,
+        "structure": {
+          "classification": "INVALID_REQUEST",
+          "reason": "trailing/unreferenced bytes",
+          "body_bytes": 1100000,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 1100000,
+            "source_offset": 64,
+            "source_bytes": 0,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 57,
+      "expected": {
+        "result": "SHP_INVALID_REQUEST",
+        "result_code": 2,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 21,
+        "required_bytes": 57,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000200000000000000000000000000000000000000150000003900000053484e503120696e76616c69642072657175657374",
+          "bytes": 57,
+          "sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee"
+        }
+      },
+      "construction": "Construct outer bytes as 00 || canonical empty-request 64-byte body header (RequestBytes=1,100,000) || 0x00 repeated 1,099,936 times. The body is exactly 1,100,000 bytes; the zero tail is unreferenced and canonical packing rejects it after the body ceiling check."
+    },
+    {
+      "id": "B3RE-018",
+      "name": "Request body one byte above hard ceiling",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "segments",
+          "segments": [
+            {
+              "kind": "hex",
+              "hex": "0053484e50400000000000010000000000e1c810004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "kind": "repeat_byte",
+              "byte_hex": "00",
+              "count": 1099937
+            }
+          ]
+        },
+        "outer_bytes": 1100002,
+        "body_bytes": 1100001,
+        "sha256": "58425b6b5161af6eaf49e1dea882fe7d3ef6fda3877374cefaa33fcda2f59433",
+        "body_request_bytes": 1100001,
+        "structure": {
+          "classification": "RESOURCE_LIMIT",
+          "reason": "body ceiling",
+          "body_bytes": 1100001,
+          "header": null,
+          "macro_records": []
+        }
+      },
+      "output_capacity": 36,
+      "expected": {
+        "result": "SHP_RESOURCE_OR_CAPACITY",
+        "result_code": 1,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 0,
+        "required_bytes": 0,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000001000000000000000000000000000000000000000000000000000000",
+          "bytes": 36,
+          "sha256": "7974d7ececd284b286d24a64c1c4cd535d8bb63abd8e379199f22f5aeee123ce"
+        }
+      },
+      "construction": "Construct outer bytes as 00 || canonical empty-request 64-byte body header (RequestBytes=1,100,001) || 0x00 repeated 1,099,937 times. The body exceeds the 1,100,000-byte ceiling by one; resource rejection precedes header/layout parsing."
+    },
+    {
+      "id": "B3RE-019",
+      "name": "NameBytes exactly 256 reaches semantic macro check",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000510100005000000000000000400000000100000010000000000000000000000000000000000000000000000000000000500000000001000050010000010000005858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585837"
+        },
+        "outer_bytes": 338,
+        "body_bytes": 337,
+        "sha256": "770f2d51e57c6758a3b8c5e42e55a3c8b59c53b99d9d6ef5e7bcbc9294d0b103",
+        "body_request_bytes": 337,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 337,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 337,
+            "source_offset": 80,
+            "source_bytes": 0,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 80,
+              "name_bytes": 256,
+              "definition_offset": 336,
+              "definition_bytes": 1
+            }
+          ]
+        }
+      },
+      "output_capacity": 55,
+      "expected": {
+        "result": "SHN_PP_MACRO_TABLE",
+        "result_code": 4099,
+        "diagnostic": {
+          "byte_offset": 80,
+          "byte_length": 256,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 19,
+        "required_bytes": 55,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000003100000500000000001000000000000000000001300000037000000696e76616c6964206d6163726f207461626c65",
+          "bytes": 55,
+          "sha256": "05ae768a6d4e88bfcff7ca2dda119f74d3e57e3b488be5e344dc2c88ba3a77f9"
+        }
+      },
+      "construction": "A 256-byte bounded name is structurally in range but is not the sole permitted REA4_TINT_MODE identifier; diagnostic points to the exact name span."
+    },
+    {
+      "id": "B3RE-020",
+      "name": "DefinitionBytes exactly 1024 with decimal value 7",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e504000000000000100000000007f0400005000000021000000400000000100000010000000000000000000000000000000000000000000000000000000710000000e0000007f0000000004000023696620524541345f54494e545f4d4f4445203d3d20370a590a23656e6469660a524541345f54494e545f4d4f444530303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303037"
+        },
+        "outer_bytes": 1152,
+        "body_bytes": 1151,
+        "sha256": "2c695179bad9a2fc226ed588959e2e458a80d50df125776eeb0f39e334f4160a",
+        "body_request_bytes": 1151,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 1151,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 1151,
+            "source_offset": 80,
+            "source_bytes": 33,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 113,
+              "name_bytes": 14,
+              "definition_offset": 127,
+              "definition_bytes": 1024
+            }
+          ]
+        }
+      },
+      "output_capacity": 69,
+      "expected": {
+        "result": "SHP_SUCCESS",
+        "result_code": 0,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 33,
+        "required_bytes": 69,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000000000000000000000000000000000000000000210000004500000020202020202020202020202020202020202020202020200a590a2020202020200a",
+          "bytes": 69,
+          "sha256": "4cae5025868462983179bfcb33336f3e2a1996513bfb24713dd5025e7f6d4c6c"
+        }
+      },
+      "construction": "A 1,024-byte decimal spelling of value 7 (1,023 leading zeroes) is inside the inclusive definition ceiling and is accepted."
+    },
+    {
+      "id": "B3RE-021",
+      "name": "Signed INT32_MAX definition is representable",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e5040000000000001000000000092000000500000002a0000004000000001000000100000000000000000000000000000000000000000000000000000007a0000000e000000880000000a00000023696620524541345f54494e545f4d4f4445203d3d20323134373438333634370a590a23656e6469660a524541345f54494e545f4d4f444532313437343833363437"
+        },
+        "outer_bytes": 147,
+        "body_bytes": 146,
+        "sha256": "98a9a8782b10e5c08dcdbcd645880734c3ae9f1fab70ad2417f87a91ce8b28cb",
+        "body_request_bytes": 146,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 146,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 146,
+            "source_offset": 80,
+            "source_bytes": 42,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 122,
+              "name_bytes": 14,
+              "definition_offset": 136,
+              "definition_bytes": 10
+            }
+          ]
+        }
+      },
+      "output_capacity": 78,
+      "expected": {
+        "result": "SHP_SUCCESS",
+        "result_code": 0,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 42,
+        "required_bytes": 78,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000000000000000000000000000000000000000000002a0000004e00000020202020202020202020202020202020202020202020202020202020202020200a590a2020202020200a",
+          "bytes": 78,
+          "sha256": "6e25411b647b4e67f72d5cef822391015bd9018cbc75d06e865498f0b07596e3"
+        }
+      },
+      "construction": "Definition 2147483647 is the maximum admitted signed-32-bit nonnegative decimal value; equality branch is active."
+    },
+    {
+      "id": "B3RE-022",
+      "name": "Leading-zero macro and comparison decimal",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000860000005000000024000000400000000100000010000000000000000000000000000000000000000000000000000000740000000e000000820000000400000023696620524541345f54494e545f4d4f4445203d3d20303030370a590a23656e6469660a524541345f54494e545f4d4f444530303037"
+        },
+        "outer_bytes": 135,
+        "body_bytes": 134,
+        "sha256": "de8cb7da1677a6c9d2c2527166c56ad7eda547b5ca429a794a3d544b5114c256",
+        "body_request_bytes": 134,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 134,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 134,
+            "source_offset": 80,
+            "source_bytes": 36,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 116,
+              "name_bytes": 14,
+              "definition_offset": 130,
+              "definition_bytes": 4
+            }
+          ]
+        }
+      },
+      "output_capacity": 72,
+      "expected": {
+        "result": "SHP_SUCCESS",
+        "result_code": 0,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 36,
+        "required_bytes": 72,
+        "response": {
+          "encoding": "hex",
+          "hex": "53485031240000000000000000000000000000000000000000000000240000004800000020202020202020202020202020202020202020202020202020200a590a2020202020200a",
+          "bytes": 72,
+          "sha256": "c57126d37ee850323adce8fbfb151c89833e423154d535a79251dbe5933e1269"
+        }
+      },
+      "construction": "Both macro definition and comparison operand use [0-9]+ spelling with leading zeroes; numeric equality is 7."
+    },
+    {
+      "id": "B3RE-023",
+      "name": "VT and FF count as directive-prefix whitespace",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000820000005000000023000000400000000100000010000000000000000000000000000000000000000000000000000000730000000e00000081000000010000000b0c23696620524541345f54494e545f4d4f4445203d3d20370a590a23656e6469660a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 131,
+        "body_bytes": 130,
+        "sha256": "ce2be92b7d146dd2aae122c558cd540032c190f448220c993eeb33afb8dbb564",
+        "body_request_bytes": 130,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 130,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 130,
+            "source_offset": 80,
+            "source_bytes": 35,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 115,
+              "name_bytes": 14,
+              "definition_offset": 129,
+              "definition_bytes": 1
+            }
+          ]
+        }
+      },
+      "output_capacity": 71,
+      "expected": {
+        "result": "SHP_SUCCESS",
+        "result_code": 0,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 0,
+          "line": 0,
+          "column": 0
+        },
+        "payload_bytes": 35,
+        "required_bytes": 71,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000000000000000000000000000000000000000000002300000047000000202020202020202020202020202020202020202020202020200a590a2020202020200a",
+          "bytes": 71,
+          "sha256": "9a6289f9b56e1fccecd8d19ffe50c42829819162848eb76c1db58d8923cd0270"
+        }
+      },
+      "construction": "A vertical-tab and form-feed precede #; both are directive whitespace and are masked while preserving positions."
+    },
+    {
+      "id": "B3RE-024",
+      "name": "CR does not terminate the logical directive line",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000800000005000000021000000400000000100000010000000000000000000000000000000000000000000000000000000710000000e0000007f0000000100000023696620524541345f54494e545f4d4f4445203d3d20370d590a23656e6469660a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 129,
+        "body_bytes": 128,
+        "sha256": "d3a1a575a119029e839fbcabf69d3b13d07aedeb609121c2ef8cb048007f8055",
+        "body_request_bytes": 128,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 128,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 128,
+            "source_offset": 80,
+            "source_bytes": 33,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 113,
+              "name_bytes": 14,
+              "definition_offset": 127,
+              "definition_bytes": 1
+            }
+          ]
+        }
+      },
+      "output_capacity": 65,
+      "expected": {
+        "result": "SHN_PP_CONDITIONAL_STRUCTURE",
+        "result_code": 4098,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 25,
+          "line": 1,
+          "column": 1
+        },
+        "payload_bytes": 29,
+        "required_bytes": 65,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000002100000000000001900000001000000010000001d00000041000000696e76616c696420636f6e646974696f6e616c20737472756374757265",
+          "bytes": 65,
+          "sha256": "80b61c489eb4766e6049686477c5966ad7b777c99fa8ceca729c62c99a627838"
+        }
+      },
+      "construction": "The CR remains whitespace inside the same logical line; the following Y is a trailing token after the condition."
+    },
+    {
+      "id": "B3RE-025",
+      "name": "HT separator and opaque #error message bytes",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000570000004000000017000000000000000000000000000000000000000000000000000000000000000000000000000000236572726f72096d65737361676509627974657320200a"
+        },
+        "outer_bytes": 88,
+        "body_bytes": 87,
+        "sha256": "6fc28be5556195290da53aad7259247313f794a6e1d717e692a88cd9fdf07721",
+        "body_request_bytes": 87,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 87,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 87,
+            "source_offset": 64,
+            "source_bytes": 23,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 51,
+      "expected": {
+        "result": "SHN_PP_ERROR_DIRECTIVE",
+        "result_code": 4100,
+        "diagnostic": {
+          "byte_offset": 0,
+          "byte_length": 22,
+          "line": 1,
+          "column": 1
+        },
+        "payload_bytes": 15,
+        "required_bytes": 51,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000004100000000000001600000001000000010000000f000000330000006d6573736167650962797465732020",
+          "bytes": 51,
+          "sha256": "4a298decc17c14cf5939da268fe05f2c5aba12e0dae1a9a5ef1b5a19b04bce77"
+        }
+      },
+      "construction": "The initial HT is syntax; the remainder, including internal HT and two trailing spaces, is the exact payload."
+    },
+    {
+      "id": "B3RE-026",
+      "name": "Malformed empty #error is rejected inside inactive parent",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e50400000000000010000000000860000005000000027000000400000000100000010000000000000000000000000000000000000000000000000000000770000000e000000850000000100000023696620524541345f54494e545f4d4f4445203d3d20380a236572726f72200a23656e6469660a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 135,
+        "body_bytes": 134,
+        "sha256": "69b79c7ee87eb5c71ffe4094a2d8add830de1a8c35e1844811cfee43b009b28f",
+        "body_request_bytes": 134,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 134,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 134,
+            "source_offset": 80,
+            "source_bytes": 39,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 119,
+              "name_bytes": 14,
+              "definition_offset": 133,
+              "definition_bytes": 1
+            }
+          ]
+        }
+      },
+      "output_capacity": 65,
+      "expected": {
+        "result": "SHN_PP_CONDITIONAL_STRUCTURE",
+        "result_code": 4098,
+        "diagnostic": {
+          "byte_offset": 24,
+          "byte_length": 7,
+          "line": 2,
+          "column": 1
+        },
+        "payload_bytes": 29,
+        "required_bytes": 65,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000002100000180000000700000002000000010000001d00000041000000696e76616c696420636f6e646974696f6e616c20737472756374757265",
+          "bytes": 65,
+          "sha256": "892e326a87cbc178241695bd9618292ede17d7b709aeb01038662d3db6fbdefe"
+        }
+      },
+      "construction": "The parent condition is false, but empty #error syntax is malformed and remains structurally rejected in inactive branches."
+    },
+    {
+      "id": "B3RE-027",
+      "name": "Trailing token after #else is invalid",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e504000000000000100000000008f0000005000000030000000400000000100000010000000000000000000000000000000000000000000000000000000800000000e0000008e0000000100000023696620524541345f54494e545f4d4f4445203d3d20370a590a23656c736520747261696c696e670a23656e6469660a524541345f54494e545f4d4f444537"
+        },
+        "outer_bytes": 144,
+        "body_bytes": 143,
+        "sha256": "c114e17a65fa714a828cbaccee21990cb02497232ff5c7f5af5840ab4d3bfdbb",
+        "body_request_bytes": 143,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 143,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 143,
+            "source_offset": 80,
+            "source_bytes": 48,
+            "macro_table_offset": 64,
+            "macro_count": 1,
+            "macro_entry_bytes": 16,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": [
+            {
+              "name_offset": 128,
+              "name_bytes": 14,
+              "definition_offset": 142,
+              "definition_bytes": 1
+            }
+          ]
+        }
+      },
+      "output_capacity": 65,
+      "expected": {
+        "result": "SHN_PP_CONDITIONAL_STRUCTURE",
+        "result_code": 4098,
+        "diagnostic": {
+          "byte_offset": 26,
+          "byte_length": 14,
+          "line": 3,
+          "column": 1
+        },
+        "payload_bytes": 29,
+        "required_bytes": 65,
+        "response": {
+          "encoding": "hex",
+          "hex": "5348503124000000021000001a0000000e00000003000000010000001d00000041000000696e76616c696420636f6e646974696f6e616c20737472756374757265",
+          "bytes": 65,
+          "sha256": "0316941cefe53b547c2d083adcda5cc407d7c12ad60da08eb70497ebf09810b9"
+        }
+      },
+      "construction": "The #else directive must have no trailing operand; diagnostic spans the complete logical line."
+    },
+    {
+      "id": "B3RE-028",
+      "name": "TAB byte column and #error at EOF without final LF",
+      "disposition": "CANDIDATE_RETAINED_PENDING_C2",
+      "freeze_eligible": false,
+      "request": {
+        "encoding": {
+          "kind": "hex",
+          "hex": "0053484e504000000000000100000000004b000000400000000b00000000000000000000000000000000000000000000000000000000000000000000000000000009236572726f7220656f66"
+        },
+        "outer_bytes": 76,
+        "body_bytes": 75,
+        "sha256": "aa215fcf5a1f22618253b7be81c1167262cfdf832ee3629724fb5a895e7c029f",
+        "body_request_bytes": 75,
+        "structure": {
+          "classification": "VALID_CANONICAL",
+          "reason": "",
+          "body_bytes": 75,
+          "header": {
+            "magic": "SHNP",
+            "header_bytes": 64,
+            "abi_version": 65536,
+            "flags": 0,
+            "request_bytes": 75,
+            "source_offset": 64,
+            "source_bytes": 11,
+            "macro_table_offset": 0,
+            "macro_count": 0,
+            "macro_entry_bytes": 0,
+            "reserved": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "macro_records": []
+        }
+      },
+      "output_capacity": 39,
+      "expected": {
+        "result": "SHN_PP_ERROR_DIRECTIVE",
+        "result_code": 4100,
+        "diagnostic": {
+          "byte_offset": 1,
+          "byte_length": 10,
+          "line": 1,
+          "column": 2
+        },
+        "payload_bytes": 3,
+        "required_bytes": 39,
+        "response": {
+          "encoding": "hex",
+          "hex": "534850312400000004100000010000000a00000001000000020000000300000027000000656f66",
+          "bytes": 39,
+          "sha256": "4fa7974a1f420e6956ab95169d1c8d7be2291cb6cec2965b5149feeaf1e2f815"
+        }
+      },
+      "construction": "The leading TAB is one source byte, so # begins at column 2; the diagnostic spans # through EOF and excludes no final LF."
+    }
+  ]
+}

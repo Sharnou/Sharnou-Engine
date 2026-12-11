@@ -178,7 +178,7 @@ try {
         if($payloadBytes -gt 0){$payloadRel=('payloads/{0:D3}-{1}.bin' -f $b3Index,$case.case_id);WriteBytes (Join-Path $b3Root $payloadRel) $payload}
         $projectionOk=$true
         if($resultCode -eq 0){
-            $projectionOk=($payloadBytes -eq [int]$case.source_fixture.bytes -or $null -eq $case.source_fixture)
+            $projectionOk=($null -eq $case.source_fixture -or $payloadBytes -eq [int]$case.source_fixture.bytes)
         }
         $b3Ledger.Add([pscustomobject]@{
             index=$b3Index;case_id=$case.case_id;population=$case.population

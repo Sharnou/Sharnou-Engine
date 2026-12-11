@@ -662,18 +662,28 @@ def verify_e4c(outdir, token):
     if len(final_data) != 646_052 or sha256(final_data) != E4_FINAL_ZIP_SHA:
         raise ValueError("E4-C final acceptance ZIP identity mismatch")
     (outdir / "e4c-final-acceptance.zip").write_bytes(final_data)
-    inner = zipfile.ZipFile(io.BytesIO(final_data))
-    dll_name, dll = zip_suffix(inner, "Sharnou.dll")
+    primary_name, primary_data = zip_suffix(outer, "E4A-Primary-Candidate.zip")
+    if len(primary_data) != 503_047 or sha256(primary_data) != "ec79724f1c8d64e3ffe1e6f3ae38d9087f4ee286b5dff0829cf4a3b7032667d2":
+        raise ValueError("E4-A primary candidate ZIP identity mismatch")
+    primary = zipfile.ZipFile(io.BytesIO(primary_data))
+    dll_name, dll = zip_suffix(primary, "Sharnou.dll")
     if len(dll) != 73_216 or sha256(dll) != E4_DLL_SHA:
-        raise ValueError("Sharnou.dll identity mismatch")
+        raise ValueError("accepted Sharnou.dll identity mismatch")
     pe = inspect_pe(dll)
     if pe["result"] != "PASS":
         raise ValueError("PE/import/IAT/TLS/CLR/unwind boundary failed")
-    source_name, source = zip_suffix(outer, "source/Sharnou-E4A-Lexer.sharnou")
+    source_name, source = zip_suffix(primary, "source/Sharnou-E4A-Lexer.sharnou")
     if len(source) != 123_871 or sha256(source) != E4_SOURCE_SHA:
         raise ValueError("source length/SHA-256 mismatch")
     if git_blob(source) != "4f7fa39c7ee53861134f3150905aad449a46acf5":
         raise ValueError("source Git blob mismatch")
+    independent_name, independent_data = zip_suffix(outer, "E4-B-independent.zip")
+    if len(independent_data) != 919_061 or sha256(independent_data) != "a702e389b8a4bb70f16af6dd85b59987c27eb5f51024853448138b2cb222a8fb":
+        raise ValueError("E4-B independently downloaded artifact identity mismatch")
+    independent_zip = zipfile.ZipFile(io.BytesIO(independent_data))
+    independent_dll_name, independent_dll = zip_suffix(independent_zip, "Sharnou.dll")
+    if len(independent_dll) != len(dll) or sha256(independent_dll) != E4_DLL_SHA:
+        raise ValueError("independent E4-B DLL copy differs from accepted E4-A DLL")
     compiler = api_get(f"https://api.github.com/repos/Sharnou/Sharnou-Compiler/commits/{COMPILER_COMMIT}", token)
     engine = api_get(f"https://api.github.com/repos/{REPO}/commits/{ENGINE_SOURCE}", token)
     if compiler.get("sha") != COMPILER_COMMIT or engine.get("sha") != ENGINE_SOURCE:
@@ -683,7 +693,10 @@ def verify_e4c(outdir, token):
         "outer_sha256": sha256(archive), "manifest": manifest,
         "final_acceptance_zip": {"path": final_name, "bytes": len(final_data), "sha256": sha256(final_data)},
         "source": {"path": source_name, "bytes": len(source), "sha256": sha256(source), "git_blob": git_blob(source)},
+        "primary_product_archive": {"path": primary_name, "bytes": len(primary_data), "sha256": sha256(primary_data)},
         "dll": {"path": dll_name, "bytes": len(dll), "sha256": sha256(dll)},
+        "independent_artifact": {"path": independent_name, "bytes": len(independent_data), "sha256": sha256(independent_data),
+                                 "dll_path": independent_dll_name, "dll_sha256": sha256(independent_dll)},
         "pe_audit": pe, "engine_source_commit": ENGINE_SOURCE,
         "compiler_commit": COMPILER_COMMIT, "native_dll_calls": 0,
         "shnp1_runtime_observed": False,

@@ -82,3 +82,13 @@ The current proposal contains the 69 existing tagged core records plus 28 B3RE c
 The authoring environment did not provide Windows PowerShell, so the committed `.ps1` verifier has **not** been executed here. The 28/28 fixture checks recorded in the report were performed by reconstructing request/response byte arrays in the authoring environment, recomputing SHA-256 using a self-tested SHA-256 implementation, and independently decoding/validating the SHNP1 and SHP1 wire fields. The Windows PowerShell verifier is included to make a separate replay possible; C2 must not treat its mere presence as evidence that it was run.
 
 Neither the author-run validation nor the PowerShell script establishes native SHNP1 behavior. The C1 deliverable is exact-byte candidate materialization and integrity/structure validation only.
+## 8. Replay from committed verifier source
+
+- Portable ECMAScript verifier: `tests/rea6-1b2/b3/Verify-B3RE-Corpus.js`.
+- Verifier Git blob: `7e4a1728bccf99df1088040c0318c335ce48896b`.
+- Verifier SHA-256: `12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7`.
+- Executed verifier source: fetched from the committed branch file, then run directly against the committed canonical corpus and existing 69-case core in an isolated JavaScript runtime.
+- Replay result: 28/28 request hashes/lengths PASS; 28/28 response hashes/lengths PASS; 28/28 body `RequestBytes` and request-layout checks PASS; 28/28 SHP1 fields/payload/capacity checks PASS; 69 core IDs, 28 B3RE IDs, zero overlaps.
+- SHA-256 implementation test vector `abc`: PASS.
+
+The PowerShell 5.1 verifier remains an additional Windows replay route and was not executed in this environment. The portable ECMAScript verifier execution above is the committed-source replay used for the C1 author-side reproducibility check. C2 must still use a separate review process and independently determine the semantic correctness of the expected results; the committed verifier does not establish native runtime behavior.

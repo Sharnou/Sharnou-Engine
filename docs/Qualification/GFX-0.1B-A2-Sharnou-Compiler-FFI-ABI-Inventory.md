@@ -131,8 +131,16 @@ The hidden-window probe and single-message pump are not a production message sub
 
 The compiler has a useful but **hard-coded fixed host-intrinsic surface** across console output, bounded compiler scratch/span memory, read-only file access, a limited hidden-window probe, a thread/mutex probe and D3D11 solid-clear. This surface is more than the D3D11 intrinsic alone, but it is not a generic FFI capability. There is still no general source declaration for external API signatures, no arbitrary pointer/struct layout, no function pointers or callbacks, no dynamic DLL loader, and no general COM/vtable binding interface.
 
-### B2 runtime evidence in progress
+### B2 bounded native host runtime evidence — ACCEPT
 
-A separate Engine branch `gfx-0-1b-b2-native-host-runtime-20261212` and draft PR #137 now provide a Windows qualification harness that calls the fixed host intrinsics from Sharnou source, executes the resulting PE, independently parses and re-executes the downloaded PE, and reconciles the same-head output. Its workflow run must be inspected before assigning a runtime disposition. A green policy workflow or presence of the harness is not runtime qualification.
+A separate Engine branch `gfx-0-1b-b2-native-host-runtime-20261212` and draft PR #137 now qualify a bounded Sharnou source-to-PE host-service vertical slice.
 
-**Status correction:** the static inventory's statement that native Windows execution was not run applies only to the A2 static-review task. The separate B2 runtime test is pending. #88 remains OPEN / DEFER; B2 acceptance, if achieved, will qualify only the enumerated fixed intrinsic surface on its tested Windows runner and will not establish general FFI or the full Engine build route.
+- Exact-head Windows workflow [48900086049](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48900086049): primary compile/run PASS, independent downloaded-PE parse/re-run PASS, exact-head/compiler/binary reconciliation PASS.
+- Engine source head: `dd791f8b75301c61a96e10f9b1e9741f5d1a8852`; exact compiler source head: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; Stage0 source blob: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
+- Actual executable: 10,752 bytes; SHA-256 `030e3f99db720857e5ca1446c5b6485af60c3843c1181aa301762ab853cab4bf`; AMD64 PE32+; six sections, 25 imports, four DLLs, one runtime-function record; no delay import or CLR directory.
+- Exact executed source calls file existence/size/read count/read byte, hidden window probe, thread/mutex probe, and D3D11 render-demo. Primary and independent execution both exited 0 and reproduced all seven expected values. The D3D11 output recorded window/device/swapchain/RTV PASS and three presented frames.
+- Primary artifact ID `16582751296`; independent review artifact ID `16582681285`; final reconciliation artifact ID `16582900128`. Artifact archive hashes and actual PE identity are recorded in the B2 evidence report.
+
+**B2 disposition: ACCEPT for its explicit narrow scope only.** It proves a pinned Stage0 Sharnou-source-to-AMD64-PE compile and runtime host binding for those file-read, window, thread/mutex and D3D11 solid-clear services on Windows Server 2022. It does not establish general FFI/COM, callback ABI, arbitrary signatures, safe project-root filesystem I/O, geometry/shader rendering, hardware-adapter identity, a native self-hosted compiler EXE, or the full Engine product build.
+
+**Overall #88 disposition remains DEFER.** The corrected static intrinsic inventory includes additional string, memory and span builtins not exercised by B2. Complete positive-test coverage and independent full source-path reconciliation are still required before #88 can ACCEPT. A successful B2 run must not be promoted into an A2/general-FFI claim.

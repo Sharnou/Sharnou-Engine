@@ -141,7 +141,7 @@ try{
   runner=[ordered]@{os=$env:RUNNER_OS;arch=$env:RUNNER_ARCH;name=$env:RUNNER_NAME;run_id=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT}
   fixtures=[ordered]@{core_count=$core.vectors.Count;candidate_count=$delta.cases.Count;core_sha256=(Sha $cb);candidate_sha256=(Sha $db)}
   case_accounting=[ordered]@{total=$ledger.Count;accepted=$casePass;revised=($ledger.Count-$casePass);core=@($ledger|Where-Object population -eq 'B3O_CORE').Count;candidate=@($ledger|Where-Object population -eq 'B3RE_CANDIDATE').Count}
-  classifications=$classes
+  classifications=$classCounts
   test_dll=[ordered]@{bytes=(Get-Item -LiteralPath $dll).Length;sha256=(FileSha $dll);isolated_folder_only_dll=$true}
   checks=$script:checks.ToArray();check_count=$script:checks.Count;pass_count=@($script:checks|Where-Object result -eq 'PASS').Count;fail_count=@($script:checks|Where-Object result -eq 'FAIL').Count;discrepancies=$script:failures.ToArray()
   boundary='Only the isolated A1 test DLL was loaded. E4-C product DLL was not loaded, modified or called.'

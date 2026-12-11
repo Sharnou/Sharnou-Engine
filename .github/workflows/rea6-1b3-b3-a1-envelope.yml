@@ -44,8 +44,10 @@ jobs:
           $probe = Join-Path $root 'tests\rea6-1b2\b3\a1\B3A1-EnvelopeProbe.sharnou'
           $core = Join-Path $root 'tests\rea6-1b2\b3\a1\fixtures\B3-Core-Oracle.json'
           $candidate = Join-Path $root 'tests\rea6-1b2\b3\a1\fixtures\B3RE-Candidate-Corpus.json'
+          $production = Join-Path $root 'tests\rea6-1b2\b3\a1\production\B3A1-Production-Candidate.sharnou'
+          $baseline = Join-Path $root 'tests\rea6-1b2\e4\Sharnou-E4A-Lexer.sharnou'
           $evidence = Join-Path $root 'B3A1-Evidence'
-          & $script -CompilerRoot (Join-Path $root 'compiler') -ProbeSource $probe -CoreFixture $core -CandidateFixture $candidate -EvidenceRoot $evidence
+          & $script -CompilerRoot (Join-Path $root 'compiler') -ProbeSource $probe -ProductionSource $production -BaselineSource $baseline -CoreFixture $core -CandidateFixture $candidate -EvidenceRoot $evidence
       - name: Record runner provenance and evidence hashes
         if: always()
         shell: pwsh

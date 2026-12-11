@@ -1,15 +1,19 @@
 [CmdletBinding()]
-param([string]$CompilerRoot,[string]$ProbeSource,[string]$CoreFixture,[string]$CandidateFixture,[string]$EvidenceRoot)
+param([string]$CompilerRoot,[string]$ProbeSource,[string]$ProductionSource,[string]$BaselineSource,[string]$CoreFixture,[string]$CandidateFixture,[string]$EvidenceRoot)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $CompilerPin='915ca1cfd9b6bd2644744a6964cdb5319ebf4e67'
 $CoreSha='73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c'
 $CandidateSha='e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470'
+$BaselineSourceSha='9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed'
+$BaselineSourceBlob='4f7fa39c7ee53861134f3150905aad449a46acf5'
+$ProductionSourceBlob='0436d5baab75e04d1bf82d064a273f155fae0f00'
 $compiler=Join-Path $CompilerRoot 'Stage0\SharnouCompiler.ps1'
 $verifier=Join-Path $CompilerRoot 'Tools\SharnouPEVerify.ps1'
 if(-not [Environment]::Is64BitProcess -or $env:RUNNER_OS-ne 'Windows'){throw 'A1 requires 64-bit Windows.'}
 if(-not [BitConverter]::IsLittleEndian){throw 'A1 requires little-endian.'}
+foreach($p in @($ProductionSource,$BaselineSource)){if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw "Missing A1 production-source input: $p"}}
 function Sha([byte[]]$b){$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}
 function FileSha([string]$p){$s=[IO.File]::OpenRead($p);$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($s))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose();$s.Dispose()}}
 function GitValue([string]$root,[string[]]$Arguments){$old=Get-Location;try{Set-Location $root;$v=& git.exe @Arguments 2>&1;if($LASTEXITCODE-ne 0){throw "git.exe failed $($Arguments -join ' '): $($v -join ' ')" };return (($v|Out-String).Trim())}finally{Set-Location $old}}
@@ -66,8 +70,32 @@ try{
  Check 'Pinned Stage0 source blob' ($stageBlob-eq '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469') $stageBlob
  $cb=[IO.File]::ReadAllBytes($CoreFixture);$db=[IO.File]::ReadAllBytes($CandidateFixture)
  Check 'Exact core input SHA' ((Sha $cb)-eq$CoreSha) (Sha $cb);Check 'Exact B3RE input SHA' ((Sha $db)-eq$CandidateSha) (Sha $db)
+ $baselineBytes=[IO.File]::ReadAllBytes($BaselineSource);$productionBytes=[IO.File]::ReadAllBytes($ProductionSource)
+ Check 'Exact E4-C baseline source SHA-256' ((Sha $baselineBytes)-eq $BaselineSourceSha) (Sha $baselineBytes)
+ Check 'E4-C baseline source Git blob identity' ((GitValue (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $BaselineSource))) @('rev-parse','HEAD:tests/rea6-1b2/e4/Sharnou-E4A-Lexer.sharnou'))-eq $BaselineSourceBlob) $BaselineSourceBlob
+ Check 'A1 production candidate source exact Git blob' ((GitValue (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ProductionSource))) @('rev-parse','HEAD:tests/rea6-1b2/b3/a1/production/B3A1-Production-Candidate.sharnou'))-eq $ProductionSourceBlob) $ProductionSourceBlob
+ if(-not([Text.Encoding]::UTF8.GetString($productionBytes).Contains('fn B3A1Classify('))){throw 'Production candidate source does not contain the private B3A1 envelope classifier.'}
+ if([Text.Encoding]::UTF8.GetString($productionBytes).Contains('export fn B3A1Validate(')){throw 'Production candidate source must not export the A1 test wrapper.'}
+
  $dll=Join-Path $build 'B3A1-EnvelopeProbe.dll';$compileLog=Join-Path $build 'compile.log';$old=Get-Location
  try{Set-Location $CompilerRoot;$o=& $compiler -Source $ProbeSource -Output $dll -OutputKind DynamicLibrary *>&1;$o|Out-File -LiteralPath $compileLog -Encoding utf8;if(-not(Test-Path -LiteralPath $dll -PathType Leaf)){throw "Compiler emitted no DLL: $($o -join ' ') "}}finally{Set-Location $old}
+
+ $productionDll=Join-Path $build 'Sharnou-A1-Candidate.dll'
+ $productionCompileLog=Join-Path $build 'production-candidate-compile.log'
+ $old=Get-Location
+ try{
+  Set-Location $CompilerRoot
+  $prodOut=& $compiler -Source $ProductionSource -Output $productionDll -OutputKind DynamicLibrary *>&1
+  $prodOut|Out-File -LiteralPath $productionCompileLog -Encoding utf8
+  if(-not(Test-Path -LiteralPath $productionDll -PathType Leaf)){throw "Compiler emitted no A1 production candidate: $($prodOut -join ' ')"}
+ }finally{Set-Location $old}
+ $productionPeLog=Join-Path $build 'production-candidate-pe.log'
+ try{
+  Set-Location $CompilerRoot
+  $prodVerify=& $verifier -Path $productionDll -ImageKind DynamicLibrary *>&1
+  $prodVerify|Out-File -LiteralPath $productionPeLog -Encoding utf8
+  if(($prodVerify-join [Environment]::NewLine)-notmatch 'PE verifier: PASS'){throw 'A1 production candidate PE verifier failed.'}
+ }finally{Set-Location $old}
  $peLog=Join-Path $build 'pe.log';try{Set-Location $CompilerRoot;$o=& $verifier -Path $dll -ImageKind DynamicLibrary *>&1;$o|Out-File -LiteralPath $peLog -Encoding utf8;if(($o-join [Environment]::NewLine)-notmatch 'PE verifier: PASS'){throw 'A1 PE verifier failure'}}finally{Set-Location $old}
  $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x3C);$machine=[BitConverter]::ToUInt16($dllBytes,$pe+4);$optSize=[BitConverter]::ToUInt16($dllBytes,$pe+20);$opt=$pe+24;$magic=[BitConverter]::ToUInt16($dllBytes,$opt);$dirs=[BitConverter]::ToUInt32($dllBytes,$opt+108)
  $impRva=[BitConverter]::ToUInt32($dllBytes,$opt+120);$impSize=[BitConverter]::ToUInt32($dllBytes,$opt+124);$iatRva=[BitConverter]::ToUInt32($dllBytes,$opt+208);$iatSize=[BitConverter]::ToUInt32($dllBytes,$opt+212);$excRva=[BitConverter]::ToUInt32($dllBytes,$opt+136);$excSize=[BitConverter]::ToUInt32($dllBytes,$opt+140);$tlsRva=[BitConverter]::ToUInt32($dllBytes,$opt+184);$tlsSize=[BitConverter]::ToUInt32($dllBytes,$opt+188);$boundRva=[BitConverter]::ToUInt32($dllBytes,$opt+200);$boundSize=[BitConverter]::ToUInt32($dllBytes,$opt+204);$delayRva=[BitConverter]::ToUInt32($dllBytes,$opt+216);$delaySize=[BitConverter]::ToUInt32($dllBytes,$opt+220);$clrRva=[BitConverter]::ToUInt32($dllBytes,$opt+224);$clrSize=[BitConverter]::ToUInt32($dllBytes,$opt+228)
@@ -82,6 +110,103 @@ try{
  $expRva=[BitConverter]::ToUInt32($dllBytes,$opt+112);$expSize=[BitConverter]::ToUInt32($dllBytes,$opt+116)
  if($expRva-gt 0){$secRows=@();for($i=0;$i-lt$sectionCount;$i++){$x=$sectionsStart+$i*40;$secRows+= [pscustomobject]@{va=[BitConverter]::ToUInt32($dllBytes,$x+12);vs=[BitConverter]::ToUInt32($dllBytes,$x+8);rs=[BitConverter]::ToUInt32($dllBytes,$x+16);raw=[BitConverter]::ToUInt32($dllBytes,$x+20)}};$ep=$null;foreach($s in $secRows){if($expRva-ge$s.va -and $expRva-lt($s.va+[Math]::Max($s.vs,$s.rs))){$ep=[int]($s.raw+($expRva-$s.va))}};if($null-ne$ep){$nameCount=[BitConverter]::ToUInt32($dllBytes,$ep+24);$nameArray=[BitConverter]::ToUInt32($dllBytes,$ep+32);$nameAt=$null;foreach($s in $secRows){if($nameArray-ge$s.va -and $nameArray-lt($s.va+[Math]::Max($s.vs,$s.rs))){$nameAt=[int]($s.raw+($nameArray-$s.va))}};if($null-ne$nameAt -and $nameCount-eq 1){$rva=[BitConverter]::ToUInt32($dllBytes,$nameAt);foreach($s in $secRows){if($rva-ge$s.va -and $rva-lt($s.va+[Math]::Max($s.vs,$s.rs))){$at=[int]($s.raw+($rva-$s.va));$end=$at;while($end-lt$dllBytes.Length -and $dllBytes[$end]-ne 0){$end++};$exportName=[Text.Encoding]::ASCII.GetString($dllBytes,$at,$end-$at)}}}}}
  Check 'Only the test-only B3A1Validate export exists' ($nameCount-eq 1 -and $exportName-eq 'B3A1Validate') $exportName
+
+ # The actual E4-C-descendant candidate contains the A1 helper code but retains
+ # the sole established public Lexer export. It is not loaded or called here.
+ $prodBytes=[IO.File]::ReadAllBytes($productionDll)
+ $prodPe=[BitConverter]::ToInt32($prodBytes,0x3C)
+ $prodMachine=[BitConverter]::ToUInt16($prodBytes,$prodPe+4)
+ $prodSections=[BitConverter]::ToUInt16($prodBytes,$prodPe+6)
+ $prodChars=[BitConverter]::ToUInt16($prodBytes,$prodPe+22)
+ $prodOptSize=[BitConverter]::ToUInt16($prodBytes,$prodPe+20)
+ $prodOpt=$prodPe+24
+ $prodMagic=[BitConverter]::ToUInt16($prodBytes,$prodOpt)
+ $prodDirs=[BitConverter]::ToUInt32($prodBytes,$prodOpt+108)
+ $prodImpRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+120);$prodImpSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+124)
+ $prodExcRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+136);$prodExcSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+140)
+ $prodTlsRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+184);$prodTlsSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+188)
+ $prodBoundRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+200);$prodBoundSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+204)
+ $prodIatRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+208);$prodIatSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+212)
+ $prodDelayRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+216);$prodDelaySize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+220)
+ $prodClrRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+224);$prodClrSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+228)
+ $prodSectionsStart=$prodOpt+$prodOptSize;$prodSectionRows=@()
+ for($i=0;$i-lt$prodSections;$i++){
+  $x=$prodSectionsStart+$i*40
+  $prodName=[Text.Encoding]::ASCII.GetString($prodBytes,$x,8).Trim([char]0)
+  $prodVs=[BitConverter]::ToUInt32($prodBytes,$x+8);$prodVa=[BitConverter]::ToUInt32($prodBytes,$x+12)
+  $prodRs=[BitConverter]::ToUInt32($prodBytes,$x+16);$prodRaw=[BitConverter]::ToUInt32($prodBytes,$x+20)
+  $prodSectionRows += [pscustomobject]@{name=$prodName;vs=$prodVs;va=$prodVa;rs=$prodRs;raw=$prodRaw}
+ }
+ function Production-RvaOffset([byte[]]$image,[object[]]$sections,[UInt32]$rva){
+  foreach($s in $sections){
+   if($rva -ge $s.va -and $rva -lt ($s.va+[Math]::Max($s.vs,$s.rs))){
+    $delta=[UInt64]$rva-[UInt64]$s.va
+    if($delta -ge $s.rs){throw 'Production candidate RVA points to virtual-only data.'}
+    $offset=[UInt64]$s.raw+$delta
+    if($offset -ge $image.Length){throw 'Production candidate RVA lies outside image.'}
+    return [int]$offset
+   }
+  }
+  throw 'Production candidate RVA is unmapped.'
+ }
+ $prodExports=@();$prodExportCount=0
+ $prodExportRva=[BitConverter]::ToUInt32($prodBytes,$prodOpt+112)
+ $prodExportSize=[BitConverter]::ToUInt32($prodBytes,$prodOpt+116)
+ if($prodExportRva -gt 0 -and $prodExportSize -ge 40){
+  $eo=Production-RvaOffset $prodBytes $prodSectionRows $prodExportRva
+  $prodFunctionCount=[BitConverter]::ToUInt32($prodBytes,$eo+20)
+  $prodExportCount=[BitConverter]::ToUInt32($prodBytes,$eo+24)
+  $fnRva=[BitConverter]::ToUInt32($prodBytes,$eo+28)
+  $nmRva=[BitConverter]::ToUInt32($prodBytes,$eo+32)
+  $ordRva=[BitConverter]::ToUInt32($prodBytes,$eo+36)
+  for($i=0;$i-lt$prodExportCount;$i++){
+   $nameRva=[BitConverter]::ToUInt32($prodBytes,(Production-RvaOffset $prodBytes $prodSectionRows $nmRva)+$i*4)
+   $nameAt=Production-RvaOffset $prodBytes $prodSectionRows $nameRva
+   $nameEnd=$nameAt;while($nameEnd -lt $prodBytes.Length -and $prodBytes[$nameEnd] -ne 0){$nameEnd++}
+   if($nameEnd -ge $prodBytes.Length){throw 'Unterminated production export name.'}
+   $name=[Text.Encoding]::ASCII.GetString($prodBytes,$nameAt,$nameEnd-$nameAt)
+   $ordinal=[BitConverter]::ToUInt16($prodBytes,(Production-RvaOffset $prodBytes $prodSectionRows $ordRva)+$i*2)
+   if($ordinal -ge $prodFunctionCount){throw 'Production export ordinal index is invalid.'}
+   $target=[BitConverter]::ToUInt32($prodBytes,(Production-RvaOffset $prodBytes $prodSectionRows $fnRva)+$ordinal*4)
+   $prodExports += [pscustomobject]@{name=$name;rva=$target}
+  }
+ }
+ $prodPdata=$prodSectionRows|Where-Object name -eq '.pdata'|Select-Object -First 1
+ $prodXdata=$prodSectionRows|Where-Object name -eq '.xdata'|Select-Object -First 1
+ $prodIdata=$prodSectionRows|Where-Object name -eq '.idata'|Select-Object -First 1
+ $prodIdataBytes=$null;$prodIdataZero=$false
+ if($null -ne $prodIdata){$prodIdataBytes=$prodBytes[[int]$prodIdata.raw..([int]($prodIdata.raw+$prodIdata.rs-1))];$prodIdataZero=(@($prodIdataBytes|Where-Object{$_ -ne 0}).Count -eq 0)}
+ $prodSidecar=$productionDll+'.unwindinfo.bin'
+ if(-not(Test-Path -LiteralPath $prodSidecar)){throw 'Production candidate unwind sidecar missing.'}
+ $prodSidecarBytes=[IO.File]::ReadAllBytes($prodSidecar)
+ $prodEmbeddedXdata=$null
+ if($null -ne $prodXdata){$prodEmbeddedXdata=[byte[]]::new([int]$prodXdata.vs);[Buffer]::BlockCopy($prodBytes,[int]$prodXdata.raw,$prodEmbeddedXdata,0,[int]$prodXdata.vs)}
+ Check 'Production candidate is AMD64 PE32+ DLL' ($prodMachine -eq 0x8664 -and $prodMagic -eq 0x20B -and ($prodChars -band 0x2000) -ne 0) "machine=$prodMachine magic=$prodMagic characteristics=$prodChars"
+ Check 'Production candidate retains exactly the original Lexer public export' ($prodExportCount -eq 1 -and $prodExports.Count -eq 1 -and $prodExports[0].name -eq 'Lexer') (($prodExports|ConvertTo-Json -Compress))
+ Check 'Production candidate has no import/IAT/TLS/bound/delay/CLR dependencies' (($prodImpRva-bor$prodImpSize-bor$prodIatRva-bor$prodIatSize-bor$prodTlsRva-bor$prodTlsSize-bor$prodBoundRva-bor$prodBoundSize-bor$prodDelayRva-bor$prodDelaySize-bor$prodClrRva-bor$prodClrSize)-eq 0) ''
+ Check 'Production candidate retains zero-filled 512-byte .idata' ($null -ne $prodIdata -and $prodIdataBytes.Length -eq 512 -and $prodIdataZero) ''
+ Check 'Production candidate exception table maps exactly to .pdata' ($null -ne $prodPdata -and $prodExcRva -eq $prodPdata.va -and $prodExcSize -eq $prodPdata.vs -and $prodExcSize -gt 0 -and $prodExcSize%12 -eq 0) "exception=$prodExcRva/$prodExcSize pdata=$($prodPdata.va)/$($prodPdata.vs)"
+ Check 'Production candidate embedded .xdata exactly matches unwind sidecar' ($null -ne $prodEmbeddedXdata -and (Equal $prodEmbeddedXdata $prodSidecarBytes)) "embedded=$($prodEmbeddedXdata.Length) sidecar=$($prodSidecarBytes.Length)"
+ Check 'Production candidate contains native A1 parser code beyond E4-C function table' ($prodExcSize/12 -gt 13) "runtimeFunctions=$($prodExcSize/12)"
+ $productionAudit=[ordered]@{
+  bytes=$prodBytes.Length;sha256=(FileSha $productionDll)
+  source_bytes=$productionBytes.Length;source_sha256=(Sha $productionBytes)
+  source_git_blob=$ProductionSourceBlob;baseline_source_sha256=(Sha $baselineBytes)
+  baseline_source_git_blob=$BaselineSourceBlob
+  machine=$prodMachine;pe32_plus=($prodMagic -eq 0x20B);sections=@($prodSectionRows|ForEach-Object name)
+  exports=@($prodExports|ForEach-Object name)
+  directories=[ordered]@{
+   import=@($prodImpRva,$prodImpSize);iat=@($prodIatRva,$prodIatSize)
+   tls=@($prodTlsRva,$prodTlsSize);bound_import=@($prodBoundRva,$prodBoundSize)
+   delay_import=@($prodDelayRva,$prodDelaySize);clr=@($prodClrRva,$prodClrSize)
+   exception=@($prodExcRva,$prodExcSize)
+  }
+  idata_bytes=if($null -ne $prodIdata){$prodIdataBytes.Length}else{0}
+  idata_zero=$prodIdataZero;runtime_function_count=[int]($prodExcSize/12)
+  xdata_bytes=$prodEmbeddedXdata.Length;xdata_sha256=(Sha $prodEmbeddedXdata)
+  unwind_sidecar_bytes=$prodSidecarBytes.Length;unwind_sidecar_sha256=(Sha $prodSidecarBytes)
+ }
+
 
  $isolated=Join-Path $build 'isolated';$null=New-Item -ItemType Directory -Force -Path $isolated;$isolatedDll=Join-Path $isolated 'B3A1-EnvelopeProbe.dll';Copy-Item -LiteralPath $dll -Destination $isolatedDll
  $files=@(Get-ChildItem -LiteralPath $isolated -Force);Check 'Isolated runtime directory contains only the test DLL' ($files.Count-eq 1 -and $files[0].Name-eq 'B3A1-EnvelopeProbe.dll') ($files.Name-join ',')
@@ -143,6 +268,7 @@ try{
   case_accounting=[ordered]@{total=$ledger.Count;accepted=$casePass;revised=($ledger.Count-$casePass);core=@($ledger|Where-Object population -eq 'B3O_CORE').Count;candidate=@($ledger|Where-Object population -eq 'B3RE_CANDIDATE').Count}
   classifications=$classCounts
   test_dll=[ordered]@{bytes=(Get-Item -LiteralPath $dll).Length;sha256=(FileSha $dll);isolated_folder_only_dll=$true}
+  production_candidate=$productionAudit
   checks=$script:checks.ToArray();check_count=$script:checks.Count;pass_count=@($script:checks|Where-Object result -eq 'PASS').Count;fail_count=@($script:checks|Where-Object result -eq 'FAIL').Count;discrepancies=$script:failures.ToArray()
   boundary='Only the isolated A1 test DLL was loaded. E4-C product DLL was not loaded, modified or called.'
   limitations=@('B3A1 valid record is test-only; it is not a SHP1 production success response.','No macro semantics, directives, source projection or Lexer integration is included.')
@@ -151,6 +277,9 @@ try{
  $ledger.ToArray()|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $EvidenceRoot 'B3A1-Case-Ledger.json') -Encoding utf8
  Copy-Item -LiteralPath $ProbeSource -Destination (Join-Path $EvidenceRoot 'B3A1-EnvelopeProbe.sharnou') -Force
  Copy-Item -LiteralPath $dll -Destination (Join-Path $EvidenceRoot 'B3A1-EnvelopeProbe.dll') -Force
+ Copy-Item -LiteralPath $productionDll -Destination (Join-Path $EvidenceRoot 'Sharnou-A1-Candidate.dll') -Force
+ Copy-Item -LiteralPath $ProductionSource -Destination (Join-Path $EvidenceRoot 'B3A1-Production-Candidate.sharnou') -Force
+ Copy-Item -LiteralPath $BaselineSource -Destination (Join-Path $EvidenceRoot 'Sharnou-E4A-Lexer-Baseline.sharnou') -Force
  $manifest=@();foreach($f in (Get-ChildItem -LiteralPath $EvidenceRoot -File -Recurse|Sort-Object FullName)){$rel=$f.FullName.Substring($EvidenceRoot.Length).TrimStart('\','/');$manifest+=('{0}  {1}  {2}' -f $f.Length,(FileSha $f.FullName),$rel)}
  $manifest|Set-Content -LiteralPath (Join-Path $EvidenceRoot 'B3A1-SHA256SUMS.txt') -Encoding utf8
  if($script:failures.Count-ne 0){throw "A1 discrepancies=$($script:failures.Count)"}

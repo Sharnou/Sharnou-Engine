@@ -1,0 +1,213 @@
+{
+  "schema": "sharnou-gfx-0-1-source-baseline-inventory/1",
+  "disposition": "SOURCE_BASELINE_PARTIAL_PASS_HARDWARE_BUILD_AND_ART_ASSET_EVIDENCE_OPEN",
+  "baseline_commit": "4b570a462543dcee3f16287219236727e4b2c5ff",
+  "inspected_at": "2026-12-11",
+  "evidence_boundary": "Exact Git blob identities and source-level call-site inspection. Not a compiled/linked product source map, hardware runtime capture, or executable import-table result.",
+  "build_entry": {
+    "declared_entry": "src/SharnouEngine.cpp",
+    "build_script": "toolchain/build-sharnou-engine.ps1",
+    "build_script_blob": "506b9595b817e90e5ba48b12d05fcd3d90451547",
+    "required_compiler_contract": "toolchain/sharnou-toolchain.contract.json",
+    "compiler_contract_blob": "2fff6bb8420991a87e7a0797580d362df9b3c2d7",
+    "verify_script": "toolchain/verify-sharnou-toolchain.ps1",
+    "verify_script_blob": "f002478345f035541dee04e3b11c6aa666d03550",
+    "ci_workflow": "/.github/workflows/windows-build.yml",
+    "ci_workflow_blob": "91e7618babff8269b8f541908761dffc68e87344",
+    "source_root": "src",
+    "build_command_entry_argument": "--entry src/SharnouEngine.cpp",
+    "compiler_binary_in_baseline_tree": false,
+    "build_workflow_invokes_product_build_script": false,
+    "product_executable_import_table": "NOT_AVAILABLE_NO_PINNED_PRODUCT_BUILD_OUTPUT",
+    "source_graph_qualification": "INCOMPLETE_COMPILER_BINARY_AND_EXPLICIT_OBJECT_LINK_MAP_ABSENT"
+  },
+  "translation_units": {
+    "production_declared_entry": {
+      "path": "src/SharnouEngine.cpp",
+      "blob": "41eed35c2f676d9e65d2b7184718728264ea1243",
+      "bytes": 25612,
+      "direct_local_includes": [
+        "asset/RuntimeAssetIntake.hpp"
+      ],
+      "observed_direct_api_includes": [
+        "windows.h",
+        "d3d11.h",
+        "d3dcompiler.h",
+        "dxgi.h",
+        "DirectXMath.h",
+        "wrl/client.h",
+        "avif/avif.h"
+      ],
+      "source_calls": {
+        "D3DCompile": 2,
+        "D3D11CreateDeviceAndSwapChain": 1,
+        "CreateVertexShader": 1,
+        "CreatePixelShader": 1,
+        "CreateTexture2D": 2,
+        "CreateShaderResourceView": 1,
+        "Present": 1
+      },
+      "inline_hlsl_stages": [
+        "VS vs_5_0",
+        "PS ps_5_0"
+      ],
+      "observed_swapchain": {
+        "buffers": 2,
+        "format": "DXGI_FORMAT_R8G8B8A8_UNORM",
+        "sample_count": 1,
+        "swap_effect": "DXGI_SWAP_EFFECT_FLIP_DISCARD",
+        "windowed": true,
+        "present_sync_interval": 1
+      },
+      "device_driver_type": "D3D_DRIVER_TYPE_HARDWARE",
+      "output_profile": "SDR UNORM; no HDR render-target or tone-mapping path observed in this entry source",
+      "shader_profile": "Single basic vertex/pixel pair; diffuse floor clamp only; no toon-band quantization, outline, AO or bloom pass in inspected inline shader"
+    },
+    "self_test": {
+      "path": "src/RuntimeSelfTest.cpp",
+      "blob": "72e1618ebcfde50a2e5f0559c0ddc6c953565cca",
+      "bytes": 7762,
+      "includes_render_and_streaming_helpers": true,
+      "build_entry_relationship": "Separate translation unit; not selected by declared --entry argument. No compiler/link output proves it is included in the product."
+    }
+  },
+  "local_sources": [
+    {
+      "path": "src/asset/RuntimeAssetIntake.hpp",
+      "blob": "3c013744c5f43dc1fa59dc939826d00fe154119e",
+      "bytes": 4642,
+      "role": "Direct production-entry include; constrained bootstrap scene intake"
+    },
+    {
+      "path": "src/asset/Ktx2Container.hpp",
+      "blob": "1f30613e3252d4a0c162014f4cbfb171139d809f",
+      "bytes": 1774,
+      "role": "Transitive asset include; KTX2 identifier/basic header accessors only"
+    },
+    {
+      "path": "src/asset/AssetFormatPolicy.hpp",
+      "blob": "a1658e7614c843c747d2848bf8cccca0b5f6fa3a",
+      "bytes": 1792,
+      "role": "Runtime extension classification; product build reachability not proven"
+    },
+    {
+      "path": "src/render/GpuDrivenScene.hpp",
+      "blob": "bf765519e72b64d3902101432aa14b7202dc156d",
+      "bytes": 6058,
+      "role": "D3D11 compute culling sample with inline HLSL/D3DCompile; not directly included by production entry"
+    },
+    {
+      "path": "src/render/GpuHiZPyramid.hpp",
+      "blob": "4d79f04ea59776880b2aebf7bb2b0a3d58a03905",
+      "bytes": 5868,
+      "role": "D3D11 Hi-Z compute implementation with D3DCompile; not directly included by production entry"
+    },
+    {
+      "path": "src/render/ProductionGpuVisibility.hpp",
+      "blob": "bd85476c98f411f9f4ac41e9e678457243aecd20",
+      "bytes": 7141,
+      "role": "GPU frustum/distance/Hi-Z visibility helper; not directly included by production entry"
+    },
+    {
+      "path": "src/render/GpuSkinning.hpp",
+      "blob": "10c0664dad414a8c1739d3764db6448f9ee2a69a",
+      "bytes": 734,
+      "role": "Embedded HLSL text only; no C++ compile/bind path in this header"
+    },
+    {
+      "path": "src/render/GpuTimestampProfiler.hpp",
+      "blob": "428e82fe722b2aea81fdded2a22732b4768d4dc9",
+      "bytes": 2154,
+      "role": "D3D11 timestamp query helper; usage in shipping path not proven"
+    },
+    {
+      "path": "src/render/FrustumLOD.hpp",
+      "blob": "55fb0adf45fd27eab47167aab770caa4fc8b9c6e",
+      "bytes": 1092,
+      "role": "CPU frustum and distance LOD helper"
+    },
+    {
+      "path": "src/render/HiZOcclusion.hpp",
+      "blob": "e06fe9b1a03e3a71d714cec64e04b379212079f4",
+      "bytes": 1916,
+      "role": "CPU reference Hi-Z; occlusion query uses top-level scalar sample and ignores supplied rectangle"
+    },
+    {
+      "path": "src/render/MaterialBatcher.hpp",
+      "blob": "da7953de00a6f9bfa8babf1aba17da6ac538eea0",
+      "bytes": 635,
+      "role": "CPU grouping of draw records by material and mesh"
+    },
+    {
+      "path": "src/render/RenderFrameGraph.hpp",
+      "blob": "d8d151abe8767cb3a2d2e247c5f9b2da5a820c10",
+      "bytes": 1890,
+      "role": "CPU pass dependency scheduling; GPU barriers/fences not established"
+    },
+    {
+      "path": "src/render/ShadowCulling.hpp",
+      "blob": "c4ca449f4712fb432425438dbdc0b9c10b417ef5",
+      "bytes": 540,
+      "role": "CPU light-frustum sphere culling"
+    },
+    {
+      "path": "src/render/TransientGpuAllocator.hpp",
+      "blob": "e3a224273d3a1d7ad8ecdb4212d86868e9b4c222",
+      "bytes": 756,
+      "role": "CPU byte-vector transient allocator; not an actual GPU heap/resource allocator"
+    },
+    {
+      "path": "src/world/AsyncWorldStreaming.hpp",
+      "blob": "f620f190fd78482a41d4384af63a9113211d2432",
+      "bytes": 3474,
+      "role": "CPU worker/file-existence loading; resident state is not GPU residency"
+    },
+    {
+      "path": "src/world/StreamingUploadQueue.hpp",
+      "blob": "6e843479c13b269036a93435a151fb14a1cdfb12",
+      "bytes": 1055,
+      "role": "CPU queue of byte vectors; no GPU creation/copy/fence/release API"
+    },
+    {
+      "path": "src/runtime/RuntimeStack.hpp",
+      "blob": "afbcb72f4626c2076ff86f8c707f57afda263c6a",
+      "bytes": 8769,
+      "role": "Separate simple runtime world/culling/animation structures; not proven in declared production entry"
+    }
+  ],
+  "asset_tree": {
+    "actual_texture_or_scene_assets_found": false,
+    "existing_asset_files": [
+      "assets/branding/SHARNOU_ENGINE_LOGO_LOCK.md",
+      "assets/textures/README.md"
+    ],
+    "asset_readme_blob": "3bf6bc74e9f34cda077f85e2db2a639ccb409df0",
+    "gltf_or_glb_files": 0,
+    "ktx2_files": 0,
+    "avif_files": 0,
+    "conclusion": "No authored visual scene, hand-painted texture, glTF/GLB, KTX2 or AVIF fixture is present in the inspected baseline tree."
+  },
+  "source_findings": {
+    "d3dcompiler_source_reference": true,
+    "source_D3DCompile_call_count_in_declared_entry": 2,
+    "compute_shader_headers_contain_D3DCompile": true,
+    "compute_headers_in_declared_entry_transitive_include_closure": false,
+    "product_D3DCompiler_import": "UNDETERMINED_REQUIRES_ACTUAL_EXE_IMPORT_TABLE",
+    "avif_decode_output": "CPU RGBA8 surface; a separate D3D11 immutable texture upload exists in the renderer code path",
+    "ktx2_support": "Identifier and selected header accessors only; not a complete KTX2 parser, level index validator, Basis transcoder or GPU format mapper",
+    "gltf_support": "Constrained bootstrap parsing; not demonstrated full glTF 2.0/GLB accessor, buffer, material, scene, animation or extension validation",
+    "gpu_streaming": "No end-to-end GPU residency, upload fence, copy completion, eviction or deferred resource release proven",
+    "renderer_effects": "No stylized outline, multi-band toon lighting, AO, bloom, HDR tone mapping or temporal anti-aliasing in inspected primary inline shader"
+  },
+  "qualification_state": {
+    "exact_source_identity": "PASS",
+    "source_level_inventory": "PARTIAL_PASS",
+    "production_compile_link_map": "OPEN",
+    "compiler_presence_and_build": "OPEN",
+    "final_exe_and_dll_imports": "OPEN",
+    "real_hardware_capture": "OPEN",
+    "deterministic_visual_asset_fixture": "OPEN",
+    "independent_source_rerun": "OPEN",
+    "overall": "NOT_ACCEPTED"
+  }
+}

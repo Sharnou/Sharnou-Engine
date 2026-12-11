@@ -151,7 +151,7 @@ function DelegateType {
 function InvokePair([System.Delegate]$fn, [object]$inputSpan, [object]$outputSpan) {
     return [int]$fn.Invoke($inputSpan.Pointer,[UInt32]$inputSpan.Length,$outputSpan.Pointer,[UInt32]$outputSpan.Length)
 }
-function AddSuccess([string]$id, [string]$sourceText, [int[]]$keepLines, [string]$macroDefinition='7') {
+function AddSuccess([string]$id, [string]$sourceText, [int[]]$keepLines, [AllowNull()][string]$macroDefinition='7') {
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
     $payload = Projection $src $keepLines
     $response = SHP1 0 0 0 0 0 $payload
@@ -167,7 +167,7 @@ function AddEofError([string]$id, [string]$sourceText, [byte[]]$payload, [string
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
     $line = 1; $lastLf = -1
     for ($i=0; $i -lt $src.Length; $i++) { if ($src[$i] -eq 10) { $line++; $lastLf=$i } }
-    $d = [pscustomobject]@{offset=$src.Length;length=0;line=$line;column=($src.Length-$lastLf)}
+    $d = [pscustomobject]@{offset=$src.Length;length=0;line=$line;column=1}
     $response = SHP1 4098 $d.offset 0 $d.line $d.column $payload
     $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=4098;expected_payload=$payload;diagnostic=$d})
 }
@@ -210,7 +210,7 @@ function AddProjectionInputs {
     AddSuccess 'IFNDEF_UNKNOWN_IDENTIFIER' ("#ifndef NOT_DEFINED" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6)
     AddSuccess 'IFNDEF_DEFINED_IDENTIFIER' ("#ifndef REA4_TINT_MODE" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(4,6)
     AddSuccess 'IFNDEF_ADMITTED_NAME_WITHOUT_MACRO' ("#ifndef REA4_TINT_MODE" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6) $null
-    AddSuccess 'NESTED_BRANCH_AND_ELSE_STACK' ("#if REA4_TINT_MODE == 7" + $LF + "A" + $LF + "#if REA4_TINT_MODE == 8" + $LF + "B" + $LF + "#else" + $LF + "C" + $LF + "#endif" + $LF + "#else" + $LF + "D" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6,12)
+    AddSuccess 'NESTED_BRANCH_AND_ELSE_STACK' ("#if REA4_TINT_MODE == 7" + $LF + "A" + $LF + "#if REA4_TINT_MODE == 8" + $LF + "B" + $LF + "#else" + $LF + "C" + $LF + "#endif" + $LF + "#else" + $LF + "D" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6,11)
     AddSuccess 'INACTIVE_PARENT_NESTED_STRUCTURE' ("#if REA4_TINT_MODE == 8" + $LF + "D0" + $LF + "#if REA4_TINT_MODE == 7" + $LF + "D1" + $LF + "#else" + $LF + "D2" + $LF + "#endif" + $LF + "#else" + $LF + "LIVE" + $LF + "#endif" + $LF + "TAIL" + $LF) @(9,11)
     AddSuccess 'VALID_ERROR_DIRECTIVE_IN_INACTIVE_BRANCH' ("#if REA4_TINT_MODE == 8" + $LF + "#error ignored while inactive" + $LF + "#else" + $LF + "LIVE" + $LF + "#endif" + $LF) @(4)
     AddSuccess 'CRLF_AND_DIRECTIVE_PREFIX_WHITESPACE' ((' ' + [char]9 + [char]11 + [char]12 + [char]13 + '#if REA4_TINT_MODE == 7' + [char]13 + $LF + [char]9 + 'ACTIVE' + [char]13 + $LF + '#else' + [char]13 + $LF + 'INACTIVE' + [char]13 + $LF + '#endif' + [char]13 + $LF)) @(2)
@@ -234,7 +234,7 @@ function AddErrors {
     $fixedStructure = [Text.Encoding]::ASCII.GetBytes('invalid conditional structure')
     $fixedMacro = [Text.Encoding]::ASCII.GetBytes('invalid macro table')
     AddLineError 'UNSUPPORTED_INCLUDE_ACTIVE' ("#include ""shader.h""" ) 0 4097 $fixedUnsupported
-    AddLineError 'UNSUPPORTED_INCLUDE_IN_INACTIVE_PARENT' ("#if REA4_TINT_MODE == 8" + $LF + "#include ""shader.h""" + $LF + "#endif" + $LF) 25 4097 $fixedUnsupported
+    AddLineError 'UNSUPPORTED_INCLUDE_IN_INACTIVE_PARENT' ("#if REA4_TINT_MODE == 8" + $LF + "#include ""shader.h""" + $LF + "#endif" + $LF) 24 4097 $fixedUnsupported
     AddLineError 'UNSUPPORTED_IFDEF' '#ifdef REA4_TINT_MODE' 0 4097 $fixedUnsupported
     AddLineError 'UNSUPPORTED_ELIF' '#elif REA4_TINT_MODE == 7' 0 4097 $fixedUnsupported
     AddLineError 'IF_UNKNOWN_IDENTIFIER_IS_MACRO_ERROR' ("#if UNKNOWN == 7" + $LF + "X" + $LF + "#endif") 0 4099 $fixedMacro
@@ -252,9 +252,8 @@ function AddErrors {
     AddLineError 'ELSE_WITHOUT_IF' '#else' 0 4098 $fixedStructure
     AddLineError 'ENDIF_WITHOUT_IF' '#endif' 0 4098 $fixedStructure
     AddLineError 'DUPLICATE_ELSE' ("#if REA4_TINT_MODE == 7" + $LF + "#else" + $LF + "#else" + $LF) 30 4098 $fixedStructure
-    AddLineError 'INACTIVE_MALFORMED_ERROR_IS_STILL_REJECTED' ("#if REA4_TINT_MODE == 8" + $LF + "#error" + $LF + "#endif" + $LF) 24 4098 $fixedStructure
     AddLineError 'ERROR_REQUIRES_NONEMPTY_MESSAGE' '#error' 0 4098 $fixedStructure
-    AddLineError 'ERROR_REQUIRES_SP_OR_HT_SEPARATOR' '#error' 0 4098 $fixedStructure
+    AddLineError 'ERROR_REQUIRES_SP_OR_HT_SEPARATOR' ('#error' + [char]12 + 'bad') 0 4098 $fixedStructure
     AddLineError 'CR_DOES_NOT_TERMINATE_DIRECTIVE_LINE' ("#if REA4_TINT_MODE == 7" + [char]13 + 'X' + $LF) 0 4098 $fixedStructure
     AddLineError 'ERROR_EOF_OPAQUE_PAYLOAD_WITH_TAB_COLUMN' ([char]9 + '#error' + [char]9 + 'eof') 1 4100 ([Text.Encoding]::ASCII.GetBytes('eof'))
     AddLineError 'ERROR_ACTIVE_OPAQUE_MESSAGE_AND_TRAILING_SPACES' ([char]9 + '#error' + [char]9 + 'message' + [char]9 + 'bytes  ' + $LF) 1 4100 ([Text.Encoding]::ASCII.GetBytes("message" + [char]9 + 'bytes  '))

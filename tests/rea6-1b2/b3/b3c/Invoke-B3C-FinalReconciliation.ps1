@@ -271,12 +271,17 @@ for($i=0;$i-lt 48;$i++){
  AssertEqual $p.input_bytes $m.input_bytes "B2.$i.matrix_input_bytes"
  AssertEqual $p.a4_return $r.candidate_return "B2.$i.candidate_return"
  AssertEqual $p.control_return $r.control_return "B2.$i.control_return"
- AssertEqual $p.a4_sha256 $r.candidate_output_sha256 "B2.$i.candidate_output_sha256"
- AssertEqual $p.control_sha256 $r.control_output_sha256 "B2.$i.control_output_sha256"
+ $expectedCandidateHash=if($p.a4_bytes-eq 0){''}else{[string]$p.a4_sha256}
+ $expectedControlHash=if($p.control_bytes-eq 0){''}else{[string]$p.control_sha256}
+ AssertEqual $expectedCandidateHash $r.candidate_output_sha256 "B2.$i.candidate_output_sha256"
+ AssertEqual $expectedControlHash $r.control_output_sha256 "B2.$i.control_output_sha256"
  AssertEqual $p.byte_identical $r.byte_identical "B2.$i.byte_identical"
  if(-not $p.byte_identical-or -not $r.byte_identical-or -not $r.input_immutable-or -not $r.guards_preserved){throw "B3C_B2_GUARD_OR_PARITY:$($p.case_id)"}
- AssertEqual $p.a4_bytes $m.capacity "B2.$i.candidate_output_capacity_bytes"
- AssertEqual $p.control_bytes $m.capacity "B2.$i.control_output_capacity_bytes"
+ $expectedAllocatedOutputBytes=if([bool]$m.null_output){0}else{[int]$m.capacity}
+ AssertEqual $p.a4_bytes $expectedAllocatedOutputBytes "B2.$i.candidate_output_capacity_bytes"
+ AssertEqual $p.control_bytes $expectedAllocatedOutputBytes "B2.$i.control_output_capacity_bytes"
+ if([bool]$m.null_output -and $m.expected_written_length-ne 0){throw "B3C_NULL_OUTPUT_EXPECTED_WRITE:$($p.case_id)"}
+ if(-not [bool]$m.null_output -and ($m.expected_written_length-lt 36-or $m.expected_written_length-gt $m.capacity)){throw "B3C_OUTPUT_LENGTH_PROFILE:$($p.case_id)"}
  AssertEqual $r.capacity $m.capacity "B2.$i.capacity"
  AssertEqual $r.expected_return $m.expected_return "B2.$i.expected_return"
  AssertEqual $p.a4_return $m.expected_return "B2.$i.matrix_candidate_return"

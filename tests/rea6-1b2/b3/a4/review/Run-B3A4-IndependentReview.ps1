@@ -217,10 +217,13 @@ function Make-NativeCall([System.Delegate]$native,[byte[]]$inputBytes,[bool]$nul
         $inputPointer=if($nullInput){[IntPtr]::Zero}else{$inputSpan.data}
         $outputPointer=if($nullOutput){[IntPtr]::Zero}else{$outputSpan.data}
         $inputLength=[UInt32]$inputBytes.Length
-        $inputBefore=if($nullInput){[byte[]]@()}else{Read-Span $inputSpan}
+        [byte[]]$inputBefore=[byte[]]::new(0)
+        if(-not $nullInput){$inputBefore=Read-Span $inputSpan}
         $return=[int]$native.Invoke($inputPointer,$inputLength,$outputPointer,[UInt32]$outputCapacity)
-        $output=if($nullOutput){[byte[]]@()}else{Read-Span $outputSpan}
-        $inputAfter=if($nullInput){[byte[]]@()}else{Read-Span $inputSpan}
+        [byte[]]$output=[byte[]]::new(0)
+        if(-not $nullOutput){$output=Read-Span $outputSpan}
+        [byte[]]$inputAfter=[byte[]]::new(0)
+        if(-not $nullInput){$inputAfter=Read-Span $inputSpan}
         $inputImmutable=if($nullInput){$true}else{BytesEqual $inputBefore $inputAfter}
         $guards=($nullInput -or (Check-Guards $inputSpan)) -and ($nullOutput -or (Check-Guards $outputSpan))
         $tailClean=$true

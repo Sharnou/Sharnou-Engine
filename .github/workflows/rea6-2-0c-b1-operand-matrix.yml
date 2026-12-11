@@ -69,7 +69,7 @@ jobs:
             Invoke-WebRequest -Uri $url -Headers $headers -OutFile $path -MaximumRedirection 10
             $bytes = (Get-Item -LiteralPath $path).Length
             $sha = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($bytes -ne $item.bytes -or $sha -ne $item.sha) { throw "IMMUTABLE_INPUT_IDENTITY:$($item.name):$bytes:$sha" }
+            if ($bytes -ne $item.bytes -or $sha -ne $item.sha) { throw "IMMUTABLE_INPUT_IDENTITY:$($item.name):${bytes}:${sha}" }
           }
 
       - name: Run primary matrix and independent-input integrity validation

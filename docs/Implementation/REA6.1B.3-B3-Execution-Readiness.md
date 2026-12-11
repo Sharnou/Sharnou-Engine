@@ -79,23 +79,22 @@ These are evidence sub-milestones beneath B3-0. Their ACCEPT status applies only
 |---|---|---|---|
 | B3-0-RE-A | Inspect exact E4-C source tree, export control flow, PE dependency boundary and unwind metadata | **ACCEPT** | Exact E4-C source and DLL identities reproduced; complete 252-entry tree scanned; all 8 Sharnou source files scanned with zero SHNP/SHP1/SHN_PP/REA4_TINT_MODE/SHNQ1/SHNR1 markers; DLL has one Lexer export, zero import-related directories, zero-filled .idata and 13 runtime-function records. |
 | B3-0-RE-B | Construct and consistency-audit the fresh B3RE delta | **ACCEPT — fixture consistency only** | B3RE-001..028 have exact request and expected SHP1 bytes/hashes; independent analysis verifier reconstructed 28/28 with zero discrepancies; 28 unique IDs and zero overlap with the 69-case core; deterministic generator rerun. This is not native execution or external review. |
-| B3-0-RE-C | Separate independent contract adjudication and candidate freeze | **DEFER — NEXT** | A genuinely separate reviewer under [B3-0-RE-C issue #58](https://github.com/Sharnou/Sharnou-Engine/issues/58) must inspect E4-C evidence, all 69 core vectors, and each B3RE candidate. Assign ACCEPT / REVISE / DEFER / EXCLUDE per case, resolve all semantic disputes, and issue an exact-hash review artifact. No owner attestation, signature or identity proof is required; evidence must be reproducible. |
-
+| B3-0-RE-C1 | Canonical B3RE exact-byte corpus, SHA-256 closure and committed-source verifier replay | **ACCEPT — C1 scope only** | Canonical 28-case corpus and validation report committed; portable verifier fetched from the branch and executed against the committed corpus and 69-vector core. All 28 request/response hashes and lengths, RequestBytes/layout, SHP1 fields/payloads/capacities pass. This validates fixture serialization, not native semantics. [C1 closure](https://github.com/Sharnou/Sharnou-Engine/blob/rea6-1b3-b3-0-reverse-engineering-20261211/docs/Implementation/REA6.1B.3-B3-0-RE-C1-Corpus-Closure.md). |
+| B3-0-RE-C2 | Separate independent review of E4-C pins, all 69 core vectors, all 28 B3RE candidates and normative semantics | **DEFER — SOLE NEXT MILESTONE** | Issue [#67](https://github.com/Sharnou/Sharnou-Engine/issues/67) requires a separate reviewer process, exact reconstruction and per-case ACCEPT / REVISE / DEFER / EXCLUDE dispositions. |
 ### Evidence interpretation boundary
 
 The accepted E4-C binary is a B.2-only lexer. It does not implement SHNP1/SHP1, macro-table admission, conditional evaluation or same-length source projection. The B3RE expected outputs are generated from the proposed protocol contract. They are **not recovered E4-C behavior**, not historical recovered cases and not native runtime observations. This distinction is binding for all B3-0 and B3-A reports.
 
-The 69-case core remains the existing B3 tagged candidate suite. The 28 B3RE candidates are additional review material only. Do not state that the B3 acceptance population is 97 or freeze those cases until B3-0-RE-C completes case-by-case adjudication.
+The existing 69-case tagged core remains unchanged. The canonical B3RE corpus adds 28 exact-byte candidates, giving 97 proposed review records with zero ID overlap. This is not a frozen or accepted 97-case B3 population. Each B3RE case remains CANDIDATE_RETAINED_PENDING_C2 until the independent case adjudication under #67 assigns its final disposition.
 
 ## 10. Next milestones
 
-1. **B3-0-RE-C — Independent contract/candidate adjudication.** This is the sole next milestone. Its reviewer package must bind the E4-C source SHA, E4-C DLL SHA, PE/unwind audit, current protocol document, 69-case core hash, B3RE candidate hash, and all exact input/output hashes. The result must identify every case disposition and every protocol correction. The exact candidate JSON SHA-256 is `30108575ba29de17d4ffba9136d3ee321df2523bc5fcfb0761e183c04c2e76e3`; the candidate audit SHA-256 is `03ff579ebf65ac8b80ff1a87f9345869dfc2a518eed160b00b34180a0ab4ef48`. Overall B3-0 remains DEFER until this output is inspected and qualified.
-2. **B3-0 aggregate — Protocol and oracle closure.** May become ACCEPT only after RE-C ACCEPT and every B3-0 acceptance criterion is satisfied. It does not implement production code.
-3. **B3-A — Native implementation and primary qualification.** Already authorized, but blocked until B3-0 ACCEPT. Begin from exact Engine SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. Production parser, preprocessor, projection and primary product-facing harness must be Sharnou-native and built with Compiler pin `915ca1cfd9b6bd2644744a6964db5319ebf4e67`. Preserve the one-export/two-String ABI, the B.2 SHL1 path and the zero-import/no-sidecar/no-dynamic-loading boundary.
+1. **B3-0-RE-C2 — Separate independent review (#67). SOLE NEXT MILESTONE.** C1 has completed its exact-byte corpus construction and committed-source replay scope. C2 must independently inspect the E4-C source/DLL/PE evidence; reconstruct/review the unchanged 69-case core; independently reconstruct and adjudicate all 28 B3RE cases; verify exact hashes, offsets, diagnostics, phase precedence and normative semantics; and provide a discrepancy ledger with per-case ACCEPT / REVISE / DEFER / EXCLUDE outcomes. The canonical candidate corpus SHA-256 is `fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a`; validation report SHA-256 is `cd4ebd63a5aa2b3fb48d1bba15ead1af0465c34533787c00071cc158a1eb0e22`; executed verifier SHA-256 is `12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7`. The count of 97 remains a proposed review population; the frozen count is unset. Overall B3-0 remains DEFER.
+2. **B3-0 aggregate — Protocol and oracle closure (#59).** May become ACCEPT only after RE-C/C2 ACCEPT and every B3-0 acceptance criterion is independently met. It does not implement production code.
+3. **B3-A — Native implementation and primary qualification.** Already authorized, but blocked until B3-0 aggregate ACCEPT. Begin from exact Engine SHA `2d96f2525d7d57cb4ba0a141af34af666472c701`. Production parser, preprocessor, projection and primary product-facing harness must be Sharnou-native and built with Compiler pin `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`. Preserve the one-export/two-String ABI, the B.2 SHL1 path and the zero-import/no-sidecar/no-dynamic-loading boundary.
 4. **B3-B — Independent downloaded-package qualification.** Begins only after B3-A ACCEPT. Use a separate Windows Server 2022 AMD64 run/process; download by immutable artifact ID; re-inspect PE/unwind; independently reconstruct and replay every B3-0-frozen case.
 5. **B3-C — Exact-head aggregate reconciliation.** Begins only after B3-A and B3-B ACCEPT on the identical Engine source SHA. Reconcile all ledgers and hashes; zero unexplained discrepancies required.
 6. **B.4 — Separate future gate.** Not authorized by B3-C; requires its own qualification plan and explicit authorization.
-
 ## 11. Native implementation architecture constraints to carry into B3-A
 
 The accepted E4-C source proves the following existing Sharnou-native primitives in the product boundary: `sh_string_is_null`, `sh_string_length`, `sh_span_read_u8_at`, and `sh_span_write_u8`. No SHNP parser, macro table, conditional stack or allocator API was observed in the accepted eight Sharnou source files. B3-A must not invent unavailable builtins or introduce a foreign wrapper.
@@ -154,16 +153,18 @@ The first production implementation branch must be created directly from E4-C En
 B3-B and B3-C retain their existing issue numbers; no duplicate parent issues were created. B.4 remains unauthorized.
 
 
-## 14. B3-0-RE-C case-review closure subtasks (2026-12-11)
+## 14. B3-0-RE-C1 corpus closure and C2 review gate
 
-A technical case-by-case adjudication was committed at `docs/Implementation/REA6.1B.3-B3-0-RE-C-Technical-Case-Adjudication.md`. It is explicitly **partial and not independent acceptance**.
+B3-0-RE-C1 (#66) produced a canonical, machine-readable 28-case corpus and replayed the committed portable verifier source against the committed corpus and unchanged 69-case core.
 
-- B3RE candidate dispositions: 27 ACCEPT-for-candidate-retention; B3RE-026 DEFER due to insufficiently explicit normative semantics for an empty `#error` in an inactive parent.
-- Existing 69-vector oracle: 69 records directly inspected; its 69/69 report is same-environment reference reconstruction only, not native execution or external review.
-- The repository does not yet contain a standalone canonical 28-case executable JSON corpus with complete exact requests/responses and field-level manifest. Do not claim 97 frozen cases.
+- Canonical corpus: `tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json`; SHA-256 `fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a`.
+- Validation report: `tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json`; SHA-256 `cd4ebd63a5aa2b3fb48d1bba15ead1af0465c34533787c00071cc158a1eb0e22`.
+- Executed portable verifier: `tests/rea6-1b2/b3/Verify-B3RE-Corpus.js`; SHA-256 `12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7`.
+- Replay: request hashes/lengths 28/28 PASS; response hashes/lengths 28/28 PASS; RequestBytes and structural layout 28/28 PASS; SHP1 result/diagnostic/payload/required/capacity fields 28/28 PASS; 69 core IDs + 28 B3RE IDs; zero overlap. Layout population: 14 INVALID_REQUEST, 13 VALID_CANONICAL, 1 RESOURCE_LIMIT.
+- B3RE-026 is retained for candidate review: the normative interface explicitly requires a non-empty `#error` message and says malformed empty-message syntax is `SHN_PP_CONDITIONAL_STRUCTURE` in active and inactive branches. Leading-zero decimal forms are explicitly allowed by `[0-9]+`. C2 must independently verify these interpretations and expected results.
+- All B3RE entries remain `CANDIDATE_RETAINED_PENDING_C2`; 97 is a proposed review count, not a frozen acceptance count. The frozen count remains null.
+- The portable ECMAScript verifier was executed from its committed branch content in an isolated JavaScript runtime. The supplementary Windows PowerShell verifier is committed but was not run in this environment. Neither verifier performs a native DLL call or proves SHNP1 semantics.
 
-New closure subtasks:
-- [#66 — B3-0-RE-C1 canonical exact-byte corpus and hash closure](https://github.com/Sharnou/Sharnou-Engine/issues/66): materialize and validate exact requests/responses, resolve or retain DEFER for B3RE-026, verify all IDs and hashes.
-- [#67 — B3-0-RE-C2 separate independent review](https://github.com/Sharnou/Sharnou-Engine/issues/67): separate process review of E4-C pins, all 69 core cases, every retained B3RE case and normative semantics.
-
-B3-0-RE-C (#58) remains DEFER until #66 and #67 are ACCEPT and the final case dispositions are reconciled. B3-0 aggregate (#59) and B3-A0 (#60) remain blocked. No native implementation or compiler invocation is permitted before B3-0 aggregate ACCEPT.
+**C1 (#66): ACCEPT — exact-byte corpus construction, hash/layout/field closure and committed-source replay.**  
+**C2 (#67): OPEN / SOLE NEXT MILESTONE — separate independent review.**  
+**B3-0-RE-C (#58) and B3-0 aggregate (#59): DEFER** until C2 is independently reviewed and the final case dispositions qualify. B3-A0 (#60) and all native B3-A work remain blocked. No compiler invocation, native DLL call or workflow dispatch has occurred.

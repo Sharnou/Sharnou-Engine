@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: REA6.1B.3-B3-A3-Native-\${{ github.run_id }}-\${{ github.run_attempt }}
+          name: REA6.1B.3-B3-A3-Native-primary
           path: |
             B3A3-Evidence/
             REA6.1B.3-B3-A3-Native-Evidence.zip

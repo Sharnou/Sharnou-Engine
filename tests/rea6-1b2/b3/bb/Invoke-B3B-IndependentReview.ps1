@@ -169,7 +169,7 @@ $mp=Join-Path $inner 'B3A5-Package-Manifest.json'
 Check 'Package manifest hash is exact' ((HF $mp)-eq $E.ManifestSha) (HF $mp)
 $m=Get-Content $mp -Raw|ConvertFrom-Json -Depth 100
 Check 'Package manifest fixes the exact Engine/compiler/run and 359 entries' ($m.engine_commit-eq $E.Engine-and $m.compiler_commit-eq $E.Compiler-and [string]$m.workflow_run_id-eq '48777526209'-and $m.entries.Count-eq 359-and $m.file_count-eq 359) ''
-$n=VerifyManifest $inner $mp;Check 'Every manifest path,size,SHA and closed package membership verifies' ($n-eq 359) "verified=$n"
+$manifestEntryCount=VerifyManifest $inner $mp;Check 'Every manifest path,size,SHA and closed package membership verifies' ($manifestEntryCount-eq 359) "verified=$manifestEntryCount"
 $build=Join-Path $inner 'archives/B3A5-Build-Evidence.zip';$native=Join-Path $inner 'archives/B3A5-Native-Evidence.zip'
 Check 'Nested build/native archive hashes match closure' ((HF $build)-eq $E.BuildZip-and (HF $native)-eq $E.NativeZip) ''
 Check 'Nested archives fully decompress and CRC-check' ((ZipCheck $build)-eq 29-and (ZipCheck $native)-eq 356) ''
@@ -258,7 +258,7 @@ try{
    if(-not $src1-or -not $src2-or -not $guard){throw "B2_GUARD_INPUT:$($m.case_id)"}
    $written=[int]$m.expected_written_length;$header=@();$tc=0;$th=HashBytes ([byte[]]@())
    if($null-ne $outc){if($written-gt $cap){throw 'B2_WRITTEN_GT_CAPACITY'};for($t=$written;$t-lt $cap;$t++){if($cb[$t]-ne 0xa5-or $bb[$t]-ne 0xa5){throw "B2_TAIL:$($m.case_id)"}}
-    if($written-ge 36){$header=@(for($d=0;$d-lt 9;$d++){U32 $cb ($d*4)});if(($header-join '|')-ne ($m.expected_header_fields-join '|')){throw "B2_HEADER:$($m.case_id)"};$tc=[int]$header[3];$n=$written-36;if($n-ne $tc*24){throw "B2_TOKEN_LENGTH:$($m.case_id)"};$tokens=[byte[]]::new($n);if($n){[Buffer]::BlockCopy($cb,36,$tokens,0,$n)};$th=HashBytes $tokens;if($tc-ne [int]$m.expected_token_count-or $(if($tc -eq 0){''}else{$th}) -ne [string]$m.expected_token_sha256){throw "B2_TOKEN_HASH:$($m.case_id)"}}
+    if($written-ge 36){$header=@(for($d=0;$d-lt 9;$d++){U32 $cb ($d*4)});if(($header-join '|')-ne ($m.expected_header_fields-join '|')){throw "B2_HEADER:$($m.case_id)"};$tc=[int]$header[3];$tokenBytes=$written-36;if($tokenBytes-ne $tc*24){throw "B2_TOKEN_LENGTH:$($m.case_id)"};$tokens=[byte[]]::new($tokenBytes);if($tokenBytes){[Buffer]::BlockCopy($cb,36,$tokens,0,$tokenBytes)};$th=HashBytes $tokens;if($tc-ne [int]$m.expected_token_count-or $(if($tc -eq 0){''}else{$th}) -ne [string]$m.expected_token_sha256){throw "B2_TOKEN_HASH:$($m.case_id)"}}
    }elseif($written-ne 0){throw "B2_NULL_OUTPUT_WRITE:$($m.case_id)"}
    if($m.lane-like 'HIGH_*'){if($null-eq $ci-or $null-eq $outc-or $ci.ptr.ToInt64()-le 0xffffffff-or $outc.ptr.ToInt64()-le 0xffffffff){throw "B2_HIGH_ADDRESS:$($m.case_id)"}}
    $script:b2.Add([pscustomobject]@{index=$i+1;lane=$m.lane;case_id=$m.case_id;mode=$m.mode;input_sha256=(HashBytes $data);input_bytes=$data.Length;capacity=$cap;candidate_return=$cr;control_return=$br;expected_return=$m.expected_return;candidate_output_sha256=$(if($cb.Length){HashBytes $cb}else{''});control_output_sha256=$(if($bb.Length){HashBytes $bb}else{''});byte_identical=$true;input_immutable=($src1-and $src2);guards_preserved=$guard;header_fields=$header;token_count=$tc;token_sha256=$th;disposition='PASS'})
@@ -278,7 +278,7 @@ $script:diff|ConvertTo-Json -Depth 30|Set-Content (Join-Path $EvidenceRoot 'B3B-
 $report=[ordered]@{
  schema='sharnou-rea61b3-b3-b-independent-downloaded-package-review/1'
  disposition='PASS_INDEPENDENT_B3_B_REVIEW_PENDING_B3_C_EXACT_HEAD_RECONCILIATION'
- artifact=[ordered]@{artifact_id='16519522584';primary_run_id='48777526209';outer_sha256=$E.ArtifactSha;inner_sha256=$E.InnerSha;manifest_entries=$n}
+ artifact=[ordered]@{artifact_id='16519522584';primary_run_id='48777526209';outer_sha256=$E.ArtifactSha;inner_sha256=$E.InnerSha;manifest_entries=$manifestEntryCount}
  source=[ordered]@{engine_source_sha=$EngineSourceSha;e4c_ancestor=$E.E4Base;compiler_pin=$E.Compiler;corpus_sha256=$E.Corpus}
  reviewer=[ordered]@{workflow_commit_sha=$ReviewerWorkflowSha;workflow_blob_sha=$ReviewerWorkflowBlobSha;script_blob_sha=$ReviewerScriptBlobSha;run_id=$env:GITHUB_RUN_ID;job=$env:GITHUB_JOB;os=$env:RUNNER_OS;process_architecture=[Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString();primary_test_driver_imported=$false;primary_in_memory_dll_used=$false}
  replay=[ordered]@{b3_cases=$script:b3.Count;b3_core=$core.Count;b3re=$re.Count;b2_calls=$script:b2.Count;b2_byte_parity=@($script:b2|Where-Object {-not $_.byte_identical}).Count;checks=$script:checks.Count;failed_checks=@($script:checks|Where-Object {-not $_.passed}).Count;discrepancies=$script:diff.Count}

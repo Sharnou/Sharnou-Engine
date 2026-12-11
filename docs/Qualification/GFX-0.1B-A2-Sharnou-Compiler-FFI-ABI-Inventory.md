@@ -95,3 +95,44 @@ This report therefore does **not** authorize, recommend or claim a full Engine C
 **General native FFI/ABI qualification:** NOT ESTABLISHED.  
 **Recommended #88 outcome:** DEFER pending independent exact-head replay and Windows/binary evidence.  
 **#83 / #89 / #76:** unchanged; #76 stays blocked.
+
+
+## 7. Corrective inventory — complete fixed host-intrinsic surface
+
+**Correction to sections 2.6 and 3:** the prior summary over-focused on the D3D11 intrinsic and did not enumerate the other compiler-recognized host-service intrinsics in the pinned Stage0 builtin table. The general-FFI conclusion remains unchanged, but the prior capability table was incomplete as an inventory of native host services. The following list is derived from the pinned `Stage0/SharnouCompiler.ps1` builtin table and the corresponding `Emit-BuiltinCall` lowering dispatch (blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`).
+
+| Sharnou builtin | Signature | Lowering / behavior | Boundaries |
+|---|---|---|---|
+| `sh_string_length` | String -> Integer | Returns the stored byte length | Byte count; not Unicode scalar count |
+| `sh_string_is_null` | String -> Integer | Tests pointer slot for null | Compiler String representation only |
+| `sh_string_equal` | String, String -> Integer | Length check then byte comparison | No locale/culture semantics |
+| `sh_log` | String -> Integer | Writes String to standard output | Fixed host output path |
+| `sh_memory_fill` | Integer, Integer -> Integer | Fills bounded compiler scratch memory | Not arbitrary process memory allocation |
+| `sh_memory_byte_at` | Integer -> Integer | Reads one byte from compiler scratch memory | Bounded scratch slot |
+| `sh_span_read_u8` | String, Integer -> Integer | Bounds-checks String pointer/length and reads byte | Narrow byte access only |
+| `sh_span_read_u8_at` | String, Integer -> Integer | Related bounded byte-read intrinsic | Narrow byte access only |
+| `sh_span_write_u8` | String, Integer, Integer -> Integer | Bounds-checks and writes byte through String pointer | Caller-provided span; not general pointer API |
+| `sh_file_exists` | String -> Integer | Uses fixed `CreateFileA` path and closes handle | Caller path; no selected-root containment or sandbox |
+| `sh_file_size` | String -> Integer | Uses `CreateFileA` / `GetFileSizeEx` | Integer result contract is bounded; no safe workspace API |
+| `sh_asset_read_count` | String, Integer -> Integer | Reads bounded byte count into compiler scratch storage | Capacity bounded to 4096; read-only; no root containment |
+| `sh_asset_read_byte` | String, Integer -> Integer | Reads prefix through requested index and returns byte | Index bounded to 0..4095; read-only; no root containment |
+| `sh_window_probe` | String -> Integer | Creates hidden predefined `STATIC` window, updates, pumps one message, destroys | No app-defined WndProc/callback; not a persistent event loop |
+| `sh_window_pump_once` | () -> Integer | Performs one bounded `PeekMessageA` / translate / dispatch operation | No persistent event loop or callback registration |
+| `sh_thread_sync_probe` | () -> Integer | Creates/waits/closes worker thread and creates/waits/releases/closes mutex | Fixed probe; not a task scheduler, async runtime or general synchronization ABI |
+| `sh_d3d11_render_demo` | String, Integer -> Integer | Hard-coded Win32/DXGI/D3D11 device/swapchain/RTV solid-clear/present loop | Fixed intrinsic; bounded 1..240 frames; hardware/WARP mode not surfaced; no geometry/shader draw |
+
+### Native service security consequence
+
+The file intrinsics open the caller-provided path directly through the fixed `CreateFileA` lowering. They do not receive a workspace root, capability token, path policy, reparse-point policy or authorization context. They therefore **must not** be treated as the implementation of #101 project-root-safe workspace I/O or #102 capability security. They are a narrow read-only host bridge for compiler fixtures and simple probes; project workspace operations still require a root-confined API and independently tested authorization boundary.
+
+The hidden-window probe and single-message pump are not a production message subsystem. The thread/mutex intrinsic is not a reusable scheduler. The D3D11 intrinsic is not general COM or renderer binding and can fall back to WARP without exposing selected adapter identity. These limits are part of the API contract, not unimplemented guarantees.
+
+### Updated capability classification
+
+The compiler has a useful but **hard-coded fixed host-intrinsic surface** across console output, bounded compiler scratch/span memory, read-only file access, a limited hidden-window probe, a thread/mutex probe and D3D11 solid-clear. This surface is more than the D3D11 intrinsic alone, but it is not a generic FFI capability. There is still no general source declaration for external API signatures, no arbitrary pointer/struct layout, no function pointers or callbacks, no dynamic DLL loader, and no general COM/vtable binding interface.
+
+### B2 runtime evidence in progress
+
+A separate Engine branch `gfx-0-1b-b2-native-host-runtime-20261212` and draft PR #137 now provide a Windows qualification harness that calls the fixed host intrinsics from Sharnou source, executes the resulting PE, independently parses and re-executes the downloaded PE, and reconciles the same-head output. Its workflow run must be inspected before assigning a runtime disposition. A green policy workflow or presence of the harness is not runtime qualification.
+
+**Status correction:** the static inventory's statement that native Windows execution was not run applies only to the A2 static-review task. The separate B2 runtime test is pending. #88 remains OPEN / DEFER; B2 acceptance, if achieved, will qualify only the enumerated fixed intrinsic surface on its tested Windows runner and will not establish general FFI or the full Engine build route.

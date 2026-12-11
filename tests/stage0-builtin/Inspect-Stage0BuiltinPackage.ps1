@@ -85,18 +85,87 @@ function Inspect-Dll([string]$Path){
         delay_import_rva=(U32 $b ($opt+216));clr_rva=(U32 $b ($opt+224))
     }
 }
+function Inspect-Executable([string]$Path){
+    [byte[]]$b=[IO.File]::ReadAllBytes($Path)
+    if($b.Length -lt 512 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A){throw 'EXE_MZ_INVALID'}
+    $pe=[int](U32 $b 0x3C)
+    if(($pe+24) -gt $b.Length -or $b[$pe] -ne 0x50 -or $b[$pe+1] -ne 0x45){throw 'EXE_PE_SIGNATURE_INVALID'}
+    $machine=U16 $b ($pe+4);$count=U16 $b ($pe+6);$optSize=U16 $b ($pe+20);$opt=$pe+24;$magic=U16 $b $opt
+    if($machine -ne 0x8664 -or $magic -ne 0x20B){throw 'EXE_NOT_AMD64_PE32_PLUS'}
+    $sections=[Collections.Generic.List[object]]::new()
+    for($i=0;$i -lt $count;$i++){
+        $h=$opt+$optSize+40*$i
+        if($h+40 -gt $b.Length){throw 'EXE_SECTION_BOUNDS'}
+        $sections.Add([pscustomobject]@{name=([Text.Encoding]::ASCII.GetString($b,$h,8).Trim([char[]]@(0)));rva=(U32 $b ($h+12));raw=(U32 $b ($h+16));ptr=(U32 $b ($h+20))})
+    }
+    $s=$sections.ToArray()
+    $importRva=U32 $b ($opt+120);$importSize=U32 $b ($opt+124)
+    if($importRva -eq 0 -or $importSize -lt 20){throw 'EXE_IMPORT_DIRECTORY_MISSING'}
+    $dlls=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $imports=[Collections.Generic.List[string]]::new()
+    $descriptors=0;$terminated=$false
+    for($d=0;$d -lt [Math]::Min(128,[int]($importSize/20));$d++){
+        $at=Raw ([UInt32]($importRva+20*$d)) 20 $s $b.Length
+        $oft=U32 $b $at;$nameRva=U32 $b ($at+12);$ft=U32 $b ($at+16)
+        if(($oft -bor $nameRva -bor $ft) -eq 0){$terminated=$true;break}
+        $descriptors++;$dll=Z $b (Raw $nameRva 1 $s $b.Length);$null=$dlls.Add($dll);if($oft -eq 0){$oft=$ft}
+        $thunkEnd=$false
+        for($t=0;$t -lt 4096;$t++){
+            $value=U64 $b (Raw ([UInt32]($oft+8*$t)) 8 $s $b.Length)
+            if($value -eq 0){$thunkEnd=$true;break}
+            $vb=[BitConverter]::GetBytes($value)
+            if(($vb[7] -band 0x80) -ne 0){$imports.Add($dll+'!ORDINAL_'+([UInt16]($value -band 0xFFFF)))}
+            else{$mask=([UInt64]::MaxValue-[UInt64]0x7FFFFFFFFFFFFFFF);$hint=Raw ([UInt32]($value -band $mask)) 3 $s $b.Length;$imports.Add($dll+'!'+(Z $b ($hint+2)))}
+        }
+        if(-not $thunkEnd){throw 'EXE_IMPORT_THUNK_UNTERMINATED'}
+    }
+    if(-not $terminated -or $descriptors -eq 0){throw 'EXE_IMPORT_DESCRIPTOR_UNTERMINATED'}
+    [pscustomobject]@{
+        bytes=$b.Length;sha256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        machine=('0x{0:X4}' -f $machine);optional_magic=('0x{0:X4}' -f $magic)
+        sections=@($sections.ToArray());import_dlls=@($dlls|Sort-Object)
+        imports=@($imports|Sort-Object);import_count=$imports.Count
+        exception_rva=(U32 $b ($opt+136));exception_size=(U32 $b ($opt+140))
+        delay_import_rva=(U32 $b ($opt+216));clr_rva=(U32 $b ($opt+224))
+    }
+}
+
 $dll=Join-Path $PackageRoot 'Stage0BuiltinProbe.dll'
 $pe=Inspect-Dll $dll
+$exe=Join-Path $PackageRoot 'Stage0ExeBuiltinProbe.exe'
+$exePe=Inspect-Executable $exe
+foreach($required in @('KERNEL32.dll','USER32.dll')){if($exePe.import_dlls -notcontains $required){throw "B3_EXE_REQUIRED_DLL_MISSING:$required"}}
+foreach($required in @('KERNEL32.dll!WriteFile','USER32.dll!PeekMessageA','USER32.dll!TranslateMessage','USER32.dll!DispatchMessageA')){if($exePe.imports -notcontains $required){throw "B3_EXE_REQUIRED_IMPORT_MISSING:$required"}}
+foreach($forbidden in @('KERNEL32.dll!LoadLibraryA','KERNEL32.dll!LoadLibraryW','KERNEL32.dll!GetProcAddress','D3DCOMPILER_47.dll!D3DCompile','WINHTTP.dll!WinHttpOpen','WININET.dll!InternetOpenA')){if($exePe.imports -contains $forbidden){throw "B3_EXE_FORBIDDEN_IMPORT:$forbidden"}}
+if($exePe.delay_import_rva -ne 0 -or $exePe.clr_rva -ne 0){throw 'B3_EXE_DELAY_OR_CLR_DIRECTORY'}
+
+$exeStdout=Join-Path $env:RUNNER_TEMP 'b3-exe-independent.stdout.txt'
+$exeStderr=Join-Path $env:RUNNER_TEMP 'b3-exe-independent.stderr.txt'
+$exeStart=[Diagnostics.ProcessStartInfo]::new()
+$exeStart.FileName=$exe;$exeStart.WorkingDirectory=$PackageRoot;$exeStart.UseShellExecute=$false;$exeStart.CreateNoWindow=$true
+$exeStart.RedirectStandardOutput=$true;$exeStart.RedirectStandardError=$true
+$exeProcess=[Diagnostics.Process]::new();$exeProcess.StartInfo=$exeStart
+if(-not $exeProcess.Start()){throw 'B3_EXE_REPLAY_START_FAILED'}
+$exeOutTask=$exeProcess.StandardOutput.ReadToEndAsync();$exeErrTask=$exeProcess.StandardError.ReadToEndAsync()
+if(-not $exeProcess.WaitForExit(30000)){try{$exeProcess.Kill()}catch{};throw 'B3_EXE_REPLAY_TIMEOUT'}
+$exeProcess.WaitForExit()
+$exeOutput=$exeOutTask.GetAwaiter().GetResult();$exeError=$exeErrTask.GetAwaiter().GetResult()
+[IO.File]::WriteAllText($exeStdout,$exeOutput,[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText($exeStderr,$exeError,[Text.UTF8Encoding]::new($false))
+if($exeProcess.ExitCode -ne 0){throw "B3_EXE_REPLAY_EXIT:$($exeProcess.ExitCode):$exeError"}
+if(-not $exeOutput.Contains('B3_LOG_MARKER')){throw "B3_EXE_LOG_OUTPUT_MISSING:$exeOutput"}
+if(-not [Regex]::IsMatch($exeOutput,'(?m)^log_result\r?\n1\r?\n')){throw "B3_EXE_LOG_RETURN_MISMATCH:$exeOutput"}
+if(-not [Regex]::IsMatch($exeOutput,'(?m)^window_pump_result\r?\n[01]\r?\n')){throw "B3_EXE_WINDOW_PUMP_MISMATCH:$exeOutput"}
+
 $expectedExports=@(
-    'B3_StringLength','B3_StringIsNull','B3_StringEqual','B3_Log',
+    'B3_StringLength','B3_StringIsNull','B3_StringEqual',
     'B3_SpanRead0','B3_SpanRead14','B3_SpanRead15','B3_SpanReadNegative','B3_SpanReadNull',
     'B3_SpanReadAt15','B3_SpanReadAtEnd','B3_SpanReadAtNegative','B3_SpanReadAtNull',
     'B3_SpanWriteValid','B3_SpanWriteNegativeIndex','B3_SpanWriteEnd','B3_SpanWriteOverflowValue','B3_SpanWriteNegativeValue','B3_SpanWriteNull',
-    'B3_MemoryFillAndRead','B3_MemoryFillNegativeLength','B3_MemoryFillLengthOverflow','B3_MemoryFillMaxCapacity','B3_MemoryFillValueOverflow','B3_MemoryReadNegative','B3_MemoryReadEnd',
-    'B3_WindowPumpOnce'
+    'B3_MemoryFillAndRead','B3_MemoryFillNegativeLength','B3_MemoryFillLengthOverflow','B3_MemoryFillMaxCapacity','B3_MemoryFillValueOverflow','B3_MemoryReadNegative','B3_MemoryReadEnd'
 )
 if(($pe.exports -join [Environment]::NewLine) -cne (@($expectedExports|Sort-Object) -join [Environment]::NewLine)){throw 'B3_EXPORT_SET_MISMATCH'}
-foreach($required in @('KERNEL32.dll','USER32.dll')){if($pe.import_dlls -notcontains $required){throw "B3_REQUIRED_DLL_MISSING:$required"}}
+if($pe.import_count -ne 0 -or $pe.import_dlls.Count -ne 0){throw 'B3_EXPORTED_DLL_MUST_BE_IMPORT_FREE'}
 foreach($forbidden in @('KERNEL32.dll!LoadLibraryA','KERNEL32.dll!LoadLibraryW','KERNEL32.dll!GetProcAddress')){if($pe.imports -contains $forbidden){throw "B3_DYNAMIC_LOADER_IMPORT_PRESENT:$forbidden"}}
 if($pe.delay_import_rva -ne 0 -or $pe.clr_rva -ne 0){throw 'B3_DELAY_OR_CLR_DIRECTORY_PRESENT'}
 
@@ -164,13 +233,10 @@ try{
     Check 'Independent MemoryFill value overflow' (CallB3 'B3_MemoryFillValueOverflow' $unused $unused) -1
     Check 'Independent MemoryByteAt negative' (CallB3 'B3_MemoryReadNegative' $unused $unused) -1
     Check 'Independent MemoryByteAt index 4096' (CallB3 'B3_MemoryReadEnd' $unused $unused) -1
-    Check 'Independent log success' (CallB3 'B3_Log' $alpha $unused) 1
-    $pumpResult=CallB3 'B3_WindowPumpOnce' $unused $unused
-    Record 'Independent WindowPump boolean result' ($pumpResult -eq 0 -or $pumpResult -eq 1) ("actual={0}" -f $pumpResult)
-
     $primary=Get-Content -LiteralPath (Join-Path $PackageRoot 'PrimaryReport.json') -Raw|ConvertFrom-Json
     if($primary.engine_head -cne $ExpectedEngineHead -or $primary.compiler_head -cne $manifest.compiler_head){throw 'PRIMARY_HEAD_MISMATCH'}
     if($primary.dll.sha256 -cne $pe.sha256 -or [Int64]$primary.dll.bytes -ne [Int64]$pe.bytes){throw 'PRIMARY_DLL_IDENTITY_MISMATCH'}
+    if($primary.executable.sha256 -cne $exePe.sha256 -or [Int64]$primary.executable.bytes -ne [Int64]$exePe.bytes){throw 'B3_EXE_IDENTITY_MISMATCH'}
     if($script:Failed -ne 0){throw "B3_INDEPENDENT_FAILURES:$($script:Failed)"}
     $report=[ordered]@{
         schema='sharnou-stage0-builtin-conformance-independent/1'
@@ -180,11 +246,17 @@ try{
         primary_manifest_sha256=(Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
         primary_report_sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'PrimaryReport.json') -Algorithm SHA256).Hash.ToLowerInvariant()
         dll=$pe
+        executable=$exePe
+        executable_exit_code=$exeProcess.ExitCode
+        executable_log_observed=$exeOutput.Contains('B3_LOG_MARKER')
+        executable_window_pump_result=([Regex]::Match($exeOutput,'(?m)^window_pump_result\r?\n([01])\r?\n').Groups[1].Value)
         package_files_verified=$manifest.files.Count
         downloaded_dll_reexecuted=$true
+        downloaded_executable_reexecuted=$true
         passed=$script:Passed
         failed=$script:Failed
         test_count=($script:Passed+$script:Failed)
+        executable_builtin_checks=2
     }
     $parent=Split-Path -Parent $ReviewOutput;New-Item -ItemType Directory -Path $parent -Force|Out-Null
     [IO.File]::WriteAllText($ReviewOutput,($report|ConvertTo-Json -Depth 28),[Text.UTF8Encoding]::new($false))

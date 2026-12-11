@@ -32,6 +32,11 @@ New-Item -ItemType Directory -Path $sourceDir -Force|Out-Null
 $source=Join-Path $sourceDir 'Stage0BuiltinProbe.sharnou'
 Copy-Item -LiteralPath $sourceOriginal -Destination $source
 $sourceSha=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+$exeSourceOriginal=Join-Path $RepositoryRoot 'tests\stage0-builtin\Stage0ExeBuiltinProbe.sharnou'
+if(-not(Test-Path -LiteralPath $exeSourceOriginal -PathType Leaf)){throw 'B3_EXECUTABLE_SOURCE_MISSING'}
+$exeSource=Join-Path $sourceDir 'Stage0ExeBuiltinProbe.sharnou'
+Copy-Item -LiteralPath $exeSourceOriginal -Destination $exeSource
+$exeSourceSha=(Get-FileHash -LiteralPath $exeSource -Algorithm SHA256).Hash.ToLowerInvariant()
 $dll=Join-Path $EvidenceRoot 'Stage0BuiltinProbe.dll'
 $compilerLog=Join-Path $EvidenceRoot 'compiler-output.txt'
 try{
@@ -89,12 +94,11 @@ function Invoke-B3([string]$Name,$InputBuffer,$SecondBuffer){
 $reportPath=Join-Path $EvidenceRoot 'PrimaryReport.json'
 $moduleHandle=[IntPtr]::Zero
 $expectedExports=@(
-    'B3_StringLength','B3_StringIsNull','B3_StringEqual','B3_Log',
+    'B3_StringLength','B3_StringIsNull','B3_StringEqual',
     'B3_SpanRead0','B3_SpanRead14','B3_SpanRead15','B3_SpanReadNegative','B3_SpanReadNull',
     'B3_SpanReadAt15','B3_SpanReadAtEnd','B3_SpanReadAtNegative','B3_SpanReadAtNull',
     'B3_SpanWriteValid','B3_SpanWriteNegativeIndex','B3_SpanWriteEnd','B3_SpanWriteOverflowValue','B3_SpanWriteNegativeValue','B3_SpanWriteNull',
-    'B3_MemoryFillAndRead','B3_MemoryFillNegativeLength','B3_MemoryFillLengthOverflow','B3_MemoryFillMaxCapacity','B3_MemoryFillValueOverflow','B3_MemoryReadNegative','B3_MemoryReadEnd',
-    'B3_WindowPumpOnce'
+    'B3_MemoryFillAndRead','B3_MemoryFillNegativeLength','B3_MemoryFillLengthOverflow','B3_MemoryFillMaxCapacity','B3_MemoryFillValueOverflow','B3_MemoryReadNegative','B3_MemoryReadEnd'
 )
 try{
     $assemblyName=[Reflection.AssemblyName]::new('SharnouB3IntrinsicInterop')
@@ -146,11 +150,41 @@ try{
     Assert-Equal 'MemoryByteAt rejects negative index' (Invoke-B3 'B3_MemoryReadNegative' $unused $unused) -1
     Assert-Equal 'MemoryByteAt rejects index 4096' (Invoke-B3 'B3_MemoryReadEnd' $unused $unused) -1
 
-    Assert-Equal 'Log builtin returns success' (Invoke-B3 'B3_Log' $alpha $unused) 1
-    $pumpResult=Invoke-B3 'B3_WindowPumpOnce' $unused $unused
-    Record 'WindowPumpOnce returns bounded boolean' ($pumpResult -eq 0 -or $pumpResult -eq 1) ("actual={0}" -f $pumpResult)
+    # OS-importing builtins are tested in an Executable. EXPORTED-1 dynamic libraries
+    # deliberately reject IAT call fixups, so the DLL lane remains import-free.
+    $exe=Join-Path $EvidenceRoot 'Stage0ExeBuiltinProbe.exe'
+    $exeCompilerLog=Join-Path $EvidenceRoot 'executable-compiler-output.txt'
+    try{& $stage0 -Source $exeSource -Output $exe -OutputKind Executable *> $exeCompilerLog}
+    catch{$_|Out-String|Add-Content -LiteralPath $exeCompilerLog;throw "B3_HOST_EXECUTABLE_COMPILE_FAILED:$($_.Exception.Message)"}
+    if(-not(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'B3_HOST_EXECUTABLE_MISSING'}
+    $exeVerifyLog=Join-Path $EvidenceRoot 'executable-pe-verifier-output.txt'
+    try{& $verifier -Path $exe -ImageKind Executable *> $exeVerifyLog}
+    catch{$_|Out-String|Add-Content -LiteralPath $exeVerifyLog;throw "B3_HOST_EXECUTABLE_PE_VERIFY_FAILED:$($_.Exception.Message)"}
+    $hostPsi=[Diagnostics.ProcessStartInfo]::new()
+    $hostPsi.FileName=$exe
+    $hostPsi.WorkingDirectory=$EvidenceRoot
+    $hostPsi.UseShellExecute=$false
+    $hostPsi.CreateNoWindow=$true
+    $hostPsi.RedirectStandardOutput=$true
+    $hostPsi.RedirectStandardError=$true
+    $hostProcess=[Diagnostics.Process]::new()
+    $hostProcess.StartInfo=$hostPsi
+    if(-not $hostProcess.Start()){throw 'B3_HOST_EXECUTABLE_START_FAILED'}
+    $hostOutTask=$hostProcess.StandardOutput.ReadToEndAsync()
+    $hostErrTask=$hostProcess.StandardError.ReadToEndAsync()
+    if(-not $hostProcess.WaitForExit(30000)){try{$hostProcess.Kill()}catch{};throw 'B3_HOST_EXECUTABLE_TIMEOUT'}
+    $hostProcess.WaitForExit()
+    $hostStdout=$hostOutTask.GetAwaiter().GetResult()
+    $hostStderr=$hostErrTask.GetAwaiter().GetResult()
+    [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'host-executable-stdout.txt'),$hostStdout,[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'host-executable-stderr.txt'),$hostStderr,[Text.UTF8Encoding]::new($false))
+    if($hostProcess.ExitCode -ne 0){throw "B3_HOST_EXECUTABLE_EXIT:$($hostProcess.ExitCode):$hostStderr"}
+    if(-not $hostStdout.Contains('B3_LOG_MARKER')){throw "B3_LOG_OUTPUT_MISSING:$hostStdout"}
+    if(-not [Regex]::IsMatch($hostStdout,'(?m)^log_result\r?\n1\r?\n')){throw "B3_LOG_RETURN_MISMATCH:$hostStdout"}
+    if(-not [Regex]::IsMatch($hostStdout,'(?m)^window_pump_result\r?\n[01]\r?\n')){throw "B3_WINDOW_PUMP_RESULT_MISMATCH:$hostStdout"}
 
     $dllBytes=[IO.File]::ReadAllBytes($dll)
+    $exeBytes=[IO.File]::ReadAllBytes($exe)
     $report=[ordered]@{
         schema='sharnou-stage0-builtin-conformance-primary/1'
         disposition=if($script:Failed -eq 0){'PASS_B3_BUILTIN_PRIMARY'}else{'FAIL_B3_BUILTIN_PRIMARY'}
@@ -161,11 +195,14 @@ try{
         os_build=(Get-CimInstance Win32_OperatingSystem).BuildNumber
         powershell_version=$PSVersionTable.PSVersion.ToString()
         source=[ordered]@{path='source/Stage0BuiltinProbe.sharnou';bytes=(Get-Item $source).Length;sha256=$sourceSha}
+        executable_source=[ordered]@{path='source/Stage0ExeBuiltinProbe.sharnou';bytes=(Get-Item $exeSource).Length;sha256=$exeSourceSha}
         dll=[ordered]@{path='Stage0BuiltinProbe.dll';bytes=$dllBytes.Length;sha256=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()}
+        executable=[ordered]@{path='Stage0ExeBuiltinProbe.exe';bytes=$exeBytes.Length;sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant();exit_code=$hostProcess.ExitCode;stdout_path='host-executable-stdout.txt';stderr_path='host-executable-stderr.txt';log_output_observed=$hostStdout.Contains('B3_LOG_MARKER');window_pump_result=([Regex]::Match($hostStdout,'(?m)^window_pump_result\r?\n([01])\r?\n').Groups[1].Value)}
         exports=$expectedExports
         passed=$script:Passed
         failed=$script:Failed
         test_count=($script:Passed+$script:Failed)
+        executable_builtin_checks=2
     }
     [IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
     if($script:Failed -ne 0){throw "B3_PRIMARY_FAILURES:$($script:Failed)"}

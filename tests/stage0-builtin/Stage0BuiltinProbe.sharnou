@@ -7,9 +7,6 @@ export fn B3_StringIsNull(string input, string unused) {
 export fn B3_StringEqual(string left, string right) {
     return sh_string_equal(left, right);
 }
-export fn B3_Log(string input, string unused) {
-    return sh_log(input);
-}
 export fn B3_SpanRead0(string input, string unused) {
     return sh_span_read_u8(input, 0);
 }
@@ -79,7 +76,4 @@ export fn B3_MemoryReadNegative(string input, string unused) {
 }
 export fn B3_MemoryReadEnd(string input, string unused) {
     return sh_memory_byte_at(4096);
-}
-export fn B3_WindowPumpOnce(string input, string unused) {
-    return sh_window_pump_once();
 }

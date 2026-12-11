@@ -1,0 +1,2 @@
+fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a  tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json
+17571683b93fd667b11aae623b0245c67f7dd688bbc211c88815f0f9118f9a42  tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json

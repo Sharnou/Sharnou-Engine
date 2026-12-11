@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - analysis/rea6-2-0b-rdef-reflection-20261210
+      - fix/rea6-2-0b-review-manifest-closure-20261211
     paths:
       - .github/workflows/rea6-2-0a-dxbc-container.yml
       - .github/workflows/rea6-2-0b-rdef-reflection.yml
@@ -149,6 +150,23 @@ jobs:
             throw 'Independent review did not satisfy the frozen acceptance criteria.'
           }
 
+      - name: Verify closed independent-review package manifest
+        shell: pwsh
+        run: |
+          $review = Join-Path $env:RUNNER_TEMP 'rea62b-independent-review'
+          $report = Join-Path $review 'IndependentReport.json'
+          $manifest = Join-Path $review 'evidence-manifest.tsv'
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf) -or -not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw 'INDEPENDENT_PACKAGE_REPORT_OR_MANIFEST_MISSING' }
+          $rows = @(Get-Content -LiteralPath $manifest | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($rows.Count -ne 1) { throw "INDEPENDENT_PACKAGE_MANIFEST_ROW_COUNT:$($rows.Count)" }
+          $parts = $rows[0].Split([char]9)
+          $sha = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes = (Get-Item -LiteralPath $report).Length
+          if ($parts.Length -ne 3 -or $parts[0] -ne $sha -or [long]$parts[1] -ne $bytes -or $parts[2] -ne 'IndependentReport.json') { throw 'INDEPENDENT_PACKAGE_MANIFEST_REPORT_IDENTITY' }
+          $payload = @(Get-ChildItem -LiteralPath $review -File -Recurse | Where-Object { $_.FullName -ne [IO.Path]::GetFullPath($manifest) })
+          if ($payload.Count -ne 1 -or [IO.Path]::GetFullPath($payload[0].FullName) -ne [IO.Path]::GetFullPath($report)) { throw 'INDEPENDENT_PACKAGE_EXTRA_OR_MISSING_PAYLOAD' }
+          Write-Host "Independent report manifest closure PASS: $bytes bytes; SHA-256 $sha"
+
       - name: Upload independent review package
         uses: actions/upload-artifact@v4
         with:
@@ -190,6 +208,16 @@ jobs:
           if ($primary.engine_gate_head -ne $env:GITHUB_SHA -or $review.engine_gate_head -ne $env:GITHUB_SHA) { throw 'Exact Engine gate head mismatch.' }
           if ($primary.status -ne 'PASS_REA6_2_0B_PRIMARY' -or $review.review_disposition -ne 'PASS_INDEPENDENT_REA6_2_0B_REFLECTION_REVIEW') { throw 'Primary or reviewer did not pass.' }
           if ($review.primary_report_sha256 -ne $primarySha) { throw 'Reviewer did not bind to the downloaded primary report bytes.' }
+          $reviewManifestPath = Join-Path $reviewRoot 'evidence-manifest.tsv'
+          if (-not (Test-Path -LiteralPath $reviewManifestPath -PathType Leaf)) { throw 'INDEPENDENT_PACKAGE_MANIFEST_MISSING_AT_RECONCILIATION' }
+          $reviewManifestRows = @(Get-Content -LiteralPath $reviewManifestPath | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($reviewManifestRows.Count -ne 1) { throw "INDEPENDENT_PACKAGE_MANIFEST_ROW_COUNT:$($reviewManifestRows.Count)" }
+          $reviewManifestParts = $reviewManifestRows[0].Split([char]9)
+          $reviewReportBytes = (Get-Item -LiteralPath $reviewPath).Length
+          $reviewReportSha = (Get-FileHash -LiteralPath $reviewPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($reviewManifestParts.Length -ne 3 -or $reviewManifestParts[0] -ne $reviewReportSha -or [long]$reviewManifestParts[1] -ne $reviewReportBytes -or $reviewManifestParts[2] -ne 'IndependentReport.json') { throw 'INDEPENDENT_PACKAGE_MANIFEST_REPORT_IDENTITY' }
+          $reviewPayloadFiles = @(Get-ChildItem -LiteralPath $reviewRoot -File -Recurse | Where-Object { $_.FullName -ne [IO.Path]::GetFullPath($reviewManifestPath) })
+          if ($reviewPayloadFiles.Count -ne 1 -or [IO.Path]::GetFullPath($reviewPayloadFiles[0].FullName) -ne [IO.Path]::GetFullPath($reviewPath)) { throw 'INDEPENDENT_PACKAGE_EXTRA_OR_MISSING_PAYLOAD' }
           if ($primary.fixture_count -ne 3 -or $review.fixture_count -ne 3 -or $primary.mutation_cases -ne 10 -or
               $primary.mutation_passed -ne 10 -or $primary.mutation_failed -ne 0 -or $review.mutation_cases -ne 10 -or
               $review.decoded_field_discrepancies -ne 0 -or $review.failed -ne 0) { throw 'Aggregate counters or discrepancy ledger failed.' }

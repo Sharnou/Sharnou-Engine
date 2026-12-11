@@ -128,6 +128,10 @@ public static class Rea62CAIndependent
         for (int i=0;i<words.Length;i++) words[i]=BitConverter.ToUInt32(shex,i*4);
         return ParseProgram(words,expectedStage,expectedInstructions);
     }
+    public static byte[] GetShexBytes(byte[] container) {
+        uint chunkOffset, payloadOffset;
+        return ExtractShex(container,out chunkOffset,out payloadOffset);
+    }
 
     public static string[] ParseProgram(uint[] words, int expectedStage, int expectedInstructions) {
         if (words == null || words.Length < 3) throw new InvalidDataException("SHEX_TOO_SHORT");
@@ -238,12 +242,16 @@ foreach($fixture in $primary.fixtures){
     $bytes=[IO.File]::ReadAllBytes($file)
     if($bytes.Length -ne $fixture.dxbc_bytes -or (Hash-File $file) -cne $fixture.dxbc_sha256){ throw "PRIMARY_FIXTURE_IDENTITY:$($fixture.fixture_id)" }
     $stage=[int]$fixture.program_type
-    $rows=[Rea62CAIndependent]::Parse($bytes,$stage,[int]$fixture.instruction_count,[ref]([uint32]$chunkOffset),[ref]([uint32]$payloadOffset))
+    [uint32]$chunkOffset=0
+    [uint32]$payloadOffset=0
+    $rows=[Rea62CAIndependent]::Parse($bytes,$stage,[int]$fixture.instruction_count,[ref]$chunkOffset,[ref]$payloadOffset)
     if($chunkOffset -ne $fixture.shex_chunk_offset -or $payloadOffset -ne $fixture.shex_payload_offset){ throw "INDEPENDENT_SHEX_CHUNK_COORDINATE:$($fixture.fixture_id)" }
     $expectedRows=@($fixture.canonical_rows)
     if(($rows -join [Environment]::NewLine) -cne ($expectedRows -join [Environment]::NewLine)){ throw "INDEPENDENT_CANONICAL_DISCREPANCY:$($fixture.fixture_id)" }
+    $shexBytes=[Rea62CAIndependent]::GetShexBytes($bytes)
+    if((Hash-File $file) -cne $fixture.dxbc_sha256){ throw "INDEPENDENT_FIXTURE_HASH:$($fixture.fixture_id)" }
     $mutations=[Rea62CAIndependent]::ReplayMutations(
-        [byte[]]([IO.File]::ReadAllBytes($file) | ForEach-Object { $_ }),
+        $shexBytes,
         $stage,[int]$fixture.instruction_count,$fixture.fixture_id
     )
     if($fixture.fixture_id -eq 'baseline-ps-001'){

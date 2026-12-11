@@ -183,7 +183,7 @@ $corpus=Get-Content $corpusPath -Raw|ConvertFrom-Json -Depth 100
 $core=@($corpus.cases|Where-Object population -eq 'B3O_CORE');$re=@($corpus.cases|Where-Object population -eq 'B3RE_CANDIDATE')
 Check 'B3-0 ACCEPT corpus has exact 69 core plus 28 B3RE population' ($corpus.schema-eq 'sharnou-rea61b3-b3-0-canonical-exact-byte-corpus/1'-and $corpus.disposition-eq 'ACCEPT'-and $corpus.cases.Count-eq 97-and $core.Count-eq 69-and $re.Count-eq 28) ''
 $ids=@($corpus.cases|ForEach-Object case_id)
-Check 'All 97 frozen IDs unique and C2-adjudicated ACCEPT' ((@($ids|Sort-Object -Unique).Count-eq 97)-and @($corpus.cases|Where-Object c2_disposition-ne 'ACCEPT').Count-eq 0) ''
+Check 'All 97 frozen IDs unique and C2-adjudicated ACCEPT' ((@($ids|Sort-Object -Unique).Count-eq 97)-and @($corpus.cases|Where-Object { $_.c2_disposition -ne 'ACCEPT' }).Count-eq 0) ''
 
 $ev=Join-Path $inner 'evidence'
 $ca=AuditPe (Join-Path $ev 'Sharnou-A4-Lexer-Candidate.dll') (Join-Path $ev 'Sharnou-A4-Lexer-Candidate.dll.unwindinfo.bin') $E.Candidate 179712 35

@@ -1,5 +1,7 @@
 # B3-0 — Fresh B3RE Delta Consistency Audit
 
+> **SUPERSEDED / HISTORICAL REFERENCE ONLY — NOT CURRENT C1 OR C2 EVIDENCE.** This document audited a prior candidate JSON identified by SHA-256 `30108575ba29de17d4ffba9136d3ee321df2523bc5fcfb0761e183c04c2e76e3`. That candidate file and its old audit hashes are not the canonical B3RE corpus and are not used by current C1. The current candidate corpus is `tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json` (SHA-256 `fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a`). This prior audit explicitly records that external independent review was not performed; it must not be treated as C2 or independent acceptance. See [C1 closure](REA6.1B.3-B3-0-RE-C1-Corpus-Closure.md) and [C2 issue #67](https://github.com/Sharnou/Sharnou-Engine/issues/67).
+
 **Disposition: 28/28 reference reconstructions PASS; candidate remains PROPOSED / NOT FROZEN. B3-0 remains DEFER.**
 
 ## Exact inputs

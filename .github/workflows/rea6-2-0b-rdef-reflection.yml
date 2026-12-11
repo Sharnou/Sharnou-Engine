@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - analysis/rea6-2-0b-rdef-reflection-20261210
+      - fix/rea6-2-0b-review-manifest-closure-20261211
     paths:
       - .github/workflows/rea6-2-0a-dxbc-container.yml
       - .github/workflows/rea6-2-0b-rdef-reflection.yml

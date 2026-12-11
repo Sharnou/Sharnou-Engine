@@ -2,9 +2,13 @@
 
 Sharnou Engine is the canonical custom engine for **Honour War**, a 3D HD MMORPG/ARPG.
 
-## Permanent integration
+## Product launch and authoring boundary
 
-**Sharnou-IDE -> SPP -> SharnouEngine -> Honour War**
+**Direct developer entry:** `SharnouEngine.exe` -> Engine-owned project/workbench surface -> selected game project.  
+**Optional authoring handoff:** `Sharnou-IDE -> SPP -> SharnouEngine`.  
+**Player delivery target:** `HonourWar.exe` (or the project-named game executable) -> game runtime, without SharnouEngine.exe or Sharnou-IDE.
+
+Sharnou-IDE is an optional first-party authoring, migration and review client. It may launch an existing Engine build for convenience, but it is not a required parent process or a player-runtime dependency. The Engine must independently open and validate local projects and SPP inputs.
 
 - Canonical game project: honour-war
 - Game repository: https://github.com/Sharnou/Honour-War
@@ -15,7 +19,7 @@ Sharnou Engine is the canonical custom engine for **Honour War**, a 3D HD MMORPG
 - Runtime 3D textures: .ktx2 using KHR_texture_basisu
 - Runtime 2D/raster visuals: .avif
 
-Sharnou-IDE is the sole project-authoring and runtime-control entry point. Existing IDE/project metadata is migration input and is converted to the Sharnou-IDE SPP contract. Legacy IDEs are not runtime controllers.
+The direct Engine entry point and local workspace are product requirements, not current qualification claims. The pinned Engine entry point does not yet provide the complete local-folder selector/workbench; workspace and integrated UI qualification remain under #101 and #118. Existing IDE/project metadata is migration input. Legacy IDEs are not runtime controllers.
 
 ## Rejected development dependencies
 

@@ -136,7 +136,7 @@ function Parse-Shex([byte[]]$Bytes,[string]$FixtureId,[int]$ExpectedProgramType,
         $raw=[uint32]$words[$cursor]
         $opcode=[int]($raw -band [uint32]0x7ff)
         $controlBits=[uint32](($raw -shr 11) -band [uint32]0x1fff)
-        $extended=(($raw -band [uint32]0x80000000) -ne 0)
+        $extended=(($raw -band [uint32]2147483648) -ne 0)
         if($opcode -eq 53){ throw 'CUSTOM_DATA_NOT_OBSERVED_IN_FROZEN_PROFILE' }
         $instructionLength=[int](($raw -shr 24) -band [uint32]0x7f)
         if($instructionLength -lt 1){ throw "INSTRUCTION_LENGTH_ZERO:$cursor" }
@@ -150,7 +150,7 @@ function Parse-Shex([byte[]]$Bytes,[string]$FixtureId,[int]$ExpectedProgramType,
                 if($extensionCursor -ge $end){ throw "EXTENDED_OPCODE_TRUNCATED:$cursor" }
                 $extensionRaw=[uint32]$words[$extensionCursor]
                 $extensionTokens.Add(('0x{0:x8}' -f $extensionRaw))
-                $more=(($extensionRaw -band [uint32]0x80000000) -ne 0)
+                $more=(($extensionRaw -band [uint32]2147483648) -ne 0)
                 $extensionCursor++
             }
         }
@@ -286,11 +286,11 @@ foreach($fixture in $matrix.fixtures){
     Assert-Reject "$($fixture.id)-wrong-stage-version" 'SHEX_VERSION_OR_STAGE' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     $bad=[uint32[]]$words.Clone()
-    $bad[2]=[uint32]($bad[2] -band [uint32]0x80ffffff)
+    $bad[2]=[uint32]($bad[2] -band [uint32]2164260863)
     Assert-Reject "$($fixture.id)-zero-instruction-length" 'INSTRUCTION_LENGTH_ZERO' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     $bad=[uint32[]]$words.Clone()
-    $bad[2]=[uint32](($bad[2] -band [uint32]0x80ffffff) -bor [uint32]0x7f000000)
+    $bad[2]=[uint32](($bad[2] -band [uint32]2164260863) -bor [uint32]0x7f000000)
     Assert-Reject "$($fixture.id)-instruction-overrun" 'INSTRUCTION_LENGTH_OVERRUN' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
 
     if($fixture.id -eq 'baseline-ps-001'){
@@ -298,7 +298,7 @@ foreach($fixture in $matrix.fixtures){
         if($null -eq $sample -or $sample.extended_opcode_tokens.Count -ne 2){ throw 'EXTENDED_OPCODE_SAMPLE_NOT_FOUND' }
         $bad=[uint32[]]$words.Clone()
         $index=[int]$sample.token_index
-        $bad[$index]=[uint32](($bad[$index] -band [uint32]0x80ffffff) -bor [uint32]0x01000000)
+        $bad[$index]=[uint32](($bad[$index] -band [uint32]2164260863) -bor [uint32]0x01000000)
         Assert-Reject 'baseline-ps-001-extended-chain-truncated' 'EXTENDED_OPCODE_TRUNCATED' { Parse-Shex (Convert-WordsToBytes $bad) $fixture.id ([int]$fixture.program_type) ([int]$fixture.instruction_count) $opcodeNames } $mutationResults
     }
 }

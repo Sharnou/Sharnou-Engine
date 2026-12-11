@@ -99,3 +99,5 @@ $manifest=[ordered]@{schema='sharnou-native-host-evidence-manifest/1';engine_hea
 [IO.File]::WriteAllText((Join-Path $EvidenceRoot 'evidence-manifest.json'),($manifest|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
 Write-Host ('PASS: native host executable '+$pe.sha256)
 Write-Host 'PASS: seven host API result checks and D3D11 runtime checkpoints.'
+
+# Regression guard: compiler-pin mismatch diagnostics use format placeholders to avoid PowerShell variable-colon parsing.

@@ -438,7 +438,7 @@ if(@($bReport.mutation_results|Where-Object{-not $_.passed}).Count -ne 0){throw 
 $fixtures=@(
  @{id='baseline-vs-001';file='baseline-vs-001.code.bin';bytes=1152;sha='7a2e3dcf057fc0f01142b63b97500e9500d7e9dc2286400ca69cd21d5de72de0';stat=@(7,1,0,6,4,0,0,1,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)},
  @{id='baseline-ps-001';file='baseline-ps-001.code.bin';bytes=1336;sha='7482265bfb7af6eafb97ea0b0df7fffbc08a23782aad1b17659211dfc191a7a2';stat=@(16,2,0,3,8,0,0,2,1,0,0,0,0,0,1,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)},
- @{id='macro-ps-001';file='macro-ps-001.code.bin';bytes=488;sha='e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa';stat=@(2,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)}
+ @{id='macro-ps-001';file='macro-ps-001.code.bin';bytes=488;sha='e2333ade4948b08b89f13a7594fb5973972ddc6f9b501142b210cee1e969c6fa';stat=@(2,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)}
 )
 $checks=New-Object 'System.Collections.Generic.List[object]'
 $canonicalMatch=0

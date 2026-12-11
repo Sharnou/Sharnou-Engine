@@ -2,7 +2,7 @@
   "schema": "sharnou-rea61b3-b3-0-b3re-corpus-validation/1",
   "disposition": "AUTHOR_SOURCE_REPLAY_PASS_PENDING_SEPARATE_C2_REVIEW",
   "corpus_path": "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json",
-  "corpus_sha256": "fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a",
+  "corpus_sha256": "e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470",
   "source_document_git_blob": "ccb4fdbb2784b454181030cecd273ce1517fb647",
   "core_oracle_git_blob": "d7acb4612ddb0e4010166645896173a1767cbf05",
   "summary": {
@@ -751,6 +751,8 @@
     "execution_runtime": "functions V8 isolated JavaScript runtime"
   },
   "source_verifier_result": {
+    "schema": "sharnou-rea61b3-b3-0-b3re-corpus-validation/1",
+    "disposition": "AUTHOR_SOURCE_REPLAY_PASS_PENDING_SEPARATE_C2_REVIEW",
     "sha256_self_test": "PASS",
     "core_case_count": 69,
     "b3re_case_count": 28,
@@ -765,6 +767,307 @@
     "request_hash_and_length_checks": "28/28 PASS",
     "response_hash_and_length_checks": "28/28 PASS",
     "request_body_count_and_layout_checks": "28/28 PASS",
-    "response_field_and_capacity_checks": "28/28 PASS"
+    "response_field_and_capacity_checks": "28/28 PASS",
+    "results": [
+      {
+        "id": "B3RE-001",
+        "request_bytes": 65,
+        "request_sha256": "ec2ce55696b102a7f652412c08e3b8842398fa06b4006866cd11f4736c6ff6bb",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-002",
+        "request_bytes": 65,
+        "request_sha256": "0ce4e800f69106c4e55e4845bc8a58bc740fa16765f60da3cb99adcf74cb7acf",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-003",
+        "request_bytes": 86,
+        "request_sha256": "0d5b5e50e7ea5e89252f674e32c9191791f0bddc56c955521c8e057b2f0687e7",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 55,
+        "response_sha256": "ac9d61f06358685942cc56823d94382f7fe8af2a56d883d2556666a91ba58857",
+        "result": "SHN_PP_MACRO_TABLE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-004",
+        "request_bytes": 80,
+        "request_sha256": "7009ebf668153bc47396173811612a6488182c1818148bbfdd116b65fc37dab8",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 55,
+        "response_sha256": "c9fded10108b1fbb35bb20c32d79885272d0ef9d4815f08249a17ff828b64a50",
+        "result": "SHN_LEX_INVALID_CHARACTER",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-005",
+        "request_bytes": 65,
+        "request_sha256": "df3ee64ca2772d4b9cf0ec2dd4e3f832547bfdf3703797f0e8044ea41dff2fcb",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-006",
+        "request_bytes": 79,
+        "request_sha256": "0a2c1b6f261af9ece5b66643e716b291912d8b0e4172fd5465f39e8dd7ee5043",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 57,
+        "response_sha256": "22e3cd5c7f945f1477a041c135e017c6902b8a5406dcc2f7cb32293ae999cd6f",
+        "result": "SHN_LEX_NON_ASCII_SOURCE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-007",
+        "request_bytes": 104,
+        "request_sha256": "add0f88a63b437bf5392e6df90ababc301d239508817ff28d8ff090a6997c5d9",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-008",
+        "request_bytes": 100,
+        "request_sha256": "a682e342a8db582ed703a7f859dedee0b04ad611e93578cc0c717d67274e4ec2",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-009",
+        "request_bytes": 104,
+        "request_sha256": "1a426c77fdfd0ac382dee6a5aaed6969072245e50134d2d66430105166e283f1",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-010",
+        "request_bytes": 100,
+        "request_sha256": "d758df255d1ba2cc9ee04cbc1824c323f74fbb832ef2b2a28ac6ad4ba1cf4a6f",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-011",
+        "request_bytes": 100,
+        "request_sha256": "6d592e04abfb8d8d533e71a07a01bdc14ccbebd845d7788ed9e5e46d2ea83e7c",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-012",
+        "request_bytes": 100,
+        "request_sha256": "c382413b589588363067c73730ca9a50fdabb6cb76afb537c5507f1be79a0be6",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-013",
+        "request_bytes": 100,
+        "request_sha256": "06cb80005ce4eeed4c51174382184dfba8e9aba998f62d2118bcdae4db569a49",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-014",
+        "request_bytes": 100,
+        "request_sha256": "56d7c033c1bde7a4d89a254979a1caad03e5affce6e39f3bed925e53e298d0e3",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-015",
+        "request_bytes": 100,
+        "request_sha256": "170b8d13d4f4e5564da89dd69216d9c2217da67a26aa662502f87721e176accf",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-016",
+        "request_bytes": 66,
+        "request_sha256": "c30d8c5b165f19d9c6fe4aa6ae5271070984dd241412e9f58aa5c9440ed0498f",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-017",
+        "request_bytes": 1100001,
+        "request_sha256": "cc866bf6aae19c03ff935f8ac17e6606ed0209eb4aca3d483968df4f73b6e051",
+        "request_layout": "INVALID_REQUEST",
+        "response_bytes": 57,
+        "response_sha256": "895bae3b33020eb7792daa7d95c2851dda77159f0cb60602e171730038f590ee",
+        "result": "SHP_INVALID_REQUEST",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-018",
+        "request_bytes": 1100002,
+        "request_sha256": "58425b6b5161af6eaf49e1dea882fe7d3ef6fda3877374cefaa33fcda2f59433",
+        "request_layout": "RESOURCE_LIMIT",
+        "response_bytes": 36,
+        "response_sha256": "7974d7ececd284b286d24a64c1c4cd535d8bb63abd8e379199f22f5aeee123ce",
+        "result": "SHP_RESOURCE_OR_CAPACITY",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-019",
+        "request_bytes": 338,
+        "request_sha256": "770f2d51e57c6758a3b8c5e42e55a3c8b59c53b99d9d6ef5e7bcbc9294d0b103",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 55,
+        "response_sha256": "05ae768a6d4e88bfcff7ca2dda119f74d3e57e3b488be5e344dc2c88ba3a77f9",
+        "result": "SHN_PP_MACRO_TABLE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-020",
+        "request_bytes": 1152,
+        "request_sha256": "2c695179bad9a2fc226ed588959e2e458a80d50df125776eeb0f39e334f4160a",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 69,
+        "response_sha256": "4cae5025868462983179bfcb33336f3e2a1996513bfb24713dd5025e7f6d4c6c",
+        "result": "SHP_SUCCESS",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-021",
+        "request_bytes": 147,
+        "request_sha256": "98a9a8782b10e5c08dcdbcd645880734c3ae9f1fab70ad2417f87a91ce8b28cb",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 78,
+        "response_sha256": "6e25411b647b4e67f72d5cef822391015bd9018cbc75d06e865498f0b07596e3",
+        "result": "SHP_SUCCESS",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-022",
+        "request_bytes": 135,
+        "request_sha256": "de8cb7da1677a6c9d2c2527166c56ad7eda547b5ca429a794a3d544b5114c256",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 72,
+        "response_sha256": "c57126d37ee850323adce8fbfb151c89833e423154d535a79251dbe5933e1269",
+        "result": "SHP_SUCCESS",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-023",
+        "request_bytes": 131,
+        "request_sha256": "ce2be92b7d146dd2aae122c558cd540032c190f448220c993eeb33afb8dbb564",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 71,
+        "response_sha256": "9a6289f9b56e1fccecd8d19ffe50c42829819162848eb76c1db58d8923cd0270",
+        "result": "SHP_SUCCESS",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-024",
+        "request_bytes": 129,
+        "request_sha256": "d3a1a575a119029e839fbcabf69d3b13d07aedeb609121c2ef8cb048007f8055",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 65,
+        "response_sha256": "80b61c489eb4766e6049686477c5966ad7b777c99fa8ceca729c62c99a627838",
+        "result": "SHN_PP_CONDITIONAL_STRUCTURE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-025",
+        "request_bytes": 88,
+        "request_sha256": "6fc28be5556195290da53aad7259247313f794a6e1d717e692a88cd9fdf07721",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 51,
+        "response_sha256": "4a298decc17c14cf5939da268fe05f2c5aba12e0dae1a9a5ef1b5a19b04bce77",
+        "result": "SHN_PP_ERROR_DIRECTIVE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-026",
+        "request_bytes": 135,
+        "request_sha256": "69b79c7ee87eb5c71ffe4094a2d8add830de1a8c35e1844811cfee43b009b28f",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 65,
+        "response_sha256": "892e326a87cbc178241695bd9618292ede17d7b709aeb01038662d3db6fbdefe",
+        "result": "SHN_PP_CONDITIONAL_STRUCTURE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-027",
+        "request_bytes": 144,
+        "request_sha256": "c114e17a65fa714a828cbaccee21990cb02497232ff5c7f5af5840ab4d3bfdbb",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 65,
+        "response_sha256": "0316941cefe53b547c2d083adcda5cc407d7c12ad60da08eb70497ebf09810b9",
+        "result": "SHN_PP_CONDITIONAL_STRUCTURE",
+        "status": "PASS"
+      },
+      {
+        "id": "B3RE-028",
+        "request_bytes": 76,
+        "request_sha256": "aa215fcf5a1f22618253b7be81c1167262cfdf832ee3629724fb5a895e7c029f",
+        "request_layout": "VALID_CANONICAL",
+        "response_bytes": 39,
+        "response_sha256": "4fa7974a1f420e6956ab95169d1c8d7be2291cb6cec2965b5149feeaf1e2f815",
+        "result": "SHN_PP_ERROR_DIRECTIVE",
+        "status": "PASS"
+      }
+    ],
+    "limitations": "This verifier validates candidate fixture construction, byte integrity, structural request layout, SHP1 encoding, lengths, diagnostics and IDs. It does not prove candidate semantic expectations or execute a native SHNP1 implementation. A separate C2 reviewer must independently assess those items."
+  },
+  "e4c_baseline": {
+    "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "compiler_commit_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_commit_url": "https://github.com/Sharnou/Sharnou-Compiler/commit/915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "e4c_artifact_id": 16421122136,
+    "e4c_artifact_outer_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
+    "source_git_blob": "4f7fa39c7ee53861134f3150905aad449a46acf5",
+    "source_sha256": "9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed",
+    "dll_bytes": 73216,
+    "dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f"
+  },
+  "provenance_correction": {
+    "prior_compiler_pin": "915ca1cfd9b6bd2644744a6964db5319ebf4e67",
+    "corrected_compiler_pin": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "correction_reason": "The prior 39-hex-character value did not resolve as a Git commit. The corrected 40-character SHA is present in E4-C Final-Decision.compiler_sha and primary/independent compiler_head, and resolves in Sharnou/Sharnou-Compiler.",
+    "request_and_response_fixture_bytes_changed": false,
+    "verifier_replay_after_metadata_correction": "PASS"
   }
 }

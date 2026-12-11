@@ -50,7 +50,7 @@ function Verify-ZipArchive([string]$Path) {
 function Verify-ClosedManifest([string]$Root,[string]$ManifestName) {
     $manifestPath=Join-Path $Root $ManifestName
     if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){ throw "MANIFEST_MISSING:$ManifestName" }
-    $expected=@{}
+    $expected=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach($line in [IO.File]::ReadAllLines($manifestPath,[Text.Encoding]::UTF8)) {
         if([string]::IsNullOrWhiteSpace($line)){ continue }
         $parts=$line.Split([char]9)
@@ -59,17 +59,23 @@ function Verify-ClosedManifest([string]$Root,[string]$ManifestName) {
         if(-not [long]::TryParse($parts[1],[ref]$size) -or $size -lt 0){ throw "MANIFEST_ROW_SIZE:$ManifestName" }
         $relative=$parts[2].Replace('\','/')
         if($relative.StartsWith('/') -or $relative -match '(^|/)\.\.(/|$)' -or $expected.ContainsKey($relative)){ throw "MANIFEST_UNSAFE_OR_DUPLICATE_PATH:$relative" }
-        $expected[$relative]=[pscustomobject]@{sha=$parts[0];bytes=$size}
+        $expected.Add($relative,[pscustomobject]@{sha=$parts[0];bytes=$size})
     }
     $rootFull=[IO.Path]::GetFullPath($Root).TrimEnd([IO.Path]::DirectorySeparatorChar)
-    $actual=@(Get-ChildItem -LiteralPath $Root -File -Recurse -Force | Where-Object {
-        $_.FullName -ne [IO.Path]::GetFullPath($manifestPath)
-    } | ForEach-Object {
-        if(($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'MANIFEST_REPARSE_POINT' }
-        $_.FullName.Substring($rootFull.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
-    } | Sort-Object -CaseSensitive)
-    $wanted=@($expected.Keys | Sort-Object -CaseSensitive)
-    if(($actual -join '|') -cne ($wanted -join '|')){ throw "MANIFEST_CLOSURE:$ManifestName" }
+    $actual=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach($item in (Get-ChildItem -LiteralPath $Root -File -Recurse -Force)) {
+        if([IO.Path]::GetFullPath($item.FullName) -ceq [IO.Path]::GetFullPath($manifestPath)){ continue }
+        if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){ throw 'MANIFEST_REPARSE_POINT' }
+        $relative=$item.FullName.Substring($rootFull.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
+        if(-not $actual.Add($relative)){ throw "MANIFEST_ACTUAL_DUPLICATE:$relative" }
+    }
+    $missing=[Collections.Generic.List[string]]::new()
+    foreach($relative in $expected.Keys){ if(-not $actual.Contains($relative)){ $missing.Add($relative) } }
+    $extra=[Collections.Generic.List[string]]::new()
+    foreach($relative in $actual){ if(-not $expected.ContainsKey($relative)){ $extra.Add($relative) } }
+    if($missing.Count -ne 0 -or $extra.Count -ne 0 -or $actual.Count -ne $expected.Count) {
+        throw "MANIFEST_CLOSURE:$ManifestName expected=$($expected.Count) actual=$($actual.Count) missing=$($missing -join ',') extra=$($extra -join ',')"
+    }
     foreach($relative in $expected.Keys){
         $path=Join-Path $Root ($relative.Replace('/',[IO.Path]::DirectorySeparatorChar))
         if(-not(Test-Path -LiteralPath $path -PathType Leaf)){ throw "MANIFEST_MISSING_FILE:$relative" }

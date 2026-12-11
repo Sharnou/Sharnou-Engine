@@ -1,0 +1,2 @@
+let result = sh_d3d11_render_demo("Sharnou GFX-0.1B-A1 Solid Clear", 3);
+print(result);

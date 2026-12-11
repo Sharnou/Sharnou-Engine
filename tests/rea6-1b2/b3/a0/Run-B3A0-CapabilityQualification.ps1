@@ -35,16 +35,6 @@ function NewAssembly([string]$name){
  if($null -ne $method){return $method.Invoke($null,[object[]]@($an,[Reflection.Emit.AssemblyBuilderAccess]::Run))}
  return [AppDomain]::CurrentDomain.DefineDynamicAssembly($an,[Reflection.Emit.AssemblyBuilderAccess]::Run)
 }
-function NewNativeApi{
- $ab=NewAssembly 'B3A0NativeApi';$mb=$ab.DefineDynamicModule('Native')
- $tb=$mb.DefineType('NativeApi',[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
- $attrs=[Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
- $keep=[Reflection.MethodImplAttributes]::PreserveSig
- $m=$tb.DefinePInvokeMethod('LoadLibraryW','kernel32.dll','LoadLibraryW',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([string]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::Unicode);$m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor $keep)
- $m=$tb.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[string]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::Ansi);$m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor $keep)
- $m=$tb.DefinePInvokeMethod('FreeLibrary','kernel32.dll','FreeLibrary',$attrs,[Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::None);$m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor $keep)
- return $tb.CreateType()
-}
 function NewPairDelegate{
  $ab=NewAssembly 'B3A0PairDelegate';$mb=$ab.DefineDynamicModule('Delegate')
  $tb=$mb.DefineType('PairProbe',[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Class -bor [Reflection.TypeAttributes]::Sealed,[MulticastDelegate])
@@ -58,10 +48,9 @@ function NewPairDelegate{
  $tb.SetCustomAttribute([Reflection.Emit.CustomAttributeBuilder]::new($ci,[object[]]@([Runtime.InteropServices.CallingConvention]::Winapi)))
  return $tb.CreateType()
 }
-function ExportCall([IntPtr]$module,[Type]$native,[Type]$delegate,[string]$name){
- $a=[object[]]::new(2);$a[0]=$module;$a[1]=$name
- $ptr=[IntPtr]$native.GetMethod('GetProcAddress').Invoke([object]$null,$a)
- if($ptr -eq [IntPtr]::Zero){throw "Missing probe export: $name"}
+function ExportCall([IntPtr]$module,[Type]$delegate,[string]$name){
+ $ptr=[IntPtr][Runtime.InteropServices.NativeLibrary]::GetExport($module,[string]$name)
+ if($ptr -eq [IntPtr]::Zero){throw "Missing generated probe export: $name"}
  return [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($ptr,$delegate)
 }
 function NewSpan([int]$length,[byte]$fill){
@@ -169,11 +158,11 @@ try{
  $lines|Out-File -LiteralPath (Join-Path $build 'control-flow-stdout.txt') -Encoding utf8
  Check '32 nested branches, 96 locals and 512 loop exact output' ($exit -eq 0 -and ($lines -join '|') -eq '1|288|130816|528|B3A0_CONTROL_FLOW_PASS') "exit=$exit output=$($lines -join '|')"
 
- $native=NewNativeApi;$delegate=NewPairDelegate;$load=[object[]]::new(1);$load[0]=$dll
- $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke([object]$null,$load)
+ $delegate=NewPairDelegate;$load=[object[]]::new(1);$load[0]=$dll
+ $module=[IntPtr][Runtime.InteropServices.NativeLibrary]::Load([string]$dll)
  if($module -eq [IntPtr]::Zero){throw 'Could not load generated A0 test DLL.'}
  $calls=@{}
- foreach($n in @('B3A0StringIsNull','B3A0StringLength','B3A0ReadByte','B3A0WriteByte','B3A0SumSpan','B3A0CopySpan','B3A0ScratchProbe','B3A0AddOverflow','B3A0Add','B3A0MultiplyOverflow','B3A0Multiply','B3A0PrepareResponse','B3A0CommitResult')){$calls[$n]=ExportCall $module $native $delegate $n}
+ foreach($n in @('B3A0StringIsNull','B3A0StringLength','B3A0ReadByte','B3A0WriteByte','B3A0SumSpan','B3A0CopySpan','B3A0ScratchProbe','B3A0AddOverflow','B3A0Add','B3A0MultiplyOverflow','B3A0Multiply','B3A0PrepareResponse','B3A0CommitResult')){$calls[$n]=ExportCall $module $delegate $n}
  $dummy=NewSpan 1 0
  Check '64-bit host can allocate spans above 4 GiB' ($dummy.Pointer.ToInt64() -gt [UInt32]::MaxValue) ("0x{0:X}" -f $dummy.Pointer.ToInt64())
  $empty=NewSpan 0 0;$text=NewSpan 4 0;SetSpan $text ([byte[]](65,66,67,68))
@@ -291,6 +280,6 @@ try{
  [IO.Compression.ZipFile]::CreateFromDirectory($EvidenceRoot,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
  Write-Host ("B3-A0 PASS {0}/{1}; evidence={2}" -f $passed,$rows.Count,$zip) -ForegroundColor Green
 } finally {
- if($module -ne [IntPtr]::Zero -and $null -ne $native){try{$null=$native.GetMethod('FreeLibrary').Invoke([object]$null,[object[]]@($module))}catch{}}
+ if($module -ne [IntPtr]::Zero){try{[Runtime.InteropServices.NativeLibrary]::Free($module)}catch{}}
  foreach($p in $script:allocs){if($p -ne [IntPtr]::Zero){try{[Runtime.InteropServices.Marshal]::FreeHGlobal($p)}catch{}}}
 }

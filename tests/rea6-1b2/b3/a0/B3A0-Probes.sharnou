@@ -21,10 +21,11 @@ fn B3A0ReadInt32(string bytes, int offset) {
 
 fn B3A0WriteU32(string output, int offset, int value) {
     let result = 1;
-    let length = sh_string_length(output);
+    let length = 0;
     if (sh_string_is_null(output) != 0) {
         result = -1;
     } else {
+        length = sh_string_length(output);
         if (offset < 0) {
             result = -1;
         } else {
@@ -119,19 +120,22 @@ export fn B3A0SumSpan(string span, string unused) {
     let index = 0;
     let sum = 0;
     let result = 0;
-    if (length > 512) { result = -1; }
-    while (index < length) {
-        if (result == 0) {
-            let value = sh_span_read_u8_at(span, index);
-            if (value < 0) {
-                result = -2;
-            } else {
-                sum = sum + value;
+    if (length > 512) {
+        result = -1;
+    } else {
+        while (index < length) {
+            if (result == 0) {
+                let value = sh_span_read_u8_at(span, index);
+                if (value < 0) {
+                    result = -2;
+                } else {
+                    sum = sum + value;
+                }
             }
+            index = index + 1;
         }
-        index = index + 1;
+        if (result == 0) { result = sum; }
     }
-    if (result == 0) { result = sum; }
     return result;
 }
 
@@ -148,12 +152,14 @@ export fn B3A0CopySpan(string source, string output) {
             if (result == 0) {
                 let index = 0;
                 while (index < length) {
-                    let value = sh_span_read_u8_at(source, index);
-                    if (value < 0) {
-                        result = -4;
-                    } else {
-                        let status = sh_span_write_u8(output, index, value);
-                        if (status < 0) { result = -5; }
+                    if (result == 0) {
+                        let value = sh_span_read_u8_at(source, index);
+                        if (value < 0) {
+                            result = -4;
+                        } else {
+                            let status = sh_span_write_u8(output, index, value);
+                            if (status < 0) { result = -5; }
+                        }
                     }
                     index = index + 1;
                 }

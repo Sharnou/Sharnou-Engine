@@ -75,7 +75,7 @@ The current proposal contains the 69 existing tagged core records plus 28 B3RE c
 
 | Artifact | SHA-256 |
 |---|---|
-| Canonical 28-case corpus | `fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a` |
+| Canonical 28-case corpus | `e6ad1041d02da18ca213864d7fe37b49389b49f5e3b202e6ec2d494cc263f470` |
 | Validation report | `c243f37c98c6cb922602bd5bf23d8a6ddd0c9ea9263f0c32f79f14d13a80d3fc` |
 | PowerShell reconstruction verifier | `823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719` |
 

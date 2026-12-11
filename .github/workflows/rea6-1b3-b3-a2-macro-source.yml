@@ -1,0 +1,84 @@
+name: REA6.1B.3 B3-A2 Native Macro and Source Qualification
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-a2-macro-source-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-a2-macro-source.yml"
+      - "tests/rea6-1b2/b3/a2/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  b3-a2:
+    name: Pinned Sharnou macro and source-byte qualification
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Engine qualification head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Preserve repository source bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --local core.autocrlf false
+          git config --local core.eol lf
+          git reset --hard HEAD
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) {
+            throw 'Engine checkout does not match GITHUB_SHA.'
+          }
+
+      - name: Checkout exact pinned Sharnou Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: 915ca1cfd9b6bd2644744a6964cdb5319ebf4e67
+          path: compiler
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Preserve pinned Compiler source bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git -C compiler config core.autocrlf false
+          git -C compiler config core.eol lf
+          git -C compiler reset --hard HEAD
+          if ((git -C compiler rev-parse HEAD) -ne '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67') {
+            throw 'Sharnou Compiler checkout differs from the pinned commit.'
+          }
+
+      - name: Execute B3-A2 native macro and source-byte qualification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $scriptPath = Join-Path $root 'tests\rea6-1b2\b3\a2\Run-B3A2-MacroSourceQualification.ps1'
+          $parameters = @{
+            CompilerRoot = (Join-Path $root 'compiler')
+            A1Source = (Join-Path $root 'tests\rea6-1b2\b3\a1\B3A1-EnvelopeProbe.sharnou')
+            A2Source = (Join-Path $root 'tests\rea6-1b2\b3\a2\B3A2-MacroSource.sharnou')
+            ProbeSource = (Join-Path $root 'tests\rea6-1b2\b3\a2\B3A2-MacroSourceProbe.sharnou')
+            ProductionSource = (Join-Path $root 'tests\rea6-1b2\b3\a2\production\B3A2-Production-Candidate.sharnou')
+            BaselineSource = (Join-Path $root 'tests\rea6-1b2\e4\Sharnou-E4A-Lexer.sharnou')
+            CoreFixture = (Join-Path $root 'tests\rea6-1b2\b3\a1\fixtures\B3-Core-Oracle.json')
+            CandidateFixture = (Join-Path $root 'tests\rea6-1b2\b3\a1\fixtures\B3RE-Candidate-Corpus.json')
+            EvidenceRoot = (Join-Path $root 'B3A2-Evidence')
+          }
+          & $scriptPath @parameters
+
+      - name: Upload exact B3-A2 run evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A2-macro-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            B3A2-Evidence/
+            REA6.1B.3-B3-A2-MacroSource-Evidence.zip
+          if-no-files-found: error
+          retention-days: 90

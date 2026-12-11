@@ -287,19 +287,6 @@ fn B3A1Classify(string input) {
 // B3-A2 private macro admission and whole-source byte validation.
 // This stage deliberately does not parse directives or construct a projection.
 
-fn B3A2WriteShpHeader(string output, int result_code, int diagnostic_offset, int diagnostic_length, int diagnostic_line, int diagnostic_column, int payload_bytes, int required_bytes) {
-    let result = B3A1WriteU32(output, 0, 827344979);
-    if (result >= 0) { result = B3A1WriteU32(output, 4, 36); }
-    if (result >= 0) { result = B3A1WriteU32(output, 8, result_code); }
-    if (result >= 0) { result = B3A1WriteU32(output, 12, diagnostic_offset); }
-    if (result >= 0) { result = B3A1WriteU32(output, 16, diagnostic_length); }
-    if (result >= 0) { result = B3A1WriteU32(output, 20, diagnostic_line); }
-    if (result >= 0) { result = B3A1WriteU32(output, 24, diagnostic_column); }
-    if (result >= 0) { result = B3A1WriteU32(output, 28, payload_bytes); }
-    if (result >= 0) { result = B3A1WriteU32(output, 32, required_bytes); }
-    return result;
-}
-
 fn B3A2WriteDiagnosticText(string output, int message_kind) {
     let result = 0;
     let at = 36;
@@ -374,30 +361,13 @@ fn B3A2WriteDiagnosticText(string output, int message_kind) {
     return result;
 }
 
-fn B3A2WriteDiagnostic(string output, int output_capacity, int result_code, int diagnostic_offset, int diagnostic_length, int diagnostic_line, int diagnostic_column, int message_kind) {
-    let payload_bytes = 19;
-    if (message_kind == 3) { payload_bytes = 21; }
-    let required_bytes = 36 + payload_bytes;
-    let result = 0;
-    if (output_capacity < required_bytes) {
-        result = B3A1WriteResourceResponse(output, required_bytes);
-    } else {
-        result = B3A2WriteDiagnosticText(output, message_kind);
-        if (result >= 0) {
-            result = B3A2WriteShpHeader(output, result_code, diagnostic_offset, diagnostic_length, diagnostic_line, diagnostic_column, payload_bytes, required_bytes);
-        }
-    }
-    return result;
-}
-
-fn B3A2WriteSuccessMarker(string output, int macro_count, int macro_value, int source_bytes) {
+fn B3A2WriteSuccessMarker(string output, int macro_count, int macro_value) {
     // Private A2 test marker; it is not an SHP1 production success response.
     let result = B3A1WriteU32(output, 0, 843130690);
     if (result >= 0) { result = B3A1WriteU32(output, 4, 1); }
     if (result >= 0) { result = B3A1WriteU32(output, 8, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 12, macro_count); }
     if (result >= 0) { result = B3A1WriteU32(output, 16, macro_value); }
-    if (result >= 0) { result = B3A1WriteU32(output, 20, source_bytes); }
     if (result >= 0) { result = B3A1WriteU32(output, 24, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 28, 0); }
     if (result >= 0) { result = B3A1WriteU32(output, 32, 0); }
@@ -584,7 +554,8 @@ fn B3A2Analyze(string input, string output) {
                             if (result_code != 0) {
                                 write_status = B3A2WriteDiagnostic(output, output_capacity, result_code, diagnostic_offset, diagnostic_length, diagnostic_line, diagnostic_column, message_kind);
                             } else {
-                                write_status = B3A2WriteSuccessMarker(output, macro_count, macro_value, source_bytes);
+                                write_status = B3A2WriteSuccessMarker(output, macro_count, macro_value);
+                                if (write_status >= 0) { write_status = B3A1WriteU32(output, 20, source_bytes); }
                             }
                         }
                     }

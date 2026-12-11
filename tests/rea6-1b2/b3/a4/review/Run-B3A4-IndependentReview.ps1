@@ -352,13 +352,13 @@ try{
     foreach($vector in $preparedMatrix){
         $index++
         $inputPath=Join-Path (Join-Path $EvidenceRoot 'b2-matrix') $vector.input_path
-        [byte[]]$input= [IO.File]::ReadAllBytes($inputPath)
-        if($input.Length -ne [int]$vector.input_bytes -or (HashBytes $input) -ne $vector.input_sha256){throw "Independent B2 input bytes/hash mismatch: $($vector.case_id)"}
+        [byte[]]$inputBytes= [IO.File]::ReadAllBytes($inputPath)
+        if($inputBytes.Length -ne [int]$vector.input_bytes -or (HashBytes $inputBytes) -ne $vector.input_sha256){throw "Independent B2 input bytes/hash mismatch: $($vector.case_id)"}
         $nullInput=[bool]$vector.null_input
         $nullOutput=[bool]$vector.null_output
         $capacity=[int]$vector.capacity
-        $baselineResult=Make-NativeCall $baselineDelegate $input $nullInput $nullOutput $capacity 0xA5
-        $candidateResult=Make-NativeCall $candidateDelegate $input $nullInput $nullOutput $capacity 0xA5
+        $baselineResult=Make-NativeCall $baselineDelegate $inputBytes $nullInput $nullOutput $capacity 0xA5
+        $candidateResult=Make-NativeCall $candidateDelegate $inputBytes $nullInput $nullOutput $capacity 0xA5
         $expectedReturn=[int]$vector.expected_return
         $baselineReturnOk=$baselineResult.return_code -eq $expectedReturn
         $candidateReturnOk=$candidateResult.return_code -eq $expectedReturn

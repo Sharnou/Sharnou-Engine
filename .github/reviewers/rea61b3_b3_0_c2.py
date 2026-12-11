@@ -506,12 +506,21 @@ def api_get(url, token=None):
         return json.loads(res.read().decode("utf-8"))
 
 def download(url, token):
+    from urllib.parse import urlparse
+    class StripAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+            if redirected and urlparse(req.full_url).netloc.lower() != urlparse(newurl).netloc.lower():
+                redirected.remove_header("Authorization")
+                redirected.remove_header("authorization")
+            return redirected
     req = urllib.request.Request(url, headers={
         "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     })
-    with urllib.request.urlopen(req, timeout=180) as res:
+    opener = urllib.request.build_opener(StripAuthOnCrossHostRedirect())
+    with opener.open(req, timeout=180) as res:
         return res.read()
 
 def zip_suffix(zf, suffix):

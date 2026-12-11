@@ -473,7 +473,7 @@ $mutations.Add((Test-ParserReject 'rdef-resource-count-overflow' { Parse-Rdef $m
 $mutations.Add((Test-ParserReject 'rdef-resource-table-hostile-offset' { Parse-Rdef $m 'mutation' } 'RDEF_RESOURCE_ALIGNMENT'))
 [byte[]]$m=$base.rdef.Clone();Put-U32 $m 0 ([uint32]::MaxValue)
 $mutations.Add((Test-ParserReject 'rdef-cbuffer-count-overflow' { Parse-Rdef $m 'mutation' } 'RDEF_TABLE_COUNT'))
-[byte[]]$cycle=New-CyclicRdef()
+[byte[]]$cycle=New-CyclicRdef
 $mutations.Add((Test-ParserReject 'rdef-recursive-type-cycle' { Parse-Rdef $cycle 'mutation-cycle' } 'TYPE_REFERENCE_CYCLE'))
 [byte[]]$m=$base.isgn.Clone();[byte[]]$m=$m[0..30]
 $mutations.Add((Test-ParserReject 'signature-truncated-record-table' { Parse-Signature $m 'ISGN' } 'BOUNDS'))

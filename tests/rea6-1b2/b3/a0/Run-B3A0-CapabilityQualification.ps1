@@ -167,7 +167,7 @@ try{
  Check 'Control executable AMD64 PE32+ with unwind records' ($exePe.pe32_plus -and $exePe.runtime_function_count -gt 0) ($exePe|ConvertTo-Json -Compress)
  $out=@(& $exe 2>&1);$exit=$LASTEXITCODE;$lines=@($out|ForEach-Object{"$($_)".Trim()}|Where-Object{$_ -ne ''})
  $lines|Out-File -LiteralPath (Join-Path $build 'control-flow-stdout.txt') -Encoding utf8
- Check '32 nested branches, 96 locals and 512 loop exact output' ($exit -eq 0 -and ($lines -join '|') -eq '1|288|130816|B3A0_CONTROL_FLOW_PASS') "exit=$exit output=$($lines -join '|')"
+ Check '32 nested branches, 96 locals and 512 loop exact output' ($exit -eq 0 -and ($lines -join '|') -eq '1|288|130816|528|B3A0_CONTROL_FLOW_PASS') "exit=$exit output=$($lines -join '|')"
 
  $native=NewNativeApi;$delegate=NewPairDelegate;$load=[object[]]::new(1);$load[0]=$dll
  $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke([object]$null,$load)

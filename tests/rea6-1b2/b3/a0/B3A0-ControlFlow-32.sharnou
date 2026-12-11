@@ -296,6 +296,115 @@ fn B3A0StackSlots(int seed) {
     return slot_00 + slot_01 + slot_02 + slot_03 + slot_04 + slot_05 + slot_06 + slot_07 + slot_08 + slot_09 + slot_10 + slot_11 + slot_12 + slot_13 + slot_14 + slot_15 + slot_16 + slot_17 + slot_18 + slot_19 + slot_20 + slot_21 + slot_22 + slot_23 + slot_24 + slot_25 + slot_26 + slot_27 + slot_28 + slot_29 + slot_30 + slot_31 + slot_32 + slot_33 + slot_34 + slot_35 + slot_36 + slot_37 + slot_38 + slot_39 + slot_40 + slot_41 + slot_42 + slot_43 + slot_44 + slot_45 + slot_46 + slot_47 + slot_48 + slot_49 + slot_50 + slot_51 + slot_52 + slot_53 + slot_54 + slot_55 + slot_56 + slot_57 + slot_58 + slot_59 + slot_60 + slot_61 + slot_62 + slot_63 + slot_64 + slot_65 + slot_66 + slot_67 + slot_68 + slot_69 + slot_70 + slot_71 + slot_72 + slot_73 + slot_74 + slot_75 + slot_76 + slot_77 + slot_78 + slot_79 + slot_80 + slot_81 + slot_82 + slot_83 + slot_84 + slot_85 + slot_86 + slot_87 + slot_88 + slot_89 + slot_90 + slot_91 + slot_92 + slot_93 + slot_94 + slot_95;
 }
 
+fn B3A0DepthStack32() {
+    let depth_00 = -1;
+    let depth_01 = -1;
+    let depth_02 = -1;
+    let depth_03 = -1;
+    let depth_04 = -1;
+    let depth_05 = -1;
+    let depth_06 = -1;
+    let depth_07 = -1;
+    let depth_08 = -1;
+    let depth_09 = -1;
+    let depth_10 = -1;
+    let depth_11 = -1;
+    let depth_12 = -1;
+    let depth_13 = -1;
+    let depth_14 = -1;
+    let depth_15 = -1;
+    let depth_16 = -1;
+    let depth_17 = -1;
+    let depth_18 = -1;
+    let depth_19 = -1;
+    let depth_20 = -1;
+    let depth_21 = -1;
+    let depth_22 = -1;
+    let depth_23 = -1;
+    let depth_24 = -1;
+    let depth_25 = -1;
+    let depth_26 = -1;
+    let depth_27 = -1;
+    let depth_28 = -1;
+    let depth_29 = -1;
+    let depth_30 = -1;
+    let depth_31 = -1;
+    let index = 0;
+    let total = 0;
+    while (index < 32) {
+        if (index == 0) { depth_00 = index + 1; }
+        if (index == 1) { depth_01 = index + 1; }
+        if (index == 2) { depth_02 = index + 1; }
+        if (index == 3) { depth_03 = index + 1; }
+        if (index == 4) { depth_04 = index + 1; }
+        if (index == 5) { depth_05 = index + 1; }
+        if (index == 6) { depth_06 = index + 1; }
+        if (index == 7) { depth_07 = index + 1; }
+        if (index == 8) { depth_08 = index + 1; }
+        if (index == 9) { depth_09 = index + 1; }
+        if (index == 10) { depth_10 = index + 1; }
+        if (index == 11) { depth_11 = index + 1; }
+        if (index == 12) { depth_12 = index + 1; }
+        if (index == 13) { depth_13 = index + 1; }
+        if (index == 14) { depth_14 = index + 1; }
+        if (index == 15) { depth_15 = index + 1; }
+        if (index == 16) { depth_16 = index + 1; }
+        if (index == 17) { depth_17 = index + 1; }
+        if (index == 18) { depth_18 = index + 1; }
+        if (index == 19) { depth_19 = index + 1; }
+        if (index == 20) { depth_20 = index + 1; }
+        if (index == 21) { depth_21 = index + 1; }
+        if (index == 22) { depth_22 = index + 1; }
+        if (index == 23) { depth_23 = index + 1; }
+        if (index == 24) { depth_24 = index + 1; }
+        if (index == 25) { depth_25 = index + 1; }
+        if (index == 26) { depth_26 = index + 1; }
+        if (index == 27) { depth_27 = index + 1; }
+        if (index == 28) { depth_28 = index + 1; }
+        if (index == 29) { depth_29 = index + 1; }
+        if (index == 30) { depth_30 = index + 1; }
+        if (index == 31) { depth_31 = index + 1; }
+        index = index + 1;
+    }
+    index = 0;
+    while (index < 32) {
+        if (index == 0) { total = total + depth_00; }
+        if (index == 1) { total = total + depth_01; }
+        if (index == 2) { total = total + depth_02; }
+        if (index == 3) { total = total + depth_03; }
+        if (index == 4) { total = total + depth_04; }
+        if (index == 5) { total = total + depth_05; }
+        if (index == 6) { total = total + depth_06; }
+        if (index == 7) { total = total + depth_07; }
+        if (index == 8) { total = total + depth_08; }
+        if (index == 9) { total = total + depth_09; }
+        if (index == 10) { total = total + depth_10; }
+        if (index == 11) { total = total + depth_11; }
+        if (index == 12) { total = total + depth_12; }
+        if (index == 13) { total = total + depth_13; }
+        if (index == 14) { total = total + depth_14; }
+        if (index == 15) { total = total + depth_15; }
+        if (index == 16) { total = total + depth_16; }
+        if (index == 17) { total = total + depth_17; }
+        if (index == 18) { total = total + depth_18; }
+        if (index == 19) { total = total + depth_19; }
+        if (index == 20) { total = total + depth_20; }
+        if (index == 21) { total = total + depth_21; }
+        if (index == 22) { total = total + depth_22; }
+        if (index == 23) { total = total + depth_23; }
+        if (index == 24) { total = total + depth_24; }
+        if (index == 25) { total = total + depth_25; }
+        if (index == 26) { total = total + depth_26; }
+        if (index == 27) { total = total + depth_27; }
+        if (index == 28) { total = total + depth_28; }
+        if (index == 29) { total = total + depth_29; }
+        if (index == 30) { total = total + depth_30; }
+        if (index == 31) { total = total + depth_31; }
+        index = index + 1;
+    }
+    return total;
+}
+
 fn B3A0SumTo512() {
     let index = 0;
     let total = 0;
@@ -308,14 +417,20 @@ fn B3A0SumTo512() {
 
 let nested = B3A0Nested32();
 let slots = B3A0StackSlots(2);
+let depth_stack = B3A0DepthStack32();
 let total = B3A0SumTo512();
 print(nested);
 print(slots);
 print(total);
+print(depth_stack);
 if (nested == 1) {
     if (slots == 288) {
         if (total == 130816) {
-            print("B3A0_CONTROL_FLOW_PASS");
+            if (depth_stack == 528) {
+                print("B3A0_CONTROL_FLOW_PASS");
+            } else {
+                print("B3A0_CONTROL_FLOW_FAIL");
+            }
         } else {
             print("B3A0_CONTROL_FLOW_FAIL");
         }

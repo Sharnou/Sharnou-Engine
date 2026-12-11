@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: b3-c-exact-head-reconciliation-\${{ github.ref }}
+  group: b3-c-exact-head-reconciliation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - name: Checkout B3-C reviewer source at exact workflow SHA
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -68,7 +68,7 @@ jobs:
         id: upstream
         shell: pwsh
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
           $primary = Invoke-RestMethod -Uri 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/runs/48777526209' -Headers $headers
@@ -89,7 +89,7 @@ jobs:
       - name: Download immutable B3-A5 and B3-B artifacts by ID
         shell: pwsh
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
           $primary = Join-Path $env:RUNNER_TEMP 'B3-A5-Primary-Artifact-16519522584.zip'
@@ -115,11 +115,11 @@ jobs:
             EngineSourceRoot = (Join-Path $env:GITHUB_WORKSPACE 'engine-source')
             FrozenCorpusRoot = (Join-Path $env:GITHUB_WORKSPACE 'b3-frozen')
             EvidenceRoot = $evidence
-            ReviewerWorkflowSha = '\${{ steps.provenance.outputs.reviewer_sha }}'
-            ReviewerWorkflowBlobSha = '\${{ steps.provenance.outputs.workflow_blob }}'
-            ReviewerScriptBlobSha = '\${{ steps.provenance.outputs.script_blob }}'
-            PrimaryWorkflowHeadSha = '\${{ steps.upstream.outputs.primary_head_sha }}'
-            IndependentWorkflowRunHeadSha = '\${{ steps.upstream.outputs.independent_head_sha }}'
+            ReviewerWorkflowSha = '${{ steps.provenance.outputs.reviewer_sha }}'
+            ReviewerWorkflowBlobSha = '${{ steps.provenance.outputs.workflow_blob }}'
+            ReviewerScriptBlobSha = '${{ steps.provenance.outputs.script_blob }}'
+            PrimaryWorkflowHeadSha = '${{ steps.upstream.outputs.primary_head_sha }}'
+            IndependentWorkflowRunHeadSha = '${{ steps.upstream.outputs.independent_head_sha }}'
           }
           ./tests/rea6-1b2/b3/b3c/Invoke-B3C-FinalReconciliation.ps1 @parameters
           $report = Get-Content (Join-Path $evidence 'B3C-Final-Reconciliation-Report.json') -Raw | ConvertFrom-Json -Depth 100
@@ -133,7 +133,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REA6.1B.3-B3-C-Final-Aggregate-Reconciliation
-          path: \${{ runner.temp }}/B3C-Final-Evidence
+          path: ${{ runner.temp }}/B3C-Final-Evidence
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90

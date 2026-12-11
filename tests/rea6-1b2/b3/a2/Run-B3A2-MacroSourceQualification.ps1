@@ -186,6 +186,7 @@ function RunA2Case([string]$id,[string]$population,[byte[]]$raw,[string]$expecte
 $null=New-Item -ItemType Directory -Force -Path $EvidenceRoot
 $build=Join-Path $EvidenceRoot 'native';$null=New-Item -ItemType Directory -Force -Path $build
 $script:checks=[Collections.Generic.List[object]]::new();$script:failures=[Collections.Generic.List[string]]::new()
+$script:reconstructionFailures=[Collections.Generic.List[string]]::new()
 $script:allocations=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero
 $script:ledger=[Collections.Generic.List[object]]::new();$script:a2Cases=[Collections.Generic.List[object]]::new()
 $script:eligibleCount=0;$script:acceptedCount=0;$script:upstreamCount=0
@@ -268,8 +269,9 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
  Check 'A2 probe DLL import/IAT/TLS/bound/delay/CLR directories are all zero' (($impRva-bor$impSize-bor$iatRva-bor$iatSize-bor$tlsRva-bor$tlsSize-bor$boundRva-bor$boundSize-bor$delayRva-bor$delaySize-bor$clrRva-bor$clrSize)-eq 0) "import=$impRva/$impSize IAT=$iatRva/$iatSize TLS=$tlsRva/$tlsSize bound=$boundRva/$boundSize delay=$delayRva/$delaySize CLR=$clrRva/$clrSize"
  Check 'A2 probe DLL exception directory has complete runtime-function rows' ($excRva-gt 0 -and $excSize-gt 0 -and $excSize%12-eq 0 -and $excSize/12-eq 7) "exceptionRva=$excRva exceptionSize=$excSize runtimeFunctions=$($excSize/12)"
  $sidecar=$dll+'.unwindinfo.bin';if(-not(Test-Path -LiteralPath $sidecar)){throw 'Missing unwind sidecar'};$side=[IO.File]::ReadAllBytes($sidecar)
- $sectionCount=[BitConverter]::ToUInt16($dllBytes,$pe+6);$sectionsStart=$opt+$optSize;$xdata=$null;$idata=$null;$exportName=''
- for($i=0;$i-lt$sectionCount;$i++){$x=$sectionsStart+$i*40;$name=[Text.Encoding]::ASCII.GetString($dllBytes,$x,8).Trim([char]0);$vs=[BitConverter]::ToUInt32($dllBytes,$x+8);$raw=[BitConverter]::ToUInt32($dllBytes,$x+20);$rs=[BitConverter]::ToUInt32($dllBytes,$x+16);if($name-eq '.xdata'){$xdata=[byte[]]::new([int]$vs);[Buffer]::BlockCopy($dllBytes,[int]$raw,$xdata,0,[int]$vs)};if($name-eq '.idata'){$idata=$dllBytes[[int]$raw..([int]($raw+$rs-1))]}}
+ $sectionCount=[BitConverter]::ToUInt16($dllBytes,$pe+6);$sectionsStart=$opt+$optSize;$xdata=$null;$idata=$null;$exportName='';$probePdata=$null
+ for($i=0;$i-lt$sectionCount;$i++){$x=$sectionsStart+$i*40;$name=[Text.Encoding]::ASCII.GetString($dllBytes,$x,8).Trim([char]0);$vs=[BitConverter]::ToUInt32($dllBytes,$x+8);$va=[BitConverter]::ToUInt32($dllBytes,$x+12);$raw=[BitConverter]::ToUInt32($dllBytes,$x+20);$rs=[BitConverter]::ToUInt32($dllBytes,$x+16);if($name-eq '.xdata'){$xdata=[byte[]]::new([int]$vs);[Buffer]::BlockCopy($dllBytes,[int]$raw,$xdata,0,[int]$vs)};if($name-eq '.idata'){$idata=$dllBytes[[int]$raw..([int]($raw+$rs-1))]};if($name-eq '.pdata'){$probePdata=[pscustomobject]@{va=$va;vs=$vs;rs=$rs}}}
+ Check 'A2 probe exception directory maps exactly to .pdata with complete 12-byte rows' ($null-ne$probePdata -and $excRva-eq$probePdata.va -and $excSize-eq$probePdata.vs -and $excSize-gt 0 -and $excSize%12-eq 0) "exception=$excRva/$excSize pdata=$($probePdata.va)/$($probePdata.vs) runtimeFunctions=$($excSize/12)"
  Check 'Embedded xdata exactly matches emitted unwind sidecar' ($null-ne$xdata -and (Equal $xdata $side)) "xdata=$($xdata.Length) sidecar=$($side.Length)"
  Check 'Probe idata is zero-filled' ($null-ne$idata -and $idata.Length-eq 512 -and (@($idata|Where-Object{$_-ne 0}).Count-eq 0)) 'The probe DLL must not have sidecar imports.'
  $expRva=[BitConverter]::ToUInt32($dllBytes,$opt+112);$expSize=[BitConverter]::ToUInt32($dllBytes,$opt+116)
@@ -384,17 +386,17 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
  $delta=Get-Content -LiteralPath $CandidateFixture -Raw|ConvertFrom-Json -Depth 100
  foreach($v in $core.vectors){
   $raw=[byte[]](CoreRequest $v)
-  if($raw.Length-ne [int]$v.request.outer_bytes){$script:failures.Add($v.id+': reconstructed request length mismatch')}
-  if((Sha $raw)-ne [string]$v.request.sha256){$script:failures.Add($v.id+': reconstructed request SHA mismatch')}
+  if($raw.Length-ne [int]$v.request.outer_bytes){$msg=$v.id+": core length actual=$($raw.Length) fixture=$($v.request.outer_bytes)";$script:failures.Add($msg);$script:reconstructionFailures.Add($msg)}
+  if((Sha $raw)-ne [string]$v.request.sha256){$msg=$v.id+": core SHA actual=$(Sha $raw) fixture=$($v.request.sha256)";$script:failures.Add($msg);$script:reconstructionFailures.Add($msg)}
   $RunClass=Classify $raw
   RunA2Case $v.id 'B3O_CORE' $raw $RunClass.c
  }
  foreach($c in $delta.cases){
   $raw=[byte[]](CandidateRequest $c)
-  if($raw.Length-ne [int]$c.request.outer_bytes){$script:failures.Add($c.id+': reconstructed request length mismatch')}
-  if((Sha $raw)-ne [string]$c.request.sha256){$script:failures.Add($c.id+': reconstructed request SHA mismatch')}
+  if($raw.Length-ne [int]$c.request.outer_bytes){$msg=$c.id+": B3RE length actual=$($raw.Length) fixture=$($c.request.outer_bytes)";$script:failures.Add($msg);$script:reconstructionFailures.Add($msg)}
+  if((Sha $raw)-ne [string]$c.request.sha256){$msg=$c.id+": B3RE SHA actual=$(Sha $raw) fixture=$($c.request.sha256)";$script:failures.Add($msg);$script:reconstructionFailures.Add($msg)}
   $RunClass=Classify $raw
-  if($c.request.structure.classification -and $c.request.structure.classification -ne $RunClass.c){$script:failures.Add($c.id+': frozen B3RE class does not match independent A1 envelope classifier')}
+  if($c.request.structure.classification -and $c.request.structure.classification -ne $RunClass.c){$msg=$c.id+": B3RE classification actual=$($RunClass.c) fixture=$($c.request.structure.classification)";$script:failures.Add($msg);$script:reconstructionFailures.Add($msg)}
   RunA2Case $c.id 'B3RE_CANDIDATE' $raw $RunClass.c
  }
 
@@ -439,6 +441,7 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
  $a2Cases.Add([pscustomobject]@{id='A2X_EMPTY_SOURCE_NO_MACRO';raw=(Pack $empty ([object[]]@()))})
  foreach($case in $a2Cases){RunA2Case $case.id 'A2_ADVERSARIAL' ([byte[]]$case.raw)}
 
+ Check 'Reconstructed frozen request bytes/lengths and A1 classifications match the corpus' ($script:reconstructionFailures.Count-eq 0) ($script:reconstructionFailures -join '; ')
  Check 'Frozen B3-0 corpus has exactly 97 vectors' ($core.vectors.Count+$delta.cases.Count-eq 97) "core=$($core.vectors.Count) B3RE=$($delta.cases.Count)"
  Check 'All 97 frozen vectors are represented in the A2 ledger' (@($script:ledger|Where-Object{$_.population-eq'B3O_CORE'-or$_.population-eq'B3RE_CANDIDATE'}).Count-eq 97) "rows=$($script:ledger.Count)"
  Check 'Frozen A2 eligibility is exactly 71 canonical and 26 A1-upstream cases' ($script:frozenEligibleCount-eq 71-and$script:frozenUpstreamCount-eq 26) "frozen_eligible=$($script:frozenEligibleCount);frozen_upstream=$($script:frozenUpstreamCount)"
@@ -456,13 +459,19 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
  foreach($cap in @(36,54,55)){
   $o=Span $cap 0xA5;$r=InvokePair $fn $mbadInput $o
   $want=if($cap-lt55){SHP1 1 0 55 ([byte[]]@())}else{$mbadExpected.bytes}
-  Check "Macro diagnostic output capacity $cap" ($r-eq 0-and(Equal (GetSpan $o) $want)) "return=$r; expected=$($want.Length) bytes"
+  $actual=GetSpan $o;$prefix=[byte[]]::new($want.Length);[Buffer]::BlockCopy($actual,0,$prefix,0,$want.Length)
+  $tailClean=$true;for($k=$want.Length;$k-lt$actual.Length;$k++){if($actual[$k]-ne 0xA5){$tailClean=$false;break}}
+  $guards=([Runtime.InteropServices.Marshal]::ReadByte($o.Raw,0)-eq 0xA5-and[Runtime.InteropServices.Marshal]::ReadByte($o.Raw,$o.Length+1)-eq 0x5A)
+  Check "Macro diagnostic output capacity $cap" ($r-eq 0-and(Equal $prefix $want)-and$tailClean-and$guards) "return=$r; expectedPrefix=$($want.Length) bytes; tailClean=$tailClean; guards=$guards"
  }
  $sbadInput=Span $sourceBad.Length 0;Put $sbadInput $sourceBad;$sbadExpected=A2Expected $sourceBad
  foreach($cap in @(56,57)){
   $o=Span $cap 0xA5;$r=InvokePair $fn $sbadInput $o
   $want=if($cap-lt57){SHP1 1 0 57 ([byte[]]@())}else{$sbadExpected.bytes}
-  Check "Non-ASCII diagnostic output capacity $cap" ($r-eq 0-and(Equal (GetSpan $o) $want)) "return=$r; expected=$($want.Length) bytes"
+  $actual=GetSpan $o;$prefix=[byte[]]::new($want.Length);[Buffer]::BlockCopy($actual,0,$prefix,0,$want.Length)
+  $tailClean=$true;for($k=$want.Length;$k-lt$actual.Length;$k++){if($actual[$k]-ne 0xA5){$tailClean=$false;break}}
+  $guards=([Runtime.InteropServices.Marshal]::ReadByte($o.Raw,0)-eq 0xA5-and[Runtime.InteropServices.Marshal]::ReadByte($o.Raw,$o.Length+1)-eq 0x5A)
+  Check "Non-ASCII diagnostic output capacity $cap" ($r-eq 0-and(Equal $prefix $want)-and$tailClean-and$guards) "return=$r; expectedPrefix=$($want.Length) bytes; tailClean=$tailClean; guards=$guards"
  }
  $nullInputOut=Span 36 0xA5;$nullInputBefore=GetSpan $nullInputOut
  $nullInputResult=[int]$fn.Invoke([IntPtr]::Zero,[UInt32]0,$nullInputOut.Pointer,[UInt32]36)
@@ -505,6 +514,7 @@ $dllBytes=[IO.File]::ReadAllBytes($dll);$pe=[BitConverter]::ToInt32($dllBytes,0x
   native_probe=[ordered]@{bytes=(Get-Item -LiteralPath $dll).Length;sha256=(FileSha $dll);export='B3A2Validate';isolated_runtime_load=$true}
   production_candidate=$productionAudit
   checks=$script:checks.ToArray();check_count=$script:checks.Count;pass_count=@($script:checks|Where-Object result -eq 'PASS').Count;fail_count=@($script:checks|Where-Object result -eq 'FAIL').Count
+  reconstruction_discrepancies=$script:reconstructionFailures.ToArray()
   discrepancies=$script:failures.ToArray()
   boundary='Only the isolated B3A2 test DLL was loaded. The E4-C product DLL and E4-C-descendant candidate were not loaded, modified, or called. The candidate retains only the original Lexer export.'
   limitations=@('B3-A2 validates macro admission and source bytes only.','No directive parser, conditional evaluator, source projection, public Lexer integration, or product DLL modification is included.','A1-invalid and resource-limit inputs are classified upstream and not passed to the A2 native function.')

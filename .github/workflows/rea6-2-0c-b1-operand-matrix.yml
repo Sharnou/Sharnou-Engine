@@ -1,0 +1,281 @@
+name: REA6.2-0C-B1 Observed SM5.0 Operand and Arity Matrix
+
+on:
+  push:
+    branches:
+      - rea6-2-0c-b1-observed-operand-matrix-20261211
+    paths:
+      - .github/workflows/rea6-2-0c-b1-operand-matrix.yml
+      - tests/rea6/b1/**
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  primary:
+    name: Primary matrix validation - Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact gate head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Expand frozen source and annotation payloads
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-primary'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $payload = Join-Path $env:GITHUB_WORKSPACE 'tests/rea6/b1/payload'
+          $map = @{
+            'InstructionArityMatrix.json.gz.b64'='InstructionArityMatrix.json'
+            'OperandEncodingMatrix.json.gz.b64'='OperandEncodingMatrix.json'
+            'OperandAnnotation.json.gz.b64'='OperandAnnotation.json'
+            'BindingCrosswalk.json.gz.b64'='BindingCrosswalk.json'
+            'DeferredForms.json.gz.b64'='DeferredForms.json'
+            'SourceProvenance.json.gz.b64'='SourceProvenance.json'
+            'Validate-Matrix.py.gz.b64'='Validate-Matrix.py'
+            'IndependentReview.py.gz.b64'='IndependentReview.py'
+          }
+          foreach ($entry in $map.GetEnumerator()) {
+            $encodedPath = Join-Path $payload $entry.Key
+            if (-not (Test-Path -LiteralPath $encodedPath -PathType Leaf)) { throw "PAYLOAD_MISSING:$($entry.Key)" }
+            $bytes = [Convert]::FromBase64String((Get-Content -LiteralPath $encodedPath -Raw).Trim())
+            $input = [IO.MemoryStream]::new($bytes)
+            $gzip = [IO.Compression.GzipStream]::new($input,[IO.Compression.CompressionMode]::Decompress)
+            $output = [IO.File]::Create((Join-Path $root $entry.Value))
+            try { $gzip.CopyTo($output) } finally { $output.Dispose(); $gzip.Dispose(); $input.Dispose() }
+          }
+          New-Item -ItemType Directory -Path (Join-Path $root 'input') -Force | Out-Null
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'tests/rea6/b1/README.md') -Destination (Join-Path $root 'README.md')
+          "B1_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Download exact accepted REA6.2-0C-A and 0B primary artifacts
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $inputs = @(
+            @{id=16542702619;name='REA6.2-0C-A-primary.zip';bytes=120815;sha='398caca2e39dd04009575808d98861161b819db43c17152f13d14164abe50cf8'},
+            @{id=16540450111;name='REA6.2-0B-primary.zip';bytes=235509;sha='01d856ff0f7ce6e64e480a3eb6c781007fba9336f28b4574296ba1405d8caad5'}
+          )
+          foreach ($item in $inputs) {
+            $url = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($item.id)/zip"
+            $path = Join-Path (Join-Path $env:B1_ROOT 'input') $item.name
+            Invoke-WebRequest -Uri $url -Headers $headers -OutFile $path -MaximumRedirection 10
+            $bytes = (Get-Item -LiteralPath $path).Length
+            $sha = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($bytes -ne $item.bytes -or $sha -ne $item.sha) { throw "IMMUTABLE_INPUT_IDENTITY:$($item.name):$bytes:$sha" }
+          }
+
+      - name: Run primary matrix and independent-input integrity validation
+        shell: pwsh
+        run: |
+          $python = Get-Command python -ErrorAction SilentlyContinue
+          if (-not $python) { throw 'PYTHON_NOT_PRESENT_ON_WINDOWS_RUNNER; no interpreter or package installation is permitted in this gate.' }
+          Push-Location $env:B1_ROOT
+          try {
+            & python -I -S .\Validate-Matrix.py --root .
+            if ($LASTEXITCODE -ne 0) { throw "PRIMARY_MATRIX_VALIDATION_EXIT:$LASTEXITCODE" }
+            $reportPath = Join-Path $env:B1_ROOT 'ValidationReport.json'
+            $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+            if ($report.summary.fixtures -ne 3 -or $report.summary.instructions -ne 44 -or $report.summary.operands -ne 68 -or $report.summary.unique_opcodes -ne 22 -or $report.summary.failures -ne 0 -or $report.summary.discrepancies -ne 0) { throw 'PRIMARY_MATRIX_SUMMARY_MISMATCH' }
+            $report | Add-Member -NotePropertyName engine_gate_head -NotePropertyValue $env:GITHUB_SHA -Force
+            $report | Add-Member -NotePropertyName primary_validator_sha256 -NotePropertyValue ((Get-FileHash -LiteralPath 'Validate-Matrix.py' -Algorithm SHA256).Hash.ToLowerInvariant()) -Force
+            $report | Add-Member -NotePropertyName independent_reviewer_source_sha256 -NotePropertyValue ((Get-FileHash -LiteralPath 'IndependentReview.py' -Algorithm SHA256).Hash.ToLowerInvariant()) -Force
+            $report | ConvertTo-Json -Depth 80 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+          } finally { Pop-Location }
+
+      - name: Close primary package manifest
+        shell: pwsh
+        run: |
+          $root = $env:B1_ROOT
+          $manifest = Join-Path $root 'evidence-manifest.tsv'
+          $lines = [Collections.Generic.List[string]]::new()
+          Get-ChildItem -LiteralPath $root -File -Recurse | Where-Object { [IO.Path]::GetFullPath($_.FullName) -ne [IO.Path]::GetFullPath($manifest) } | Sort-Object FullName | ForEach-Object {
+            $relative = $_.FullName.Substring($root.TrimEnd([IO.Path]::DirectorySeparatorChar).Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/')
+            $sha = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines.Add($sha + [string][char]9 + $_.Length + [string][char]9 + $relative)
+          }
+          if ($lines.Count -ne 12) { throw "PRIMARY_PACKAGE_FILE_COUNT:$($lines.Count)" }
+          [IO.File]::WriteAllLines($manifest,$lines,[Text.Encoding]::UTF8)
+          Write-Host "Closed $($lines.Count)-entry primary manifest."
+
+      - name: Upload primary matrix evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0C-B1-primary
+          path: ${{ runner.temp }}/rea6-2-0c-b1-primary
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+  independent-review:
+    name: Independent raw-byte replay - Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 30
+    needs: primary
+    steps:
+      - name: Checkout exact reviewer source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download actual primary candidate package
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.2-0C-B1-primary
+          path: ${{ runner.temp }}/rea6-2-0c-b1-primary
+
+      - name: Verify the downloaded primary package manifest
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-primary'
+          $manifest = Join-Path $root 'evidence-manifest.tsv'
+          if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw 'PRIMARY_MANIFEST_MISSING' }
+          $rows = @(Get-Content -LiteralPath $manifest | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($rows.Count -ne 12) { throw "PRIMARY_MANIFEST_ROW_COUNT:$($rows.Count)" }
+          $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+          foreach ($line in $rows) {
+            $parts = $line.Split([char]9)
+            if ($parts.Count -ne 3 -or $parts[0] -notmatch '^[0-9a-f]{64}$' -or $parts[2].StartsWith('/') -or $parts[2] -match '(^|/)\.\.(\/|$)' -or -not $seen.Add($parts[2])) { throw 'PRIMARY_MANIFEST_ROW_INVALID' }
+            $path = Join-Path $root ($parts[2].Replace('/',[IO.Path]::DirectorySeparatorChar))
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "PRIMARY_MANIFEST_FILE_MISSING:$($parts[2])" }
+            if ((Get-Item -LiteralPath $path).Length -ne [long]$parts[1] -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $parts[0]) { throw "PRIMARY_MANIFEST_IDENTITY:$($parts[2])" }
+          }
+          $actual = @(Get-ChildItem -LiteralPath $root -File -Recurse | Where-Object { $_.FullName -ne [IO.Path]::GetFullPath($manifest) } | ForEach-Object { $_.FullName.Substring($root.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace('\','/') } | Sort-Object -CaseSensitive)
+          $expected = @($rows | ForEach-Object { $_.Split([char]9)[2] } | Sort-Object -CaseSensitive)
+          if (($actual -join '|') -ne ($expected -join '|')) { throw 'PRIMARY_MANIFEST_CLOSURE_FAILURE' }
+
+      - name: Run separate independent SHEX replay
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-primary'
+          $python = Get-Command python -ErrorAction SilentlyContinue
+          if (-not $python) { throw 'PYTHON_NOT_PRESENT_ON_WINDOWS_RUNNER; refusing to install an interpreter.' }
+          Push-Location $root
+          try {
+            & python -I -S .\IndependentReview.py --root .
+            if ($LASTEXITCODE -ne 0) { throw "INDEPENDENT_REPLAY_EXIT:$LASTEXITCODE" }
+            $reportPath = Join-Path $root 'IndependentReport.json'
+            $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+            if ($report.disposition -ne 'PASS_INDEPENDENT_REPLAY' -or $report.instruction_count -ne 44 -or $report.operand_count -ne 68 -or $report.unique_opcode_count -ne 22 -or $report.primary_independent_discrepancies -ne 0 -or $report.failed_checks -ne 0) { throw 'INDEPENDENT_REPLAY_SUMMARY_MISMATCH' }
+            $primaryReport = Get-Content -LiteralPath (Join-Path $root 'ValidationReport.json') -Raw | ConvertFrom-Json
+            $report | Add-Member -NotePropertyName engine_gate_head -NotePropertyValue $env:GITHUB_SHA -Force
+            $report | Add-Member -NotePropertyName primary_report_sha256 -NotePropertyValue ((Get-FileHash -LiteralPath (Join-Path $root 'ValidationReport.json') -Algorithm SHA256).Hash.ToLowerInvariant()) -Force
+            $report | Add-Member -NotePropertyName independent_reviewer_source_sha256 -NotePropertyValue ((Get-FileHash -LiteralPath 'IndependentReview.py' -Algorithm SHA256).Hash.ToLowerInvariant()) -Force
+            $report | ConvertTo-Json -Depth 80 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+          } finally { Pop-Location }
+
+          $out = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-independent'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          Copy-Item -LiteralPath (Join-Path $root 'IndependentReport.json') -Destination (Join-Path $out 'IndependentReport.json')
+          $reportPath = Join-Path $out 'IndependentReport.json'
+          $sha = (Get-FileHash -LiteralPath $reportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $reportPath).Length
+          [IO.File]::WriteAllText((Join-Path $out 'evidence-manifest.tsv'),$sha + [string][char]9 + $size + [string][char]9 + 'IndependentReport.json',[Text.Encoding]::UTF8)
+          $rows = @(Get-Content -LiteralPath (Join-Path $out 'evidence-manifest.tsv') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($rows.Count -ne 1) { throw 'INDEPENDENT_PACKAGE_MANIFEST_ROW_COUNT' }
+
+      - name: Verify independent review package closure
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-independent'
+          $report = Join-Path $root 'IndependentReport.json'
+          $manifest = Join-Path $root 'evidence-manifest.tsv'
+          $row = (Get-Content -LiteralPath $manifest | Where-Object { $_.Trim() })[0].Split([char]9)
+          $sha = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $report).Length
+          if ($row.Count -ne 3 -or $row[0] -ne $sha -or [long]$row[1] -ne $size -or $row[2] -ne 'IndependentReport.json') { throw 'INDEPENDENT_MANIFEST_REPORT_MISMATCH' }
+          $payload = @(Get-ChildItem -LiteralPath $root -File)
+          if ($payload.Count -ne 2) { throw 'INDEPENDENT_PACKAGE_CLOSURE_FAILURE' }
+
+      - name: Upload independent report package
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0C-B1-independent
+          path: ${{ runner.temp }}/rea6-2-0c-b1-independent
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    name: Exact-head primary / independent reconciliation
+    runs-on: windows-2022
+    timeout-minutes: 15
+    needs:
+      - primary
+      - independent-review
+    steps:
+      - name: Checkout exact gate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download both evidence packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: REA6.2-0C-B1-*
+          path: ${{ runner.temp }}/rea6-2-0c-b1-packages
+          merge-multiple: false
+
+      - name: Reconcile reports and exact source identities
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-packages'
+          $primaryRoot = Join-Path $base 'REA6.2-0C-B1-primary'
+          $independentRoot = Join-Path $base 'REA6.2-0C-B1-independent'
+          $primaryPath = Join-Path $primaryRoot 'ValidationReport.json'
+          $independentPath = Join-Path $independentRoot 'IndependentReport.json'
+          $p = Get-Content -LiteralPath $primaryPath -Raw | ConvertFrom-Json
+          $i = Get-Content -LiteralPath $independentPath -Raw | ConvertFrom-Json
+          if ($p.engine_gate_head -ne $env:GITHUB_SHA -or $i.engine_gate_head -ne $env:GITHUB_SHA) { throw 'ENGINE_GATE_HEAD_MISMATCH' }
+          if ($i.primary_report_sha256 -ne (Get-FileHash -LiteralPath $primaryPath -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'INDEPENDENT_PRIMARY_REPORT_BINDING_MISMATCH' }
+          if ($p.summary.fixtures -ne 3 -or $p.summary.instructions -ne 44 -or $p.summary.operands -ne 68 -or $p.summary.unique_opcodes -ne 22 -or $p.summary.failures -ne 0 -or $p.summary.discrepancies -ne 0) { throw 'PRIMARY_COUNT_MISMATCH' }
+          if ($i.instruction_count -ne 44 -or $i.operand_count -ne 68 -or $i.unique_opcode_count -ne 22 -or $i.primary_independent_discrepancies -ne 0 -or $i.failed_checks -ne 0) { throw 'INDEPENDENT_COUNT_MISMATCH' }
+          $out = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-final'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $final = [ordered]@{
+            schema='sharnou-rea6-2-0c-b1-final-reconciliation/1'
+            disposition='PASS_PRIMARY_AND_INDEPENDENT_RECONCILIATION_PENDING_EXTERNAL_ARCHIVE_INSPECTION'
+            engine_gate_head=$env:GITHUB_SHA
+            primary_report_sha256=(Get-FileHash -LiteralPath $primaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            independent_report_sha256=(Get-FileHash -LiteralPath $independentPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            primary_validator_sha256=$p.primary_validator_sha256
+            independent_reviewer_sha256=$i.independent_reviewer_source_sha256
+            primary_summary=$p.summary
+            independent_summary=[ordered]@{fixtures=3;instructions=$i.instruction_count;operands=$i.operand_count;opcodes=$i.unique_opcode_count}
+            discrepancies=0
+            failures=0
+            shex_code_generation_qualified=$false
+            engine_runtime_integration_qualified=$false
+            sm5_1_or_dxil_qualified=$false
+          }
+          $report = Join-Path $out 'FinalReconciliation.json'
+          $final | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $report -Encoding UTF8
+          $sha = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $report).Length
+          [IO.File]::WriteAllText((Join-Path $out 'evidence-manifest.tsv'),$sha + [string][char]9 + $size + [string][char]9 + 'FinalReconciliation.json',[Text.Encoding]::UTF8)
+          Write-Host "Final report SHA-256: $sha"
+
+      - name: Verify final package closure
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'rea6-2-0c-b1-final'
+          $files = @(Get-ChildItem -LiteralPath $root -File)
+          if ($files.Count -ne 2) { throw 'FINAL_PACKAGE_CLOSURE_FAILURE' }
+          $report = Get-Content -LiteralPath (Join-Path $root 'FinalReconciliation.json') -Raw | ConvertFrom-Json
+          if ($report.disposition -ne 'PASS_PRIMARY_AND_INDEPENDENT_RECONCILIATION_PENDING_EXTERNAL_ARCHIVE_INSPECTION' -or $report.discrepancies -ne 0 -or $report.failures -ne 0) { throw 'FINAL_RECONCILIATION_FAILURE' }
+
+      - name: Upload final reconciliation package
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0C-B1-final
+          path: ${{ runner.temp }}/rea6-2-0c-b1-final
+          if-no-files-found: error
+          retention-days: 90

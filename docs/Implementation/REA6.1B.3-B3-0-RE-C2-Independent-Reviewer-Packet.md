@@ -46,6 +46,23 @@ Author-side direct PE parsing of the downloaded DLL observed AMD64 PE32+, one na
 
 The exact 69-case oracle file was re-fetched and its SHA-256 was recomputed from the 114,537 UTF-8 bytes: `73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c`. The older `973a6937b35ef473c53f2989fa04c5683077e9bf5d179371456868b87b08a0d9` value previously stated in issue #59 does not match this file and must not be used. C1 has already corrected its corpus provenance to the full 40-character compiler commit above. Its portable verifier has been replayed against the corrected corpus: 69 core IDs, 28 candidate IDs, zero overlap, 28/28 request and response hash/length checks, request-layout checks, and SHP1 field/capacity checks PASS. This only re-establishes C1 fixture integrity. **Do not reuse the C1 verifier's PASS status as independent semantic evidence or as a substitute for C2 reconstruction.**
 
+### Existing prior 69-case reconstruction — NOT C2 evidence
+
+A previously committed diagnostic reconstruction exists and must not be mistaken for the requested separate C2 review:
+
+| Item | Identity |
+|---|---|
+| Reconstruction source | `tests/rea6-1b2/b3/independent_review.py` |
+| Source bytes / SHA-256 | 24,747 / `09654a5918e4e1de7aa4ae8394d1b88746a77155561257d42d5efd09a3597c92` |
+| Source Git blob | `24d46c88ea1a9aed3cfa4ffb7d22262016dd6229` |
+| Reconstruction output | `tests/rea6-1b2/b3/Independent-Review-Reconstruction.json` |
+| Output bytes / SHA-256 | 49,999 / `1b4488e0fdb015bc4225c5916c9780026ced748a7931baaf34267b31a0f8092b` |
+| Output Git blob | `eb67ee92e3aed8b0336ba8f895f4bccc168985bd` |
+| Reported result | 69 core vectors: 69 PASS / 0 FAIL |
+| Input oracle SHA-256 | `73efa97980efb1ba20e4ef701e8bfdfac26a69b09c9c50aca84417213fdf5f4c` |
+
+The output itself records `external_reviewer=false`, `native_execution=false`, and states that it ran in the assistant-controlled container. It covers the 69-vector core only; it does not adjudicate the 28 B3RE candidates, independently download/inspect E4-C, or provide the required 97 per-record C2 dispositions. Treat it as prior diagnostic reconstruction only. The separate reviewer must independently reconstruct the core again and must not copy its PASS status, outputs, or conclusions as C2 evidence.
+
 ## 4. Required independent review procedure
 
 1. Fetch the exact Engine source commit, Compiler commit, and E4-C Actions artifact by immutable identifiers. Independently validate the source blob/SHA, compiler SHA, outer artifact SHA, inner archive SHA, package manifest, DLL SHA, and PE32+ structure.

@@ -70,3 +70,15 @@ The related leading-zero boundary cases also match §5 item 7, which permits dec
 The current proposal contains the 69 existing tagged core records plus 28 B3RE candidates: 97 proposed review records. This is not a frozen or accepted 97-case population. Every B3RE record is marked `freeze_eligible=false` and `CANDIDATE_RETAINED_PENDING_C2`.
 
 **C1 closes corpus construction and byte/hash/layout closure only. B3-0-RE-C remains DEFER pending C2.** The sole next milestone is issue #67, a separate review of E4-C pins, all 69 core cases, all 28 B3RE candidates and normative semantics. No B3-A source, compiler invocation, native DLL call, workflow dispatch, PR or merge was started.
+
+## 7. Exact C1 artifact identities and execution limits
+
+| Artifact | SHA-256 |
+|---|---|
+| Canonical 28-case corpus | `fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a` |
+| Validation report | `f2eb393ad16ddb876bf267cdaa67ea3faa262c028f26c5e9892e4a83948b04b9` |
+| PowerShell reconstruction verifier | `823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719` |
+
+The authoring environment did not provide Windows PowerShell, so the committed `.ps1` verifier has **not** been executed here. The 28/28 fixture checks recorded in the report were performed by reconstructing request/response byte arrays in the authoring environment, recomputing SHA-256 using a self-tested SHA-256 implementation, and independently decoding/validating the SHNP1 and SHP1 wire fields. The Windows PowerShell verifier is included to make a separate replay possible; C2 must not treat its mere presence as evidence that it was run.
+
+Neither the author-run validation nor the PowerShell script establishes native SHNP1 behavior. The C1 deliverable is exact-byte candidate materialization and integrity/structure validation only.

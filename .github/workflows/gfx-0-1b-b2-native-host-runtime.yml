@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/gfx-0-1b-b2-native-host-runtime.yml
       - tests/native-host/**
+      - docs/Qualification/GFX-0.1B-B2-Sharnou-Native-Host-Runtime.md
   workflow_dispatch:
 
 permissions:

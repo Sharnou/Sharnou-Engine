@@ -4132,8 +4132,6 @@ export fn Lexer(string input_source, string output_response) {
                     }
                 }
             }
-        }
-    }
             }
         }
     }

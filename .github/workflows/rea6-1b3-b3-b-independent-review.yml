@@ -1,0 +1,107 @@
+name: REA6.1B.3 B3-B Immutable Artifact Independent Review
+
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-b-independent-review-20261211
+    paths:
+      - .github/workflows/rea6-1b3-b3-b-independent-review.yml
+      - tests/rea6-1b2/b3/bb/**
+      - docs/Implementation/REA6.1B.3-B3-B-Independent-Review.md
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: b3-b-independent-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  independent-review:
+    name: Windows AMD64 immutable-package replay
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout reviewer source at exact workflow SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact B3-A Engine source
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: 4b570a462543dcee3f16287219236727e4b2c5ff
+          path: engine-source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout immutable accepted B3-0 corpus
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: a8d7d800b8d9635f8aef335c91c97372445edd8a
+          path: b3-frozen
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Bind reviewer and Engine provenance
+        id: provenance
+        shell: pwsh
+        run: |
+          $reviewer = (git rev-parse HEAD).Trim()
+          if ($reviewer -ne $env:GITHUB_SHA) { throw 'Reviewer checkout differs from exact workflow SHA.' }
+          $engine = (git -C engine-source rev-parse HEAD).Trim()
+          if ($engine -ne '4b570a462543dcee3f16287219236727e4b2c5ff') { throw 'Engine source identity mismatch.' }
+          $workflowBlob = (git rev-parse 'HEAD:.github/workflows/rea6-1b3-b3-b-independent-review.yml').Trim()
+          $scriptBlob = (git rev-parse 'HEAD:tests/rea6-1b2/b3/bb/Invoke-B3B-IndependentReview.ps1').Trim()
+          "reviewer_sha=$reviewer" >> $env:GITHUB_OUTPUT
+          "engine_sha=$engine" >> $env:GITHUB_OUTPUT
+          "workflow_blob=$workflowBlob" >> $env:GITHUB_OUTPUT
+          "script_blob=$scriptBlob" >> $env:GITHUB_OUTPUT
+
+      - name: Download immutable B3-A5 artifact by ID
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $uri = 'https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16519522584/zip'
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $path = Join-Path $env:RUNNER_TEMP 'B3-A5-Immutable-Artifact-16519522584.zip'
+          Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $path -MaximumRedirection 10
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Immutable B3-A5 artifact download failed.' }
+          Write-Host "Downloaded immutable artifact bytes=$((Get-Item $path).Length)"
+
+      - name: Independently inspect package, PE boundary and replay 97 + 48 cases
+        shell: pwsh
+        run: |
+          $artifact = Join-Path $env:RUNNER_TEMP 'B3-A5-Immutable-Artifact-16519522584.zip'
+          $evidence = Join-Path $env:RUNNER_TEMP 'B3B-Independent-Evidence'
+          ./tests/rea6-1b2/b3/bb/Invoke-B3B-IndependentReview.ps1 `
+            -PrimaryArtifactZip $artifact `
+            -EngineSourceRoot (Join-Path $env:GITHUB_WORKSPACE 'engine-source') `
+            -FrozenCorpusRoot (Join-Path $env:GITHUB_WORKSPACE 'b3-frozen') `
+            -EvidenceRoot $evidence `
+            -ReviewerWorkflowSha '${{ steps.provenance.outputs.reviewer_sha }}' `
+            -EngineSourceSha '${{ steps.provenance.outputs.engine_sha }}' `
+            -ReviewerWorkflowBlobSha '${{ steps.provenance.outputs.workflow_blob }}' `
+            -ReviewerScriptBlobSha '${{ steps.provenance.outputs.script_blob }}'
+          $report = Get-Content (Join-Path $evidence 'B3B-Independent-Review-Report.json') -Raw | ConvertFrom-Json -Depth 80
+          if ($report.disposition -ne 'PASS_INDEPENDENT_B3_B_REVIEW_PENDING_B3_C_EXACT_HEAD_RECONCILIATION' -or
+              $report.replay.b3_cases -ne 97 -or $report.replay.b2_calls -ne 48 -or
+              $report.replay.b2_byte_parity -ne 0 -or $report.replay.discrepancies -ne 0) {
+            throw 'B3-B independent review counters or disposition do not satisfy acceptance.'
+          }
+
+      - name: Upload immutable independent review evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-B-Independent-Review
+          path: ${{ runner.temp }}/B3B-Independent-Evidence
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90

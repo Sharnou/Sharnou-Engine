@@ -1,0 +1,398 @@
+{
+  "schema": "sharnou-gfx-0-1-visual-fixture-contract/1",
+  "disposition": "DETERMINISTIC_FIXTURE_SPECIFIED_ASSET_CORPUS_NOT_YET_MATERIALIZED",
+  "fixture_id": "GFX01-ISOMETRIC-ANIME-WATERCOLOR-01",
+  "purpose": "A frozen comparison scene for renderer qualification. This contract is not a claim that these visuals or effects exist in the current renderer. Diagnostic geometry must be authored from the recipe; final hand-painted source textures must be provided and hash-frozen before image acceptance.",
+  "reference_output": {
+    "width": 1920,
+    "height": 1080,
+    "aspect_ratio": "16:9",
+    "color_space": "linear-light rendering; explicit sRGB input/output conversion",
+    "reference_capture": "lossless RGBA8 plus floating-point linear intermediate where HDR is supported",
+    "deterministic_seed": 17012026
+  },
+  "camera": {
+    "projection": "orthographic",
+    "azimuth_degrees": 45,
+    "elevation_degrees": 30,
+    "roll_degrees": 0,
+    "orthographic_vertical_span_world_units": 9,
+    "target": [
+      0,
+      1.2,
+      0
+    ],
+    "near_plane": 0.1,
+    "far_plane": 100,
+    "depth_of_field": "OFF_FOR_REFERENCE_CAPTURE; optional artistic capture profile is separately hash-locked"
+  },
+  "coordinate_system": {
+    "handedness": "left-handed D3D convention",
+    "up_axis": "+Y",
+    "forward_axis": "+Z",
+    "units": "metres; 1 world unit = 1 metre"
+  },
+  "geometry_recipe": {
+    "class": "deterministic test geometry, not shipping character art",
+    "hero": {
+      "id": "hero_chibi",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "height": 2.4,
+      "head_height": 0.82,
+      "head_width": 0.72,
+      "torso_height": 0.58,
+      "leg_height": 0.44,
+      "shoulder_width": 0.62,
+      "pose": "neutral three-quarter idle; fixed joint transforms; no procedural animation",
+      "regions": [
+        "skin",
+        "hair",
+        "cloth",
+        "leather",
+        "metal",
+        "eye-white",
+        "iris",
+        "ink-line"
+      ]
+    },
+    "armor": {
+      "id": "layered_armor",
+      "origin": [
+        0,
+        0.1,
+        0.45
+      ],
+      "scale": [
+        1,
+        1.35,
+        0.8
+      ],
+      "construction": [
+        "under-cloth",
+        "chest-plate",
+        "shoulder-plates",
+        "belt",
+        "bracers",
+        "edge-trim"
+      ],
+      "silhouette_extremes": "separate overlapping convex shells to expose outline intersections and depth sorting"
+    },
+    "foliage_near": {
+      "id": "painted_foliage_near",
+      "origin": [
+        -2.4,
+        1.1,
+        0.6
+      ],
+      "extent": [
+        2,
+        2.4,
+        0.4
+      ],
+      "layers": 3
+    },
+    "foliage_far": {
+      "id": "painted_foliage_far",
+      "origin": [
+        3,
+        1.7,
+        -2.5
+      ],
+      "extent": [
+        3.6,
+        3,
+        0.4
+      ],
+      "layers": 2
+    },
+    "architecture": {
+      "id": "sunlit_architecture",
+      "origin": [
+        0,
+        0,
+        -5
+      ],
+      "extent": [
+        14,
+        7,
+        1
+      ],
+      "features": [
+        "recessed_arch",
+        "roof_edge",
+        "window_mullions",
+        "stone_blocks",
+        "trim",
+        "ground_plane"
+      ]
+    },
+    "transparent": {
+      "id": "transparent_test_objects",
+      "objects": [
+        "stained_glass_panel",
+        "soft_leaf_card",
+        "hair_strand_cards"
+      ],
+      "depth_order": "one in front of hero, one behind hero, one intersecting silhouette"
+    },
+    "depth_markers": [
+      {
+        "id": "near",
+        "position": [
+          -3,
+          0,
+          2
+        ],
+        "distance_band": "near"
+      },
+      {
+        "id": "mid",
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "distance_band": "mid"
+      },
+      {
+        "id": "far",
+        "position": [
+          3,
+          0,
+          -6
+        ],
+        "distance_band": "far"
+      }
+    ]
+  },
+  "material_corpus": {
+    "status": "NOT_MATERIALIZED",
+    "required_authoring": "Human-authored hand-painted watercolor maps. Procedural noise is not an acceptable substitute for surface art.",
+    "maps": [
+      "base_color",
+      "normal",
+      "roughness",
+      "metallic",
+      "ambient_occlusion",
+      "opacity"
+    ],
+    "target_resolution": "2048x2048 for hero materials; 1024x1024 foliage/architecture; authored mip chain and compression variants frozen by hash",
+    "color_texture_transfer": "sRGB",
+    "data_texture_transfer": "linear",
+    "normal_space": "tangent-space, explicitly tagged and validated",
+    "KTX2_policy": "freeze vkFormat, supercompression scheme, DFD, level index, layer/face counts, orientation and Basis transcode profile per texture; no blanket 'KTX2 supported' label",
+    "AVIF_policy": "AVIF source decode to validated CPU RGBA surface; GPU upload and mip policy measured separately; AVIF is not a GPU-native surface",
+    "asset_provenance_required": [
+      "source_author",
+      "source_file_sha256",
+      "license_or_ownership_record",
+      "dimension",
+      "color_profile",
+      "conversion_tool_identity",
+      "conversion_options",
+      "output_sha256"
+    ]
+  },
+  "lighting": {
+    "key": "warm sunlight from upper-left camera-space quadrant; direction normalized and stored in fixture",
+    "key_color_srgb": "#FFE0B5",
+    "fill_color_srgb": "#BFD7F2",
+    "ambient_color_srgb": "#8B9FC4",
+    "shadow_color_srgb": "#54506E",
+    "diffuse_toon_band_count": 4,
+    "diffuse_ndotl_thresholds": [
+      0.18,
+      0.38,
+      0.63,
+      0.86
+    ],
+    "stylized_pbr": "Quantized diffuse plus continuous roughness/metalness specular and Fresnel rim; no quantization of physically meaningful normal/roughness inputs",
+    "specular_reference": "metal/roughness response must remain visible without clipping skin and cloth",
+    "outline_color_srgb": "#29233B"
+  },
+  "image_acceptance": {
+    "outline": {
+      "target_width_pixels_at_1080p": 1.5,
+      "tolerance_pixels": 0.35,
+      "maximum_temporal_edge_displacement_pixels": 0.5,
+      "lod_width_delta_pixels": 0.35,
+      "requirements": [
+        "silhouette continuity",
+        "no outline popping at LOD transitions",
+        "separate inner-feature edges from silhouette edges",
+        "no outline around every coplanar triangle"
+      ]
+    },
+    "toon": {
+      "bands": 4,
+      "thresholds": [
+        0.18,
+        0.38,
+        0.63,
+        0.86
+      ],
+      "threshold_tolerance": 0.02,
+      "requirements": [
+        "stable band assignment under fixed lighting",
+        "soft terminator anti-aliasing",
+        "specular lobe remains continuous"
+      ]
+    },
+    "watercolor": {
+      "requirements": [
+        "authored pigment variation",
+        "brush-edge evidence at reference zoom",
+        "mip transitions must not shimmer",
+        "normal/roughness response remains legible",
+        "no synthetic-noise-only substitution"
+      ],
+      "mip_reference": "manual comparison at 100%, 50%, 25%, 12.5%"
+    },
+    "ao": {
+      "world_radius": 0.45,
+      "intensity": 0.35,
+      "reference_sample_count": 16,
+      "requirements": [
+        "contact grounding",
+        "no large-radius dark halos",
+        "no AO applied indiscriminately to emissive/highlight regions"
+      ]
+    },
+    "bloom": {
+      "linear_luminance_threshold": 1,
+      "reference_intensity": 0.08,
+      "requirements": [
+        "highlight-only contribution",
+        "energy bounded by scene-linear threshold",
+        "no pastel washout or silhouette contamination"
+      ]
+    },
+    "tone_mapping": {
+      "working_space": "scene-linear HDR",
+      "reference_operator": "ACES fitted or a fully documented Sharnou-owned equivalent",
+      "white_point_nits": 203,
+      "requirements": [
+        "explicit sRGB output transfer",
+        "no clipped pastel channel without a documented highlight reason"
+      ]
+    },
+    "anti_aliasing": {
+      "reference": "4x MSAA baseline where supported; temporal AA is an enhanced tier feature",
+      "requirements": [
+        "sub-pixel silhouette stability",
+        "no hair/foliage crawl",
+        "alpha-tested foliage edge coverage measured separately"
+      ]
+    },
+    "transparency": {
+      "requirements": [
+        "deterministic sort key",
+        "premultiplied-alpha policy fixed per material",
+        "no depth-write for blended glass/leaf cards unless explicitly required"
+      ]
+    }
+  },
+  "capability_tiers": [
+    {
+      "id": "D3D11_BASELINE",
+      "minimum_api": "D3D11",
+      "required": [
+        "hardware adapter identity",
+        "device creation",
+        "forward/opaque rendering",
+        "depth testing",
+        "texture sampling",
+        "fallback path without optional compute/typed UAV formats"
+      ],
+      "optional": [
+        "compute visibility",
+        "Hi-Z",
+        "timestamp queries"
+      ],
+      "fallback": "CPU visibility and conventional draw submission; no claim of concurrent independent queues"
+    },
+    {
+      "id": "D3D11_ENHANCED",
+      "minimum_api": "D3D11 feature level and per-format support positively queried",
+      "required": [
+        "compute visibility",
+        "supported typed UAV/SRV formats",
+        "Hi-Z pyramid",
+        "timestamp queries",
+        "resource hazard unbinding"
+      ],
+      "fallback": "disable unsupported effect or format independently; never infer support from API version alone"
+    },
+    {
+      "id": "D3D12_CAPABLE",
+      "minimum_api": "D3D12 device and required resource/queue feature checks",
+      "required": [
+        "direct queue",
+        "copy queue where supported",
+        "explicit fences",
+        "resource-state tracking",
+        "descriptor/residency policy"
+      ],
+      "fallback": "fall back to qualified D3D11; D3D11 deferred contexts are not represented as independent GPU queues"
+    }
+  ],
+  "performance_protocol": {
+    "report_metrics": [
+      "CPU frame P50/P95/P99",
+      "GPU frame P50/P95/P99",
+      "per-pass GPU timestamp distribution",
+      "asset cold-load latency P50/P95/P99",
+      "asset warm-cache latency P50/P95/P99",
+      "decode/transcode CPU time",
+      "upload submission and completion latency",
+      "bytes uploaded per second",
+      "resident GPU memory peak",
+      "eviction/deferred-release lag",
+      "shader compilation/lookup time"
+    ],
+    "run_conditions": [
+      "record OS build",
+      "adapter vendor/device/subsystem/revision",
+      "driver version",
+      "feature level and API",
+      "display mode/refresh/resolution",
+      "power profile",
+      "background load",
+      "asset cache cold/warm state",
+      "scene and camera hash",
+      "build and import hashes"
+    ],
+    "statistics": {
+      "warmup_frames": 300,
+      "measured_frames": 3000,
+      "repetitions": 5,
+      "report_percentiles": [
+        50,
+        95,
+        99
+      ],
+      "retain_raw_samples": true
+    },
+    "budget_policy": "Do not set a universal FPS pass threshold before target hardware classes are named. Freeze per-class CPU/GPU budgets and streaming limits in a later reviewed profile.",
+    "evidence_status": "NOT_CAPTURED_NO_QUALIFIED_HARDWARE_RUN"
+  },
+  "exclusions": [
+    "No production renderer implementation in GFX-0.1.",
+    "No HLSL compiler replacement or DXBC generation in this gate.",
+    "No D3D12 runtime implementation in this gate.",
+    "No DirectStorage dependency or mandatory extra user install.",
+    "No claim that current source or binary meets the art-direction targets."
+  ],
+  "closure": {
+    "source_assets_present_in_baseline": false,
+    "deterministic_geometry_files_present": false,
+    "material_maps_hash_frozen": false,
+    "camera_light_constants_frozen_by_this_contract": true,
+    "final_scene_package_sha256": null,
+    "overall_fixture_state": "CONTRACT_ONLY_NOT_AN_EXECUTABLE_RENDER_FIXTURE"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schema": "sharnou-rea61b3-preprocessor-qualification-matrix/1",
-  "disposition": "B3_0_E4C_RE_VERIFIED_B3RE_DELTA_AUDITED_SEPARATE_REVIEW_PENDING",
+  "disposition": "B3_0_RE_C1_CANONICAL_CORPUS_REPLAY_ACCEPTED_C2_INDEPENDENT_REVIEW_PENDING",
   "milestone": "REA6.1B.3-PREPROCESSOR",
   "repository": "Sharnou/Sharnou-Engine",
   "planning_branch": "rea6-1b3-b3-0-reverse-engineering-20261211",
@@ -23,7 +23,7 @@
     "b3_0_accepted": false,
     "b3_0_disposition": "DEFER_SEPARATE_REVIEW_AND_NORMATIVE_FREEZE_PENDING",
     "b3_a_authorization_evidence": "Explicit user instruction on 2026-12-10: implement B3-A after B3-0 completion/acceptance.",
-    "b3_0_blocking_reason": "The accepted E4-C Engine source tree and actual DLL/PE boundary have been freshly re-examined. All 8 Sharnou source files in the complete 252-entry Engine tree were scanned with zero SHNP/SHP1/SHN_PP/REA4_TINT_MODE/SHNQ1/SHNR1 markers. The accepted DLL remains B.2-only. The new B3RE-001..028 candidate delta passed a separately authored same-environment byte/protocol consistency audit (28/28, zero discrepancies, zero ID overlap); this does not qualify native behavior or constitute external review. B3-0 remains DEFER pending separate reviewer adjudication and normative freeze."
+    "b3_0_blocking_reason": "The accepted E4-C product remains B.2-only. C1 has now materialized all 28 B3RE exact-byte candidates, committed a portable verifier and reproduced 28/28 fixture/hash/layout/response-field checks from the committed verifier source. These are protocol-derived candidate expectations, not native SHNP1 observations. B3-0 remains DEFER pending separate independent review and normative adjudication in C2 (#67); no native implementation is authorized before B3-0 aggregate ACCEPT."
   },
   "prerequisites": {
     "e4_a": "ACCEPTED on Engine SHA 2d96f2525d7d57cb4ba0a141af34af666472c701",
@@ -373,7 +373,7 @@
     "e4_c_artifact_sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f",
     "b3_authorized": true,
     "b3_0_started": true,
-    "b3_0_disposition": "DEFER_INDEPENDENT_REVIEW_PENDING",
+    "b3_0_disposition": "DEFER_C2_INDEPENDENT_REVIEW_PENDING",
     "b3_0_accepted": false,
     "actual_e4c_export": "Lexer",
     "actual_e4c_dll_sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f",
@@ -634,43 +634,46 @@
     "b3_a_after_b3_0_accept_only": true
   },
   "reverse_engineering_delta": {
-    "disposition": "PROPOSED_RE_DERIVED_DELTA_REFERENCE_AUDITED_NOT_FROZEN",
+    "disposition": "CANONICAL_CANDIDATE_CORPUS_MATERIALIZED_C1_ACCEPTED_C2_PENDING",
     "proposed_case_count": 28,
     "case_id_range": "B3RE-001..B3RE-028",
     "review_document": "docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md",
-    "basis": "Fresh static reverse engineering of the accepted E4-C source/PE boundary plus a new delta test design. It does not reuse the previously generated B3G supplement, generator, verifier, or adjudication.",
+    "normative_contract": "docs/Implementation/REA6.1B.3-B3-0-Backward-Compatible-SHNP1-Interface.md",
     "core_suite_unchanged": true,
     "core_vector_count": 69,
     "core_ids_overlap": 0,
-    "exact_request_and_expected_response_hashes": true,
-    "external_independent_review": "NOT_PERFORMED",
+    "candidate_corpus": "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json",
+    "candidate_corpus_sha256": "fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a",
+    "validation_report": "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json",
+    "validation_report_sha256": "cd4ebd63a5aa2b3fb48d1bba15ead1af0465c34533787c00071cc158a1eb0e22",
+    "replay_verifier": "tests/rea6-1b2/b3/Verify-B3RE-Corpus.js",
+    "replay_verifier_sha256": "12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7",
+    "replay_verifier_git_blob": "7e4a1728bccf99df1088040c0318c335ce48896b",
+    "windows_powershell_verifier": "tests/rea6-1b2/b3/Verify-B3RE-Corpus.ps1",
+    "windows_powershell_verifier_sha256": "823e6a767bbb17b7c64e894ece8cc5f34b593e23c36ad81f18fe2e3dddccb719",
+    "author_committed_source_replay": "PASS",
+    "request_hash_and_length": "28/28 PASS",
+    "response_hash_and_length": "28/28 PASS",
+    "request_body_count_and_layout": "28/28 PASS",
+    "response_field_payload_capacity": "28/28 PASS",
+    "request_layout_counts": {
+      "invalid_request": 14,
+      "valid_canonical": 13,
+      "resource_limit": 1
+    },
+    "b3re026": "RETAINED_FOR_CANDIDATE_REVIEW; normative contract explicitly rejects empty #error in active and inactive branches",
+    "leading_zero_decimal": "EXPLICITLY_ALLOWED_BY_NORMATIVE [0-9]+ GRAMMAR",
+    "external_independent_review": "NOT_PERFORMED; issue #67 is next",
     "native_shnp_execution": "NOT_PERFORMED",
-    "acceptance_population": "Only the existing 69-case tagged core remains the current candidate population. The 28 B3RE cases are not added to the frozen B3 acceptance set until independent review and B3-0 freeze.",
-    "reason": "The accepted E4-C product has no SHNP/SHP1/macro/conditional-preprocessor implementation. The B3RE expected responses are contract-derived candidate expectations, not observed native behavior.",
-    "case_count": 28,
-    "request_and_response_hashes": "All 28 candidate cases record exact request SHA-256 and exact expected SHP1 response bytes/SHA-256 in the Markdown report. For the two >4 KiB requests, the report gives a deterministic tagged-header plus zero-filled-tail recipe.",
-    "case_document": "docs/Implementation/REA6.1B.3-B3-0-Independent-Reverse-Engineering.md",
-    "independent_audit_document": "docs/Implementation/REA6.1B.3-B3-0-RE-28-Independent-Audit.md",
-    "candidate_json_sha256": "30108575ba29de17d4ffba9136d3ee321df2523bc5fcfb0761e183c04c2e76e3",
-    "candidate_json_bytes": 41398,
-    "independent_verifier_sha256": "68092d24d3b6802cca64b9e5a48607ca747d94dab1ac4e11f048486cbf302f0f",
-    "independent_audit_sha256": "03ff579ebf65ac8b80ff1a87f9345869dfc2a518eed160b00b34180a0ab4ef48",
-    "independent_reconstruction_passed": 28,
-    "independent_reconstruction_failed": 0,
-    "unique_ids": 28,
-    "core_id_overlap": 0,
-    "deterministic_regeneration": true,
+    "candidate_expectations": "Protocol-derived candidate expectations, not recovered E4-C runtime behavior.",
     "frozen": false,
-    "candidate_expectations": "Derived from the proposed SHNP1/SHP1 contract; not recovered E4-C behavior or historical source vectors.",
-    "disposition_note": "The generated 28-case candidate set is called a RE delta, not a recovered historical supplement. Generated expected outputs are protocol-derived assumptions and are not represented as recovered E4-C behavior.",
-    "report_sha256": "0cd5b2d5c7f174f242e193520b7f3058e481896fc6e985ab7c991221d79351e6",
-    "report_bytes": 45764,
-    "audit_markdown_sha256": "7029a9676286cf70448e8bc2f96c0d5b8c772bf5b6aacfa731906b4848810a69",
-    "audit_markdown_bytes": 2204,
-    "review_issue": 58,
-    "review_status": "B3-0-RE-C_NEXT_DEFER"
+    "superseded_candidate_hashes": {
+      "old_candidate_json_sha256": "30108575ba29de17d4ffba9136d3ee321df2523bc5fcfb0761e183c04c2e76e3",
+      "old_audit_sha256": "03ff579ebf65ac8b80ff1a87f9345869dfc2a518eed160b00b34180a0ab4ef48",
+      "disposition": "HISTORICAL_STALE_REFERENCE_ONLY; NOT USED IN C1 CORPUS OR ACCEPTANCE"
+    }
   },
-  "acceptance_population_status": "69_TAGGED_CORE_ONLY; B3RE-001..028 ARE PROPOSED REVIEW CANDIDATES AND ARE NOT FROZEN",
+  "acceptance_population_status": "69_TAGGED_CORE_PLUS_28_PROPOSED_B3RE_CANDIDATES; 97_REVIEW_POPULATION; NOT_FROZEN; C2_PENDING",
   "milestone_issue_map": {
     "b3_0_re_c": 58,
     "b3_0_aggregate": 59,
@@ -683,21 +686,35 @@
     "b3_b": 46,
     "b3_c": 47
   },
-  "next_milestone": "B3-0-RE-C1",
-  "next_milestone_issue": 66,
+  "next_milestone": "B3-0-RE-C2",
+  "next_milestone_issue": 67,
   "b3_a_start_gate": "B3-0 aggregate ACCEPT; B3-A sequence authorization already satisfied",
-  "b3_0_re_c_status": "DEFER_PARTIAL_TECHNICAL_ADJUDICATION",
+  "b3_0_re_c_status": "DEFER_C2_SEPARATE_INDEPENDENT_REVIEW_PENDING",
   "b3_0_re_c_candidate_dispositions": {
-    "accept_for_candidate_retention": 27,
-    "defer": 1,
+    "accept_for_candidate_retention": 28,
+    "defer": 0,
     "revise": 0,
     "exclude": 0,
-    "deferred_case": "B3RE-026"
+    "deferred_case": null,
+    "qualification_note": "C1 candidate retention is based on the explicit current normative contract and exact-byte corpus closure; it is not admission into the frozen acceptance population. C2 must independently adjudicate each case."
   },
   "b3_0_re_c_closure_issues": {
     "canonical_exact_byte_corpus": 66,
     "separate_independent_review": 67
   },
   "b3_0_frozen_case_count": null,
-  "b3_0_frozen_case_count_note": "Do not claim 97; B3RE corpus is not yet canonical/frozen and B3RE-026 is deferred."
+  "b3_0_frozen_case_count_note": "Do not call 97 a frozen B3-0 acceptance population. C1 materializes 69 core + 28 B3RE proposed review candidates; B3RE cases remain not frozen until separate C2/RE-C review and B3-0 aggregate acceptance.",
+  "b3_0_re_c1_status": "ACCEPT_C1_CANONICAL_BYTES_AND_COMMITTED_VERIFIER_REPLAY",
+  "b3_0_re_c1_output": {
+    "issue": 66,
+    "disposition": "ACCEPT",
+    "corpus_path": "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json",
+    "corpus_sha256": "fbf71d81fe55d10f821de0dc7970c5693fffad98b549c1d2564a7d3dfb184e9a",
+    "report_path": "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Corpus-Validation-Report.json",
+    "report_sha256": "cd4ebd63a5aa2b3fb48d1bba15ead1af0465c34533787c00071cc158a1eb0e22",
+    "replay_source": "tests/rea6-1b2/b3/Verify-B3RE-Corpus.js",
+    "replay_source_sha256": "12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7",
+    "replay_result": "28_OF_28_PASS; 69_CORE_IDS; 28_B3RE_IDS; ZERO_OVERLAP",
+    "separate_review": "PENDING_ISSUE_67"
+  }
 }

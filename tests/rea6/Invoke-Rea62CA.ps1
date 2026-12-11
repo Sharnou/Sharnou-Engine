@@ -47,8 +47,8 @@ function Verify-ZipArchive([string]$Path) {
         return $count
     } finally { $archive.Dispose() }
 }
-function Verify-ClosedManifest([string]$Root,[string]$ManifestName) {
-    $manifestPath=Join-Path $Root $ManifestName
+function Verify-ClosedManifest([string]$Root,[string]$ManifestName,[string]$ManifestRelativePath=$ManifestName) {
+    $manifestPath=Join-Path $Root $ManifestRelativePath
     if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){ throw "MANIFEST_MISSING:$ManifestName" }
     $expected=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach($line in [IO.File]::ReadAllLines($manifestPath,[Text.Encoding]::UTF8)) {
@@ -244,8 +244,8 @@ $innerRoot=Join-Path ([IO.Path]::GetTempPath()) ('rea62c-a-inner-'+[guid]::NewGu
 New-Item -ItemType Directory -Path $innerRoot -Force | Out-Null
 try {
     Expand-Archive -LiteralPath $embeddedArchive -DestinationPath $innerRoot -Force
-    $innerManifestRoot=Join-Path $innerRoot 'extracted/Build/Evidence/DG-0.2C.1/REA.4'
-    $innerRows=Verify-ClosedManifest $innerManifestRoot 'evidence-manifest.tsv'
+    $innerManifestRelative='Build/Evidence/DG-0.2C.1/REA.4/evidence-manifest.tsv'
+    $innerRows=Verify-ClosedManifest $innerRoot $innerManifestRelative $innerManifestRelative
     if($innerRows -ne 33){ throw "REA4_INNER_MANIFEST_ENTRY_COUNT:$innerRows" }
 } finally {
     if(Test-Path -LiteralPath $innerRoot){ Remove-Item -LiteralPath $innerRoot -Recurse -Force }

@@ -1,0 +1,80 @@
+name: REA6.1B.3 B3-0 C2 Independent Review
+
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-0-reverse-engineering-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-0-c2-independent-review.yml"
+      - ".github/reviewers/rea61b3_b3_0_c2.py"
+      - "tests/rea6-1b2/b3/REA6.1B.3-B3-0-SHNP1-Exact-Byte-Oracle.json"
+      - "tests/rea6-1b2/b3/REA6.1B.3-B3RE-Canonical-Exact-Byte-Corpus.json"
+      - "tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  independent-c2-review:
+    name: Fresh-runner C2 contract and artifact review
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up isolated Python runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+
+      - name: Execute independent C2 reconstruction and E4-C artifact audit
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path review-output | Out-Null
+          python .github/reviewers/rea61b3_b3_0_c2.py --root . --output review-output 1> review-output/stdout.txt 2> review-output/stderr.txt
+          $code = $LASTEXITCODE
+          "process_exit_code=$code" | Set-Content -Encoding utf8 review-output/exit-code.txt
+          if ($code -ne 0) { exit $code }
+
+      - name: Write runner provenance and result manifest
+        if: always()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem review-output -File | Sort-Object Name
+          $rows = foreach ($file in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
+            [pscustomobject]@{ path = $file.Name; bytes = $file.Length; sha256 = $hash }
+          }
+          $provenance = [ordered]@{
+            workflow = "${{ github.workflow }}"
+            run_id = "${{ github.run_id }}"
+            run_attempt = "${{ github.run_attempt }}"
+            job = "${{ github.job }}"
+            repository = "${{ github.repository }}"
+            reviewed_commit = "${{ github.sha }}"
+            ref = "${{ github.ref }}"
+            runner_os = "${{ runner.os }}"
+            runner_name = "${{ runner.name }}"
+            runner_environment = "GitHub-hosted ephemeral Windows 2022 runner"
+            executed_at_utc = (Get-Date).ToUniversalTime().ToString("o")
+            command = "python .github/reviewers/rea61b3_b3_0_c2.py --root . --output review-output"
+          }
+          $provenance | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 review-output/runner-provenance.json
+          $rows | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 review-output/output-sha256-manifest.json
+
+      - name: Upload immutable C2 review outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-0-C2-independent-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-output/
+          if-no-files-found: error
+          retention-days: 90

@@ -158,11 +158,12 @@ $candidateRoot=Join-Path $EvidenceRoot 'b2-a4-candidate'
 $baseLedger=@(ReadJson (Join-Path $baseRoot 'B2-E4C-48-Call-Ledger.json'))
 $candidateLedger=@(ReadJson (Join-Path $candidateRoot 'B2-A4-48-Call-Ledger.json'))
 $parity=@(ReadJson (Join-Path $EvidenceRoot 'B3A4-B2-48-Case-Parity.json'))
-Check 'B.2 control/candidate/parity ledgers contain 48 calls' ($baseLedger.Count -eq 48 -and $candidateLedger.Count -eq 48 -and $parity.Count -eq 48 -and @($parity|ForEach-Object case_id|Sort-Object -Unique).Count -eq 48) "control=$($baseLedger.Count); integrated=$($candidateLedger.Count)"
+$parityKeys=@($parity|ForEach-Object{"$($_.lane)|$($_.case_id)|$($_.mode)"})
+Check 'B.2 control/candidate/parity ledgers contain 48 unique lane/case/mode observations' ($baseLedger.Count -eq 48 -and $candidateLedger.Count -eq 48 -and $parity.Count -eq 48 -and @($parityKeys|Sort-Object -Unique).Count -eq 48) "control=$($baseLedger.Count); integrated=$($candidateLedger.Count); parity=$($parity.Count); distinct_triplets=$(@($parityKeys|Sort-Object -Unique).Count)"
 for($i=0;$i -lt 48;$i++){
  $b=$baseLedger[$i];$c=$candidateLedger[$i];$p=$parity[$i]
  if(-not $b.passed -or -not $c.passed -or -not $p.byte_identical -or -not $p.control_pass -or -not $p.a4_pass){throw "B.2 case failed: $($p.case_id)"}
- if($b.case_id -ne $c.case_id -or $b.case_id -ne $p.case_id -or $b.input_sha256 -ne $c.input_sha256 -or $b.input_sha256 -ne $p.input_sha256){throw "B.2 input/order mismatch: $($p.case_id)"}
+ if($b.index -ne ($i+1) -or $c.index -ne ($i+1) -or $p.index -ne ($i+1) -or $b.case_id -ne $c.case_id -or $b.case_id -ne $p.case_id -or $b.lane -ne $c.lane -or $b.lane -ne $p.lane -or $b.mode -ne $c.mode -or $b.mode -ne $p.mode -or $b.input_sha256 -ne $c.input_sha256 -or $b.input_sha256 -ne $p.input_sha256){throw "B.2 ordered lane/case/mode/input identity mismatch at row $($i+1)"}
  if($b.transport_return -ne $c.transport_return -or $p.control_return -ne $b.transport_return -or $p.a4_return -ne $c.transport_return){throw "B.2 transport mismatch: $($p.case_id)"}
  $bOut=Join-Path $baseRoot (SafeRelative ([string]$b.output_path));$cOut=Join-Path $candidateRoot (SafeRelative ([string]$c.output_path))
  if(-not(Test-Path -LiteralPath $bOut -PathType Leaf) -or -not(Test-Path -LiteralPath $cOut -PathType Leaf)){throw "B.2 output missing: $($p.case_id)"}

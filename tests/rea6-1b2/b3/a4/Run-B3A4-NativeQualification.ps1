@@ -166,7 +166,9 @@ try {
         Check "B3 native Lexer case $($case.case_id)" $true "result=$($case.response.fields.result_code); response_sha256=$(HashBytes $written)"
         $responseRel=('responses/{0:D3}-{1}.bin' -f $b3Index,$case.case_id)
         WriteBytes (Join-Path $b3Root $responseRel) $written
-        $payloadBytes=[int]$case.response.fields.payload_bytes
+        $fields=$case.response.fields
+        $payloadBytes=if($null -eq $fields){0}else{[int]$fields.payload_bytes}
+        $resultCode=if($null -eq $fields){$null}else{[int]$fields.result_code}
         [byte[]]$payload=[byte[]]::new($payloadBytes)
         if($payloadBytes -gt 0){
             if($expectedLength -lt 36+$payloadBytes){throw "SHP1 payload length exceeds response: $($case.case_id)"}
@@ -175,14 +177,14 @@ try {
         $payloadRel=''
         if($payloadBytes -gt 0){$payloadRel=('payloads/{0:D3}-{1}.bin' -f $b3Index,$case.case_id);WriteBytes (Join-Path $b3Root $payloadRel) $payload}
         $projectionOk=$true
-        if([int]$case.response.fields.result_code -eq 0){
+        if($resultCode -eq 0){
             $projectionOk=($payloadBytes -eq [int]$case.source_fixture.bytes -or $null -eq $case.source_fixture)
         }
         $b3Ledger.Add([pscustomobject]@{
             index=$b3Index;case_id=$case.case_id;population=$case.population
             request_bytes=$request.Length;request_sha256=$case.request.sha256
             capacity=$capacity;native_return=$ret;expected_return=$case.response.transport_return
-            result_code=$case.response.fields.result_code
+            result_code=$resultCode
             diagnostic=$case.response.diagnostic
             expected_response_bytes=$expectedLength;actual_response_bytes=$written.Length
             expected_response_sha256=$case.response.sha256;actual_response_sha256=(HashBytes $written)

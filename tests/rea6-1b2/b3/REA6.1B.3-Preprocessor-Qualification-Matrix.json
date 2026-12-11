@@ -716,5 +716,17 @@
     "replay_source_sha256": "12414031118f9009abfdc30d5e492e02580166cc783a3df1b9645cc971d18aa7",
     "replay_result": "28_OF_28_PASS; 69_CORE_IDS; 28_B3RE_IDS; ZERO_OVERLAP",
     "separate_review": "PENDING_ISSUE_67"
+  },
+  "b3_0_re_c2_execution_packet": {
+    "status": "PREPARED_WAITING_FOR_SEPARATE_REVIEWER",
+    "issue": 67,
+    "packet_path": "docs/Implementation/REA6.1B.3-B3-0-RE-C2-Independent-Reviewer-Packet.md",
+    "packet_git_blob": "ddb4f35fe3d2166a7b51e15ec0fb3bea1090f6a5",
+    "case_worksheet_path": "tests/rea6-1b2/b3/REA6.1B.3-B3-0-RE-C2-Case-Adjudication-Worksheet.json",
+    "case_worksheet_git_blob": "b9d043b1d3ba2af3f7604fd909bc6a316d6a0a64",
+    "proposed_cases": 97,
+    "unset_case_dispositions": 97,
+    "independent_review_evidence_present": false,
+    "qualification_note": "Execution packet and blank worksheet only; no C2 review results or reviewer dispositions have been claimed. C2 remains the sole next milestone."
   }
 }

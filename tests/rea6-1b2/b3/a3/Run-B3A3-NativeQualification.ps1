@@ -151,17 +151,17 @@ function DelegateType {
 function InvokePair([System.Delegate]$fn, [object]$inputSpan, [object]$outputSpan) {
     return [int]$fn.Invoke($inputSpan.Pointer,[UInt32]$inputSpan.Length,$outputSpan.Pointer,[UInt32]$outputSpan.Length)
 }
-function AddSuccess([string]$id, [string]$sourceText, [int[]]$keepLines, [AllowNull()][string]$macroDefinition='7') {
+function AddSuccess([string]$id, [string]$sourceText, [int[]]$keepLines, [string]$macroDefinition='7', [bool]$includeMacro=$true) {
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
     $payload = Projection $src $keepLines
     $response = SHP1 0 0 0 0 0 $payload
-    $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=0;expected_payload=$payload;diagnostic=$null})
+    $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;include_macro=$includeMacro;expected=$response;expected_result=0;expected_payload=$payload;diagnostic=$null})
 }
-function AddLineError([string]$id, [string]$sourceText, [int]$hashOffset, [int]$code, [byte[]]$payload, [AllowNull()][string]$macroDefinition='7') {
+function AddLineError([string]$id, [string]$sourceText, [int]$hashOffset, [int]$code, [byte[]]$payload, [string]$macroDefinition='7', [bool]$includeMacro=$true) {
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
     $d = LineTuple $src $hashOffset
     $response = SHP1 $code $d.offset $d.length $d.line $d.column $payload
-    $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=$code;expected_payload=$payload;diagnostic=$d})
+    $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;include_macro=$includeMacro;expected=$response;expected_result=$code;expected_payload=$payload;diagnostic=$d})
 }
 function AddEofError([string]$id, [string]$sourceText, [byte[]]$payload, [string]$macroDefinition='7') {
     $src = [Text.Encoding]::ASCII.GetBytes($sourceText)
@@ -172,7 +172,7 @@ function AddEofError([string]$id, [string]$sourceText, [byte[]]$payload, [string
     $script:cases.Add([pscustomobject]@{id=$id;source=$src;macro=$macroDefinition;expected=$response;expected_result=4098;expected_payload=$payload;diagnostic=$d})
 }
 function TestCase([object]$case, [System.Delegate]$fn) {
-    $request = Pack $case.source $case.macro ($null -ne $case.macro)
+    $request = Pack $case.source $case.macro $case.include_macro
     $inputSpan = Span $request.Length 0
     $outputCapacity = $case.expected.Length + 24
     $outputSpan = Span $outputCapacity 0xA5
@@ -209,14 +209,14 @@ function AddProjectionInputs {
     AddSuccess 'IF_NE_FALSE' ("#if REA4_TINT_MODE != 7" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(4,6)
     AddSuccess 'IFNDEF_UNKNOWN_IDENTIFIER' ("#ifndef NOT_DEFINED" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6)
     AddSuccess 'IFNDEF_DEFINED_IDENTIFIER' ("#ifndef REA4_TINT_MODE" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(4,6)
-    AddSuccess 'IFNDEF_ADMITTED_NAME_WITHOUT_MACRO' ("#ifndef REA4_TINT_MODE" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6) $null
+    AddSuccess 'IFNDEF_ADMITTED_NAME_WITHOUT_MACRO' ("#ifndef REA4_TINT_MODE" + $LF + "A" + $LF + "#else" + $LF + "B" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6) '7' $false
     AddSuccess 'NESTED_BRANCH_AND_ELSE_STACK' ("#if REA4_TINT_MODE == 7" + $LF + "A" + $LF + "#if REA4_TINT_MODE == 8" + $LF + "B" + $LF + "#else" + $LF + "C" + $LF + "#endif" + $LF + "#else" + $LF + "D" + $LF + "#endif" + $LF + "Z" + $LF) @(2,6,11)
     AddSuccess 'INACTIVE_PARENT_NESTED_STRUCTURE' ("#if REA4_TINT_MODE == 8" + $LF + "D0" + $LF + "#if REA4_TINT_MODE == 7" + $LF + "D1" + $LF + "#else" + $LF + "D2" + $LF + "#endif" + $LF + "#else" + $LF + "LIVE" + $LF + "#endif" + $LF + "TAIL" + $LF) @(9,11)
     AddSuccess 'VALID_ERROR_DIRECTIVE_IN_INACTIVE_BRANCH' ("#if REA4_TINT_MODE == 8" + $LF + "#error ignored while inactive" + $LF + "#else" + $LF + "LIVE" + $LF + "#endif" + $LF) @(4)
     AddSuccess 'CRLF_AND_DIRECTIVE_PREFIX_WHITESPACE' ((' ' + [char]9 + [char]11 + [char]12 + [char]13 + '#if REA4_TINT_MODE == 7' + [char]13 + $LF + [char]9 + 'ACTIVE' + [char]13 + $LF + '#else' + [char]13 + $LF + 'INACTIVE' + [char]13 + $LF + '#endif' + [char]13 + $LF)) @(2)
     AddSuccess 'WHITESPACE_ONLY_ACTIVE_AND_EMPTY_LINES' ("  " + $LF + "#if REA4_TINT_MODE == 7" + $LF + "" + $LF + "X ; // #if text is not a directive" + $LF + "#endif" + $LF) @(1,3,4)
     AddSuccess 'HASH_NOT_FIRST_NONSPACE_BYTE' ("float x; #if REA4_TINT_MODE == 7" + $LF + '"#error is string data"' + $LF) @(1,2)
-    AddSuccess 'IFNDEF_CASE_SENSITIVE_NAME' ("#ifndef rea4_tint_mode" + $LF + "LOWER" + $LF + "#else" + $LF + "NOT_LOWER" + $LF + "#endif" + $LF) @(2) $null
+    AddSuccess 'IFNDEF_CASE_SENSITIVE_NAME' ("#ifndef rea4_tint_mode" + $LF + "LOWER" + $LF + "#else" + $LF + "NOT_LOWER" + $LF + "#endif" + $LF) @(2) '7' $false
     AddSuccess 'LEADING_ZERO_MACRO_AND_DECIMAL' ("#if REA4_TINT_MODE == 0000007" + $LF + "SEVEN" + $LF + "#endif" + $LF) @(2) '0000000007'
     AddSuccess 'INT32_MAX_COMPARE' ("#if REA4_TINT_MODE == 2147483647" + $LF + "MAX" + $LF + "#endif" + $LF) @(2) '2147483647'
     AddSuccess 'INACTIVE_NON_DIRECTIVE_MASK_PRESERVES_CRLF' ("#if REA4_TINT_MODE == 8" + $LF + "secret-token-123" + [char]13 + $LF + "#else" + $LF + "public" + [char]13 + $LF + "#endif" + $LF) @(4)
@@ -238,7 +238,7 @@ function AddErrors {
     AddLineError 'UNSUPPORTED_IFDEF' '#ifdef REA4_TINT_MODE' 0 4097 $fixedUnsupported
     AddLineError 'UNSUPPORTED_ELIF' '#elif REA4_TINT_MODE == 7' 0 4097 $fixedUnsupported
     AddLineError 'IF_UNKNOWN_IDENTIFIER_IS_MACRO_ERROR' ("#if UNKNOWN == 7" + $LF + "X" + $LF + "#endif") 0 4099 $fixedMacro
-    AddLineError 'IF_ADMITTED_IDENTIFIER_WITHOUT_DEFINITION' ("#if REA4_TINT_MODE == 7" + $LF + "X" + $LF + "#endif") 0 4099 $fixedMacro $null
+    AddLineError 'IF_ADMITTED_IDENTIFIER_WITHOUT_DEFINITION' ("#if REA4_TINT_MODE == 7" + $LF + "X" + $LF + "#endif") 0 4099 $fixedMacro '7' $false
     AddLineError 'IF_MISSING_OPERATOR' '#if REA4_TINT_MODE 7' 0 4098 $fixedStructure
     AddLineError 'IF_SINGLE_EQUAL' '#if REA4_TINT_MODE = 7' 0 4098 $fixedStructure
     AddLineError 'IF_TRIPLE_EQUAL' '#if REA4_TINT_MODE === 7' 0 4098 $fixedStructure
@@ -314,8 +314,9 @@ try {
     [Buffer]::BlockCopy((GetSpan $resourceOutput),0,$resourceActual,0,36)
     $resourceTail = $true
     $resourceFull = GetSpan $resourceOutput
-    for ($i=36; $i -lt $resourceFull.Length; $i++) { if ($resourceFull[$i] -ne 0xA5) { $resourceTail=$false; break } }
-    Check 'One-byte-short projection capacity commits only exact SHP1 resource header' ($resourceReturn -eq 0 -and (Equal $resourceActual $resourceExpected) -and $resourceTail) "return=$resourceReturn; required=$needSuccess; capacity=$($needSuccess-1); tail_clean=$resourceTail"
+    $resourceTailChanges = [Collections.Generic.List[string]]::new()
+    for ($i=36; $i -lt $resourceFull.Length; $i++) { if ($resourceFull[$i] -ne 0xA5) { $resourceTail=$false; $resourceTailChanges.Add(('{0}:{1:X2}' -f $i,$resourceFull[$i])) } }
+    Check 'One-byte-short projection capacity commits only exact SHP1 resource header' ($resourceReturn -eq 0 -and (Equal $resourceActual $resourceExpected) -and $resourceTail) "return=$resourceReturn; required=$needSuccess; capacity=$($needSuccess-1); tail_clean=$resourceTail; changed=$($resourceTailChanges -join ','); tail_hex=$(Hex ([byte[]]$resourceFull[36..($resourceFull.Length-1)]))"
 
     $nullOutput = Span 36 0xA5
     $nullBefore = GetSpan $nullOutput

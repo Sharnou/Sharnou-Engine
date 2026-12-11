@@ -1,0 +1,274 @@
+name: REA6.2-0C-A SHEX Corpus and Instruction-Boundary Qualification
+
+on:
+  push:
+    branches:
+      - rea6-2-0c-a-shex-inventory-20261211
+    paths:
+      - .github/workflows/rea6-2-0c-a-shex-inventory.yml
+      - docs/Implementation/REA6.2-0C-A-SHEX-Corpus-and-Boundary-Inventory.md
+      - tests/rea6/REA6.2-0C-A-Token-Corpus.json
+      - tests/rea6/Invoke-Rea62CA.ps1
+      - tests/rea6/Inspect-Rea62CAPackage.ps1
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  primary:
+    name: Primary SHEX corpus and instruction-boundary inventory - Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout exact 0C-A gate head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify exact parent head and gate-only delta
+        shell: pwsh
+        run: |
+          $parent = 'c76f0f0c81dd80c30dec97a032a972a4637a72ba'
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "HEAD mismatch: $head" }
+          git merge-base --is-ancestor $parent $head
+          if ($LASTEXITCODE -ne 0) { throw 'Accepted REA6.2-0B requalification head is not an ancestor.' }
+          $changed = @(git diff --name-only "$parent...$head")
+          $allowed = @(
+            '.github/workflows/rea6-2-0c-a-shex-inventory.yml',
+            'docs/Implementation/REA6.2-0C-A-SHEX-Corpus-and-Boundary-Inventory.md',
+            'tests/rea6/REA6.2-0C-A-Token-Corpus.json',
+            'tests/rea6/Invoke-Rea62CA.ps1',
+            'tests/rea6/Inspect-Rea62CAPackage.ps1'
+          )
+          foreach ($path in $changed) {
+            if ($path -notin $allowed) { throw "Unexpected file in 0C-A gate delta: $path" }
+          }
+          if ($changed.Count -ne 5) { throw "Expected exactly five gate files; found $($changed.Count)." }
+          Write-Host "PASS: exact 0C-A five-file evidence-only delta at $head"
+
+      - name: Parse PowerShell scripts and validate frozen matrix
+        shell: pwsh
+        run: |
+          foreach ($path in @('tests/rea6/Invoke-Rea62CA.ps1','tests/rea6/Inspect-Rea62CAPackage.ps1')) {
+            $tokens=$null
+            $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path),[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count -ne 0) {
+              $errors | Format-List | Out-String | Write-Host
+              throw "PowerShell parser rejected $path"
+            }
+          }
+          $m=Get-Content 'tests/rea6/REA6.2-0C-A-Token-Corpus.json' -Raw | ConvertFrom-Json
+          if ($m.schema -ne 'sharnou-rea6-2-0c-a-shex-corpus/1' -or $m.fixtures.Count -ne 3) { throw '0C-A matrix mismatch.' }
+
+      - name: Download exact accepted Phase-A artifact by immutable ID
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $uri='https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16428164852/zip'
+          $headers=@{
+            Authorization="Bearer $env:GITHUB_TOKEN"
+            Accept='application/vnd.github+json'
+            'X-GitHub-Api-Version'='2022-11-28'
+          }
+          $zip=Join-Path $env:RUNNER_TEMP 'REA6.2-0A-artifact-16428164852.zip'
+          Invoke-WebRequest -Uri $uri -Headers $headers -OutFile $zip -MaximumRedirection 10
+          $bytes=(Get-Item -LiteralPath $zip).Length
+          $sha=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($bytes -ne 105260 -or $sha -ne '57c8cd4ceb779396e51c5fca7602b73a2415bf1a2ba05658f793cc58d2a30a33') {
+            throw "Phase-A artifact identity mismatch: $bytes bytes; $sha"
+          }
+          $source=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-phaseA'
+          New-Item -ItemType Directory -Path $source -Force | Out-Null
+          Expand-Archive -LiteralPath $zip -DestinationPath $source -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $source 'evidence-manifest.tsv') -PathType Leaf)) { throw 'Phase-A root manifest missing.' }
+          Write-Host "PASS: immutable Phase-A artifact 16428164852; size=$bytes; SHA-256=$sha"
+
+      - name: Execute bounded SHEX fixture and instruction-boundary inventory
+        shell: pwsh
+        run: |
+          $source=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-phaseA'
+          $zip=Join-Path $env:RUNNER_TEMP 'REA6.2-0A-artifact-16428164852.zip'
+          $evidence=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-primary'
+          ./tests/rea6/Invoke-Rea62CA.ps1 -SourceRoot $source -PhaseAArtifactZip $zip -EvidenceRoot $evidence -EngineHead $env:GITHUB_SHA
+          $r=Get-Content (Join-Path $evidence 'PrimaryReport.json') -Raw | ConvertFrom-Json
+          if ($r.status -ne 'PASS_REA6_2_0C_A_PRIMARY' -or
+              $r.fixture_count -ne 3 -or
+              $r.total_instruction_count -ne 44 -or
+              $r.mutation_cases -ne 13 -or
+              $r.mutation_passed -ne 13 -or
+              $r.mutation_failed -ne 0) { throw '0C-A primary report failed frozen acceptance counters.' }
+
+      - name: Upload primary 0C-A evidence package
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0C-A-primary-evidence
+          path: ${{ runner.temp }}/rea6-0c-a-primary
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
+
+  independent-review:
+    name: Independent downloaded-package SHEX replay - Windows 2022
+    runs-on: windows-2022
+    timeout-minutes: 35
+    needs: primary
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout exact same 0C-A head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Confirm independent source identity
+        shell: pwsh
+        run: |
+          $head=(git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Independent reviewer head mismatch: $head" }
+
+      - name: Download actual primary evidence package
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.2-0C-A-primary-evidence
+          path: ${{ runner.temp }}/rea6-0c-a-primary-package
+
+      - name: Independently parse downloaded DXBC and SHEX
+        shell: pwsh
+        run: |
+          $package=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-primary-package'
+          $review=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-independent'
+          $report=Join-Path $review 'IndependentReport.json'
+          ./tests/rea6/Inspect-Rea62CAPackage.ps1 -PackageRoot $package -EngineHead $env:GITHUB_SHA -ReviewOutput $report
+          $r=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ($r.review_disposition -ne 'PASS_INDEPENDENT_REA6_2_0C_A_BOUNDARY_REVIEW' -or
+              $r.fixture_count -ne 3 -or
+              $r.instruction_count -ne 44 -or
+              $r.mutation_cases -ne 13 -or
+              $r.discrepancy_count -ne 0 -or
+              $r.failed -ne 0) { throw 'Independent SHEX boundary review did not pass.' }
+
+      - name: Verify independent report manifest and one-file closure
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-independent'
+          $report=Join-Path $root 'IndependentReport.json'
+          $manifest=Join-Path $root 'evidence-manifest.tsv'
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf) -or -not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw 'Independent report or manifest missing.' }
+          $rows=@(Get-Content -LiteralPath $manifest | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($rows.Count -ne 1) { throw "Independent manifest row count: $($rows.Count)" }
+          $parts=$rows[0].Split([char]9)
+          $sha=(Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size=(Get-Item -LiteralPath $report).Length
+          if ($parts.Length -ne 3 -or $parts[0] -ne $sha -or [long]$parts[1] -ne $size -or $parts[2] -ne 'IndependentReport.json') { throw 'Independent report manifest identity mismatch.' }
+          $payload=@(Get-ChildItem -LiteralPath $root -File -Recurse | Where-Object { $_.FullName -ne [IO.Path]::GetFullPath($manifest) })
+          if ($payload.Count -ne 1 -or [IO.Path]::GetFullPath($payload[0].FullName) -ne [IO.Path]::GetFullPath($report)) { throw 'Independent package has missing or extra payload.' }
+          Write-Host "PASS: IndependentReport.json closed; bytes=$size; SHA-256=$sha"
+
+      - name: Upload independent 0C-A review package
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0C-A-independent-review
+          path: ${{ runner.temp }}/rea6-0c-a-independent
+          if-no-files-found: error
+          retention-days: 90
+
+  exact-head-reconciliation:
+    name: Exact-head 0C-A reconciliation
+    runs-on: windows-2022
+    timeout-minutes: 20
+    needs:
+      - primary
+      - independent-review
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download primary and independent outputs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: REA6.2-0C-A-*
+          path: ${{ runner.temp }}/rea6-0c-a-packages
+          merge-multiple: false
+
+      - name: Reconcile report hashes, exact head and counters
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $p=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-packages/REA6.2-0C-A-primary-evidence/PrimaryReport.json'
+          $i=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-packages/REA6.2-0C-A-independent-review/IndependentReport.json'
+          $primary=Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+          $independent=Get-Content -LiteralPath $i -Raw | ConvertFrom-Json
+          $primarySha=(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($primary.engine_gate_head -ne $env:GITHUB_SHA -or $independent.engine_gate_head -ne $env:GITHUB_SHA) { throw 'Exact Engine gate head mismatch.' }
+          if ($primary.status -ne 'PASS_REA6_2_0C_A_PRIMARY' -or $independent.review_disposition -ne 'PASS_INDEPENDENT_REA6_2_0C_A_BOUNDARY_REVIEW') { throw 'Primary or independent report did not pass.' }
+          if ($independent.primary_report_sha256 -ne $primarySha) { throw 'Independent report does not bind to exact downloaded primary report bytes.' }
+          if ($primary.fixture_count -ne 3 -or $independent.fixture_count -ne 3 -or
+              $primary.total_instruction_count -ne 44 -or $independent.instruction_count -ne 44 -or
+              $primary.mutation_cases -ne 13 -or $primary.mutation_passed -ne 13 -or
+              $independent.mutation_cases -ne 13 -or
+              $independent.discrepancy_count -ne 0 -or $independent.failed -ne 0) { throw 'Primary/independent acceptance counters do not reconcile.' }
+
+          $reviewRoot=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-packages/REA6.2-0C-A-independent-review'
+          $reviewManifest=Join-Path $reviewRoot 'evidence-manifest.tsv'
+          $manifestRows=@(Get-Content -LiteralPath $reviewManifest | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($manifestRows.Count -ne 1) { throw 'Independent manifest is not exactly one row.' }
+          $manifestParts=$manifestRows[0].Split([char]9)
+          $reviewSha=(Get-FileHash -LiteralPath $i -Algorithm SHA256).Hash.ToLowerInvariant()
+          $reviewBytes=(Get-Item -LiteralPath $i).Length
+          if ($manifestParts.Length -ne 3 -or $manifestParts[0] -ne $reviewSha -or [long]$manifestParts[1] -ne $reviewBytes -or $manifestParts[2] -ne 'IndependentReport.json') { throw 'Independent package manifest mismatch during aggregate reconciliation.' }
+
+          $api="https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts?per_page=100"
+          $headers=@{Authorization="Bearer $env:GITHUB_TOKEN";Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'}
+          $response=Invoke-RestMethod -Uri $api -Headers $headers -Method Get
+          $pa=@($response.artifacts | Where-Object {$_.name -eq 'REA6.2-0C-A-primary-evidence' -and -not $_.expired})
+          $ia=@($response.artifacts | Where-Object {$_.name -eq 'REA6.2-0C-A-independent-review' -and -not $_.expired})
+          if ($pa.Count -ne 1 -or $ia.Count -ne 1) { throw 'Could not resolve unique primary and independent artifact IDs.' }
+
+          $out=Join-Path $env:RUNNER_TEMP 'rea6-0c-a-final'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $final=[ordered]@{
+            schema='sharnou-rea6-2-0c-a-final-reconciliation/1'
+            disposition='PASS_PRIMARY_AND_INDEPENDENT_RECONCILIATION_PENDING_EXTERNAL_ARCHIVE_INSPECTION'
+            engine_gate_head=$env:GITHUB_SHA
+            accepted_phase_a_artifact_id=16428164852
+            primary_artifact=[ordered]@{id=$pa[0].id;name=$pa[0].name;bytes=$pa[0].size_in_bytes;digest=$pa[0].digest}
+            independent_artifact=[ordered]@{id=$ia[0].id;name=$ia[0].name;bytes=$ia[0].size_in_bytes;digest=$ia[0].digest}
+            primary_report_sha256=$primarySha
+            independent_report_sha256=$reviewSha
+            fixture_count=$primary.fixture_count
+            instruction_count=$primary.total_instruction_count
+            primary_mutations_passed=$primary.mutation_passed
+            independent_mutations_passed=$independent.mutation_cases
+            discrepancy_count=0
+            failed=0
+            operand_decoding_qualified=$false
+            production_engine_modified=$false
+            production_dll_replaced=$false
+            merge_performed=$false
+            release_created=$false
+            default_branch_promoted=$false
+          }
+          $finalPath=Join-Path $out 'FinalReconciliation.json'
+          $final | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $finalPath -Encoding UTF8
+          $sha=(Get-FileHash -LiteralPath $finalPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes=(Get-Item -LiteralPath $finalPath).Length
+          [IO.File]::WriteAllText((Join-Path $out 'evidence-manifest.tsv'),$sha+[char]9+$bytes+[char]9+'FinalReconciliation.json',[Text.Encoding]::UTF8)
+
+      - name: Upload final 0C-A reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.2-0C-A-final-reconciliation
+          path: ${{ runner.temp }}/rea6-0c-a-final
+          if-no-files-found: error
+          retention-days: 90

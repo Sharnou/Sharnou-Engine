@@ -1,0 +1,79 @@
+name: REA6.1B.3 B3-A3 Independent Downloaded Artifact Review
+
+on:
+  push:
+    branches:
+      - rea6-1b3-b3-a3-conditional-projection-20261211
+    paths:
+      - ".github/workflows/rea6-1b3-b3-a3-independent-review.yml"
+      - "tests/rea6-1b2/b3/a3/review/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  independent-downloaded-artifact-review:
+    name: Download, independently inspect and replay B3-A3 evidence
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact independent reviewer
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download immutable primary native evidence artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A3-Native-primary
+          path: review-input
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 48768309281
+
+      - name: Check out exact primary evidence ancestry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = '2342ebefce0b0f5b220edc4f8321b90b4547bcf5'
+          $primaryRun = '48768309281'
+          if (-not (Test-Path -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'review-input\B3A3-Evidence\B3A3-Native-Report.json'))) {
+            throw 'Downloaded primary evidence payload is incomplete.'
+          }
+          $report = Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'review-input\B3A3-Evidence\B3A3-Native-Report.json') -Raw | ConvertFrom-Json
+          if ($report.ancestry.engine_commit -ne $expected -or $report.runner.run_id -ne $primaryRun) {
+            throw 'Downloaded primary artifact is not the pinned B3-A3 run/commit.'
+          }
+
+      - name: Independently parse and inspect reviewer PowerShell
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = Join-Path $env:GITHUB_WORKSPACE 'tests\rea6-1b2\b3\a3\review\Run-B3A3-IndependentReview.ps1'
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors)
+          if ($errors.Count -gt 0) {
+            throw (($errors | ForEach-Object { "$($_.Extent.StartLineNumber):$($_.Extent.StartColumnNumber): $($_.Message)" }) -join [Environment]::NewLine)
+          }
+
+      - name: Run independent downloaded-package, PE and native replay review
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reviewer = Join-Path $env:GITHUB_WORKSPACE 'tests\rea6-1b2\b3\a3\review\Run-B3A3-IndependentReview.ps1'
+          & $reviewer -EvidenceRoot (Join-Path $env:GITHUB_WORKSPACE 'review-input\B3A3-Evidence') -ReviewOutput (Join-Path $env:GITHUB_WORKSPACE 'B3A3-Independent-Review')
+
+      - name: Upload independent review report and native replay ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6.1B.3-B3-A3-Independent-Review
+          path: |
+            B3A3-Independent-Review/
+            REA6.1B.3-B3-A3-Independent-Review.zip
+          if-no-files-found: warn
+          retention-days: 90

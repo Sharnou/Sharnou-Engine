@@ -1,0 +1,192 @@
+{
+  "schema": "sharnou-rea61b3-b3-0-re-c2-author-side-artifact-intake/1",
+  "disposition": "AUTHOR_SIDE_STATIC_ARTIFACT_INTAKE_ONLY_NOT_C2_REVIEW",
+  "captured_on": "2026-12-11",
+  "provenance": {
+    "repository": "Sharnou/Sharnou-Engine",
+    "branch": "rea6-1b3-b3-0-reverse-engineering-20261211",
+    "note": "This record documents static download, hashing, archive-manifest verification and PE parsing performed during C2 preparation. It is not a separate reviewer report and does not satisfy C2."
+  },
+  "accepted_e4c": {
+    "engine_source_sha": "2d96f2525d7d57cb4ba0a141af34af666472c701",
+    "compiler_commit_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "compiler_commit_exists_in_repository": true,
+    "compiler_commit_url": "https://github.com/Sharnou/Sharnou-Compiler/commit/915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "workflow_run_id": 48578931379,
+    "actions_artifact_id": 16421122136,
+    "downloaded_outer_archive": {
+      "bytes": 2214417,
+      "sha256": "321fe1f42e7e44c950e7f37890a8ab7587a2a2cd4eaf33a2706476d221429f6f"
+    },
+    "final_acceptance_archive": {
+      "path": "E4-C/REA6.1B.2-E4-C-Final-Acceptance.zip",
+      "bytes": 646052,
+      "sha256": "e45726640fd3358c4741f22a5fdcfccec8036609bac3f0196f91ce489a106af9"
+    },
+    "inner_package_manifest": {
+      "path": "E4-C/package/e4c-evidence-manifest.tsv",
+      "entry_count": 9,
+      "verified_entries": 9,
+      "failed_entries": 0,
+      "entries": [
+        {
+          "path": "E4-A-Primary-Artifact.zip",
+          "bytes": 119464,
+          "sha256": "1533def7e10f798c3d075c1746355ea0f99f450240ecf67d6cb2ebd8d138d7d5",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-B-Independent-Artifact.zip",
+          "bytes": 919061,
+          "sha256": "a702e389b8a4bb70f16af6dd85b59987c27eb5f51024853448138b2cb222a8fb",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Final-Decision.json",
+          "bytes": 80933,
+          "sha256": "12389c0cbe0fe8fd5d4b225861a29df5097d6a01b4affa9cfcaeab4a0e2fb47e",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Independent-PE-Unwind-Audit.json",
+          "bytes": 13253,
+          "sha256": "c35f5643f2cf145d91eeabed86fbfa84c05c955abaaa333297a145ba3af9963a",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Independent-Report.json",
+          "bytes": 1648,
+          "sha256": "0bb4cfa61e6f5a614a847a4a355743a6609a5f1bfa8fb014db479cd9b9f01916",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Primary-PE-Audit.json",
+          "bytes": 740,
+          "sha256": "6c3b9f7303a927f31131e615be17296636e6a303f4d714069d6e363069a8ba4c",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Primary-Report.json",
+          "bytes": 4279,
+          "sha256": "5a4489a21895c6cc82571f133b249718df0bb42949083f7deb41490e2110ff1e",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Reconciled-96-Observation-Ledger.json",
+          "bytes": 72755,
+          "sha256": "76a9121e97d931c95777cd66b479ab870cff1565342ab8290a1d47a2305bec42",
+          "result": "PASS"
+        },
+        {
+          "path": "E4-C-Workflow-and-Artifact-Register.json",
+          "bytes": 2022,
+          "sha256": "1950ef1651226519ba5735123bc291f4896c5b902b954c25fec9cfb976c0be75",
+          "result": "PASS"
+        }
+      ]
+    },
+    "primary_artifact": {
+      "path": "E4-C/artifacts/E4A-Primary-Candidate.zip",
+      "bytes": 503047,
+      "sha256": "ec79724f1c8d64e3ffe1e6f3ae38d9087f4ee286b5dff0829cf4a3b7032667d2",
+      "entries": 110
+    },
+    "independent_artifact": {
+      "path": "E4-C/artifacts/E4-B-independent.zip",
+      "bytes": 919061,
+      "sha256": "a702e389b8a4bb70f16af6dd85b59987c27eb5f51024853448138b2cb222a8fb",
+      "entries": 293
+    },
+    "source": {
+      "path": "source/Sharnou-E4A-Lexer.sharnou",
+      "git_blob": "4f7fa39c7ee53861134f3150905aad449a46acf5",
+      "bytes": 123871,
+      "sha256": "9e49c084fc5bf86362f1631ffa1db846b1463f0c6f83f793db55c2a7af14cbed",
+      "matches_pinned_engine_source": true
+    },
+    "dll": {
+      "path": "Sharnou.dll",
+      "bytes": 73216,
+      "sha256": "00d27b7e3f1719bafff28c3b8c8a1598595aa0aa90f4b53d5216704448598d7f"
+    }
+  },
+  "static_pe_parse": {
+    "result": "PASS",
+    "machine": "AMD64",
+    "machine_value": "0x8664",
+    "pe32_plus": true,
+    "image_is_dll": true,
+    "section_count": 7,
+    "sections": [
+      ".text",
+      ".rdata",
+      ".idata",
+      ".reloc",
+      ".edata",
+      ".pdata",
+      ".xdata"
+    ],
+    "export_directory": {
+      "rva": "0x15000",
+      "size": 68,
+      "export_count": 1,
+      "named_exports": 1,
+      "exports": [
+        {
+          "name": "Lexer",
+          "ordinal": 0,
+          "rva": "0x1076e"
+        }
+      ]
+    },
+    "import_directory": {
+      "rva": 0,
+      "size": 0,
+      "normal_imports": 0
+    },
+    "iat_directory": {
+      "rva": 0,
+      "size": 0
+    },
+    "tls_directory": {
+      "rva": 0,
+      "size": 0
+    },
+    "clr_directory": {
+      "rva": 0,
+      "size": 0
+    },
+    "delay_import_directory": {
+      "rva": 0,
+      "size": 0
+    },
+    "bound_import_directory": {
+      "rva": 0,
+      "size": 0
+    },
+    "exception_directory": {
+      "rva": "0x16000",
+      "size": 156,
+      "runtime_function_entry_bytes": 12,
+      "runtime_function_count": 13
+    },
+    "idata": {
+      "raw_bytes": 512,
+      "all_zero": true,
+      "sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+    },
+    "entrypoint": {
+      "rva": "0x11c1e",
+      "bytes": "b801000000c331c0c3",
+      "disassembly": "mov eax,1; ret; xor eax,eax; ret"
+    }
+  },
+  "limits": {
+    "static_artifact_inspection_only": true,
+    "native_dll_calls_performed": 0,
+    "shnp1_runtime_behavior_observed": false,
+    "semantic_case_adjudication_performed": false,
+    "independent_reviewer_process": false,
+    "c2_acceptance": false
+  }
+}

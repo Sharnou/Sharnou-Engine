@@ -29,6 +29,7 @@ function Sha([byte[]]$b){$h=[Security.Cryptography.SHA256]::Create();try{return 
 function FileSha([string]$p){$s=[IO.File]::OpenRead($p);$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($s))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose();$s.Dispose()}}
 function GitValue([string]$root,[string[]]$Arguments){$old=Get-Location;try{Set-Location $root;$v=& git.exe @Arguments 2>&1;if($LASTEXITCODE-ne 0){throw "git.exe failed $($Arguments -join ' '): $($v -join ' ')" };return (($v|Out-String).Trim())}finally{Set-Location $old}}
 function Check([string]$name,[bool]$ok,[string]$detail=''){ $script:checks.Add([pscustomobject]@{name=$name;result=$(if($ok){'PASS'}else{'FAIL'});detail=$detail});if(-not$ok){$script:failures.Add($name+': '+$detail)}}
+function Equal([byte[]]$a,[byte[]]$b){if($null-eq$a-or$null-eq$b-or$a.Length-ne$b.Length){return $false};for($i=0;$i-lt$a.Length;$i++){if($a[$i]-ne$b[$i]){return $false}};return $true}
 function RvaOffset([byte[]]$image,[object[]]$sections,[UInt32]$rva){
  foreach($s in $sections){if($rva-ge$s.va-and$rva-lt($s.va+[Math]::Max($s.vs,$s.rs))){$delta=[UInt64]$rva-[UInt64]$s.va;if($delta-ge$s.rs){throw 'RVA maps to virtual-only data.'};$o=[UInt64]$s.raw+$delta;if($o-ge$image.Length){throw 'RVA lies outside image.'};return [int]$o}}
  throw 'Unmapped RVA.'

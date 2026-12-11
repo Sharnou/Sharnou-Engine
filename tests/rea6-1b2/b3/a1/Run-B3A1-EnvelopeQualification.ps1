@@ -45,6 +45,96 @@ function Classify([byte[]]$b){
  if($cur-ne$rb){return [pscustomobject]@{c='INVALID_REQUEST';reason='trailing bytes'}};if($limit){return [pscustomobject]@{c='RESOURCE_LIMIT';reason='hard count/size limit'}}
  return [pscustomobject]@{c='VALID_CANONICAL';reason='canonical';request_bytes=[int]$rb;source_offset=[int]$so;source_bytes=[int]$sb;table_offset=[int]$mo;macro_count=[int]$mc;entry_bytes=[int]$stride;table_end=[int](64+$mc*16)}
 }
+
+function AuditEnvelope([string]$id,[string]$population,[byte[]]$b){
+ $fields=[Collections.Generic.List[object]]::new();$ranges=[Collections.Generic.List[object]]::new();$steps=[Collections.Generic.List[object]]::new()
+ $oracle=Classify $b;$classification=[string]$oracle.c;$bodyLength=[UInt64]($b.Length-1)
+ $tag=($b.Length-ge 5-and$b[0]-eq 0-and$b[1]-eq 83-and$b[2]-eq 72-and$b[3]-eq 78-and$b[4]-eq 80)
+ $steps.Add([pscustomobject]@{stage='transport';check='exact_00_SHNP_tag';passed=$tag;detail=$(if($tag){'00 53 48 4E 50'}else{'not tagged'})})
+ if(-not$tag){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=$true;request_bytes=$b.Length;request_sha256=(Sha $b);fields=@();ranges=@();steps=$steps.ToArray();first_failure='tag absent'}}
+ $steps.Add([pscustomobject]@{stage='transport';check='body_ceiling';passed=($bodyLength-le 1100000);detail="body_bytes=$bodyLength;limit=1100000"})
+ if($bodyLength-gt 1100000){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=$true;request_bytes=$b.Length;request_sha256=(Sha $b);fields=@();ranges=@();steps=$steps.ToArray();first_failure='body ceiling'}}
+ $steps.Add([pscustomobject]@{stage='header';check='complete_64_byte_header';passed=($bodyLength-ge 64);detail="body_bytes=$bodyLength"})
+ if($bodyLength-lt 64){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=$true;request_bytes=$b.Length;request_sha256=(Sha $b);fields=@();ranges=@();steps=$steps.ToArray();first_failure='short header'}}
+ $names=@('Magic','HeaderBytes','AbiVersion','Flags','RequestBytes','SourceOffset','SourceBytes','MacroTableOffset','MacroCount','MacroEntryBytes','Reserved0','Reserved1','Reserved2','Reserved3','Reserved4','Reserved5')
+ $v=[UInt64[]]::new(16)
+ for($i=0;$i-lt 16;$i++){
+  $v[$i]=U32 $b (1+$i*4)
+  $signed=if($v[$i]-gt [UInt64]2147483647){-1}else{[int]$v[$i]}
+  $fields.Add([pscustomobject]@{name=$names[$i];body_offset=$i*4;outer_offset=1+$i*4;unsigned_u32=$v[$i];sharnou_int32_value=$signed})
+ }
+ $magic,$hb,$ver,$flags,$rb,$so,$sb,$mo,$mc,$stride,$r0,$r1,$r2,$r3,$r4,$r5=$v
+ $fixed=@(
+  [pscustomobject]@{name='Magic';passed=($magic-eq 1347307603);value=$magic;required=1347307603},
+  [pscustomobject]@{name='HeaderBytes';passed=($hb-eq 64);value=$hb;required=64},
+  [pscustomobject]@{name='AbiVersion';passed=($ver-eq 65536);value=$ver;required=65536},
+  [pscustomobject]@{name='Flags';passed=($flags-eq 0);value=$flags;required=0},
+  [pscustomobject]@{name='RequestBytes';passed=($rb-eq $bodyLength);value=$rb;required=$bodyLength},
+  [pscustomobject]@{name='Reserved0-5';passed=(($r0-bor$r1-bor$r2-bor$r3-bor$r4-bor$r5)-eq 0);value=@($r0,$r1,$r2,$r3,$r4,$r5);required=0}
+ )
+ foreach($x in $fixed){$steps.Add([pscustomobject]@{stage='header';check=$x.name;passed=$x.passed;value=$x.value;required=$x.required})}
+ if(@($fixed|Where-Object{-not $_.passed}).Count-gt 0){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='fixed header'}}
+ $soOk=($so-le$rb);$sbOk=$false;$sourceEnd=$null
+ if($soOk){$remaining=$rb-$so;$sbOk=($sb-le$remaining);if($sbOk){$sourceEnd=$so+$sb}}
+ $ranges.Add([pscustomobject]@{kind='source';offset=$so;length=$sb;container_bytes=$rb;offset_within_container=$soOk;length_within_remaining=$sbOk;end_offset=$sourceEnd;status=$(if($soOk-and$sbOk){'IN_RANGE'}else{'OUT_OF_RANGE'})})
+ $steps.Add([pscustomobject]@{stage='source_range';check='offset_le_request_bytes';passed=$soOk;offset=$so;request_bytes=$rb})
+ $steps.Add([pscustomobject]@{stage='source_range';check='length_le_request_bytes_minus_offset';passed=$sbOk;length=$sb;remaining=$(if($soOk){$rb-$so}else{$null})})
+ if(-not($soOk-and$sbOk)){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='source range'}}
+ $tableEnd=[UInt64]0
+ if($mc-gt 0){
+  $moOk=($mo-le$rb);$countOk=$false;$available=$null
+  if($moOk){$available=[UInt64][Math]::Floor(($rb-$mo)/16);$countOk=($mc-le$available)}
+  if($moOk-and$countOk){$tableEnd=$mo+$mc*16}
+  $ranges.Add([pscustomobject]@{kind='macro_table';offset=$mo;entry_count=$mc;entry_stride=16;container_bytes=$rb;offset_within_container=$moOk;available_records=$available;count_le_remaining_div_16=$countOk;end_offset=$(if($moOk-and$countOk){$tableEnd}else{$null});status=$(if($moOk-and$countOk){'IN_RANGE'}else{'OUT_OF_RANGE'})})
+  $steps.Add([pscustomobject]@{stage='macro_table_range';check='table_offset_le_request_bytes';passed=$moOk;offset=$mo;request_bytes=$rb})
+  $steps.Add([pscustomobject]@{stage='macro_table_range';check='macro_count_le_remaining_bytes_div_16_before_multiply';passed=$countOk;macro_count=$mc;available_records=$available})
+  if(-not($moOk-and$countOk)){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='table range'}}
+ }
+ $rows=[Collections.Generic.List[object]]::new();$limit=($mc-gt 32)-or($sb-gt 1048576)
+ for($i=0;$i-lt[int]$mc;$i++){
+  $at=[int](1+$mo+$i*16);$no=U32 $b $at;$nb=U32 $b ($at+4);$do=U32 $b ($at+8);$db=U32 $b ($at+12)
+  $fields.Add([pscustomobject]@{name="Macro[$i].NameOffset";body_offset=64+$i*16;outer_offset=$at;unsigned_u32=$no;sharnou_int32_value=$(if($no-gt [UInt64]2147483647){-1}else{[int]$no})})
+  $fields.Add([pscustomobject]@{name="Macro[$i].NameBytes";body_offset=68+$i*16;outer_offset=$at+4;unsigned_u32=$nb;sharnou_int32_value=$(if($nb-gt [UInt64]2147483647){-1}else{[int]$nb})})
+  $fields.Add([pscustomobject]@{name="Macro[$i].DefinitionOffset";body_offset=72+$i*16;outer_offset=$at+8;unsigned_u32=$do;sharnou_int32_value=$(if($do-gt [UInt64]2147483647){-1}else{[int]$do})})
+  $fields.Add([pscustomobject]@{name="Macro[$i].DefinitionBytes";body_offset=76+$i*16;outer_offset=$at+12;unsigned_u32=$db;sharnou_int32_value=$(if($db-gt [UInt64]2147483647){-1}else{[int]$db})})
+  $noOk=($no-le$rb);$nbOk=$false;$doOk=($do-le$rb);$dbOk=$false;$ne=$null;$de=$null
+  if($noOk){$nbOk=($nb-le($rb-$no));if($nbOk){$ne=$no+$nb}}
+  if($doOk){$dbOk=($db-le($rb-$do));if($dbOk){$de=$do+$db}}
+  $ranges.Add([pscustomobject]@{kind="macro[$i].name";offset=$no;length=$nb;container_bytes=$rb;offset_within_container=$noOk;length_le_remaining=$nbOk;end_offset=$ne;status=$(if($noOk-and$nbOk){'IN_RANGE'}else{'OUT_OF_RANGE'})})
+  $ranges.Add([pscustomobject]@{kind="macro[$i].definition";offset=$do;length=$db;container_bytes=$rb;offset_within_container=$doOk;length_le_remaining=$dbOk;end_offset=$de;status=$(if($doOk-and$dbOk){'IN_RANGE'}else{'OUT_OF_RANGE'})})
+  $steps.Add([pscustomobject]@{stage="macro[$i]_ranges";check='name_offset_and_length_subtraction_guard';passed=($noOk-and$nbOk);offset=$no;length=$nb})
+  $steps.Add([pscustomobject]@{stage="macro[$i]_ranges";check='definition_offset_and_length_subtraction_guard';passed=($doOk-and$dbOk);offset=$do;length=$db})
+  if(-not($noOk-and$nbOk-and$doOk-and$dbOk)){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='record span'}}
+  $nameOverlap=($sb-gt 0-and$no-lt$sourceEnd-and$ne-gt$so);$definitionOverlap=($sb-gt 0-and$do-lt$sourceEnd-and$de-gt$so)
+  $steps.Add([pscustomobject]@{stage="macro[$i]_overlap";check='name_source_half_open_overlap';passed=(-not$nameOverlap);source_start=$so;source_end=$sourceEnd;name_start=$no;name_end=$ne})
+  $steps.Add([pscustomobject]@{stage="macro[$i]_overlap";check='definition_source_half_open_overlap';passed=(-not$definitionOverlap);source_start=$so;source_end=$sourceEnd;definition_start=$do;definition_end=$de})
+  if($nameOverlap-or$definitionOverlap){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='source overlap'}}
+  if($nb-gt 256-or$db-gt 1024){$limit=$true}
+  $rows.Add([pscustomobject]@{name_offset=$no;name_bytes=$nb;definition_offset=$do;definition_bytes=$db;name_end=$ne;definition_end=$de})
+ }
+ if($mc-eq 0){$geometry=($mo-eq 0-and$stride-eq 0-and$so-eq 64)}else{$geometry=($mo-eq 64-and$stride-eq 16-and$so-eq $tableEnd)}
+ $steps.Add([pscustomobject]@{stage='canonical_geometry';check='empty_or_nonempty_table_geometry';passed=$geometry;macro_count=$mc;table_offset=$mo;entry_stride=$stride;source_offset=$so;table_end=$tableEnd})
+ if(-not$geometry){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='empty/nonempty geometry'}}
+ $cursor=$sourceEnd
+ foreach($r in $rows){
+  $nameOrder=($r.name_offset-eq$cursor);$nameEnd=$r.name_offset+$r.name_bytes;$definitionOrder=($r.definition_offset-eq$nameEnd)
+  $steps.Add([pscustomobject]@{stage='canonical_cursor';check='name_starts_at_cursor';passed=$nameOrder;expected_cursor=$cursor;actual_offset=$r.name_offset})
+  $steps.Add([pscustomobject]@{stage='canonical_cursor';check='definition_starts_after_name';passed=$definitionOrder;expected_offset=$nameEnd;actual_offset=$r.definition_offset})
+  if(-not($nameOrder-and$definitionOrder)){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='canonical cursor'}}
+  $cursor=$r.definition_offset+$r.definition_bytes
+ }
+ $exactEnd=($cursor-eq$rb);$steps.Add([pscustomobject]@{stage='canonical_cursor';check='final_cursor_equals_request_bytes';passed=$exactEnd;final_cursor=$cursor;request_bytes=$rb})
+ if(-not$exactEnd){return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=($classification-eq 'INVALID_REQUEST');request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure='trailing bytes'}}
+ $steps.Add([pscustomobject]@{stage='resource_limits';check='macro_count_le_32';passed=($mc-le 32);macro_count=$mc;limit=32})
+ $steps.Add([pscustomobject]@{stage='resource_limits';check='source_bytes_le_1048576';passed=($sb-le 1048576);source_bytes=$sb;limit=1048576})
+ foreach($r in $rows){$steps.Add([pscustomobject]@{stage='resource_limits';check='macro_name_bytes_le_256';passed=($r.name_bytes-le 256);value=$r.name_bytes;limit=256});$steps.Add([pscustomobject]@{stage='resource_limits';check='macro_definition_bytes_le_1024';passed=($r.definition_bytes-le 1024);value=$r.definition_bytes;limit=1024})}
+ return [pscustomobject]@{id=$id;population=$population;classification=$classification;classification_match=$true;request_bytes=$b.Length;request_sha256=(Sha $b);fields=$fields.ToArray();ranges=$ranges.ToArray();steps=$steps.ToArray();first_failure=$(if($limit){'resource limit after canonical structure'}else{$null})}
+}
+function PatchBodyU32([byte[]]$raw,[int]$bodyOffset,[UInt64]$value){
+ $copy=[byte[]]::new($raw.Length);[Buffer]::BlockCopy($raw,0,$copy,0,$raw.Length)
+ $encoded=[BitConverter]::GetBytes([UInt32]$value);[Buffer]::BlockCopy($encoded,0,$copy,1+$bodyOffset,4);return ,$copy
+}
+
 function SHP1([int]$code,[int]$pb,[int]$required,[byte[]]$payload){$m=[IO.MemoryStream]::new();$w=[IO.BinaryWriter]::new($m);try{$w.Write([UInt32]827344979);$w.Write([UInt32]36);$w.Write([UInt32]$code);for($i=0;$i-lt 4;$i++){$w.Write([UInt32]0)};$w.Write([UInt32]$pb);$w.Write([UInt32]$required);if($pb){$w.Write($payload)};$w.Flush();return ,$m.ToArray()}finally{$w.Dispose();$m.Dispose()}}
 function B3A1Record([object]$e){$m=[IO.MemoryStream]::new();$w=[IO.BinaryWriter]::new($m);try{$w.Write([UInt32]826356546);$w.Write([UInt32]1);$w.Write([UInt32]$e.request_bytes);$w.Write([UInt32]$e.source_offset);$w.Write([UInt32]$e.source_bytes);$w.Write([UInt32]$e.table_offset);$w.Write([UInt32]$e.macro_count);$w.Write([UInt32]$e.entry_bytes);$w.Write([UInt32]$e.table_end);$w.Flush();return ,$m.ToArray()}finally{$w.Dispose();$m.Dispose()}}
 function Span([int]$n,[byte]$fill=0xA5){$p=[Runtime.InteropServices.Marshal]::AllocHGlobal([Math]::Max(2,$n+2));$script:allocations.Add($p);[Runtime.InteropServices.Marshal]::WriteByte($p,0,[byte]0xA5);for($i=0;$i-lt$n;$i++){[Runtime.InteropServices.Marshal]::WriteByte($p,$i+1,$fill)};[Runtime.InteropServices.Marshal]::WriteByte($p,$n+1,[byte]0x5A);return [pscustomobject]@{Raw=$p;Pointer=[IntPtr]::Add($p,1);Length=$n}}
@@ -63,7 +153,7 @@ function InvokePair([System.Delegate]$f,[object]$a,[object]$b){return [int]$f.In
 
 $null=New-Item -ItemType Directory -Force -Path $EvidenceRoot
 $build=Join-Path $EvidenceRoot 'native';$null=New-Item -ItemType Directory -Force -Path $build
-$script:checks=[Collections.Generic.List[object]]::new();$script:failures=[Collections.Generic.List[string]]::new();$script:allocations=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero
+$script:checks=[Collections.Generic.List[object]]::new();$script:failures=[Collections.Generic.List[string]]::new();$script:allocations=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero;$script:fieldAudits=[Collections.Generic.List[object]]::new();$script:adversarialLedger=[Collections.Generic.List[object]]::new()
 try{
  $head=GitValue $CompilerRoot @('rev-parse','HEAD');$stageBlob=GitValue $CompilerRoot @('rev-parse','HEAD:Stage0/SharnouCompiler.ps1')
  Check 'Pinned compiler exact commit' ($head-eq$CompilerPin) $head
@@ -217,7 +307,7 @@ try{
  foreach($v in $core.vectors){
   $raw=[byte[]](CoreRequest $v);$problems=[Collections.Generic.List[string]]::new()
   if($raw.Length-ne [int]$v.request.outer_bytes){$problems.Add('request length mismatch')};if((Sha $raw)-ne [string]$v.request.sha256){$problems.Add('request hash mismatch')}
-  $expect=Classify $raw;$classCounts[$expect.c]++
+  $expect=Classify $raw;$audit=AuditEnvelope $v.id 'B3O_CORE' $raw;$script:fieldAudits.Add($audit);if(-not$audit.classification_match){$problems.Add('field/range audit classification mismatch')};$classCounts[$expect.c]++
   $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=InvokePair $fn $a $b;$out=GetSpan $b
   if($expect.c-eq 'INVALID_REQUEST'){$want=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))}elseif($expect.c-eq 'RESOURCE_LIMIT'){$want=SHP1 1 0 0 ([byte[]]@())}else{$want=B3A1Record $expect}
   $actual=[byte[]]::new($want.Length);[Buffer]::BlockCopy($out,0,$actual,0,$want.Length)
@@ -230,7 +320,7 @@ try{
  foreach($c in $delta.cases){
   $raw=[byte[]](CandidateRequest $c);$problems=[Collections.Generic.List[string]]::new()
   if($raw.Length-ne [int]$c.request.outer_bytes){$problems.Add('request length mismatch')};if((Sha $raw)-ne [string]$c.request.sha256){$problems.Add('request hash mismatch')}
-  $expect=Classify $raw;$classCounts[$expect.c]++
+  $expect=Classify $raw;$audit=AuditEnvelope $c.id 'B3RE_CANDIDATE' $raw;$script:fieldAudits.Add($audit);if(-not$audit.classification_match){$problems.Add('field/range audit classification mismatch')};$classCounts[$expect.c]++
   if($c.request.structure.classification -and $c.request.structure.classification-ne $expect.c){$problems.Add('frozen B3RE class mismatch')}
   $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=InvokePair $fn $a $b;$out=GetSpan $b
   if($expect.c-eq 'INVALID_REQUEST'){$want=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))}elseif($expect.c-eq 'RESOURCE_LIMIT'){$want=SHP1 1 0 0 ([byte[]]@())}else{$want=B3A1Record $expect}
@@ -241,6 +331,52 @@ try{
   $d=if($problems.Count-eq 0){'ACCEPT'}else{'REVISE'};$ledger.Add([pscustomobject]@{id=$c.id;population='B3RE_CANDIDATE';classification=$expect.c;disposition=$d;transport=$ret;request_bytes=$raw.Length;request_sha256=(Sha $raw);output_bytes=$want.Length;output_sha256=(Sha $want);discrepancies=$problems.ToArray()})
   foreach($p in $problems){$script:failures.Add($c.id+': '+$p)};$script:checks.Add([pscustomobject]@{name=$c.id;result=$d;detail=$expect.c})
  }
+
+ 
+ $emptyRequest=Pack ([byte[]]@()) ([object[]]@())
+ $oneMacro=Pack ([byte[]]@()) ([object[]]@([pscustomobject]@{name_hex='4E';definition_hex='44'}))
+ $emptyMacro=Pack ([byte[]]@()) ([object[]]@([pscustomobject]@{name_hex='';definition_hex=''}))
+ $sourceAndMacro=Pack ([byte[]]@(83)) ([object[]]@([pscustomobject]@{name_hex='4E';definition_hex='44'}))
+ $exactSourceEnd=Pack ([byte[]]@(83)) ([object[]]@())
+ $advVectors=[Collections.Generic.List[object]]::new()
+ $advVectors.Add([pscustomobject]@{id='A1X_SOURCE_OFFSET_U32_MAX';raw=(PatchBodyU32 (PatchBodyU32 $emptyRequest 20 ([UInt32]::MaxValue)) 24 1)})
+ $advVectors.Add([pscustomobject]@{id='A1X_SOURCE_LENGTH_U32_MAX';raw=(PatchBodyU32 $emptyRequest 24 ([UInt32]::MaxValue))})
+ $advVectors.Add([pscustomobject]@{id='A1X_TABLE_OFFSET_U32_MAX';raw=(PatchBodyU32 (PatchBodyU32 $emptyRequest 28 ([UInt32]::MaxValue)) 32 1)})
+ $advVectors.Add([pscustomobject]@{id='A1X_TABLE_COUNT_MULTIPLY_GUARD';raw=(PatchBodyU32 (PatchBodyU32 (PatchBodyU32 $emptyRequest 28 64) 32 ([UInt32]::MaxValue)) 36 16)})
+ $advVectors.Add([pscustomobject]@{id='A1X_TABLE_COUNT_ONE_PAST_AVAILABLE';raw=(PatchBodyU32 $oneMacro 32 2)})
+ $advVectors.Add([pscustomobject]@{id='A1X_NAME_OFFSET_U32_MAX';raw=(PatchBodyU32 $oneMacro 64 ([UInt32]::MaxValue))})
+ $advVectors.Add([pscustomobject]@{id='A1X_NAME_LENGTH_U32_MAX';raw=(PatchBodyU32 $oneMacro 68 ([UInt32]::MaxValue))})
+ $advVectors.Add([pscustomobject]@{id='A1X_DEFINITION_OFFSET_U32_MAX';raw=(PatchBodyU32 $oneMacro 72 ([UInt32]::MaxValue))})
+ $advVectors.Add([pscustomobject]@{id='A1X_DEFINITION_LENGTH_U32_MAX';raw=(PatchBodyU32 $oneMacro 76 ([UInt32]::MaxValue))})
+ $advVectors.Add([pscustomobject]@{id='A1X_NAME_SOURCE_OVERLAP';raw=(PatchBodyU32 $sourceAndMacro 64 80)})
+ $advVectors.Add([pscustomobject]@{id='A1X_DEFINITION_SOURCE_OVERLAP';raw=(PatchBodyU32 $sourceAndMacro 72 80)})
+ $advVectors.Add([pscustomobject]@{id='A1X_EMPTY_NAME_AND_DEFINITION';raw=$emptyMacro})
+ $advVectors.Add([pscustomobject]@{id='A1X_SOURCE_END_EXACT_REQUEST_END';raw=$exactSourceEnd})
+ $advVectors.Add([pscustomobject]@{id='A1X_VALID_MACRO_SPANS_END_AT_REQUEST_END';raw=$oneMacro})
+ foreach($v in $advVectors){
+  $raw=[byte[]]$v.raw;$expect=Classify $raw;$audit=AuditEnvelope $v.id 'A1_ADVERSARIAL' $raw;$script:fieldAudits.Add($audit)
+  $problems=[Collections.Generic.List[string]]::new()
+  if(-not$audit.classification_match){$problems.Add('field/range audit classification mismatch')}
+  if($expect.c-eq 'INVALID_REQUEST'){$want=SHP1 2 21 57 ([Text.Encoding]::ASCII.GetBytes('SHNP1 invalid request'))}elseif($expect.c-eq 'RESOURCE_LIMIT'){$want=SHP1 1 0 0 ([byte[]]@())}else{$want=B3A1Record $expect}
+  $a=Span $raw.Length 0;Put $a $raw;$b=Span 4096 0xA5;$before=GetSpan $a;$ret=InvokePair $fn $a $b;$out=GetSpan $b
+  $actual=[byte[]]::new($want.Length);[Buffer]::BlockCopy($out,0,$actual,0,$want.Length)
+  if($ret-ne 0){$problems.Add("transport=$ret")}
+  if(-not(Equal $actual $want)){$problems.Add('native output differs from independent oracle')}
+  $tailClean=$true;for($k=$want.Length;$k-lt$out.Length;$k++){if($out[$k]-ne 0xA5){$tailClean=$false;break}}
+  if(-not$tailClean){$problems.Add('native output modified bytes beyond declared response')}
+  if(-not(Equal (GetSpan $a) $before)){$problems.Add('input mutated')}
+  if([Runtime.InteropServices.Marshal]::ReadByte($a.Raw,0)-ne 0xA5-or[Runtime.InteropServices.Marshal]::ReadByte($a.Raw,$a.Length+1)-ne 0x5A){$problems.Add('input canary changed')}
+  if([Runtime.InteropServices.Marshal]::ReadByte($b.Raw,0)-ne 0xA5-or[Runtime.InteropServices.Marshal]::ReadByte($b.Raw,$b.Length+1)-ne 0x5A){$problems.Add('output canary changed')}
+  $d=if($problems.Count-eq 0){'ACCEPT'}else{'REVISE'}
+  $script:adversarialLedger.Add([pscustomobject]@{id=$v.id;classification=$expect.c;disposition=$d;request_bytes=$raw.Length;request_sha256=(Sha $raw);output_bytes=$want.Length;output_sha256=(Sha $want);discrepancies=$problems.ToArray()})
+  $script:checks.Add([pscustomobject]@{name=$v.id;result=$(if($d-eq 'ACCEPT'){'PASS'}else{'FAIL'});detail=$expect.c})
+  foreach($p in $problems){$script:failures.Add($v.id+': '+$p)}
+ }
+ $frozenAudit=@($script:fieldAudits|Where-Object{$_.population-eq'B3O_CORE'-or$_.population-eq'B3RE_CANDIDATE'})
+ $auditMismatch=@($frozenAudit|Where-Object{-not$_.classification_match}).Count
+ Check 'Per-field/per-range ledger covers all 97 frozen requests' ($frozenAudit.Count-eq 97-and$auditMismatch-eq 0) "rows=$($frozenAudit.Count) classification_mismatches=$auditMismatch"
+ $advPass=@($script:adversarialLedger|Where-Object disposition -eq 'ACCEPT').Count
+ Check 'Native high-u32, subtraction-guard, overlap and end-boundary probes' ($advPass-eq$advVectors.Count) "accepted=$advPass/$($advVectors.Count)"
 
  $invalid=[byte[]]@(0,83,72,78,80);$inp=Span $invalid.Length 0;Put $inp $invalid
  $out35=Span 35 0xA5;$old35=GetSpan $out35;$r35=InvokePair $fn $inp $out35
@@ -259,6 +395,12 @@ try{
  Check 'Body above 1,100,000 bytes returns hard resource response' ($br-eq 0 -and (Equal (GetSpan $bo) $bw)) "return=$br"
 
  $casePass=@($ledger|Where-Object disposition -eq 'ACCEPT').Count
+ 
+ $fieldLedgerPath=Join-Path $EvidenceRoot 'B3A1-Field-Range-Ledger.json'
+ $script:fieldAudits.ToArray()|ConvertTo-Json -Depth 14|Set-Content -LiteralPath $fieldLedgerPath -Encoding utf8
+ $adversarialLedgerPath=Join-Path $EvidenceRoot 'B3A1-Adversarial-Ledger.json'
+ $script:adversarialLedger.ToArray()|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $adversarialLedgerPath -Encoding utf8
+
  $report=[ordered]@{
   schema='sharnou-rea61b3-b3-a1-envelope-qualification/1'
   disposition=$(if($script:failures.Count-eq 0){'PASS'}else{'REVISE'})
@@ -269,6 +411,8 @@ try{
   classifications=$classCounts
   test_dll=[ordered]@{bytes=(Get-Item -LiteralPath $dll).Length;sha256=(FileSha $dll);isolated_folder_only_dll=$true}
   production_candidate=$productionAudit
+  field_range_ledger=[ordered]@{cases=$script:fieldAudits.Count;frozen_cases=$frozenAudit.Count;sha256=(FileSha $fieldLedgerPath)}
+  adversarial=[ordered]@{total=$script:adversarialLedger.Count;accepted=$advPass;revised=($script:adversarialLedger.Count-$advPass);sha256=(FileSha $adversarialLedgerPath)}
   checks=$script:checks.ToArray();check_count=$script:checks.Count;pass_count=@($script:checks|Where-Object result -eq 'PASS').Count;fail_count=@($script:checks|Where-Object result -eq 'FAIL').Count;discrepancies=$script:failures.ToArray()
   boundary='Only the isolated A1 test DLL was loaded. E4-C product DLL was not loaded, modified or called.'
   limitations=@('B3A1 valid record is test-only; it is not a SHP1 production success response.','No macro semantics, directives, source projection or Lexer integration is included.')

@@ -65,7 +65,6 @@ foreach($Suffix in $SidecarSuffixes) {
     if(-not(Test-Path -LiteralPath $Sidecar -PathType Leaf)){throw "STAGE0_REQUIRED_SIDECAR_MISSING:$Suffix"}
     $Sidecars.Add([pscustomobject]@{path=[IO.Path]::GetFileName($Sidecar);bytes=(Get-Item -LiteralPath $Sidecar).Length;sha256=(Hash-File $Sidecar)})
 }
-$Ownership=Get-Content -LiteralPath ($Exe+'.nc3b3a.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $AuditScript=Join-Path $PSScriptRoot 'Inspect-Gfx01B-A1Pe.ps1'
 if(-not(Test-Path -LiteralPath $AuditScript -PathType Leaf)){throw 'INDEPENDENT_PE_AUDITOR_MISSING'}
 try {
@@ -98,7 +97,6 @@ $Report=[ordered]@{
     powershell_version=$PSVersionTable.PSVersion.ToString()
     runner_os=[Environment]::OSVersion.VersionString
     output_executable=[ordered]@{name=[IO.Path]::GetFileName($Exe);bytes=(Get-Item -LiteralPath $Exe).Length;sha256=(Hash-File $Exe)}
-    stage0_ownership_ledger=[ordered]@{schema_version=$Ownership.schema_version;text_sha256=$Ownership.text_sha256;text_size_bytes=$Ownership.text_size_bytes;function_count=@($Ownership.functions).Count;leaf_range_count=@($Ownership.leaf_ranges).Count}
     pe_report_sha256=(Hash-File $PeReport)
     pe_import_dlls=$Pe.imported_dlls
     pe_import_descriptors=$Pe.import_descriptor_count

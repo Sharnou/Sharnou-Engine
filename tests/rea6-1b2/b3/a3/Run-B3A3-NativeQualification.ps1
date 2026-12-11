@@ -295,7 +295,7 @@ try {
     AddErrors
     foreach ($case in $script:cases) { TestCase $case $fn }
 
-    $validSource = [Text.Encoding]::ASCII.GetBytes("#if REA4_TINT_MODE == 7" + [char]10 + 'ACTIVE')
+    $validSource = [Text.Encoding]::ASCII.GetBytes("#if REA4_TINT_MODE == 7" + [char]10 + 'ACTIVE' + [char]10 + '#endif')
     $validRequest = Pack $validSource '7'
     $short35 = Span 35 0xA5
     $shortBefore = GetSpan $short35

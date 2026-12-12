@@ -32,7 +32,7 @@ jobs:
         run: |
           $candidates = @(
             "$env:GITHUB_WORKSPACE/Build/Runtime/SharnouEngine.exe",
-            "$env:GITHUB_WORKSPACE/Engine/SharnouEngine/bin/SharnouEngine.exe",
+            "$env:GITHUB_WORKSPACE/Engine/SharnouEngine/bin/SharnouEngine.exe"
           )
           $engine = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           if ($engine) {

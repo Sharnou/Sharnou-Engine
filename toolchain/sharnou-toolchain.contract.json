@@ -1,5 +1,5 @@
 {
-  "schema": "sharnou-toolchain-contract/2",
+  "schema": "sharnou-toolchain-contract/3",
   "name": "Sharnou Toolchain",
   "project": "honour-war",
   "platform": "Windows 10 x64",
@@ -7,19 +7,50 @@
   "authoring": "Sharnou-IDE",
   "external_downloads": false,
   "external_ide_required": false,
-  "forbidden": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"],
+  "forbidden": [
+    "Visual Studio",
+    "MSBuild",
+    "Windows SDK",
+    "CMake",
+    "vcpkg",
+    "Unity",
+    "Unreal Engine"
+  ],
   "compiler": {
     "source": "self-contained Sharnou toolchain",
     "required": true,
     "download_if_missing": false,
     "fail_closed_if_missing": true
   },
-  "runtime": {
-    "graphics": "Direct3D 11 runtime on Windows 10",
-    "asset_scene_containers": [".gltf", ".glb"],
-    "asset_textures_3d": [".ktx2"],
-    "asset_visuals_2d": [".avif"],
-    "gltf_texture_extension": "KHR_texture_basisu"
+  "status": "contract-first; compiler binaries are not downloaded automatically",
+  "asset_source_cook_policy": {
+    "geometry_source_inputs": [
+      ".gltf",
+      ".glb"
+    ],
+    "geometry_source_role": "AUTHORED_INTERCHANGE_AND_BOOTSTRAP_INPUT",
+    "cooked_runtime_geometry": "VERSIONED_SHARNOU_NATIVE_GEOMETRY_PACKAGE",
+    "texture_source_input": ".ktx2",
+    "texture_source_role": "CANONICAL_3D_TEXTURE_INPUT_AND_COOK_CONTAINER",
+    "texture_processing_stages": [
+      "CONTAINER_VALIDATION",
+      "FORMAT_TRANSCODE_OR_SELECTION",
+      "MIP_AND_COLORSPACE_VALIDATION",
+      "ENGINE_RESOURCE_CREATION",
+      "GPU_UPLOAD"
+    ],
+    "cooked_runtime_texture": "VERSIONED_ENGINE_NATIVE_OR_GPU_NATIVE_COOKED_TEXTURE",
+    "raster_2d_ui": [
+      ".avif"
+    ],
+    "conditional_model_source_inputs": [
+      ".fbx",
+      ".obj"
+    ],
+    "model_source_adapter_requirement": "REGISTERED_SHARNOU_OWNED_IMPORTER_MUST_BE_INDEPENDENTLY_QUALIFIED",
+    "qualified_fbx_obj_importer_currently_established": false,
+    "preserve_original_sources": true,
+    "unknown_required_content": "REJECT"
   },
-  "status": "contract-first; compiler binaries are not downloaded automatically"
+  "asset_contract_status": "OWNER_POLICY_RECORDED_SOURCE_CODE_AND_RUNTIME_MIGRATION_NOT_QUALIFIED"
 }

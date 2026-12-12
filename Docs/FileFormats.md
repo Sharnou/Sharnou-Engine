@@ -26,12 +26,22 @@ No additional native extension is approved by this policy. Adding an extension r
 
 | Extension | Representation | Intended role |
 |---|---|---|
-| `.gltf` | Text JSON | Interoperable 3D scene description |
-| `.glb` | Binary | Binary glTF scene container |
-| `.ktx2` | Binary | GPU texture container |
-| `.avif` | Binary | Image and UI visual asset |
+| `.gltf` | Text JSON | Authored/interchange/bootstrap 3D scene and geometry source container |
+| `.glb` | Binary | Binary glTF authored/interchange/bootstrap source container |
+| `.ktx2` | Binary | Canonical 3D texture intake/cook container |
+| `.avif` | Binary | Shipped raster, 2D and UI visual asset |
 
-The formats retain their own specifications and semantics. A tool must not reinterpret one format as another or silently convert assets during validation.
+The formats retain their own specifications and semantics. A tool must not reinterpret one format as another or silently convert assets during validation. Source validation is read-only. Cooking is a separate explicit, deterministic, versioned operation with a hash-bound receipt.
+
+### 2.1 Source intake and cooked-runtime boundary
+
+- **glTF/GLB:** accepted as authored, interchange and bootstrap scene/geometry inputs. Validated content is cooked into a versioned Sharnou-native geometry/scene package. glTF/GLB are not the final active production runtime representation.
+- **KTX2:** accepted as the canonical 3D texture input/cook container, including only explicitly supported Basis Universal/KHR_texture_basisu profiles. Container validation, target-format selection/transcoding, mip and color-space validation, Engine resource creation and GPU upload are distinct stages. Direct KTX2 runtime sampling is not assumed.
+- **AVIF:** remains the shipped raster/2D/UI image format. It is not a substitute for 3D material textures, normal maps, roughness/metallic maps or other GPU-facing material inputs.
+- **FBX/OBJ:** conditional source/interchange intake only when a Sharnou-owned importer is registered, versioned and independently qualified. No qualified importer is currently established. Until then, preserve these files as archive/reference inputs; do not admit them to active generation or runtime.
+- **Cooked runtime:** use a versioned Sharnou-native geometry/scene package and a versioned Engine-native/GPU-native cooked texture representation. A source format being recognized or structurally parsed does not establish a cook pipeline, importer, transcoder, GPU upload or runtime loader.
+
+Each explicit cook operation must preserve the source and record source/output SHA-256, adapter/cook implementation identity and version, settings, schema, diagnostics and final output identity. Unknown required extensions and unsupported payloads fail closed.
 
 ## 3. Text encoding and line endings
 

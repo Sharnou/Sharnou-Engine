@@ -9,7 +9,7 @@
   "canonical_ide": {
     "id": "Sharnou-IDE",
     "repository": "https://github.com/Sharnou/Sharnou-IDE",
-    "authority": "exclusive"
+    "authority": "optional-authoring-migration-review-client"
   },
   "project_protocol": "Sharnou Project Protocol (SPP)",
   "ide_migration": {
@@ -20,23 +20,66 @@
   "external_tool_policy": {
     "network_downloads": false,
     "external_tool_bootstrap": false,
-    "rejected": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"]
+    "rejected": [
+      "Visual Studio",
+      "MSBuild",
+      "Windows SDK",
+      "CMake",
+      "vcpkg",
+      "Unity",
+      "Unreal Engine"
+    ]
   },
   "asset_format_policy": {
-    "scene_containers": [".gltf", ".glb"],
-    "scene_container_standard": "glTF 2.x",
-    "three_d_texture_container": ".ktx2",
-    "three_d_texture_standard": "KTX 2.0",
-    "three_d_texture_glTF_extension": "KHR_texture_basisu",
-    "two_d_visual_format": ".avif",
-    "two_d_visual_uses": ["UI", "2D art", "menu backgrounds", "skyboxes", "distribution images"],
-    "source_model_intake": [".fbx", ".obj"],
-    "shipped_source_models": false,
-    "rejected_texture_formats": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".dds", ".tga"],
-    "rejected_runtime_model_formats": [".fbx", ".obj", ".blend"]
+    "geometry_source_inputs": [
+      ".gltf",
+      ".glb"
+    ],
+    "geometry_source_role": "AUTHORED_INTERCHANGE_AND_BOOTSTRAP_INPUT",
+    "cooked_runtime_geometry": "VERSIONED_SHARNOU_NATIVE_GEOMETRY_PACKAGE",
+    "texture_source_input": ".ktx2",
+    "texture_source_role": "CANONICAL_3D_TEXTURE_INPUT_AND_COOK_CONTAINER",
+    "texture_pipeline_stages": [
+      "CONTAINER_VALIDATION",
+      "FORMAT_TRANSCODE_OR_SELECTION",
+      "MIP_AND_COLORSPACE_VALIDATION",
+      "ENGINE_RESOURCE_CREATION",
+      "GPU_UPLOAD"
+    ],
+    "cooked_runtime_texture": "VERSIONED_ENGINE_NATIVE_OR_GPU_NATIVE_COOKED_TEXTURE",
+    "raster_2d_ui": [
+      ".avif"
+    ],
+    "conditional_source_model_inputs": [
+      ".fbx",
+      ".obj"
+    ],
+    "model_source_adapter_requirement": "REGISTERED_SHARNOU_OWNED_IMPORTER_MUST_BE_INDEPENDENTLY_QUALIFIED",
+    "qualified_fbx_obj_importer_currently_established": false,
+    "preserve_original_sources": true,
+    "unknown_required_content": "REJECT"
   },
   "runtime": {
-    "control": "Sharnou-IDE",
-    "commands": ["--self-test", "--runtime-test=300"]
+    "product_entrypoint": "SharnouEngine.exe",
+    "control": "Engine-owned",
+    "optional_ide_bridge": "Sharnou-IDE",
+    "commands": [
+      "--self-test",
+      "--runtime-test=300"
+    ],
+    "ide_session_required": false
+  },
+  "product_entrypoint": "SharnouEngine.exe",
+  "direct_engine_launch_required": true,
+  "ide_required_for_engine_launch": false,
+  "project_schema_compatibility": {
+    "canonical_new_projects": "sharnou-project/2",
+    "legacy_import_schema": "sharnou-project/1",
+    "migration": "EXPLICIT_DETERMINISTIC_NON_DESTRUCTIVE_V1_TO_V2",
+    "preserve_original": true,
+    "reject_unknown_major_versions": true,
+    "silent_coercion": false,
+    "bytecode_contract": "sharnou-bytecode/1",
+    "migration_implementation_status": "NOT_QUALIFIED"
   }
 }

@@ -144,3 +144,28 @@ A separate Engine branch `gfx-0-1b-b2-native-host-runtime-20261212` and draft PR
 **B2 disposition: ACCEPT for its explicit narrow scope only.** It proves a pinned Stage0 Sharnou-source-to-AMD64-PE compile and runtime host binding for those file-read, window, thread/mutex and D3D11 solid-clear services on Windows Server 2022. It does not establish general FFI/COM, callback ABI, arbitrary signatures, safe project-root filesystem I/O, geometry/shader rendering, hardware-adapter identity, a native self-hosted compiler EXE, or the full Engine product build.
 
 **Overall #88 disposition remains DEFER.** The corrected static intrinsic inventory includes additional string, memory and span builtins not exercised by B2. Complete positive-test coverage and independent full source-path reconciliation are still required before #88 can ACCEPT. A successful B2 run must not be promoted into an A2/general-FFI claim.
+
+## 8. Current compiler candidate reconciliation — 2026-12-12
+
+The original #88 pin remains **exactly** `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`. The following newer compiler work must be recorded separately; it does not retroactively change the pinned Stage0 source findings above.
+
+### A4 typed native-import candidate
+
+- Compiler PR: `Sharnou/Sharnou-Compiler#222` (open, unmerged).
+- Exact candidate head: `d6436064489b72dd973598776ac8b8d4b222b5bb`; base is the #88 pin.
+- Exact-head Windows runs: `48908208226` (push) and `48908225392` (PR), both reported SUCCESS.
+- Bounded fixture: 59 ABI-planner assertions; four registered KERNEL32 imports (`GetCurrentProcess`, `GetProcessId`, `GetCurrentProcessId`, `IsProcessorFeaturePresent`); live Windows execution; two negative compile cases; independent final-PE import-directory parse.
+- Executable: 6,144 bytes; SHA-256 `98264cbbc0e16bde856c44839aed7dacce5b586b0233c1891c79af980c310785`. PR artifact ID `16587128660`; ZIP SHA-256 `ac043f6ca40ff1666c0446e238c15504de9813b11676b06000a6131f3e9e7303`.
+- Bounded A4 disposition is ACCEPT for those four named imports and the tested zero/one-argument signatures only.
+
+A4 is a **new compiler candidate based on the pin**, not part of the original pinned source snapshot and not yet merged into the compiler branch. It introduces a closed manifest/registry and typed call path, but does not prove arbitrary user-defined imports, arbitrary DLLs, callback/function-pointer ABI, aggregate layouts, COM/vtable binding, output-buffer lifetime safety, or executed stack-passed arguments. Its presence does not make the original Stage0 pin FFI-capable and does not by itself establish Engine integration.
+
+### Updated evidence interpretation
+
+1. The original pinned Stage0 inventory remains valid for commit `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` / Stage0 blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
+2. A4 provides a credible next compiler-native binding route, but the Engine still needs its own exact-head source binding, native-call execution, memory/output contract, PE/import closure, and product runtime evidence.
+3. B2 qualifies only its bounded host-service corpus; A1 qualifies only its static-clear PE structure; the String ABI workflow qualifies only its tested pointer/length vectors. None is an aggregate A2 acceptance substitute.
+4. The original A2 positive-claim matrix is still incomplete for every fixed builtin (notably full edge-case coverage of string, scratch-memory, span, file/asset and event/window intrinsics). A2 therefore remains DEFER pending a single reconciled evidence matrix and independent source replay.
+5. The A4 candidate is a separate compiler-side track. Do not change the #88 compiler pin implicitly; any re-pin must explicitly identify the exact merged compiler head and refresh every compiler source/test blob identity.
+
+**Current disposition:** #88 A2 = DEFER / NOT ACCEPTED. The inventory is corrected and candidate-aware; complete exact-pin independent review and per-capability positive evidence reconciliation remain open. #89 and #76 remain blocked.

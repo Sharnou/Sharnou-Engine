@@ -33,16 +33,25 @@
   "capabilities": [
     {
       "name": "Integer and String language types",
-      "status": "IMPLEMENTED_NOT_TESTED_IN_THIS_AUDIT",
+      "status": "IMPLEMENTED_AND_TESTED_WITHIN_BOUNDED_STAGE0_PROFILE",
       "source": "Stage0/SharnouCompiler.ps1",
-      "lines": "368-427"
+      "lines": "368-427",
+      "evidence": [
+        "B3 run 48902368857; 30 primary and 30 independent assertions",
+        "Tests/Test-StringPointerLengthAbi.ps1 blob 2493ace307478e5bdbef105caf002d1b021253ae"
+      ],
+      "limits": "Only the Stage0 Integer/String language subset; return type is Integer."
     },
     {
       "name": "Microsoft x64 register argument lowering and 32-byte shadow space",
-      "status": "IMPLEMENTED_NOT_TESTED_IN_THIS_AUDIT",
+      "status": "IMPLEMENTED_AND_TESTED_WITHIN_FOUR_GP_REGISTER_INTERNAL_ABI",
       "source": "Stage0/SharnouCompiler.ps1",
       "lines": "406-408,1420-1463",
-      "limits": "At most four integer-register slots; String consumes pointer+length pair"
+      "limits": "Up to four integer-register slots; String consumes two. No general stack-passed argument runtime qualification on this pin.",
+      "evidence": [
+        "Tests/Test-StringPointerLengthAbi.ps1",
+        "B3 two-String exported DLL test profile"
+      ]
     },
     {
       "name": "General pointer, struct, union, array, slice and aggregate layout",
@@ -58,10 +67,14 @@
     },
     {
       "name": "Static executable PE imports",
-      "status": "IMPLEMENTED_NOT_TESTED_IN_THIS_AUDIT",
+      "status": "IMPLEMENTED_AND_TESTED_HARD_CODED_STATIC_IMPORT_MAP",
       "source": "Stage0/SharnouCompiler.ps1",
       "lines": "2115-2125",
-      "limits": "Hard-coded KERNEL32, USER32, D3D11 and DXGI import sets"
+      "limits": "Compiler-owned fixed import sets and IAT offsets; not user-defined extern imports.",
+      "evidence": [
+        "B2 NativeHostProbe.exe SHA256 030e3f99db720857e5ca1446c5b6485af60c3843c1181aa301762ab853cab4bf",
+        "B3 Stage0ExeBuiltinProbe.exe SHA256 f8270ac52292fffa95f8372245491879b14a863f34c08448d3c254279d2db03c"
+      ]
     },
     {
       "name": "Dynamic DLL loading and symbol lookup",
@@ -83,16 +96,31 @@
     },
     {
       "name": "D3D11 window/device/swapchain/clear/present probe",
-      "status": "HARD_CODED_INTRINSIC_ONLY",
+      "status": "HARD_CODED_INTRINSIC_ONLY_AND_BOUNDED_RUNTIME_TESTED",
       "source": "Stage0/SharnouCompiler.ps1",
       "lines": "1135-1343",
-      "limits": "No general shader/vertex/index draw interface; compiler warning at line 2405"
+      "limits": "Clear/present only; adapter identity not reported; no geometry, shaders, resize or device-loss qualification.",
+      "evidence": [
+        "B2 run 48900417355",
+        "NativeHostProbe.exe SHA256 030e3f99db720857e5ca1446c5b6485af60c3843c1181aa301762ab853cab4bf"
+      ]
     },
     {
       "name": "General typed result/error/ownership model",
       "status": "UNSUPPORTED_OR_DEFERRED",
       "source": "Stage0/SharnouCompiler.ps1",
       "limits": "Integer return/error paths; resource cleanup specific to builtins"
+    },
+    {
+      "name": "Explicit Sharnou DynamicLibrary language-function exports",
+      "status": "IMPLEMENTED_AND_TESTED_WITH_RESTRICTED_TWO_STRING_ABI",
+      "source": "Stage0/SharnouCompiler.ps1",
+      "lines": "1847-1863,1971-1975",
+      "evidence": [
+        "Tests/Test-PeDllExports.ps1 blob a70e34cba094497484c706a4df9dd3f3e9baa7ff",
+        "B3 Stage0BuiltinProbe.dll; 25 named exports, no normal OS imports"
+      ],
+      "limits": "Every export is exactly two String arguments (two pointer/length pairs); DynamicLibrary rejects OS-import call fixups; not general C ABI or arbitrary foreign module interoperability."
     }
   ],
   "compiler_engine_contract": {

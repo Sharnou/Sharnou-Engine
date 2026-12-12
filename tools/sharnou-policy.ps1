@@ -60,7 +60,7 @@ if(Test-Path $modelDir){
     if($_.Name -match "^README\.md$"){ return }
     $ext=$_.Extension.ToLowerInvariant()
     if($ext -notin @(".gltf",".glb")){
-      $violations.Add("REJECTED RUNTIME MODEL FORMAT: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))")
+      $violations.Add("REJECTED UNQUALIFIED SOURCE MODEL FORMAT: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))")
     }
   }
 }

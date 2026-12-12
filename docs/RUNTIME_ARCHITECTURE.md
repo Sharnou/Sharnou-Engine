@@ -11,14 +11,19 @@
 
 The intended product is a Sharnou-owned standalone game-development Engine. The product entry point is intended to be `SharnouEngine.exe`; Sharnou-IDE is an optional authoring, migration and review client, not a required parent process or runtime dependency. The Engine must eventually open a local project without GitHub credentials and without Sharnou-IDE. A completed game executable must run independently of both applications. These are product requirements, not current qualification claims; the direct-launch contract correction and local workspace remain under #119, #101 and #118.
 
-Canonical runtime asset roles are:
+### Owner-approved source and cooked-runtime asset contract (DEC-001–DEC-003)
 
-- **3D scene and model structure:** glTF 2.x in `.gltf` or `.glb`.
-- **GPU-facing 3D textures:** KTX 2.0 in `.ktx2`; glTF texture delivery uses `KHR_texture_basisu` where applicable.
-- **2D/raster visuals:** AVIF in `.avif`, including UI and other approved raster roles.
-- **Source/interchange models:** formats such as FBX/OBJ may be accepted at an intake boundary, but are not the canonical shipped runtime representation.
+The current normative contract separates source containers from production runtime packages:
 
-AVIF is not the 3D material-texture contract. The earlier “AVIF-only 3D” wording was incorrect and is superseded by the role separation above. Format acceptance at a classifier or header-validation level does not establish complete decoding, transcoding, GPU upload, streaming or rendering support.
+- **Geometry/scene source inputs:** glTF 2.x `.gltf` and `.glb` are accepted authored/interchange/bootstrap containers. They are validated and cooked into a versioned Sharnou-native geometry/scene package. glTF/GLB are not final active runtime delivery containers.
+- **3D texture source input:** KTX2 `.ktx2` is the canonical texture intake/cook container, including explicitly supported Basis Universal/KHR_texture_basisu profiles. Validation, format selection/transcoding, mip/color-space validation, Engine resource creation and GPU upload are distinct stages. Direct KTX2 sampling is not assumed.
+- **Raster/2D/UI:** AVIF `.avif` is the shipped raster/2D/UI image format. It is not a substitute for 3D material textures.
+- **Conditional source-model intake:** FBX/OBJ may be admitted only after a Sharnou-owned importer is registered, versioned and independently qualified. No qualified FBX/OBJ importer is currently established; these formats remain archive/interchange inputs until then.
+- **Final runtime representation:** versioned Sharnou-native cooked geometry plus versioned Engine-native/GPU-native cooked textures and approved AVIF raster assets.
+
+Every import/cook operation must preserve its original source and bind source/output SHA-256, importer/cook implementation identity, version, configuration, schema and diagnostics. Unknown required extensions and unsupported payloads fail closed.
+
+**Implementation status:** the inspected `src/asset/AssetFormatPolicy.hpp` currently classifies glTF/GLB as `Scene3D` and KTX2 as `Texture3D`, while `isRuntimeAsset()` returns true for those source containers. This code-level classification has not yet been migrated to the owner-approved source/cooked model. It is a confirmed source/contract drift item, not a reason to silently treat the format decision as implemented. Correcting this code requires a separately tested exact-head Engine source change and a compatible Sharnou compiler/build route. The existing glTF source-intake gate #129 and KTX2/AVIF streaming gate #72 remain the implementation paths.
 
 The desired visual direction for Honour War is stylized anime cel-shading combined with soft hand-painted watercolor textures, a high-saturation pastel palette, warm sunlight and controlled ambient occlusion/bloom. These are art-direction targets; they are not a claim that the present renderer has produced or qualified that visual result. GFX-0.1 and the shared fixture gates remain open.
 

@@ -169,3 +169,95 @@ A4 is a **new compiler candidate based on the pin**, not part of the original pi
 5. The A4 candidate is a separate compiler-side track. Do not change the #88 compiler pin implicitly; any re-pin must explicitly identify the exact merged compiler head and refresh every compiler source/test blob identity.
 
 **Current disposition:** #88 A2 = DEFER / NOT ACCEPTED. The inventory is corrected and candidate-aware; complete exact-pin independent review and per-capability positive evidence reconciliation remain open. #89 and #76 remain blocked.
+
+## 9. B3 complete fixed-intrinsic runtime corpus — 2026-12-12
+
+**Correction / superseding evidence:** the previous statement in sections 7–8 that the string, scratch-memory and span builtins were still untested is superseded by the B3 exact-pin Windows corpus below. The historical statements describe the inventory before B3 ran; they are not the current state.
+
+### Exact source and workflow identities
+
+- Engine fixture/test run head: `5d29f2cfefe80a6559f39de45aadea7563a56054`.
+- Compiler head: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
+- Stage0 source blob: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
+- Workflow run: [48902368857](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48902368857).
+- Primary, independent downloaded-package replay and exact-head reconciliation jobs: all SUCCESS.
+- B3 workflow/test source blobs:
+  - `tests/stage0-builtin/Invoke-Stage0BuiltinProbe.ps1`: `b5bb0c2b6b447393f34b4b244c316860e9b0b848`
+  - `tests/stage0-builtin/Inspect-Stage0BuiltinPackage.ps1`: `8bdf66567e93a7641ecdd06482fb2284090cfe3c`
+  - `tests/stage0-builtin/Stage0BuiltinProbe.sharnou`: `56e9d3fdba7caa1ded0576cd9bd17a5c87fb28a7`
+  - `tests/stage0-builtin/Stage0ExeBuiltinProbe.sharnou`: `b368b723b7a38d8f76206a7b8968438af4979973`
+  - `.github/workflows/gfx-0-1b-b3-stage0-intrinsics.yml`: `9b8f78f6ba9169e427cda6fe5c71b630500c551f`
+- These five blobs are unchanged between the tested Engine head `5d29f2cfefe80a6559f39de45aadea7563a56054` and the current documentation-only head of draft PR #138 `a0322c50df8b158f25bb810f72120e617f7060b2`. The B3 run therefore binds to the exact test/workflow/source files still present in the current PR candidate; its report continues to name the original run head, not the later documentation head.
+
+### B3 actual outputs and downloaded evidence
+
+| Output | Bytes | SHA-256 | Independently reported PE facts |
+|---|---:|---|---|
+| `Stage0BuiltinProbe.dll` | 11,264 | `53cca43e4dfb7c43023cc60c60f2b325586cdf48f9202461c3719b40ac62d7da` | AMD64 PE32+, 7 sections, 25 named exports, no normal imports, exception directory 300 bytes |
+| `Stage0ExeBuiltinProbe.exe` | 6,144 | `f8270ac52292fffa95f8372245491879b14a863f34c08448d3c254279d2db03c` | AMD64 PE32+, 6 sections, 4 DLLs / 25 named imports, exception directory 12 bytes |
+
+The independently downloaded DLL was parsed and re-executed by the workflow's independent Windows job. The independently downloaded EXE was separately parsed and re-executed. The report records **30 primary assertions passed, 0 failed; 30 independent assertions passed, 0 failed**. The DLL's 25 named exports are the B3 fixture functions, not 25 generic compiler-provided foreign functions. Each exported fixture wrapper has the Stage0-required two-String pointer/length entry signature.
+
+Artifact archives were downloaded and checked locally in addition to the workflow replay:
+
+| Artifact | ID | ZIP bytes | SHA-256 |
+|---|---:|---:|---|
+| Primary DLL/EXE and evidence | `16584978338` | 30,028 | `75cb09124f30090fb6704879cf4b84b61ba8613fa8628d6d4532d19acadc3460` |
+| Independent review | `16584392474` | 1,701 | `0f4dcd26685c6814d7f7484224100b63898c38d4a9f4620e3fbb5355383d46aa` |
+| Final reconciliation | `16583098684` | 988 | `9a823948389f891aa766e09005bc18ad18c441beedf17037881010eace3694a3` |
+
+All three downloaded ZIP archives passed CRC validation and their archive SHA-256 values matched the Actions artifact digests. The primary package's 19-file manifest had exact file-set closure, matching byte counts and SHA-256 values. The independent report confirms the source heads, DLL and EXE hashes, 30/30 runtime checks and no DLL imports. Final reconciliation records matching binary identities and zero failures.
+
+The EXE runtime output included `B3_LOG_MARKER`, `log_result = 1`, and `window_pump_result = 0`. The last value means no queued message was observed; it is not evidence of interactive event delivery or a persistent message loop. The EXE's 25 named import rows across KERNEL32, USER32, D3D11 and DXGI reflect Stage0's static executable import table. This is not evidence that all imports are exercised by the tiny fixture, nor that geometry/shader rendering is implemented.
+
+### Exhaustive fixed Stage0 builtin evidence matrix
+
+The pinned source's ordinary fixed builtin table contains 17 entries (Stage0 lines 1813–1830). B2 and B3 now provide a positive runtime corpus for every entry:
+
+| Builtin | Runtime evidence | Exact behavior exercised | Boundary still in force |
+|---|---|---|---|
+| `sh_string_length` | B3, 30-vector corpus | Nonempty and empty byte lengths | UTF-8 byte count, not Unicode scalar count |
+| `sh_string_is_null` | B3, 30-vector corpus; prior String-null workflow | Null pointer vs non-null empty String | Stage0 String pair only |
+| `sh_string_equal` | B3, 30-vector corpus | Equal, unequal and null/empty cases | Byte equality; no locale semantics |
+| `sh_log` | B3 EXE replay | Marker reaches stdout; return value 1 | Fixed stdout host service |
+| `sh_memory_fill` | B3, 30-vector corpus | Fill/read, negative length, 4,097 rejection, 4,096 maximum, invalid byte value | Compiler-owned 4 KiB scratch buffer, not general allocation |
+| `sh_memory_byte_at` | B3, 30-vector corpus | Valid read, negative index and index 4,096 rejection | Same scratch buffer only |
+| `sh_span_read_u8` | B3, 30-vector corpus | Offsets 0/14; 15-byte ceiling; negative and null rejection | Architectural 15-byte window |
+| `sh_span_read_u8_at` | B3, 30-vector corpus | Offset 15; end, negative and null rejection | Caller String's declared byte span; not a first-class slice type |
+| `sh_span_write_u8` | B3, 30-vector corpus | Valid one-byte mutation; negative/end index; values outside 0–255; null rejection | Only host-allocated writable fixture buffers in the harness; still not general pointer/dereference support |
+| `sh_file_exists` | B2, run 48900417355 | Existing five-byte working-directory fixture | No selected-root, reparse-point or capability boundary |
+| `sh_file_size` | B2, run 48900417355 | Five-byte fixture size | Narrow 32-bit integer status/size result |
+| `sh_asset_read_count` | B2, run 48900417355 | Bounded read of five-byte fixture | Capacity-limited scratch bridge; no workspace confinement |
+| `sh_asset_read_byte` | B2, run 48900417355 | First byte of fixture (83 / `S`) | Bounded byte read only |
+| `sh_window_probe` | B2, run 48900417355 | Hidden predefined STATIC window create/update/one-message-pump/destroy | Not an app WndProc or persistent event loop |
+| `sh_window_pump_once` | B3 EXE replay | One bounded message-pump call; observed return 0 | No message was queued; no interactive quit-delivery qualification |
+| `sh_thread_sync_probe` | B2, run 48900417355 | Fixed worker thread and mutex lifecycle probe | Not general callbacks, task scheduler or async runtime |
+| `sh_d3d11_render_demo` | B2, run 48900417355 | Window/device/swapchain/RTV solid-clear/present, 3 frames | Hardware vs WARP not surfaced; no geometry, shaders, resize or device-loss path |
+
+**B2 evidence identity:** latest recorded PR replay run `48900417355`, Engine head `cef47b0d778e4f94b96b324f00b8bca093c6e8e8`, compiler pin and Stage0 blob as above. The actual `NativeHostProbe.exe` is 10,752 bytes, SHA-256 `030e3f99db720857e5ca1446c5b6485af60c3843c1181aa301762ab853cab4bf`; primary, downloaded-PE independent re-execution and reconciliation passed. Its exact scope is the seven B2 services in the matrix, not a product Engine.
+
+**Updated positive-test coverage:** the statement that fixed String/memory/span builtins remain untested is no longer current. Between B2 and B3, all 17 ordinary Stage0 fixed builtins have positive runtime fixture evidence on the unchanged compiler pin. A2 still has to independently review the complete source paths, test semantics, unsupported-language boundaries, compiler/Engine gap analysis and binary/evidence mapping. B3's passing fixture corpus does not itself establish general FFI or accept #88.
+
+## 10. Pinned Stage0 source-path replay — primary audit record
+
+The following implementation path was checked against compiler commit `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`, Stage0 blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`:
+
+| Subsystem | Exact source path | Decision established by the source |
+|---|---|---|
+| Builtin name resolution and signature check | `Parse-Primary`, lines 200–226 | Calls resolve only to a declared Sharnou function or the compiler's fixed builtin dictionary; argument count and language types are checked before AST construction |
+| Language module imports | `Load-Module`, lines 350–366 | `import "relative-module.sharnou";` loads relative Sharnou source modules, not native DLLs |
+| Function signature grammar | `Collect-FunctionHeaders`, lines 368–427 | Function parameters are Integer or String; a String consumes pointer + 32-bit length register slots; at most four GP argument slots |
+| Function result subset | `Parse-Statement` / function body parsing, lines 486–493 and 548–562 | Returns are Integer-only, top-level and final in the function body |
+| Builtin registry | lines 1813–1840 | Seventeen ordinary fixed builtins plus one separately gated internal RBX test intrinsic |
+| Internal call lowering | lines 1420–1463 | Evaluates arguments once, stages them, marshals String pointer/length through RCX/RDX/R8/R9, reserves/restores 32-byte shadow space |
+| Builtin lowering | `Emit-BuiltinCall`, lines 783–1097 | Each fixed host service is a compiler-emitted special case; it is not a general source-authored native call |
+| D3D11 intrinsic | `Emit-D3D11RenderDemo`, lines 1135–1343 | Fixed window/DXGI/D3D11 code emission and literal COM vtable offsets for a clear/present demonstration only |
+| Dynamic-library export policy | lines 1847–1863 | Explicit exports only; each exported language function must have exactly two String parameters |
+| Dynamic-library native-import exclusion | lines 1971–1975 | DynamicLibrary output rejects any OS-import call fixup; OS-importing builtins therefore belong to EXE fixtures |
+| PE import set and IAT | lines 2112–2173 | Executables receive a compiler-owned static KERNEL32/USER32/D3D11/DXGI import map and fixed IAT offsets |
+
+The compiler's PE executable import list is a static union of API names selected by the compiler implementation. It is not a source-level arbitrary import manifest. The DynamicLibrary path is an export-focused profile without normal OS imports; this design explains why B3 exports its String/memory/span tests from a DLL but separately executes `sh_log` and `sh_window_pump_once` from an EXE.
+
+**Primary source-audit result:** the Stage0 implementation and all 17 fixed builtins are now mapped to tested fixtures. General `extern`, arbitrary DLL import declaration, dynamic loader, general function pointer/callback, general COM interface binding, source-level aggregate layout and a generic foreign ownership/error ABI remain unsupported or unqualified in this exact pin. This is a primary bounded source review; it does not represent a second independent reviewer adjudication.
+
+**Current #88 outcome: DEFER / NOT ACCEPTED.** The previous missing-builtin-test gap is resolved by B3 evidence. The remaining acceptance gate is now narrower: independent reproduction of the exact source-path decision table and Engine capability-gap mapping, followed by review of the consolidated artifact evidence. #140 remains the dedicated closure/review milestone. #83 stays IN PROGRESS; #89 and #76 stay BLOCKED.

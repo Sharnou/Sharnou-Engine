@@ -16,6 +16,7 @@
 | Runtime architecture document | `docs/RUNTIME_ARCHITECTURE.md`, blob `0cd72630ac0f7f67f6daa4d8f8c395020e8c1676` | Previous wording contained an AVIF-only 3D texture contradiction and unqualified “runtime layers present” statements |
 | Compiler pin used by native probes | `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` | Pinned Stage0 Sharnou-language bootstrap, not a C++ compiler |
 | Pinned Stage0 file | `Stage0/SharnouCompiler.ps1`, blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` | Accepts `-Source`, `-Output`, `-OutputKind`; emits AMD64 PE32+ from Sharnou source |
+| Asset policy source | `src/asset/AssetFormatPolicy.hpp`, blob `a1658e7614c843c747d2848bf8cccca0b5f6fa3a` | Current classifier treats glTF/GLB and KTX2 source containers as runtime assets; this conflicts with owner-approved DEC-001/DEC-002 and is not yet corrected or runtime-qualified |
 
 **Build conclusion:** the current Engine translation unit and the pinned Stage0 compiler are source-language/CLI incompatible. Do not add an arbitrary executable at the expected compiler path, relabel C++ as Sharnou source, or use a third-party compiler. The product build remains blocked by #83/#88/#89; #76 cannot accept until the actual Engine executable exists and its output is inspected.
 
@@ -98,3 +99,22 @@ B3 does not prove general pointer allocation, arbitrary memory access, external 
 - **#101 and #102:** continue the workspace/checkpoint and least-privilege capability contracts independently; native enforcement remains gated by the accepted Sharnou execution route.
 
 #89 is blocked until #87 and #88 satisfy its dependencies. #76 is blocked until the actual Engine source/build contract is compatible. #96 and #117 are downstream. Use only ACCEPT / REVISE / DEFER / EXCLUDE and require the exact requested output and independent evidence before changing any milestone state.
+
+
+## 6. Owner-approved source/cooked asset boundary — implementation drift
+
+DEC-001–DEC-003 now define:
+- glTF/GLB: accepted source/interchange/bootstrap geometry inputs; cook to versioned Sharnou-native geometry;
+- KTX2: canonical 3D texture input/cook container; Engine validation/transcode/resource/GPU upload are separate stages;
+- AVIF: raster/2D/UI only;
+- FBX/OBJ: conditional only after a Sharnou-owned importer is registered and independently qualified; no importer is currently established.
+
+The inspected `AssetFormatPolicy.hpp` still exposes `Scene3D` and `Texture3D` roles and `isRuntimeAsset()` admits glTF/GLB/KTX2 directly. `RuntimeAssetIntake.hpp` is a constrained bootstrap glTF reader that also records a KTX2 URI. This is a confirmed implementation-policy mismatch. Do not report the C++ implementation as reconciled merely because the normative documents have changed.
+
+The implementation correction must:
+1. Introduce explicit source-input versus cooked-runtime roles and typed asset states.
+2. Ensure source containers cannot be marked Resident/RuntimeReady before a verified cook receipt and cooked-package load succeed.
+3. Keep geometry intake (#129) and KTX2 transcode/upload (#72) independently gated.
+4. Preserve original inputs, hash-bound cook receipts and fail-closed unknown required content.
+5. Be built/tested on an accepted Sharnou compiler/build route; the current C++ build mismatch prevents a credible product-runtime PASS today.
+

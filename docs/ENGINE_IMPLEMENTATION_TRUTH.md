@@ -12,13 +12,18 @@
 | Engine self-test | `src/RuntimeSelfTest.cpp`, blob `72e1618ebcfde50a2e5f0559c0ddc6c953565cca` | A C++ self-test source candidate exists; it is not product runtime evidence |
 | Engine build script | `toolchain/build-sharnou-engine.ps1`, blob `506b9595b817e90e5ba48b12d05fcd3d90451547` | Expects `sharnou-cxx.exe` / `sharnoucc.exe` and a C++-style CLI |
 | Toolchain contract | `toolchain/sharnou-toolchain.contract.json`, blob `2fff6bb8420991a87e7a0797580d362df9b3c2d7` | Declares a fail-closed self-contained compiler requirement; it does not implement that compiler |
+| Windows CI policy workflow | `.github/workflows/windows-build.yml`, blob `91e7618babff8269b8f541908761dffc68e87344` | Runs policy/file-presence checks; it only runs a self-test if a pre-existing runtime binary is found, and the current optional test injects IDE-session environment variables |
 | Runtime architecture document | `docs/RUNTIME_ARCHITECTURE.md`, blob `0cd72630ac0f7f67f6daa4d8f8c395020e8c1676` | Previous wording contained an AVIF-only 3D texture contradiction and unqualified “runtime layers present” statements |
 | Compiler pin used by native probes | `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` | Pinned Stage0 Sharnou-language bootstrap, not a C++ compiler |
 | Pinned Stage0 file | `Stage0/SharnouCompiler.ps1`, blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` | Accepts `-Source`, `-Output`, `-OutputKind`; emits AMD64 PE32+ from Sharnou source |
 
 **Build conclusion:** the current Engine translation unit and the pinned Stage0 compiler are source-language/CLI incompatible. Do not add an arbitrary executable at the expected compiler path, relabel C++ as Sharnou source, or use a third-party compiler. The product build remains blocked by #83/#88/#89; #76 cannot accept until the actual Engine executable exists and its output is inspected.
 
-## 2. Bounded native probe evidence
+## 2. CI workflow boundary
+
+The current `.github/workflows/windows-build.yml` workflow is not an Engine build pipeline. Its required job runs `tools/sharnou-policy.ps1` and checks that branding, texture-policy, toolchain and IDE-integration files exist. Its optional runtime step searches three paths for an already-existing `SharnouEngine.exe`; when none exists, it reports that no runtime binary is present and performs no compile or runtime test. When a candidate is found, the workflow currently injects `SHARNOU_IDE_SESSION` and IDE/project environment variables before invoking `--self-test`. That environment coupling must be reconciled with the direct-Engine/optional-IDE product contract in #119 before the workflow can act as standalone-launch evidence. A green policy run proves policy-script and contract-file checks only.
+
+## 3. Bounded native probe evidence
 
 The following evidence was downloaded from the Actions artifacts associated with open PR branches. The artifact ZIPs were inspected locally for CRC integrity, safe manifest paths, exact file-set closure, file byte counts and SHA-256. The primary/independent workflows also report a Windows second-lane PE inspection and re-execution. This is evidence for those test fixtures only.
 
@@ -58,7 +63,7 @@ Downloaded artifact package identities:
 
 B3 does not prove general pointer allocation, arbitrary memory access, external signatures, a general slice ABI, function pointers/callbacks, general COM, a product sandbox, or a product build.
 
-## 3. Capability and feature matrix
+## 4. Capability and feature matrix
 
 | Area | Status | Evidence boundary |
 |---|---|---|
@@ -76,7 +81,7 @@ B3 does not prove general pointer allocation, arbitrary memory access, external 
 | Clean-host offline package | `SPECIFIED_ONLY` / blocked | #95 and #96 |
 | Honour War end-to-end creator slice | `SPECIFIED_ONLY` / blocked | #117 |
 
-## 4. Known documentation and contract corrections
+## 5. Known documentation and contract corrections
 
 1. Remove the incorrect AVIF-only 3D texture wording. glTF/GLB holds scene structure; KTX2 is the 3D texture container; AVIF is for approved raster/2D visuals.
 2. Make `SharnouEngine.exe` the intended direct developer entry point and Sharnou-IDE an optional client. PR #136 is the existing candidate for the README/integration metadata correction; it is not merged in the audited baseline.
@@ -84,7 +89,7 @@ B3 does not prove general pointer allocation, arbitrary memory access, external 
 4. Keep all product binary dependency statements pending the actual final executable's import table and loaded-module observations.
 5. Do not call source code, test fixtures, artifact hashes or policy workflows a shipped Engine capability.
 
-## 5. Next non-duplicative gates
+## 6. Next non-duplicative gates
 
 - **#88 A2:** complete the pinned compiler FFI/ABI source inventory and independent source-path review. This is the prerequisite to deciding what compiler/ABI work is actually needed; do not pre-generate a speculative generic-FFI milestone before the inventory is accepted.
 - **#119:** reconcile the Engine/IDE/game authority and publish the truth register across the governed repositories. PRs #133 and #136 are existing candidates; do not fork duplicate copies of that work.

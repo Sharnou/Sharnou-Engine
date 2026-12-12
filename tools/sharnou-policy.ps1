@@ -37,9 +37,9 @@ Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyCont
     }
   }
 
-# Runtime texture policy:
-# - KTX2 is required for shipped 3D material textures.
-# - AVIF is required for shipped 2D/UI raster imagery.
+# Source texture intake policy:
+# - KTX2 is the canonical 3D texture input/cook container; this check does not claim runtime sampling or GPU residency.
+# - AVIF is the shipped raster/2D/UI image format.
 $textureDir = Join-Path $root "assets/textures"
 if(Test-Path $textureDir){
   Get-ChildItem -LiteralPath $textureDir -Recurse -File -Force | ForEach-Object {
@@ -51,9 +51,9 @@ if(Test-Path $textureDir){
   }
 }
 
-# Runtime model policy:
-# glTF/GLB are the approved shipped 3D scene/model containers.
-# FBX/OBJ are authoring/interchange inputs, not runtime model containers.
+# Source geometry intake policy:
+# glTF/GLB are approved authored/interchange/bootstrap source containers; the final runtime uses cooked Sharnou-native geometry.
+# FBX/OBJ require a registered, independently qualified Sharnou-owned importer; no such importer is currently established.
 $modelDir = Join-Path $root "assets/models"
 if(Test-Path $modelDir){
   Get-ChildItem -LiteralPath $modelDir -Recurse -File -Force | ForEach-Object {
@@ -68,6 +68,8 @@ if(Test-Path $modelDir){
 if($violations.Count -gt 0){ $violations | ForEach-Object { Write-Host $_ }; exit 1 }
 Write-Host "PASS: Sharnou Engine is using the Sharnou-only authoring/runtime policy."
 Write-Host "PASS: No Visual Studio/MSBuild/Windows SDK/CMake/vcpkg build path is active."
-Write-Host "PASS: 3D textures use KTX2; 2D raster visuals use AVIF."
-Write-Host "PASS: glTF/GLB are the approved runtime 3D containers."
+Write-Host "PASS: KTX2 is the declared 3D texture input/cook container; AVIF is for shipped raster/2D/UI."
+Write-Host "PASS: glTF/GLB are source/interchange inputs; final runtime geometry is Sharnou-native cooked content."
+Write-Host "INFO: FBX/OBJ remain excluded until a Sharnou-owned importer is registered and independently qualified."
+Write-Host "INFO: This policy check does not qualify parsing, cooking, texture transcoding, GPU upload or runtime loading."
 Write-Host "PASS: Declarative JSON contracts are excluded from active-tool execution scanning."

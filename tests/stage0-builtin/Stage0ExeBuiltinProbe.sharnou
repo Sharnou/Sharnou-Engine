@@ -1,0 +1,6 @@
+let logStatus = sh_log("B3_LOG_MARKER");
+print("log_result");
+print(logStatus);
+let pumpStatus = sh_window_pump_once();
+print("window_pump_result");
+print(pumpStatus);

@@ -21,7 +21,7 @@
 
 ## 2. CI workflow boundary
 
-The current `.github/workflows/windows-build.yml` workflow is not an Engine build pipeline. Its required job runs `tools/sharnou-policy.ps1` and checks that branding, texture-policy, toolchain and IDE-integration files exist. Its optional runtime step searches three paths for an already-existing `SharnouEngine.exe`; when none exists, it reports that no runtime binary is present and performs no compile or runtime test. When a candidate is found, the workflow currently injects `SHARNOU_IDE_SESSION` and IDE/project environment variables before invoking `--self-test`. That environment coupling must be reconciled with the direct-Engine/optional-IDE product contract in #119 before the workflow can act as standalone-launch evidence. A green policy run proves policy-script and contract-file checks only.
+The audited `main` workflow was not an Engine build pipeline. Its required job ran `tools/sharnou-policy.ps1` and checked that branding, texture-policy, toolchain and IDE-integration files existed. Its optional runtime step searched three paths for an already-existing `SharnouEngine.exe`; when none existed, it performed no compile or runtime test. When a candidate was found, the baseline workflow injected IDE-session variables and included an IDE-nested runtime path. This PR removes those IDE-only environment variables and the IDE-nested executable candidate, and labels the KTX2/AVIF policy accurately. The workflow still only runs a self-test on a pre-existing Engine binary; it is not a build or clean-host standalone qualification. A green policy run proves policy-script and contract-file checks only.
 
 ## 3. Bounded native probe evidence
 

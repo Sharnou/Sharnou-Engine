@@ -17,6 +17,7 @@
 | Compiler pin used by native probes | `Sharnou/Sharnou-Compiler@915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` | Pinned Stage0 Sharnou-language bootstrap, not a C++ compiler |
 | Pinned Stage0 file | `Stage0/SharnouCompiler.ps1`, blob `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` | Accepts `-Source`, `-Output`, `-OutputKind`; emits AMD64 PE32+ from Sharnou source |
 | Asset policy source | `src/asset/AssetFormatPolicy.hpp`, blob `a1658e7614c843c747d2848bf8cccca0b5f6fa3a` | Current classifier treats glTF/GLB and KTX2 source containers as runtime assets; this conflicts with owner-approved DEC-001/DEC-002 and is not yet corrected or runtime-qualified |
+| Revised asset contract candidate | `toolchain/sharnou-toolchain.contract.json`, blob `a6c266c0a9de89970a0fd4cc94d4dc12e458c0a0` | Candidate schema v3 expresses source containers, cooked runtime representations and separate GPU upload stages; no consumer/runtime qualification yet |
 
 **Build conclusion:** the current Engine translation unit and the pinned Stage0 compiler are source-language/CLI incompatible. Do not add an arbitrary executable at the expected compiler path, relabel C++ as Sharnou source, or use a third-party compiler. The product build remains blocked by #83/#88/#89; #76 cannot accept until the actual Engine executable exists and its output is inspected.
 

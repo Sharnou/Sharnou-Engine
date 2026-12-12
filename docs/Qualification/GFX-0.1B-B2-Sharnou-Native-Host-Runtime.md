@@ -91,3 +91,27 @@ B2 now ACCEPTS the **bounded Stage0 Sharnou-source-to-AMD64-PE host-service vert
 The file-service tests use a five-byte fixture in the process working directory. They do not test hostile paths, symlinks/reparse points, root escape, ACL enforcement or capability revocation. #101 and #102 remain unimplemented and OPEN.
 
 **Overall #88 A2 remains DEFER.** B2 closes one concrete runtime-evidence gap. It does not test every fixed Stage0 intrinsic or satisfy the full source-inventory acceptance criteria. The remaining string/memory/span intrinsic corpus and complete independent source-path reconciliation remain outstanding.
+
+
+## Latest PR-head replay — 2026-12-12
+
+The following run is the current-branch exact-head rerun and supersedes the preceding artifact table for the current PR candidate. The earlier run and artifacts remain a valid historical record for their earlier source head.
+
+- Workflow: [48900417355](https://github.com/Sharnou/Sharnou-Engine/actions/runs/48900417355).
+- Engine head: `cef47b0d778e4f94b96b324f00b8bca093c6e8e8`.
+- Compiler: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`; Stage0 blob: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
+- Primary compile/run, downloaded-PE inspection/re-execution, exact-head reconciliation and repository policy checks: **all completed SUCCESS**.
+- Actual executable: 10,752 bytes; SHA-256 `030e3f99db720857e5ca1446c5b6485af60c3843c1181aa301762ab853cab4bf`; AMD64 PE32+; six sections; four imported DLLs and 25 named imports; exception directory size 12 bytes.
+- Primary report records exit code 0 and the same seven bounded runtime values, including three D3D11 solid-clear frames. Adapter mode remains unobserved; geometry draw remains false.
+
+Current run artifact identities (ZIP byte counts and SHA-256 checked after download):
+
+| Artifact | GitHub Actions artifact ID | ZIP bytes | ZIP SHA-256 |
+|---|---:|---:|---|
+| Primary executable + evidence package | 16584075204 | 12,867 | `8fe71de9e4031a37363e04590847b234c577b99b9eb1eb5aa24b98d791ebe3a5` |
+| Independent review report | 16584555232 | 1,511 | `50ed8ebbcff67b2726c4e512e4742c195caa4d5afb79ca99d00f822f51c13d28` |
+| Final reconciliation | 16584045316 | 1,588 | `070ebc930e7ff43c54792f33c2fe2734b401774ce908c0cb6b99afca387b3ba3` |
+
+The downloaded primary ZIP passed CRC verification and its 11-file SHA-256/size manifest had no missing, mismatched, unsafe or unmanifested entries. The independent and final report ZIPs each passed CRC and their one-row manifest checks. The independent Windows job records that the downloaded executable was parsed and re-executed, with exit code 0 and matching values.
+
+**Disposition remains limited:** the B2 probe output passes its bounded test contract. It does not qualify general FFI, an Engine product build, selected-root filesystem security, geometry/shaders, persistent input/event behavior or a physical GPU adapter.

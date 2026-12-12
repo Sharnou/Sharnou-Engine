@@ -183,3 +183,35 @@ The downloaded evidence JSON records exit code 0 and runtime values 9116, 9116 a
 **#88: DEFER / NOT ACCEPTED.** All 17 fixed-builtin fixture gaps are resolved; the broader capability inventory cannot be accepted until #140 receives the required separate review.
 
 **#83: IN PROGRESS. #89: BLOCKED. #76: BLOCKED.** The order and acceptance boundaries are unchanged. No product executable was built or qualified by this reproduction.
+
+
+## 11. Fresh artifact redownload and provenance cross-check — 2026-12-12
+
+All seven B2/B3/A4 ZIP artifacts were downloaded again for this continuation and rechecked from the actual archive bytes. ZIP CRC validation passed for all seven.
+
+| Archive | Bytes | Recomputed SHA-256 | Package result |
+|---|---:|---|---|
+| B2 primary | 12,867 | 8fe71de9e4031a37363e04590847b234c577b99b9eb1eb5aa24b98d791ebe3a5 | 11/11 manifest-listed payload files match; 12 ZIP entries including manifest |
+| B2 independent | 1,511 | 50ed8ebbcff67b2726c4e512e4742c195caa4d5afb79ca99d00f822f51c13d28 | report plus one-row archive manifest |
+| B2 final | 1,588 | 070ebc930e7ff43c54792f33c2fe2734b401774ce908c0cb6b99afca387b3ba3 | reconciliation plus one-row archive manifest |
+| B3 primary | 30,028 | 75cb09124f30090fb6704879cf4b84b61ba8613fa8628d6d4532d19acadc3460 | 19/19 manifest-listed payload files match; 20 ZIP entries including manifest |
+| B3 independent | 1,701 | 0f4dcd26685c6814d7f7484224100b63898c38d4a9f4620e3fbb5355383d46aa | independent report plus one-row archive manifest |
+| B3 final | 988 | 9a823948389f891aa766e09005bc18ad18c441beedf17037881010eace3694a3 | reconciliation plus one-row archive manifest |
+| A4 PR artifact | 5,485 | ac043f6ca40ff1666c0446e238c15504de9813b11676b06000a6131f3e9e7303 | six-file artifact; PE and sidecar hashes reconcile |
+
+B2's independent report records the exact SHA-256 of the primary evidence-manifest.json; recomputation matches. B3's independent report and final reconciliation similarly match the primary manifest hash; the independent report's SHA-256 also matches the final reconciliation manifest entry.
+
+A fresh separate PE parse reproduced these actual payload facts:
+
+| Payload | Imports / exports | Exception directory | Delay import / CLR |
+|---|---|---|---|
+| B2 NativeHostProbe.exe | 25 imports, 8 descriptors, KERNEL32/USER32/D3D11/DXGI | RVA 0x6000, 12 bytes | both zero |
+| B3 Stage0BuiltinProbe.dll | 25 named exports, zero imports | RVA 0x7000, 300 bytes | both zero |
+| B3 Stage0ExeBuiltinProbe.exe | 25 imports, 8 descriptors, KERNEL32/USER32/D3D11/DXGI | RVA 0x5000, 12 bytes | both zero |
+| A4 TypedNativeImports.exe | 29 imports, 9 descriptors, KERNEL32/USER32/D3D11/DXGI | RVA 0x5000, 12 bytes | both zero |
+
+The A4 PR artifact contains an important provenance distinction: the top-level evidence JSON records PR candidate head d6436064489b72dd973598776ac8b8d4b222b5bb, while the PE/NC.3B sidecars record source commit 7e202eb08553c95e495772c45169c89aa481aacb. GitHub resolves 7e202... as the pull-request merge commit titled 'Merge d643606... into 915ca1...'. The A4 workflow file, Stage0 compiler source, PE verifier, native import manifest and native-import source fixture blobs were fetched at both d643606... and 7e202...; each of those six critical source identities matched exactly. Thus the metadata difference is consistent with a PR merge-ref build rather than an unexplained compiler-source change. The artifact is still an unmerged PR candidate, not the original #88 pin.
+
+The independent A4 PE parse confirms the 29 import identities, including the four added KERNEL32 symbols; it does not re-execute the artifact on Windows and does not qualify A4-B's 0–16 argument runtime path.
+
+**Reproducible local helper:** the second-method archive and PE parser used for this pass is retained outside the product repository as /mnt/data/recheck_a2r_artifacts.py, with its machine-readable results at /mnt/data/a2r-artifact-recheck.json. It is an audit helper only, not an Engine dependency or PC installation requirement.

@@ -195,6 +195,40 @@ try {
     if (Test-Path -LiteralPath $validSource) { throw 'Truncated gzip unexpectedly published an output.' }
     Assert-NoTransportTemporaryFiles -Root $root -Name 'truncated gzip stream'
 
+    $root = Join-Path $temporaryRoot 'corrupt-gzip-crc'
+    [System.IO.Directory]::CreateDirectory($root) | Out-Null
+    $validSource = Join-Path $root 'crc.gltf'
+    Write-Utf8NoBom -Path $validSource -Text (New-ValidGltfText)
+    & $packerPath -Mode compress -Path $validSource -MaxBytes 4096 | Out-Null
+    $gzipPath = $validSource + 'z'
+    $gzipBytes = [System.IO.File]::ReadAllBytes($gzipPath)
+    $crcOffset = $gzipBytes.Length - 8
+    $gzipBytes[$crcOffset] = [byte]($gzipBytes[$crcOffset] -bxor 0x01)
+    [System.IO.File]::WriteAllBytes($gzipPath, $gzipBytes)
+    [System.IO.File]::Delete($validSource)
+    Invoke-ExpectedFailure -Name 'GZIP CRC32 trailer corruption' -Action {
+        & $packerPath -Mode decompress -Path $gzipPath -MaxBytes 4096 | Out-Null
+    }
+    if (Test-Path -LiteralPath $validSource) { throw 'Corrupt GZIP CRC32 unexpectedly published an output.' }
+    Assert-NoTransportTemporaryFiles -Root $root -Name 'GZIP CRC32 trailer corruption'
+
+    $root = Join-Path $temporaryRoot 'corrupt-gzip-isize'
+    [System.IO.Directory]::CreateDirectory($root) | Out-Null
+    $validSource = Join-Path $root 'size.gltf'
+    Write-Utf8NoBom -Path $validSource -Text (New-ValidGltfText)
+    & $packerPath -Mode compress -Path $validSource -MaxBytes 4096 | Out-Null
+    $gzipPath = $validSource + 'z'
+    $gzipBytes = [System.IO.File]::ReadAllBytes($gzipPath)
+    $sizeOffset = $gzipBytes.Length - 1
+    $gzipBytes[$sizeOffset] = [byte]($gzipBytes[$sizeOffset] -bxor 0x01)
+    [System.IO.File]::WriteAllBytes($gzipPath, $gzipBytes)
+    [System.IO.File]::Delete($validSource)
+    Invoke-ExpectedFailure -Name 'GZIP ISIZE trailer corruption' -Action {
+        & $packerPath -Mode decompress -Path $gzipPath -MaxBytes 4096 | Out-Null
+    }
+    if (Test-Path -LiteralPath $validSource) { throw 'Corrupt GZIP ISIZE unexpectedly published an output.' }
+    Assert-NoTransportTemporaryFiles -Root $root -Name 'GZIP ISIZE trailer corruption'
+
     # A compressed text bomb is bounded during decompression, before publication.
     $root = Join-Path $temporaryRoot 'decompression-limit'
     [System.IO.Directory]::CreateDirectory($root) | Out-Null

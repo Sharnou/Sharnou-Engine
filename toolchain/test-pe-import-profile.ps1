@@ -59,16 +59,27 @@ function Invoke-ExpectedPass {
 }
 
 function Invoke-ExpectedReject {
-    param([string]$Name, [string]$BinaryPath, [string]$ProfilePath)
+    param(
+        [string]$Name,
+        [string]$BinaryPath,
+        [string]$ProfilePath,
+        [string]$ExpectedError
+    )
     $rejected = $false
     $detail = ''
     try {
         $null = & $script:verifierPath -Path $BinaryPath -ImportProfilePath $ProfilePath *>&1
     } catch {
-        $rejected = $true
         $detail = [string]$_.Exception.Message
+        if ($detail.IndexOf($ExpectedError, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $rejected = $true
+        } else {
+            $detail = "Unexpected verifier failure. Expected marker '$ExpectedError'; actual: $detail"
+        }
     }
-    if (-not $rejected) { $detail = 'Verifier returned normally for a deliberately mismatched import profile.' }
+    if (-not $rejected -and [string]::IsNullOrWhiteSpace($detail)) {
+        $detail = 'Verifier returned normally for a deliberately mismatched import profile.'
+    }
     Record-Result -Name $Name -Success $rejected -Detail $detail
 }
 
@@ -92,19 +103,19 @@ try {
     $wrongModule = $wrongModuleJson | ConvertFrom-Json
     $wrongModule.pe_import_profile.import_modules[0] = 'UNEXPECTED.dll'
     $wrongModulePath = Write-LockFixture -Document $wrongModule -Name 'wrong-module.json'
-    Invoke-ExpectedReject -Name 'unexpected DLL profile is rejected' -BinaryPath $enginePath -ProfilePath $wrongModulePath
+    Invoke-ExpectedReject -Name 'unexpected DLL profile is rejected' -BinaryPath $enginePath -ProfilePath $wrongModulePath -ExpectedError 'Exact DLL import profile mismatch'
 
     $wrongApiJson = $lock | ConvertTo-Json -Depth 64
     $wrongApi = $wrongApiJson | ConvertFrom-Json
     $wrongApi.pe_import_profile.import_symbols[0] = 'UnexpectedApi'
     $wrongApiPath = Write-LockFixture -Document $wrongApi -Name 'wrong-api.json'
-    Invoke-ExpectedReject -Name 'unexpected API profile is rejected' -BinaryPath $enginePath -ProfilePath $wrongApiPath
+    Invoke-ExpectedReject -Name 'unexpected API profile is rejected' -BinaryPath $enginePath -ProfilePath $wrongApiPath -ExpectedError 'Exact API import profile mismatch'
 
     $wrongSchemaJson = $lock | ConvertTo-Json -Depth 64
     $wrongSchema = $wrongSchemaJson | ConvertFrom-Json
     $wrongSchema.pe_import_profile.schema = 'unsupported-import-profile/0'
     $wrongSchemaPath = Write-LockFixture -Document $wrongSchema -Name 'wrong-schema.json'
-    Invoke-ExpectedReject -Name 'unsupported import profile schema is rejected' -BinaryPath $enginePath -ProfilePath $wrongSchemaPath
+    Invoke-ExpectedReject -Name 'unsupported import profile schema is rejected' -BinaryPath $enginePath -ProfilePath $wrongSchemaPath -ExpectedError 'Unsupported pinned PE import profile schema'
 
     $report = [pscustomobject]@{
         schema = 'sharnou-pe-import-profile-tests/1'

@@ -19,6 +19,11 @@ function Stop-SizeGuard {
     throw "Sharnou runtime size guard: $Message"
 }
 
+function Test-HasProperty {
+    param([object] $Value, [string] $Name)
+    return ($null -ne $Value -and $null -ne $Value.PSObject.Properties[$Name])
+}
+
 function ConvertTo-CanonicalMemberPath {
     param([object] $Value)
 

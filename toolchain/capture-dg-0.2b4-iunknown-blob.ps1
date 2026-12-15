@@ -283,7 +283,7 @@ $unknownDeclaration=[pscustomobject]@{
         @{index=1;name="AddRef";return_type="ULONG";return_width_bytes=4;return_signedness="unsigned";parameters=@()},
         @{index=2;name="Release";return_type="ULONG";return_width_bytes=4;return_signedness="unsigned";parameters=@()}
     )
-    source_spans=@("IUNKNOWN_CPP_DECLARATION","IUNKNOWN_C_VTABLE","IUNKNOWN_C_INTERFACE_POINTER")
+    source_spans=@("IUNKNOWN_CPP_DECLARATION","IUNKNOWN_CPP_DECLARATION_REPLICA_1","IUNKNOWN_C_VTABLE","IUNKNOWN_C_INTERFACE_POINTER")
     calling_convention="STDMETHODCALLTYPE";source_macro_branch="WIN32 maps STDMETHODCALLTYPE to __stdcall"
     x64_abi_reconciliation="The accepted B.2 Windows AMD64 ABI governs the x64 call frame; the source spelling does not create a distinct 32-bit stack-cleanup convention."
     no_runtime_queryinterface=$true;no_addref_release_calls=$true

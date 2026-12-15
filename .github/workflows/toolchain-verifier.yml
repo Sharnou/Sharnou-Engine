@@ -1,0 +1,94 @@
+name: Sharnou Compiler Identity Verifier
+
+on:
+  push:
+    branches:
+      - main
+      - "implementation/toolchain-verify-*"
+    paths:
+      - "toolchain/compiler.lock.json"
+      - "toolchain/compiler-lock.schema.json"
+      - "toolchain/verify-sharnou-toolchain.ps1"
+      - "toolchain/build-sharnou-engine.ps1"
+      - "toolchain/tests/Test-SharnouToolchainVerification.ps1"
+      - ".github/workflows/toolchain-verifier.yml"
+  pull_request:
+    paths:
+      - "toolchain/compiler.lock.json"
+      - "toolchain/compiler-lock.schema.json"
+      - "toolchain/verify-sharnou-toolchain.ps1"
+      - "toolchain/build-sharnou-engine.ps1"
+      - "toolchain/tests/Test-SharnouToolchainVerification.ps1"
+      - ".github/workflows/toolchain-verifier.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verifier-negative-fixtures:
+    name: Windows PowerShell 5.1 fail-closed compiler identity tests
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record Windows PowerShell identity
+        shell: powershell
+        run: |
+          Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
+          Write-Host "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
+          Write-Host "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
+          Write-Host "OS=$([System.Environment]::OSVersion.VersionString)"
+          Write-Host "RUNNER_ARCH=$env:RUNNER_ARCH"
+
+      - name: Run fail-closed compiler verifier fixtures
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $report = Join-Path $env:GITHUB_WORKSPACE "Build/Evidence/ToolchainVerifierTests.json"
+          & .\toolchain\tests\Test-SharnouToolchainVerification.ps1 -ReportPath $report
+          if ($LASTEXITCODE -ne 0) { throw "Toolchain verifier regression suite failed: $LASTEXITCODE" }
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw "Verifier test report missing: $report" }
+          $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ($result.schema -cne "sharnou-toolchain-verifier-tests/1" -or
+              $result.outcome -cne "PASS" -or $result.failed -ne 0 -or $result.total -ne $result.passed) {
+            throw "Unexpected compiler verifier test report."
+          }
+          if ($result.source_commit -cne $env:GITHUB_SHA) { throw "Test report source commit mismatch." }
+          Write-Host "TOOLCHAIN_VERIFIER_CI_RESULT=PASS"
+          Write-Host "TOOLCHAIN_VERIFIER_CASES=$($result.passed)/$($result.total)"
+
+      - name: Re-run actual pinned compiler verification and confirm BLOCKED state
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $report = Join-Path $env:GITHUB_WORKSPACE "Build/Evidence/CompilerVerification.json"
+          & .\toolchain\verify-sharnou-toolchain.ps1 -ReportPath $report
+          $code = $LASTEXITCODE
+          if ($code -ne 2) { throw "Expected fail-closed BLOCKED exit 2, received $code." }
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw "Compiler verification report missing." }
+          $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ($result.schema -cne "sharnou-compiler-verification/1" -or
+              $result.outcome -cne "BLOCKED" -or $result.engine_build_authorized -ne $false) {
+            throw "Current source-only compiler pin was not reported BLOCKED."
+          }
+          Write-Host "EXPECTED_CURRENT_COMPILER_STATE=BLOCKED"
+          Write-Host "EXPECTED_REASON=$($result.reason_code)"
+
+      - name: Upload source identities and raw verifier evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-Compiler-Verifier-${{ github.sha }}
+          path: |
+            Build/Evidence/ToolchainVerifierTests.json
+            Build/Evidence/CompilerVerification.json
+            toolchain/compiler.lock.json
+            toolchain/compiler-lock.schema.json
+            toolchain/verify-sharnou-toolchain.ps1
+            toolchain/build-sharnou-engine.ps1
+            toolchain/tests/Test-SharnouToolchainVerification.ps1
+            .github/workflows/toolchain-verifier.yml
+          if-no-files-found: warn
+          retention-days: 30

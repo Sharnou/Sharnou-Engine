@@ -39,26 +39,49 @@ function Write-Fixture {
 }
 
 function Invoke-PolicyCase {
-    param([string]$Name, [string]$Root, [bool]$ExpectedPass)
+    param(
+        [string]$Name,
+        [string]$Root,
+        [bool]$ExpectedPass,
+        [string]$ExpectedOutcome = ''
+    )
     $report = Join-Path $temp ($Name + '.json')
     $passed = $false
     $errorText = ''
+    $actualOutcome = 'NO_REPORT'
     try {
         $output = & $policy -RootPath $Root -ReportPath $report
         $passed = $true
+        if ($output) {
+            $reportObject = ($output | Out-String) | ConvertFrom-Json
+            $actualOutcome = [string]$reportObject.outcome
+        }
     } catch {
         $errorText = $_.Exception.Message
         $passed = $false
     }
-    if ($passed -eq $ExpectedPass) { $script:passed++ }
+
+    if ($ExpectedOutcome) {
+        $casePassed = ($actualOutcome -ceq $ExpectedOutcome)
+    } else {
+        $casePassed = ($passed -eq $ExpectedPass)
+        if (-not $passed -and (Test-Path -LiteralPath $report -PathType Leaf)) {
+            try {
+                $reportObject = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+                $actualOutcome = [string]$reportObject.outcome
+            } catch {}
+        }
+    }
+
+    if ($casePassed) { $script:passed++ }
     else {
         $script:failed++
-        $script:failures.Add("$Name expected pass=$ExpectedPass actual pass=$passed error=$errorText")
+        $script:failures.Add("$Name expected outcome=$ExpectedOutcome expected pass=$ExpectedPass actual outcome=$actualOutcome actual pass=$passed error=$errorText")
     }
     $script:cases.Add([pscustomobject]@{
         name = $Name
-        expected = if ($ExpectedPass) { 'PASS' } else { 'REJECT' }
-        actual = if ($passed) { 'PASS' } else { 'REJECT' }
+        expected = if ($ExpectedOutcome) { $ExpectedOutcome } elseif ($ExpectedPass) { 'PASS' } else { 'FAIL' }
+        actual = $actualOutcome
         report_exists = (Test-Path -LiteralPath $report -PathType Leaf)
         error = $errorText
     })
@@ -137,12 +160,35 @@ try {
     $fallbackClean = Join-Path $temp 'ast-fallback-clean'
     New-Item -ItemType Directory -Path $fallbackClean -Force | Out-Null
     Write-Fixture -Root $fallbackClean -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + "Write-Output 'cmake.exe is a string, not a command'")
-    Invoke-PolicyCase -Name 'ast-parser-error-uses-safe-lexical-fallback' -Root $fallbackClean -ExpectedPass $true
+    Invoke-PolicyCase -Name 'ast-parser-error-uses-safe-lexical-fallback' -Root $fallbackClean -ExpectedPass $true -ExpectedOutcome 'DEFER'
 
     $fallbackBlocked = Join-Path $temp 'ast-fallback-blocked'
     New-Item -ItemType Directory -Path $fallbackBlocked -Force | Out-Null
     Write-Fixture -Root $fallbackBlocked -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + '& ' + $tokens.tool3 + '.exe --version')
     Invoke-PolicyCase -Name 'ast-parser-error-fallback-still-rejects-prohibited-command' -Root $fallbackBlocked -ExpectedPass $false
+
+    $strictFallback = Join-Path $temp 'ast-fallback-strict'
+    New-Item -ItemType Directory -Path $strictFallback -Force | Out-Null
+    Write-Fixture -Root $strictFallback -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + "Write-Output 'syntax remains invalid'")
+    $strictReport = Join-Path $temp 'ast-fallback-strict.json'
+    $strictRejected = $false
+    try {
+        $null = & $policy -RootPath $strictFallback -ReportPath $strictReport -FailOnParserFallback
+    } catch {
+        $strictRejected = $_.Exception.Message -match 'strict parser mode requires zero AST fallbacks'
+    }
+    $strictDocument = if (Test-Path -LiteralPath $strictReport -PathType Leaf) {
+        Get-Content -LiteralPath $strictReport -Raw | ConvertFrom-Json
+    } else { $null }
+    if ($strictRejected -and $null -ne $strictDocument -and
+        $strictDocument.outcome -ceq 'DEFER' -and $strictDocument.powershell_ast_fallback_count -eq 1) {
+        $script:passed++
+        $script:cases.Add([pscustomobject]@{name='strict-parser-mode-rejects-fallback-and-retains-defer-report';expected='REJECT';actual='REJECT';report_exists=$true;error=''})
+    } else {
+        $script:failed++
+        $script:failures.Add('strict-parser-mode did not reject one fallback while preserving a DEFER report.')
+        $script:cases.Add([pscustomobject]@{name='strict-parser-mode-rejects-fallback-and-retains-defer-report';expected='REJECT';actual='UNEXPECTED';report_exists=($null -ne $strictDocument);error='Strict parser contract mismatch.'})
+    }
 
     $comments = Join-Path $temp 'comments-only'
     New-Item -ItemType Directory -Path $comments -Force | Out-Null

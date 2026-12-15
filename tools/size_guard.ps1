@@ -206,6 +206,30 @@ foreach ($member in $members) {
     })
 }
 
+
+# The manifest is the authoritative package file-set declaration. Reject
+# executable or DLL files present in the package tree but absent from it.
+$actualBinaryPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction Stop) {
+    Assert-NoReparsePoint -Path $entry.FullName
+    if (-not $entry.PSIsContainer -and
+        [System.IO.Path]::GetExtension($entry.Name).ToLowerInvariant() -in @('.exe', '.dll')) {
+        $actualRelative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\\', '/')
+        $actualBinaryPaths.Add($actualRelative) | Out-Null
+    }
+}
+
+foreach ($actualPath in $actualBinaryPaths) {
+    if (-not $seenPaths.Contains($actualPath)) {
+        Stop-SizeGuard "Unlisted executable or DLL found in package root: $actualPath"
+    }
+}
+foreach ($declaredPath in $seenPaths) {
+    if (-not $actualBinaryPaths.Contains($declaredPath)) {
+        Stop-SizeGuard "Manifest member is absent from the discovered package binary set: $declaredPath"
+    }
+}
+
 if ($engineExecutableCount -ne 1) {
     Stop-SizeGuard "Package must contain exactly one SharnouEngine.exe; found $engineExecutableCount."
 }

@@ -139,6 +139,24 @@ try {
     Write-Utf8NoBom -Path $manifest -Text '{ this is not JSON'
     Invoke-GuardCase -Name 'malformed JSON' -ManifestPath $manifest
 
+    $root = Join-Path $temporaryRoot 'invalid-utf8-manifest'
+    [System.IO.Directory]::CreateDirectory($root) | Out-Null
+    $manifest = Join-Path $root 'runtime-package.json'
+    [System.IO.File]::WriteAllBytes($manifest, [byte[]]@(0x7B, 0x22, 0xFF, 0x22, 0x3A, 0x31, 0x7D))
+    Invoke-GuardCase -Name 'invalid UTF-8 manifest bytes' -ManifestPath $manifest
+
+    $root = Join-Path $temporaryRoot 'utf8-bom-manifest'
+    [System.IO.Directory]::CreateDirectory($root) | Out-Null
+    $manifest = Join-Path $root 'runtime-package.json'
+    $jsonBytes = [System.Text.Encoding]::UTF8.GetBytes('{"schema":"sharnou-runtime-binary-package/1","packageId":"bom","members":[]}')
+    $bomBytes = [byte[]]::new($jsonBytes.Length + 3)
+    $bomBytes[0] = 0xEF
+    $bomBytes[1] = 0xBB
+    $bomBytes[2] = 0xBF
+    [System.Array]::Copy($jsonBytes, 0, $bomBytes, 3, $jsonBytes.Length)
+    [System.IO.File]::WriteAllBytes($manifest, $bomBytes)
+    Invoke-GuardCase -Name 'UTF-8 BOM is rejected' -ManifestPath $manifest
+
     $root = Join-Path $temporaryRoot 'duplicate-json-property'
     [System.IO.Directory]::CreateDirectory($root) | Out-Null
     $duplicateJson = '{"schema":"sharnou-runtime-binary-package/1","schema":"sharnou-runtime-binary-package/1","packageId":"dup","members":[]}'
@@ -240,7 +258,7 @@ finally {
     }
 }
 
-if ($passedCount -ne $caseCount -or $caseCount -lt 18) {
+if ($passedCount -ne $caseCount -or $caseCount -lt 22) {
     throw "Size-guard tests incomplete: $passedCount/$caseCount cases."
 }
 $reportRoot = Join-Path $repositoryRoot 'Build/PowerShellEvidence'

@@ -1,5 +1,5 @@
 {
-  "schema": "sharnou-toolchain-contract/2",
+  "schema": "sharnou-toolchain-contract/3",
   "name": "Sharnou Toolchain",
   "project": "honour-war",
   "platform": "Windows 10 x64",
@@ -7,19 +7,52 @@
   "authoring": "Sharnou-IDE",
   "external_downloads": false,
   "external_ide_required": false,
-  "forbidden": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"],
+  "forbidden": [
+    "Visual Studio",
+    "MSBuild",
+    "Windows SDK",
+    "CMake",
+    "vcpkg",
+    "Unity",
+    "Unreal Engine"
+  ],
   "compiler": {
     "source": "self-contained Sharnou toolchain",
+    "source_language": "Sharnou",
+    "current_engine_source_language": "C++23",
+    "expected_engine_source_language": "Sharnou",
+    "expected_cli_profile": "sharnou-engine-native-driver/1",
     "required": true,
     "download_if_missing": false,
-    "fail_closed_if_missing": true
+    "fail_closed_if_missing": true,
+    "cli_contract_qualified": false,
+    "source_language_compatibility_qualified": false,
+    "abi_ffi_qualified": false,
+    "engine_vertical_slice_qualified": false,
+    "product_build_authorized": false,
+    "approved_sha256": null,
+    "qualification_source_sha": null,
+    "qualification_evidence": null,
+    "blocking_issues": [
+      "#83",
+      "#88",
+      "#89",
+      "#76"
+    ]
   },
   "runtime": {
     "graphics": "Direct3D 11 runtime on Windows 10",
-    "asset_scene_containers": [".gltf", ".glb"],
-    "asset_textures_3d": [".ktx2"],
-    "asset_visuals_2d": [".avif"],
+    "asset_scene_containers": [
+      ".gltf",
+      ".glb"
+    ],
+    "asset_textures_3d": [
+      ".ktx2"
+    ],
+    "asset_visuals_2d": [
+      ".avif"
+    ],
     "gltf_texture_extension": "KHR_texture_basisu"
   },
-  "status": "contract-first; compiler binaries are not downloaded automatically"
+  "status": "compiler compatibility and product build are NOT QUALIFIED; toolchain installation/download is disabled"
 }

@@ -70,7 +70,7 @@ $report = [pscustomobject]@{
         version = [string]$PSVersionTable.PSVersion
         executable = (Get-Process -Id $PID).Path
         os = [Environment]::OSVersion.VersionString
-        architecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
+        process_pointer_bytes = [IntPtr]::Size
     }
     scanned_file_count = $scriptFiles.Count
     parser_error_count = $diagnostics.Count

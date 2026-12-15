@@ -279,10 +279,12 @@ try {
     $unterminatedDll = New-MutatedPeFixture -Name 'unterminated-dll-name' -Mutator {
         param($bytes, $layout)
         $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
-        $nameOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.NameRva -Size 1 -FileSize $bytes.Length
-        $idata = $layout.Sections | Where-Object Name -eq '.idata' | Select-Object -First 1
-        $end = [int]($idata.RawPointer + $idata.RawSize)
-        for ($offset = $nameOffset; $offset -lt $end; $offset++) { $bytes[$offset] = 0x41 }
+        $rdata = $layout.Sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
+        if ($null -eq $rdata) { throw 'Fixture PE has no .rdata section.' }
+        $start = [int]$rdata.RawPointer
+        $end = [int]($rdata.RawPointer + $rdata.RawSize)
+        for ($offset = $start; $offset -lt $end; $offset++) { $bytes[$offset] = 0x41 }
+        Write-PeU32 -Bytes $bytes -Offset ($first.Offset + 12) -Value ([uint32]$rdata.Rva)
     }
     Invoke-ExpectedBinaryReject -Name 'unterminated DLL import string is rejected' -BinaryPath $unterminatedDll -ExpectedError 'Unterminated import string'
 
@@ -353,11 +355,14 @@ try {
         param($bytes, $layout)
         $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
         $lookupOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.OriginalFirstThunk -Size 8 -FileSize $bytes.Length
-        $importByNameRva = Read-PeU64 -Bytes $bytes -Offset $lookupOffset
-        $apiNameOffset = (Get-PeRvaOffset -Sections $layout.Sections -Rva $importByNameRva -Size 3 -FileSize $bytes.Length) + 2
-        $idata = $layout.Sections | Where-Object Name -eq '.idata' | Select-Object -First 1
-        $end = [int]($idata.RawPointer + $idata.RawSize)
-        for ($offset = $apiNameOffset; $offset -lt $end; $offset++) { $bytes[$offset] = 0x41 }
+        $rdata = $layout.Sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
+        if ($null -eq $rdata -or $rdata.RawSize -lt 3) { throw 'Fixture PE has no usable .rdata section.' }
+        $start = [int]$rdata.RawPointer
+        $end = [int]($rdata.RawPointer + $rdata.RawSize)
+        for ($offset = $start; $offset -lt $end; $offset++) { $bytes[$offset] = 0x41 }
+        $bytes[$start] = 0
+        $bytes[$start + 1] = 0
+        Write-PeU64 -Bytes $bytes -Offset $lookupOffset -Value ([uint64]$rdata.Rva)
     }
     Invoke-ExpectedBinaryReject -Name 'unterminated imported API string is rejected' -BinaryPath $unterminatedApi -ExpectedError 'Unterminated import string'
 

@@ -138,7 +138,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Sharnou-PowerShell-Regression-\${{ github.sha }}
+          name: Sharnou-PowerShell-Regression-${{ github.sha }}
           path: Build/Evidence/PowerShell/**
           if-no-files-found: warn
           retention-days: 30

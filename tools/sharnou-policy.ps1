@@ -81,6 +81,26 @@ if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
 $script:rootPrefix = $root.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
 $script:violations = New-Object 'System.Collections.Generic.List[object]'
 $policyScriptPath = [System.IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
+$reportFullPath = $null
+if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
+    $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
+    if ($reportFullPath.StartsWith($script:rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $relativeReport = $reportFullPath.Substring($script:rootPrefix.Length).Replace('\\', '/')
+        if (-not $relativeReport.StartsWith('Build/Evidence/', [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw 'SHARNOU_POLICY: an in-repository report must be under Build/Evidence/.'
+        }
+    }
+    $reportDirectory = Split-Path -Parent $reportFullPath
+    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
+    }
+    if (Test-Path -LiteralPath $reportFullPath) {
+        $reportItem = Get-Item -LiteralPath $reportFullPath -Force
+        if ($reportItem.PSIsContainer -or (($reportItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+            throw 'SHARNOU_POLICY: ReportPath must be a regular file, not a directory or reparse point.'
+        }
+    }
+}
 
 # These file rules are inherited from the repository's existing Sharnou-only policy.
 $forbiddenFilePatterns = @(
@@ -101,6 +121,9 @@ $processInvocationPattern = '(?i)\bStart-Process\b[^\r\n]*(?:MSBuild|devenv|cmak
 $nativeProcessPattern = '(?i)\b(?:system|_wsystem|CreateProcess(?:A|W)?|ShellExecute(?:A|W)?)\s*\(\s*["][^"]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)'
 
 $files = @(Get-PolicyFiles -Root $root)
+if ($null -ne $reportFullPath) {
+    $files = @($files | Where-Object { -not $_.FullName.Equals($reportFullPath, [System.StringComparison]::OrdinalIgnoreCase) })
+}
 $scanned = 0
 foreach ($file in $files) {
     $relative = $file.FullName.Substring($script:rootPrefix.Length).Replace('\', '/')
@@ -147,15 +170,7 @@ $report = [pscustomobject]@{
 }
 $json = $report | ConvertTo-Json -Depth 8
 
-if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
-    $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
-    if ($reportFullPath.StartsWith($script:rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw 'SHARNOU_POLICY: ReportPath must be outside the scanned repository root.'
-    }
-    $reportDirectory = Split-Path -Parent $reportFullPath
-    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
-        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
-    }
+if ($null -ne $reportFullPath) {
     [System.IO.File]::WriteAllText($reportFullPath, $json + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
 }
 Write-Output $json

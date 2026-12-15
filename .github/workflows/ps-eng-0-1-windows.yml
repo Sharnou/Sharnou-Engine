@@ -2,8 +2,6 @@ name: Sharnou Engine PowerShell Utility Regression
 
 on:
   push:
-    branches:
-      - fix/ps-eng-0-1-size-guard-20261215
     paths:
       - "tools/size_guard.ps1"
       - "tools/sharnou-policy.ps1"
@@ -68,7 +66,12 @@ jobs:
           .\tools\tests\Test-PackageManifest.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-PackageManifest.log')
           .\tools\tests\Test-SharnouPolicy.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-Policy.log')
           .\tools\tests\Test-GltfTransport.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-GltfTransport.log')
-          .\tools\sharnou-policy.ps1 -ReportPath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.json') | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.log')
+          $policyReportPath = Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.json'
+          .\tools\sharnou-policy.ps1 -ReportPath $policyReportPath -FailOnParserFallback | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.log')
+          $policyReport = Get-Content -LiteralPath $policyReportPath -Raw | ConvertFrom-Json
+          if ($policyReport.outcome -cne 'PASS' -or $policyReport.powershell_ast_fallback_count -ne 0 -or $policyReport.violation_count -ne 0) {
+            throw 'Windows PowerShell 5.1 repository policy did not produce a strict, zero-fallback PASS.'
+          }
 
       - name: Upload raw Windows PowerShell 5.1 evidence
         if: always()
@@ -76,7 +79,7 @@ jobs:
         with:
           name: PS-ENG-0.1-WindowsPowerShell51-${{ github.sha }}
           path: Build/Evidence/PS-ENG-0.1/**
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
 
   powershell-7:
@@ -108,7 +111,12 @@ jobs:
           .\tools\tests\Test-PackageManifest.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-PackageManifest.log')
           .\tools\tests\Test-SharnouPolicy.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-Policy.log')
           .\tools\tests\Test-GltfTransport.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-GltfTransport.log')
-          .\tools\sharnou-policy.ps1 -ReportPath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.json') | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.log')
+          $policyReportPath = Join-Path $evidence 'PowerShell7-RepositoryPolicy.json'
+          .\tools\sharnou-policy.ps1 -ReportPath $policyReportPath -FailOnParserFallback | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.log')
+          $policyReport = Get-Content -LiteralPath $policyReportPath -Raw | ConvertFrom-Json
+          if ($policyReport.outcome -cne 'PASS' -or $policyReport.powershell_ast_fallback_count -ne 0 -or $policyReport.violation_count -ne 0) {
+            throw 'PowerShell 7 repository policy did not produce a strict, zero-fallback PASS.'
+          }
 
       - name: Upload raw PowerShell 7 evidence
         if: always()
@@ -116,5 +124,5 @@ jobs:
         with:
           name: PS-ENG-0.1-PowerShell7-${{ github.sha }}
           path: Build/Evidence/PS-ENG-0.1/**
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30

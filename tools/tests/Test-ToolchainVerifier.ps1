@@ -207,6 +207,39 @@ try {
     [System.IO.File]::WriteAllText($invalidContract, ($oldContract | ConvertTo-Json -Depth 12), [System.Text.UTF8Encoding]::new($false))
     $null = Invoke-ExpectedVerifierCase -Name 'old-contract-schema-rejected' -CompilerPath $peShaped -Contract $invalidContract -ExpectedStatus 'UNSUPPORTED_CONTRACT_SCHEMA' -ExpectedExitCode 5
 
+    $invalidBooleanContract = Join-Path $temp 'invalid-boolean-contract.json'
+    $badBoolean = Get-Content -LiteralPath $contractPath -Raw | ConvertFrom-Json
+    $badBoolean.compiler.cli_contract_qualified = 'true'
+    [System.IO.File]::WriteAllText($invalidBooleanContract, ($badBoolean | ConvertTo-Json -Depth 12), [System.Text.UTF8Encoding]::new($false))
+    $null = Invoke-ExpectedVerifierCase -Name 'string-valued-qualification-flag-rejected' -CompilerPath $peShaped -Contract $invalidBooleanContract -ExpectedStatus 'INVALID_COMPATIBILITY_FLAGS' -ExpectedExitCode 5
+
+    $languageMismatchContract = Join-Path $temp 'language-mismatch-contract.json'
+    $languageMismatch = Get-Content -LiteralPath $contractPath -Raw | ConvertFrom-Json
+    $languageMismatch.compiler.cli_contract_qualified = $true
+    $languageMismatch.compiler.source_language_compatibility_qualified = $true
+    $languageMismatch.compiler.abi_ffi_qualified = $true
+    $languageMismatch.compiler.engine_vertical_slice_qualified = $true
+    $languageMismatch.compiler.product_build_authorized = $true
+    $languageMismatch.compiler.blocking_issues = @()
+    $languageMismatch.compiler.approved_sha256 = $null
+    $languageMismatch.compiler.qualification_source_sha = ('a' * 40)
+    $languageMismatch.compiler.qualification_evidence = 'fixture-only; not a real qualification record'
+    [System.IO.File]::WriteAllText($languageMismatchContract, ($languageMismatch | ConvertTo-Json -Depth 12), [System.Text.UTF8Encoding]::new($false))
+    $null = Invoke-ExpectedVerifierCase -Name 'all-flags-true-but-engine-still-cxx23-blocked' -CompilerPath $peShaped -Contract $languageMismatchContract -ExpectedStatus 'BLOCKED_ENGINE_SOURCE_LANGUAGE_MISMATCH' -ExpectedExitCode 4
+
+    $blockingIssueContract = Join-Path $temp 'blocking-issues-contract.json'
+    $blockedIssues = Get-Content -LiteralPath $contractPath -Raw | ConvertFrom-Json
+    $blockedIssues.compiler.cli_contract_qualified = $true
+    $blockedIssues.compiler.source_language_compatibility_qualified = $true
+    $blockedIssues.compiler.abi_ffi_qualified = $true
+    $blockedIssues.compiler.engine_vertical_slice_qualified = $true
+    $blockedIssues.compiler.product_build_authorized = $true
+    $blockedIssues.compiler.current_engine_source_language = 'Sharnou'
+    $blockedIssues.compiler.blocking_issues = @('#83', '#88', '#89', '#76')
+    $blockedIssues.compiler.approved_sha256 = $null
+    [System.IO.File]::WriteAllText($blockingIssueContract, ($blockedIssues | ConvertTo-Json -Depth 12), [System.Text.UTF8Encoding]::new($false))
+    $null = Invoke-ExpectedVerifierCase -Name 'all-flags-true-but-blocking-issues-remain' -CompilerPath $peShaped -Contract $blockingIssueContract -ExpectedStatus 'BLOCKED_QUALIFICATION_ISSUES_OPEN' -ExpectedExitCode 4
+
     $missingPinContract = Join-Path $temp 'missing-pin-contract.json'
     $pinContract = Get-Content -LiteralPath $contractPath -Raw | ConvertFrom-Json
     $pinContract.compiler.cli_contract_qualified = $true
@@ -214,6 +247,8 @@ try {
     $pinContract.compiler.abi_ffi_qualified = $true
     $pinContract.compiler.engine_vertical_slice_qualified = $true
     $pinContract.compiler.product_build_authorized = $true
+    $pinContract.compiler.current_engine_source_language = 'Sharnou'
+    $pinContract.compiler.blocking_issues = @()
     $pinContract.compiler.approved_sha256 = $null
     $pinContract.compiler.qualification_source_sha = ('a' * 40)
     $pinContract.compiler.qualification_evidence = 'fixture-only; not a real qualification record'

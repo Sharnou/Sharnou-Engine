@@ -15,13 +15,35 @@ function Stop-PackageManifest {
     throw "PACKAGE_MANIFEST_REJECTED: $Message"
 }
 
+function Assert-NoReparseAncestor {
+    param([string] $Path)
+
+    $current = [System.IO.Path]::GetFullPath($Path)
+    while (-not [string]::IsNullOrWhiteSpace($current)) {
+        if (Test-Path -LiteralPath $current) {
+            $item = Get-Item -LiteralPath $current -Force
+            if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                Stop-PackageManifest "Reparse-point path component is forbidden: $current"
+            }
+        }
+        $parent = [System.IO.Directory]::GetParent($current)
+        if ($null -eq $parent -or [string]::Equals($parent.FullName, $current, [System.StringComparison]::OrdinalIgnoreCase)) {
+            break
+        }
+        $current = $parent.FullName
+    }
+}
+
 function Get-SafeRelativePackagePath {
     param(
         [string] $RootPath,
         [string] $FullPath
     )
 
-    $rootPrefix = $RootPath.TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $rootPrefix = $RootPath
+    if (-not $rootPrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+        $rootPrefix += [System.IO.Path]::DirectorySeparatorChar
+    }
     if (-not $FullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-PackageManifest "Package member is outside the selected root: $FullPath"
     }
@@ -82,18 +104,22 @@ function Get-LockedFileDigest {
 
 $temporaryPath = ''
 try {
-    $rootFullPath = [System.IO.Path]::GetFullPath($PackageRoot).TrimEnd([char[]]@('\', '/'))
+    $rootFullPath = [System.IO.Path]::GetFullPath($PackageRoot)
+    $volumeRoot = [System.IO.Path]::GetPathRoot($rootFullPath)
+    if (-not [string]::Equals($rootFullPath, $volumeRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $rootFullPath = $rootFullPath.TrimEnd([char[]]@('\', '/'))
+    }
     if (-not (Test-Path -LiteralPath $rootFullPath -PathType Container)) {
         Stop-PackageManifest "Package root does not exist: $rootFullPath"
     }
 
-    $rootItem = Get-Item -LiteralPath $rootFullPath -Force
-    if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-        Stop-PackageManifest 'Package root must not be a reparse point.'
-    }
+    Assert-NoReparseAncestor -Path $rootFullPath
 
     $manifestFullPath = [System.IO.Path]::GetFullPath($ManifestPath)
-    $rootPrefix = $rootFullPath + [System.IO.Path]::DirectorySeparatorChar
+    $rootPrefix = $rootFullPath
+    if (-not $rootPrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+        $rootPrefix += [System.IO.Path]::DirectorySeparatorChar
+    }
     if ($manifestFullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-PackageManifest 'Manifest output must be outside the package root.'
     }
@@ -108,6 +134,7 @@ try {
     if (-not (Test-Path -LiteralPath $manifestParent -PathType Container)) {
         New-Item -ItemType Directory -Path $manifestParent -Force | Out-Null
     }
+    Assert-NoReparseAncestor -Path $manifestParent
 
     if ((Test-Path -LiteralPath $manifestFullPath -PathType Leaf) -and -not $Force) {
         Stop-PackageManifest "Manifest already exists; specify -Force to replace it: $manifestFullPath"

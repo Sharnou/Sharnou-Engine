@@ -8,6 +8,8 @@ $repo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $packer = Join-Path $repo 'tools\sharnou-gltf-pack.ps1'
 if (-not (Test-Path -LiteralPath $packer -PathType Leaf)) { throw "glTF transport helper is missing: $packer" }
 
+$script:packer = $packer
+
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('sharnou-gltf-transport-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
 $passed = 0

@@ -78,6 +78,158 @@ function Assert-SafeRelativePath {
     }
 }
 
+
+# ConvertFrom-Json in Windows PowerShell 5.1 does not provide a reliable
+# duplicate-object-member rejection contract. This bounded lexical walk checks
+# duplicate keys at every object depth; ConvertFrom-Json remains the syntax parser.
+$script:SizeGuardJsonText = ''
+$script:SizeGuardJsonIndex = 0
+
+function Skip-SizeGuardJsonWhitespace {
+    while ($script:SizeGuardJsonIndex -lt $script:SizeGuardJsonText.Length) {
+        $c = $script:SizeGuardJsonText[$script:SizeGuardJsonIndex]
+        if ($c -ne ' ' -and $c -ne [char]9 -and $c -ne [char]13 -and $c -ne [char]10) { break }
+        $script:SizeGuardJsonIndex++
+    }
+}
+
+function Read-SizeGuardJsonString {
+    $start = $script:SizeGuardJsonIndex
+    if ($start -ge $script:SizeGuardJsonText.Length -or $script:SizeGuardJsonText[$start] -ne '"') {
+        Stop-SizeGuard 'Malformed JSON string while checking duplicate object members.'
+    }
+    $script:SizeGuardJsonIndex++
+    while ($script:SizeGuardJsonIndex -lt $script:SizeGuardJsonText.Length) {
+        $c = $script:SizeGuardJsonText[$script:SizeGuardJsonIndex]
+        if ($c -eq '"') {
+            $script:SizeGuardJsonIndex++
+            $tokenLength = $script:SizeGuardJsonIndex - $start
+            $token = $script:SizeGuardJsonText.Substring($start, $tokenLength)
+            try {
+                return [string](ConvertFrom-Json -InputObject $token -ErrorAction Stop)
+            }
+            catch {
+                Stop-SizeGuard "Malformed JSON string while checking object member names: $($_.Exception.Message)"
+            }
+        }
+        if ($c -eq '\') {
+            $script:SizeGuardJsonIndex += 2
+        }
+        else {
+            $script:SizeGuardJsonIndex++
+        }
+    }
+    Stop-SizeGuard 'Unterminated JSON string while checking duplicate object members.'
+}
+
+function Read-SizeGuardJsonValue {
+    Skip-SizeGuardJsonWhitespace
+    if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length) {
+        Stop-SizeGuard 'Unexpected end of JSON while checking duplicate object members.'
+    }
+
+    $c = $script:SizeGuardJsonText[$script:SizeGuardJsonIndex]
+    if ($c -eq '"') {
+        $null = Read-SizeGuardJsonString
+        return
+    }
+
+    if ($c -eq '{') {
+        $script:SizeGuardJsonIndex++
+        Skip-SizeGuardJsonWhitespace
+        $keys = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+        if ($script:SizeGuardJsonIndex -lt $script:SizeGuardJsonText.Length -and
+            $script:SizeGuardJsonText[$script:SizeGuardJsonIndex] -eq '}') {
+            $script:SizeGuardJsonIndex++
+            return
+        }
+        while ($true) {
+            Skip-SizeGuardJsonWhitespace
+            $key = Read-SizeGuardJsonString
+            if (-not $keys.Add($key)) {
+                Stop-SizeGuard "Duplicate JSON object member name: '$key'."
+            }
+            Skip-SizeGuardJsonWhitespace
+            if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length -or
+                $script:SizeGuardJsonText[$script:SizeGuardJsonIndex] -ne ':') {
+                Stop-SizeGuard 'Malformed JSON object while checking duplicate member names.'
+            }
+            $script:SizeGuardJsonIndex++
+            Read-SizeGuardJsonValue
+            Skip-SizeGuardJsonWhitespace
+            if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length) {
+                Stop-SizeGuard 'Unterminated JSON object while checking duplicate member names.'
+            }
+            $separator = $script:SizeGuardJsonText[$script:SizeGuardJsonIndex]
+            if ($separator -eq ',') {
+                $script:SizeGuardJsonIndex++
+                continue
+            }
+            if ($separator -eq '}') {
+                $script:SizeGuardJsonIndex++
+                break
+            }
+            Stop-SizeGuard 'Malformed JSON object separator.'
+        }
+        return
+    }
+
+    if ($c -eq '[') {
+        $script:SizeGuardJsonIndex++
+        Skip-SizeGuardJsonWhitespace
+        if ($script:SizeGuardJsonIndex -lt $script:SizeGuardJsonText.Length -and
+            $script:SizeGuardJsonText[$script:SizeGuardJsonIndex] -eq ']') {
+            $script:SizeGuardJsonIndex++
+            return
+        }
+        while ($true) {
+            Read-SizeGuardJsonValue
+            Skip-SizeGuardJsonWhitespace
+            if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length) {
+                Stop-SizeGuard 'Unterminated JSON array while checking duplicate member names.'
+            }
+            $separator = $script:SizeGuardJsonText[$script:SizeGuardJsonIndex]
+            if ($separator -eq ',') {
+                $script:SizeGuardJsonIndex++
+                continue
+            }
+            if ($separator -eq ']') {
+                $script:SizeGuardJsonIndex++
+                break
+            }
+            Stop-SizeGuard 'Malformed JSON array separator.'
+        }
+        return
+    }
+
+    # Scalars are delimited by JSON structural characters or whitespace.
+    $scalarStart = $script:SizeGuardJsonIndex
+    while ($script:SizeGuardJsonIndex -lt $script:SizeGuardJsonText.Length) {
+        $c = $script:SizeGuardJsonText[$script:SizeGuardJsonIndex]
+        if ($c -eq ',' -or $c -eq ']' -or $c -eq '}' -or
+            $c -eq ' ' -or $c -eq [char]9 -or $c -eq [char]13 -or $c -eq [char]10) {
+            break
+        }
+        $script:SizeGuardJsonIndex++
+    }
+    if ($script:SizeGuardJsonIndex -eq $scalarStart) {
+        Stop-SizeGuard 'Invalid JSON scalar while checking duplicate member names.'
+    }
+}
+
+function Assert-NoDuplicateJsonObjectMembers {
+    param([Parameter(Mandatory = $true)][string] $JsonText)
+    $script:SizeGuardJsonText = $JsonText
+    $script:SizeGuardJsonIndex = 0
+    Read-SizeGuardJsonValue
+    Skip-SizeGuardJsonWhitespace
+    if ($script:SizeGuardJsonIndex -ne $script:SizeGuardJsonText.Length) {
+        Stop-SizeGuard 'Trailing data after JSON root value.'
+    }
+    $script:SizeGuardJsonText = ''
+    $script:SizeGuardJsonIndex = 0
+}
+
 try {
     $scriptRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
     $repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..'))
@@ -119,7 +271,20 @@ try {
         Stop-SizeGuard 'Package manifest is empty.'
     }
 
-    $manifestText = [System.IO.File]::ReadAllText($manifestFullPath, [System.Text.Encoding]::UTF8)
+    $manifestBytes = [System.IO.File]::ReadAllBytes($manifestFullPath)
+    if ($manifestBytes.Length -ge 3 -and
+        $manifestBytes[0] -eq 0xEF -and $manifestBytes[1] -eq 0xBB -and $manifestBytes[2] -eq 0xBF) {
+        Stop-SizeGuard 'Package manifest must be UTF-8 without a byte-order mark (BOM).'
+    }
+    try {
+        $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+        $manifestText = $strictUtf8.GetString($manifestBytes)
+    }
+    catch {
+        Stop-SizeGuard "Package manifest is not valid UTF-8: $($_.Exception.Message)"
+    }
+
+    Assert-NoDuplicateJsonObjectMembers -JsonText $manifestText
     try {
         $manifest = ConvertFrom-Json -InputObject $manifestText -ErrorAction Stop
     }

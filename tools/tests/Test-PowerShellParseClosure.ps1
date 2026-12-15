@@ -77,13 +77,21 @@ foreach ($file in @($scriptFiles.ToArray() | Sort-Object FullName)) {
     $relative = $file.FullName.Substring($rootPrefix.Length).Replace([string][char]92, '/')
     $tokens = $null
     $errors = $null
+    $encodingOutcome = 'UTF8'
     try {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+        $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+            $encodingOutcome = 'UTF8_BOM_REJECTED'
+            throw 'PowerShell source must be UTF-8 without a BOM for deterministic parsing.'
+        }
+        $utf8 = [System.Text.UTF8Encoding]::new($false, $true)
+        $sourceText = $utf8.GetString($bytes)
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($sourceText, [ref]$tokens, [ref]$errors, $file.FullName)
         $fileErrors = @($errors)
     } catch {
         $fileErrors = @([pscustomobject]@{
-            Message = "Parser invocation failed: $($_.Exception.Message)"
-            ErrorId = 'PARSER_INVOCATION_FAILED'
+            Message = "Source decoding/parser invocation failed: $($_.Exception.Message)"
+            ErrorId = 'SOURCE_DECODE_OR_PARSER_INVOCATION_FAILED'
             Extent = [pscustomobject]@{ StartLineNumber = 0; StartColumnNumber = 0; Text = '' }
         })
     }
@@ -92,6 +100,7 @@ foreach ($file in @($scriptFiles.ToArray() | Sort-Object FullName)) {
         path = $relative
         token_count = @($tokens).Count
         parser_error_count = $fileErrors.Count
+        encoding = $encodingOutcome
     })
 
     foreach ($errorRecord in $fileErrors) {

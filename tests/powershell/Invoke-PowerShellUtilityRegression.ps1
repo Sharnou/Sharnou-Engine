@@ -48,6 +48,12 @@ $testSuites = @(
         report = 'Build/PowerShellEvidence/RuntimePackageManifestTests.json'
         schema = 'sharnou-runtime-package-manifest-tests/1'
         minimum = 8
+    },
+    [pscustomobject]@{
+        path = 'tests/powershell/Test-ToolchainBoundary.ps1'
+        report = 'Build/PowerShellEvidence/ToolchainBoundaryTests.json'
+        schema = 'sharnou-toolchain-boundary-tests/1'
+        minimum = 7
     }
 )
 
@@ -95,10 +101,13 @@ $inputPaths = @(
     'tools/sharnou-policy.rules.json',
     'tools/sharnou-gltf-pack.ps1',
     'tools/new-runtime-package-manifest.ps1',
+    'toolchain/verify-sharnou-toolchain.ps1',
+    'toolchain/build-sharnou-engine.ps1',
     'tests/powershell/Test-SizeGuard.ps1',
     'tests/powershell/Test-PolicyGuard.ps1',
     'tests/powershell/Test-GltfTransport.ps1',
     'tests/powershell/Test-RuntimePackageManifest.ps1',
+    'tests/powershell/Test-ToolchainBoundary.ps1',
     'tests/powershell/Invoke-PowerShellUtilityRegression.ps1',
     '.github/workflows/powershell-utilities.yml'
 )

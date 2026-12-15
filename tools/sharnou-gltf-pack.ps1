@@ -15,6 +15,74 @@ function Stop-GltfTransport {
     throw "SHARNOU_GLTF_TRANSPORT: $Message"
 }
 
+function Read-GzipTrailerSize {
+    param([Parameter(Mandatory = $true)][System.IO.Stream] $Stream)
+
+    if (-not $Stream.CanSeek -or $Stream.Length -lt 18) {
+        Stop-GltfTransport 'GZIP input is too short to contain a complete header and trailer.'
+    }
+
+    $Stream.Position = 0
+    $header = New-Object byte[] 10
+    $read = $Stream.Read($header, 0, $header.Length)
+    if ($read -ne $header.Length) {
+        Stop-GltfTransport 'GZIP fixed header is truncated.'
+    }
+    if ($header[0] -ne 0x1F -or $header[1] -ne 0x8B -or $header[2] -ne 8) {
+        Stop-GltfTransport 'Input does not have a valid GZIP signature and DEFLATE method.'
+    }
+
+    $flags = [int]$header[3]
+    if (($flags -band 0xE0) -ne 0) {
+        Stop-GltfTransport 'GZIP header uses reserved flag bits.'
+    }
+    $trailerStart = [Int64]($Stream.Length - 8)
+
+    if (($flags -band 0x04) -ne 0) {
+        $xlenBytes = New-Object byte[] 2
+        if ($Stream.Read($xlenBytes, 0, 2) -ne 2) {
+            Stop-GltfTransport 'GZIP extra-field length is truncated.'
+        }
+        $extraLength = [int][System.BitConverter]::ToUInt16($xlenBytes, 0)
+        if (($Stream.Position + $extraLength) -gt $trailerStart) {
+            Stop-GltfTransport 'GZIP extra field overlaps or exceeds the trailer.'
+        }
+        $Stream.Position += $extraLength
+    }
+
+    foreach ($flag in @(0x08, 0x10)) {
+        if (($flags -band $flag) -ne 0) {
+            $terminated = $false
+            while ($Stream.Position -lt $trailerStart) {
+                if ($Stream.ReadByte() -eq 0) {
+                    $terminated = $true
+                    break
+                }
+            }
+            if (-not $terminated) {
+                Stop-GltfTransport 'GZIP optional name/comment field is not terminated before the trailer.'
+            }
+        }
+    }
+
+    if (($flags -band 0x02) -ne 0) {
+        if (($Stream.Position + 2) -gt $trailerStart) {
+            Stop-GltfTransport 'GZIP header checksum field is truncated.'
+        }
+        $Stream.Position += 2
+    }
+    if ($Stream.Position -gt $trailerStart) {
+        Stop-GltfTransport 'GZIP header fields overlap the trailer.'
+    }
+
+    $Stream.Position = $Stream.Length - 4
+    $sizeBytes = New-Object byte[] 4
+    if ($Stream.Read($sizeBytes, 0, 4) -ne 4) {
+        Stop-GltfTransport 'GZIP uncompressed-size trailer is truncated.'
+    }
+    return [UInt32][System.BitConverter]::ToUInt32($sizeBytes, 0)
+}
+
 function Copy-GzipBounded {
     param(
         [Parameter(Mandatory = $true)][string] $Source,
@@ -38,6 +106,12 @@ function Copy-GzipBounded {
         )
         if ($sourceStream.Length -eq 0) {
             Stop-GltfTransport 'Empty input files are not valid transport payloads.'
+        }
+
+        $expectedGzipSize = $null
+        if (-not $Compress) {
+            $expectedGzipSize = Read-GzipTrailerSize -Stream $sourceStream
+            $sourceStream.Position = 0
         }
 
         $destinationStream = [System.IO.File]::Open(
@@ -89,6 +163,14 @@ function Copy-GzipBounded {
         }
         $codec.Dispose()
         $codec = $null
+
+        if (-not $Compress) {
+            $actualGzipSize = [UInt32]($totalBytes % [UInt64]4294967296)
+            if ($actualGzipSize -ne $expectedGzipSize) {
+                Stop-GltfTransport "GZIP uncompressed-size trailer mismatch; trailer=$expectedGzipSize actual=$actualGzipSize. Input may be truncated or corrupt."
+            }
+        }
+
         $destinationStream.Flush()
         return $totalBytes
     } finally {

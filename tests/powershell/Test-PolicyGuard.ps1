@@ -73,6 +73,11 @@ function Invoke-PolicyCase {
         throw "CASE FAILED [$Name]: unexpected report schema."
     }
 
+    $violationCodes = @()
+    if ($report.violations) {
+        $violationCodes = @($report.violations | ForEach-Object { [string]$_.code })
+    }
+
     if ($ExpectedPass) {
         if ($rejected -or $report.outcome -cne 'PASS' -or $report.violationCount -ne 0) {
             throw "CASE FAILED [$Name]: expected PASS; rejected=$rejected; report=$($report | ConvertTo-Json -Depth 8); error=$failure"
@@ -82,8 +87,8 @@ function Invoke-PolicyCase {
         if (-not $rejected -or $report.outcome -cne 'REJECT' -or $report.violationCount -lt 1) {
             throw "CASE FAILED [$Name]: expected policy rejection; rejected=$rejected; report=$($report | ConvertTo-Json -Depth 8)"
         }
-        if ($ExpectedCode -and @($report.violations.code) -notcontains $ExpectedCode) {
-            throw "CASE FAILED [$Name]: expected violation code '$ExpectedCode'; got '$(@($report.violations.code) -join ', ')'."
+        if ($ExpectedCode -and $violationCodes -notcontains $ExpectedCode) {
+            throw "CASE FAILED [$Name]: expected violation code '$ExpectedCode'; got '$($violationCodes -join ', ')'."
         }
     }
 
@@ -93,7 +98,7 @@ function Invoke-PolicyCase {
         expected = if ($ExpectedPass) { 'PASS' } else { 'REJECT' }
         observed = if ($rejected) { 'REJECT' } else { 'PASS' }
         violationCount = [int]$report.violationCount
-        violationCodes = @($report.violations.code)
+        violationCodes = $violationCodes
     })
 }
 

@@ -141,6 +141,11 @@ Write-Host "Do not invoke cmake or msbuild."
         Invoke-PolicyTest
     }
 
+    foreach ($case in $results) {
+        $detailText = if ($case.PSObject.Properties['detail']) { [string]$case.detail } else { '' }
+        Write-Host ('FIXTURE_RESULT ' + $case.name + ' ' + $case.outcome + ' ' + $detailText)
+    }
+
     $report = [pscustomobject]@{
         schema = 'sharnou-policy-tests/1'
         passed = $passed

@@ -134,6 +134,16 @@ try {
     Write-Fixture -Root $wrapper -RelativePath 'wrapper.ps1' -Text ('powershell.exe -NoProfile -Command "' + $tokens.tool3 + ' --version"')
     Invoke-PolicyCase -Name 'powershell-command-wrapper-rejected' -Root $wrapper -ExpectedPass $false
 
+    $fallbackClean = Join-Path $temp 'ast-fallback-clean'
+    New-Item -ItemType Directory -Path $fallbackClean -Force | Out-Null
+    Write-Fixture -Root $fallbackClean -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + "Write-Output 'cmake.exe is a string, not a command'")
+    Invoke-PolicyCase -Name 'ast-parser-error-uses-safe-lexical-fallback' -Root $fallbackClean -ExpectedPass $true
+
+    $fallbackBlocked = Join-Path $temp 'ast-fallback-blocked'
+    New-Item -ItemType Directory -Path $fallbackBlocked -Force | Out-Null
+    Write-Fixture -Root $fallbackBlocked -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + '& ' + $tokens.tool3 + '.exe --version')
+    Invoke-PolicyCase -Name 'ast-parser-error-fallback-still-rejects-prohibited-command' -Root $fallbackBlocked -ExpectedPass $false
+
     $comments = Join-Path $temp 'comments-only'
     New-Item -ItemType Directory -Path $comments -Force | Out-Null
     Write-Fixture -Root $comments -RelativePath 'comments.ps1' -Text ('# ' + $tokens.tool1 + '.exe is only mentioned in a comment' + [Environment]::NewLine)

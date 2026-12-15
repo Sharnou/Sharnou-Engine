@@ -263,6 +263,40 @@ try {
     $r = Manifest-Write-Test $producerPackage $tooSmallManifest 1
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('exceeds limit') -and -not (Test-Path -LiteralPath $tooSmallManifest)) 'manifest producer does not publish a package exceeding the size limit' $r.output
 
+    $boundedPackage = Join-Path $temp 'manifest-bounded-inventory'
+    New-Item -ItemType Directory -Path $boundedPackage -Force | Out-Null
+    $null = Make-Record $boundedPackage 'SharnouEngine.exe' ([byte[]](1,2))
+    $null = Make-Record $boundedPackage 'one.bin' ([byte[]](3,4))
+    $null = Make-Record $boundedPackage 'two.bin' ([byte[]](5,6))
+    $boundedManifest = Join-Path $temp 'BoundedInventoryManifest.json'
+    $r = Manifest-Write-Test $boundedPackage $boundedManifest 100 -maximumMembers 2
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('maximum entry count 2') -and -not (Test-Path -LiteralPath $boundedManifest)) 'manifest producer enforces filesystem inventory bounds' $r.output
+
+    $lockedPackage = Join-Path $temp 'manifest-locked-package'
+    New-Item -ItemType Directory -Path $lockedPackage -Force | Out-Null
+    $lockedExe = Join-Path $lockedPackage 'SharnouEngine.exe'
+    [IO.File]::WriteAllBytes($lockedExe,[byte[]](1..32))
+    $lockedStream = [IO.File]::Open($lockedExe,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    $lockedManifest = Join-Path $temp 'LockedPackageManifest.json'
+    try {
+        $r = Manifest-Write-Test $lockedPackage $lockedManifest
+    }
+    finally {
+        $lockedStream.Dispose()
+    }
+    Assert-Case ($r.code -ne 0 -and -not (Test-Path -LiteralPath $lockedManifest)) 'manifest producer fails closed when a package file is locked against read access' $r.output
+
+    $junctionPackage = Join-Path $temp 'manifest-reparse-package'
+    $junctionTarget = Join-Path $temp 'manifest-reparse-target'
+    New-Item -ItemType Directory -Path $junctionPackage,$junctionTarget -Force | Out-Null
+    $null = Make-Record $junctionPackage 'SharnouEngine.exe' ([byte[]](1,2,3))
+    $junctionPath = Join-Path $junctionPackage 'ExternalDirectory'
+    New-Item -ItemType Junction -Path $junctionPath -Target $junctionTarget -ErrorAction Stop | Out-Null
+    $junctionManifest = Join-Path $temp 'JunctionPackageManifest.json'
+    $r = Manifest-Write-Test $junctionPackage $junctionManifest
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('reparse point') -and -not (Test-Path -LiteralPath $junctionManifest)) 'manifest producer rejects directory reparse points before publication' $r.output
+    Remove-Item -LiteralPath $junctionPath -Force -ErrorAction SilentlyContinue
+
     # Policy positive fixture: valid assets, a documentary comment and an ignored legacy directory.
     New-Item -ItemType Directory -Path (Join-Path $policy 'src'),(Join-Path $policy 'assets\textures'),(Join-Path $policy 'assets\models'),(Join-Path $policy 'legacy') -Force | Out-Null
     Save-Text (Join-Path $policy 'src\comment.ps1') ("# cmake.exe --build ." + [Environment]::NewLine + "Write-Output 'clean'" + [Environment]::NewLine)

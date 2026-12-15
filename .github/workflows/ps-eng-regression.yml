@@ -1,0 +1,65 @@
+name: Sharnou Engine PowerShell Regression
+
+on:
+  push:
+    branches:
+      - "ps-eng/**"
+    paths:
+      - "tools/size_guard.ps1"
+      - "tests/powershell/**"
+      - ".github/workflows/ps-eng-regression.yml"
+  pull_request:
+    paths:
+      - "tools/size_guard.ps1"
+      - "tests/powershell/**"
+      - ".github/workflows/ps-eng-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  size-guard-regression:
+    name: Windows size-guard positive and negative fixtures
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record Windows and PowerShell environment
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          Write-Host "Source SHA: $env:GITHUB_SHA"
+          Write-Host "OS: $($os.Caption) build $($os.BuildNumber)"
+          Write-Host "Architecture: $env:RUNNER_ARCH"
+          Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+          Write-Host "PowerShell edition: $($PSVersionTable.PSEdition)"
+
+      - name: Run size-guard positive and negative fixtures
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/PowerShell-SizeGuard.Tests.json'
+          pwsh -NoLogo -NoProfile -NonInteractive -File .\tests\powershell\Test-SizeGuard.ps1 -GuardPath .\tools\size_guard.ps1 -ReportPath $report
+          if ($LASTEXITCODE -ne 0) { throw "Size-guard regression suite failed: $LASTEXITCODE" }
+
+      - name: Verify test report completeness
+        shell: pwsh
+        run: |
+          $path = '.\Build\Evidence\PowerShell-SizeGuard.Tests.json'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Size-guard regression report is missing.' }
+          $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+          if ($report.schema -cne 'sharnou-size-guard-tests/1') { throw 'Unexpected test-report schema.' }
+          if ($report.outcome -cne 'PASS' -or $report.total -ne 13 -or $report.passed -ne 13 -or $report.failed -ne 0) {
+            throw ('Size-guard fixture report failed or is incomplete: ' + ($report | ConvertTo-Json -Depth 10))
+          }
+          Write-Host "PASS: $($report.passed)/$($report.total) size-guard regression fixtures."
+
+      - name: Upload raw regression report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-PowerShell-SizeGuard-${{ github.sha }}
+          path: Build/Evidence/PowerShell-SizeGuard.Tests.json
+          if-no-files-found: warn
+          retention-days: 30

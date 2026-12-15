@@ -199,10 +199,14 @@ function Get-PeLookupCount {
 }
 
 function New-MutatedPeFixture {
-    param([string]$Name, [scriptblock]$Mutator)
+    param(
+        [string]$Name,
+        [scriptblock]$Mutator,
+        [object]$Argument = $null
+    )
     [byte[]]$bytes = [System.IO.File]::ReadAllBytes($script:enginePath)
     $layout = Get-PeLayout -Bytes $bytes
-    & $Mutator $bytes $layout
+    & $Mutator $bytes $layout $Argument
     $path = Join-Path $script:tempRoot ($Name + '.exe')
     [System.IO.File]::WriteAllBytes($path, $bytes)
     return $path
@@ -412,14 +416,14 @@ try {
     )) {
         $index = [int]$directoryCase.index
         $name = [string]$directoryCase.name
-        $directoryFixture = New-MutatedPeFixture -Name ('unexpected-directory-' + $name.ToLowerInvariant()) -Mutator {
-            param($bytes, $layout)
-            $index = [int]$args[0]
+        $directoryFixture = New-MutatedPeFixture -Name ('unexpected-directory-' + $name.ToLowerInvariant()) -Argument $index -Mutator {
+            param($bytes, $layout, $directoryIndex)
+            $index = [int]$directoryIndex
             $entry = $layout.OptionalOffset + 112 + ($index * 8)
             $directoryRva = if ($index -eq 4) { 0x200 } else { 0x5000 }
             Write-PeU32 -Bytes $bytes -Offset $entry -Value ([uint32]$directoryRva)
             Write-PeU32 -Bytes $bytes -Offset ($entry + 4) -Value ([uint32]8)
-        }.GetNewClosure()
+        }
         Invoke-ExpectedBinaryReject -Name ("unexpected {0} directory is rejected" -f $name) -BinaryPath $directoryFixture -ExpectedError ("Unsupported PE data directory index {0} ({1}) is present" -f $index, $name)
     }
 

@@ -81,6 +81,7 @@ $destinationStream = $null
 $codec = $null
 $totalInputBytes = [long]0
 $totalOutputBytes = [long]0
+$expectedGzipSize = [uint32]0
 $buffer = New-Object byte[] 8192
 $committed = $false
 
@@ -103,6 +104,16 @@ try {
             $header[2] -ne 0x08 -or (($header[3] -band 0xE0) -ne 0)) {
             Stop-GltfTransport 'Input does not have a supported GZip header.'
         }
+        $trailer = New-Object byte[] 8
+        $sourceStream.Position = $sourceStream.Length - 8
+        $trailerRead = $sourceStream.Read($trailer, 0, $trailer.Length)
+        if ($trailerRead -ne 8) {
+            Stop-GltfTransport 'GZip trailer is truncated.'
+        }
+        # GZipStream validates the CRC32 when the member is fully consumed.
+        # The ISIZE check independently catches truncated/missing footer bytes,
+        # which some GZipStream implementations otherwise treat as clean EOF.
+        $expectedGzipSize = [System.BitConverter]::ToUInt32($trailer, 4)
         $sourceStream.Position = 0
     }
 
@@ -155,9 +166,19 @@ try {
         $destinationStream.Flush()
     }
 
-    if ($Mode -eq 'decompress') { $totalInputBytes = $sourceStream.Length }
+    if ($Mode -eq 'decompress') {
+        $totalInputBytes = $sourceStream.Length
+    }
     $codec.Dispose()
     $codec = $null
+
+    if ($Mode -eq 'decompress') {
+        $actualGzipSize = [uint32]($totalOutputBytes -band 0xFFFFFFFFL)
+        if ($actualGzipSize -ne $expectedGzipSize) {
+            Stop-GltfTransport "GZip ISIZE mismatch: trailer=$expectedGzipSize decompressed=$actualGzipSize."
+        }
+    }
+
     $destinationStream.Flush()
     $totalOutputBytes = $destinationStream.Length
     if ($totalOutputBytes -gt $MaxOutputBytes) {

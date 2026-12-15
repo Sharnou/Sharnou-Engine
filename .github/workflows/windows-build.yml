@@ -110,6 +110,18 @@ jobs:
           }
           Write-Host "PASS: policy validator fixtures $($report.passed)/$($report.total)."
 
+      - name: Execute glTF gzip transport positive and negative fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Test-GltfTransport.ps1 | Out-String
+          $output | Out-File -LiteralPath Build/Evidence/PowerShell/GltfTransportTests.json -Encoding utf8
+          $report = $output | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-gltf-transport-tests/1' -or $report.passed -ne 9 -or $report.failed -ne 0) {
+            throw "glTF transport regression tests failed: $output"
+          }
+          Write-Host "PASS: glTF transport fixtures $($report.passed)/$($report.total)."
+
       - name: Verify policy against exact repository tree
         shell: pwsh
         run: |

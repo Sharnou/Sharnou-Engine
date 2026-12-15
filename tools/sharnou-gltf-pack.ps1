@@ -161,6 +161,7 @@ if (Test-Path -LiteralPath $outputFullPath) {
 }
 
 $tempPath = Join-Path $outputDirectory ([System.IO.Path]::GetFileName($outputFullPath) + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+$backupPath = Join-Path $outputDirectory ([System.IO.Path]::GetFileName($outputFullPath) + '.' + [Guid]::NewGuid().ToString('N') + '.bak')
 $inputBytes = [UInt64]$inputItem.Length
 try {
     $processedBytes = Copy-GzipBounded -Source $inputPath -Destination $tempPath -Compress ($Mode -eq 'compress') -MaximumBytes $MaxExpandedBytes
@@ -169,13 +170,19 @@ try {
         if (-not $Force) {
             Stop-GltfTransport "Output appeared during processing and -Force was not set: $outputFullPath"
         }
-        [System.IO.File]::Replace($tempPath, $outputFullPath, $null)
+        [System.IO.File]::Replace($tempPath, $outputFullPath, $backupPath)
+        if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+            Remove-Item -LiteralPath $backupPath -Force
+        }
     } else {
         [System.IO.File]::Move($tempPath, $outputFullPath)
     }
 } finally {
     if (Test-Path -LiteralPath $tempPath -PathType Leaf) {
         Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+        Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
     }
 }
 

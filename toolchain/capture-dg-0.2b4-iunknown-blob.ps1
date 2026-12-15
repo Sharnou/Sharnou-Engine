@@ -32,10 +32,13 @@ function FindSdkHeader([string]$Name,[string]$SdkRoot) {
     }
     return $null
 }
-function GetSpan([string]$Id,[string]$Header,[string]$Pattern,$HeaderTexts,$HeaderPaths) {
+function GetSpan([string]$Id,[string]$Header,[string]$Pattern,$HeaderTexts,$HeaderPaths,[int]$MatchIndex=0) {
     $source = [string]$HeaderTexts[$Header]
-    $match = [regex]::Match($source,$Pattern)
-    if (!$match.Success) { throw "Required declaration/source span not found: $Id in $Header" }
+    $matches = [regex]::Matches($source,$Pattern)
+    if ($MatchIndex -lt 0 -or $MatchIndex -ge $matches.Count) {
+        throw "Required declaration/source span not found: $Id in $Header at match index $MatchIndex."
+    }
+    $match = $matches[$MatchIndex]
     $value = $match.Value.TrimEnd([char[]]@(13,10))
     $start = ([regex]::Matches($source.Substring(0,$match.Index),[string][char]10)).Count + 1
     $end = $start + ([regex]::Matches($value,[string][char]10)).Count
@@ -125,31 +128,52 @@ foreach ($name in $discoveryHeaders) {
 }
 
 $unknownCppPattern = '(?ms)MIDL_INTERFACE\("(?<uuid>00000000-0000-0000-C000-000000000046)"\)\s*IUnknown\s*\{.*?\};'
-$unknownCpp=$null; $unknownCppHeader=$null; $unknownC=$null; $unknownCHeader=$null; $unknownInterfaceC=$null; $unknownInterfaceCHeader=$null
-foreach ($name in @($HeaderTexts.Keys)) {
-    $source = [string]$HeaderTexts[$name]
-    $cpp = [regex]::Match($source,$unknownCppPattern)
-    if ($cpp.Success) {
-        if ($null -ne $unknownCpp) { throw "Multiple IUnknown C++ definition blocks found; manual reconciliation required." }
-        $unknownCpp=$cpp; $unknownCppHeader=$name
+$unknownCppHeader = "unknwn.h"
+$unknownCppVariants = [Collections.Generic.List[object]]::new()
+foreach ($candidateHeader in @("unknwn.h","unknwnbase.h")) {
+    if (-not $HeaderTexts.ContainsKey($candidateHeader)) {
+        throw "Required Microsoft IUnknown declaration header was not captured: $candidateHeader"
     }
-    $c = [regex]::Match($source,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    if ($c.Success) { $unknownC=$c; $unknownCHeader=$name }
-    $ci = [regex]::Match($source,'(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};')
-    if ($ci.Success) { $unknownInterfaceC=$ci; $unknownInterfaceCHeader=$name }
+    $candidateSource = [string]$HeaderTexts[$candidateHeader]
+    $candidateMatches = [regex]::Matches($candidateSource,$unknownCppPattern)
+    if ($candidateMatches.Count -ne 2) {
+        throw "Expected two mutually exclusive Microsoft IUnknown C++ declaration variants in $candidateHeader; found $($candidateMatches.Count)."
+    }
+    for ($candidateIndex = 0; $candidateIndex -lt $candidateMatches.Count; $candidateIndex++) {
+        $candidate = $candidateMatches[$candidateIndex]
+        $candidateNames = @([regex]::Matches($candidate.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(') | ForEach-Object {$_.Groups["name"].Value})
+        if (($candidateNames -join ",") -ne "QueryInterface,AddRef,Release" -or
+            $candidate.Groups["uuid"].Value -ne "00000000-0000-0000-C000-000000000046") {
+            throw "IUnknown C++ variant method order or IID mismatch in $candidateHeader at variant $candidateIndex."
+        }
+        $variantText = $candidate.Value.TrimEnd([char[]]@(13,10))
+        $variantLine = ([regex]::Matches($candidateSource.Substring(0,$candidate.Index),[string][char]10)).Count + 1
+        $variantId = if ($candidateHeader -ceq "unknwn.h") {
+            if ($candidateIndex -eq 0) { "IUNKNOWN_CPP_DECLARATION" } else { "IUNKNOWN_CPP_DECLARATION_ALT" }
+        } else {
+            if ($candidateIndex -eq 0) { "IUNKNOWN_CPP_DECLARATION_BASE" } else { "IUNKNOWN_CPP_DECLARATION_BASE_ALT" }
+        }
+        $unknownCppVariants.Add([pscustomobject]@{
+            header=$candidateHeader;variant_index=$candidateIndex;source_span_id=$variantId
+            iid_uuid=$candidate.Groups["uuid"].Value;method_order=$candidateNames
+            byte_start=$candidate.Index;byte_length=[Text.Encoding]::UTF8.GetByteCount($variantText)
+            line_start=$variantLine;sha256_utf8=HashBytes ([Text.Encoding]::UTF8.GetBytes($variantText))
+        })
+    }
 }
-if ($null -eq $unknownCpp -or $null -eq $unknownC -or $null -eq $unknownInterfaceC -or $null -eq $unknownInterfaceCHeader) {
-    throw "Could not establish complete Microsoft IUnknown C++ and C/vtable declarations from captured installed headers."
+$unknownCppMatches = [regex]::Matches([string]$HeaderTexts[$unknownCppHeader],$unknownCppPattern)
+$unknownCpp = $unknownCppMatches[0]
+$unknownCppNames = @([regex]::Matches($unknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(') | ForEach-Object {$_.Groups["name"].Value})
+$unknownUuid = $unknownCpp.Groups["uuid"].Value
+$unknownCHeader = $unknownCppHeader
+$unknownC = [regex]::Match([string]$HeaderTexts[$unknownCHeader],'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
+$unknownInterfaceCHeader = $unknownCppHeader
+$unknownInterfaceC = [regex]::Match([string]$HeaderTexts[$unknownInterfaceCHeader],'(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};')
+if (-not $unknownC.Success -or -not $unknownInterfaceC.Success) {
+    throw "Could not establish the canonical Microsoft IUnknown C/vtable definitions in $unknownCppHeader."
 }
 $unknownMethodNames = @([regex]::Matches($unknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)') | ForEach-Object {$_.Groups["name"].Value})
 if (($unknownMethodNames -join ",") -ne "QueryInterface,AddRef,Release") { throw "IUnknown C vtable order mismatch: $($unknownMethodNames -join ',')." }
-$unknownCppNames = @([regex]::Matches($unknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(') | ForEach-Object {$_.Groups["name"].Value})
-if (($unknownCppNames -join ",") -ne "QueryInterface,AddRef,Release") { throw "IUnknown C++ declaration order mismatch: $($unknownCppNames -join ',')." }
-$unknownUuid = $unknownCpp.Groups["uuid"].Value
-$unknownCppSpan = GetSpan "IUNKNOWN_CPP_DECLARATION" $unknownCppHeader $unknownCppPattern $HeaderTexts $HeaderPaths
-$unknownCSpan = GetSpan "IUNKNOWN_C_VTABLE" $unknownCHeader '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $HeaderTexts $HeaderPaths
-$unknownCInterfaceSpan = GetSpan "IUNKNOWN_C_INTERFACE_POINTER" $unknownInterfaceCHeader '(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths
-
 $blobCppPattern = '(?ms)MIDL_INTERFACE\("(?<uuid>8BA5FB08-5195-40e2-AC58-0D989C3A0102)"\)\s*ID3D10Blob\s*:\s*public\s+IUnknown\s*\{.*?\};'
 $blobCpp = [regex]::Match($HeaderTexts["d3dcommon.h"],$blobCppPattern)
 $blobC = [regex]::Match($HeaderTexts["d3dcommon.h"],'(?ms)typedef struct ID3D10BlobVtbl\s*\{.*?\}\s*ID3D10BlobVtbl;')
@@ -166,7 +190,10 @@ if (($blobCppNames -join ",") -ne "GetBufferPointer,GetBufferSize") { throw "ID3
 
 $spans = [Collections.Generic.List[object]]::new()
 $spanCandidates = @(
-    (GetSpan "IUNKNOWN_CPP_DECLARATION" $unknownCppHeader $unknownCppPattern $HeaderTexts $HeaderPaths),
+    (GetSpan "IUNKNOWN_CPP_DECLARATION" $unknownCppHeader $unknownCppPattern $HeaderTexts $HeaderPaths 0),
+    (GetSpan "IUNKNOWN_CPP_DECLARATION_ALT" $unknownCppHeader $unknownCppPattern $HeaderTexts $HeaderPaths 1),
+    (GetSpan "IUNKNOWN_CPP_DECLARATION_BASE" "unknwnbase.h" $unknownCppPattern $HeaderTexts $HeaderPaths 0),
+    (GetSpan "IUNKNOWN_CPP_DECLARATION_BASE_ALT" "unknwnbase.h" $unknownCppPattern $HeaderTexts $HeaderPaths 1),
     (GetSpan "IUNKNOWN_C_VTABLE" $unknownCHeader '(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;' $HeaderTexts $HeaderPaths),
     (GetSpan "IUNKNOWN_C_INTERFACE_POINTER" $unknownInterfaceCHeader '(?ms)interface IUnknown\s*\{\s*CONST_VTBL\s+struct IUnknownVtbl\s*\*lpVtbl;\s*\};' $HeaderTexts $HeaderPaths),
     (GetSpan "ID3D10BLOB_CPP_INHERITANCE_AND_METHODS" "d3dcommon.h" $blobCppPattern $HeaderTexts $HeaderPaths),
@@ -257,7 +284,8 @@ $unknownDeclaration=[pscustomobject]@{
         @{index=1;name="AddRef";return_type="ULONG";return_width_bytes=4;return_signedness="unsigned";parameters=@()},
         @{index=2;name="Release";return_type="ULONG";return_width_bytes=4;return_signedness="unsigned";parameters=@()}
     )
-    source_spans=@("IUNKNOWN_CPP_DECLARATION","IUNKNOWN_C_VTABLE","IUNKNOWN_C_INTERFACE_POINTER")
+    source_spans=@("IUNKNOWN_CPP_DECLARATION","IUNKNOWN_CPP_DECLARATION_ALT","IUNKNOWN_CPP_DECLARATION_BASE","IUNKNOWN_CPP_DECLARATION_BASE_ALT","IUNKNOWN_C_VTABLE","IUNKNOWN_C_INTERFACE_POINTER")
+    cpp_source_variants=@($unknownCppVariants.ToArray())
     calling_convention="STDMETHODCALLTYPE";source_macro_branch="WIN32 maps STDMETHODCALLTYPE to __stdcall"
     x64_abi_reconciliation="The accepted B.2 Windows AMD64 ABI governs the x64 call frame; the source spelling does not create a distinct 32-bit stack-cleanup convention."
     no_runtime_queryinterface=$true;no_addref_release_calls=$true

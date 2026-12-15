@@ -299,7 +299,7 @@ $unknownVtable=[pscustomobject]@{
         @{index=2;method="Release";pointer_slot_bytes=8}
     )
     slot_count=3;pointer_slot_width_bytes=8;calculated_amd64_vtable_array_bytes=24
-    calculation="3 source-declared function-pointer slots × accepted AMD64 pointer width 8 bytes = 24 bytes; layout arithmetic only, no runtime vtable inspection."
+    calculation="3 source-declared function-pointer slots x accepted AMD64 pointer width 8 bytes = 24 bytes; layout arithmetic only, no runtime vtable inspection."
 }
 $blobInterface=[pscustomobject]@{
     schema="sharnou-dg-0.2b4-blob-interface/1";status="SOURCE_CAPTURED_PENDING_INDEPENDENT_VERIFICATION"
@@ -358,7 +358,7 @@ $provenance=[pscustomobject]@{
     capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or mirror.","Official Microsoft Learn pages fetched read-only and stored with raw response body bytes, status, time and digest.","No compiler, DLL load, COM activation/method, QueryInterface, AddRef, Release, blob allocation, buffer access, D3DCompiler call or Engine runtime/import/EXE modification.")
 }
 $diff=[Text.StringBuilder]::new()
-[void]$diff.AppendLine("# DG-0.2B.4 — IUnknown and ID3D10Blob declaration reconciliation")
+[void]$diff.AppendLine("# DG-0.2B.4 - IUnknown and ID3D10Blob declaration reconciliation")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("**Status:** source and official documentation captured; independent verifier and external archive inspection pending. No acceptance is claimed.")
 [void]$diff.AppendLine("Source revision: ${env:GITHUB_SHA}. SDK: ${sdkVersion}. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
@@ -368,7 +368,7 @@ $diff=[Text.StringBuilder]::new()
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## ID3D10Blob / ID3DBlob")
 [void]$diff.AppendLine("ID3D10Blob derives from IUnknown. Its C vtable lists all inherited methods first, followed by GetBufferPointer and GetBufferSize. Exact typedef: $($blobAlias.Value.Trim()). Exact IID alias: $($blobIidAlias.Value.Trim()).")
-[void]$diff.AppendLine("Slots: QueryInterface 0, AddRef 1, Release 2, GetBufferPointer 3, GetBufferSize 4. Five AMD64 function-pointer slots × 8 bytes = 40 bytes. This is a source-derived calculation, not runtime observation.")
+[void]$diff.AppendLine("Slots: QueryInterface 0, AddRef 1, Release 2, GetBufferPointer 3, GetBufferSize 4. Five AMD64 function-pointer slots x 8 bytes = 40 bytes. This is a source-derived calculation, not runtime observation.")
 [void]$diff.AppendLine("GetBufferPointer returns LPVOID; GetBufferSize returns SIZE_T and official documentation specifies bytes. D3DCompile outputs use ID3DBlob**.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Ownership and lifetime boundary")

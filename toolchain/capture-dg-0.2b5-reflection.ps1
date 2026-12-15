@@ -333,7 +333,7 @@ $vtable=[pscustomobject]@{
     derivation="The C++ macro branch inherits public IUnknown; the first three STDMETHOD declarations are overrides occupying the inherited IUnknown slots. The C branch expands the declaration body into 22 function-pointer entries; its first three entries reproduce the IUnknown slots. No duplicated or additional base slots are counted."
     this_register="RCX";explicit_parameter_register_sequence=@("RDX","R8","R9")
     maximum_explicit_parameter_count=3;max_total_call_arguments_including_this=4;stack_arguments_for_interface_methods=0
-    calculation="22 source-declared effective slots × 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
+    calculation="22 source-declared effective slots x 8-byte AMD64 pointers = 176 bytes. This is source layout arithmetic, not runtime inspection."
     no_runtime_vtable_inspection=$true
 }
 $selected=@($methodRecords|Where-Object {$_.selected_for_initial_abi_subset})
@@ -376,7 +376,7 @@ $provenance=[pscustomobject]@{
     capture_limits=@("Exact installed Microsoft Windows SDK headers only; no SDK installation or third-party header mirror.","Official Microsoft Learn pages captured read-only with complete response bytes, status, timestamp, excerpts and digests.","No compiler, DLL load, COM activation, D3DReflect call, reflection method, QueryInterface, callback or runtime vtable read.")
 }
 $diff=[Text.StringBuilder]::new()
-[void]$diff.AppendLine("# DG-0.2B.5 — ID3D11ShaderReflection declaration and vtable reconciliation")
+[void]$diff.AppendLine("# DG-0.2B.5 - ID3D11ShaderReflection declaration and vtable reconciliation")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("Status: source/documentation candidate; independent verification and downloaded artifact inspection pending.")
 [void]$diff.AppendLine("Source SHA: ${env:GITHUB_SHA}. SDK: ${SdkVersion}. Runner: $($os.Caption) build $($os.BuildNumber), AMD64.")
@@ -385,11 +385,11 @@ $diff=[Text.StringBuilder]::new()
 [void]$diff.AppendLine("IID_ID3D11ShaderReflection = $canonical. Native field-order bytes: $nativeHex. The exact Microsoft header's SDK-version variability warning is preserved.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Interface and vtable")
-[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0–2; 19 additional methods occupy slots 3–21.")
-[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots × 8 bytes = 176-byte AMD64 vtable pointer array.")
+[void]$diff.AppendLine("DECLARE_INTERFACE_(ID3D11ShaderReflection, IUnknown) derives from IUnknown in the C++ basetyps.h branch. The first three explicit STDMETHOD entries redeclare QueryInterface/AddRef/Release and occupy inherited slots 0-2; 19 additional methods occupy slots 3-21.")
+[void]$diff.AppendLine("The C macro branch builds an interface object with lpVtbl and a function-pointer vtable from the same declaration body. Its method order is identical. Total: 22 slots x 8 bytes = 176-byte AMD64 vtable pointer array.")
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Complete method list")
-foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} — {2}" -f $m.index,$m.name,$m.return_type))}
+foreach($m in $methodRecords){[void]$diff.AppendLine(("{0,2}: {1} - {2}" -f $m.index,$m.name,$m.return_type))}
 [void]$diff.AppendLine()
 [void]$diff.AppendLine("## Initial documented ABI subset")
 [void]$diff.AppendLine("Selected, source-indexed methods: GetDesc (3), GetResourceBindingDesc (6), GetThreadGroupSize (20), GetRequiresFlags (21). All other methods are captured and ABI-listed but not in the initial selected subset.")

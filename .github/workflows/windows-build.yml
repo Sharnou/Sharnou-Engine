@@ -59,6 +59,7 @@ jobs:
             Write-Host "INFO: no runtime binary is checked into the source tree; no compiler/toolchain is downloaded."
           }
 
+  # Independent script checks; these tests do not qualify a native Engine build.
   powershell-regressions:
     name: PowerShell utility regression tests
     runs-on: windows-2022

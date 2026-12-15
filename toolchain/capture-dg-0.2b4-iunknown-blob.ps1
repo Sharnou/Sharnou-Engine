@@ -375,3 +375,4 @@ Log "Raw GetBufferPointer lifetime beyond final owner Release is explicitly excl
 WriteText (Join-Path $Out "DG-0.2B.4-Run.log") (($Log -join $NL)+$NL)
 if ($unknownMethodNames.Count -ne 3 -or $blobCNames.Count -ne 5 -or $spans.Count -lt 14 -or $DocRecords.Count -ne $documentation.Count) {
     throw "Unexpected captured method, source or documentation set."
+}

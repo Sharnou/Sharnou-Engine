@@ -118,6 +118,9 @@ try {
     # A structurally plausible AMD64 PE32+ is still not proof of the compiler CLI or language.
     $amd64Path = New-PeFixture -Path (Join-Path $temporaryRoot 'amd64-unqualified.exe')
     $amd64 = Invoke-WindowsPowerShell -ScriptPath $verifierPath -Arguments @('-Compiler', $amd64Path)
+    Write-Host ("VERIFIER_AMD64_EXIT={0}" -f $amd64.exitCode)
+    Write-Host ("VERIFIER_AMD64_STDOUT={0}" -f $amd64.stdout)
+    Write-Host ("VERIFIER_AMD64_STDERR={0}" -f $amd64.stderr)
     Assert-Case -Name 'AMD64 PE presence does not qualify compiler compatibility' -Passed (
         $amd64.exitCode -eq 3 -and
         $amd64.stdout.Contains('STATUS=PRESENT_UNQUALIFIED') -and

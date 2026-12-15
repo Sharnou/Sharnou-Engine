@@ -150,7 +150,6 @@ try {
             throw "Gzip trailer size mismatch: expected=$expectedUncompressedBytes actual=$transferred. The stream is truncated or malformed."
         }
         $actualCrc32 = Get-GzipCrc32 -Path $tempPath
-        Write-Host ('GZIP_CRC32 expected=0x{0:X8} actual=0x{1:X8} bytes={2}' -f $expectedCrc32, $actualCrc32, $transferred)
         if ([uint32]$actualCrc32 -ne [uint32]$expectedCrc32) {
             throw ('Gzip CRC32 mismatch: expected=0x{0:X8} actual=0x{1:X8}.' -f $expectedCrc32, $actualCrc32)
         }

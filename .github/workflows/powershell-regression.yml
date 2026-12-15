@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - "tools/size_guard.ps1"
+      - "tools/new-runtime-package-manifest.ps1"
+      - "tools/schemas/**"
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-policy.rules.json"
       - "tools/tests/**"
@@ -58,7 +60,7 @@ jobs:
           if (@($report.cases).Count -ne $report.total) { throw "Per-case report count does not match total." }
           $failedCases = @($report.cases | Where-Object { $_.outcome -ne "PASS" })
           if ($report.failed -ne $failedCases.Count) { throw "Failed-case count does not match per-case outcomes." }
-          foreach ($identity in @("size_guard", "policy_guard", "policy_rules", "asset_pack", "regression_tests")) {
+          foreach ($identity in @("size_guard", "package_manifest_generator", "package_manifest_schema", "policy_guard", "policy_rules", "asset_pack", "regression_tests")) {
             $digest = [string]$report.input_sha256.$identity
             if ($digest -notmatch "^[0-9a-f]{64}$") { throw "Missing or invalid source input SHA-256: $identity" }
           }

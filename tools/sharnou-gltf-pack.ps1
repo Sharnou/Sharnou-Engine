@@ -77,6 +77,24 @@ try {
             throw "Compressed transport output exceeds the configured $MaxOutputBytes byte limit."
         }
     } else {
+        if ($sourceStream.Length -lt 18) {
+            throw 'Gzip transport is truncated: minimum header and trailer length is 18 bytes.'
+        }
+        [byte[]]$gzipHeader = New-Object byte[] 10
+        if ($sourceStream.Read($gzipHeader, 0, $gzipHeader.Length) -ne $gzipHeader.Length) {
+            throw 'Gzip transport header is truncated.'
+        }
+        if ($gzipHeader[0] -ne 0x1f -or $gzipHeader[1] -ne 0x8b -or $gzipHeader[2] -ne 8 -or $gzipHeader[3] -ne 0) {
+            throw 'Gzip transport header is invalid or uses unsupported optional header fields.'
+        }
+        [byte[]]$gzipTrailer = New-Object byte[] 8
+        $sourceStream.Seek(-8, [System.IO.SeekOrigin]::End) | Out-Null
+        if ($sourceStream.Read($gzipTrailer, 0, $gzipTrailer.Length) -ne $gzipTrailer.Length) {
+            throw 'Gzip transport trailer is truncated.'
+        }
+        [uint32]$expectedUncompressedBytes = [System.BitConverter]::ToUInt32($gzipTrailer, 4)
+        $sourceStream.Seek(0, [System.IO.SeekOrigin]::Begin) | Out-Null
+
         $codec = [System.IO.Compression.GZipStream]::new(
             $sourceStream,
             [System.IO.Compression.CompressionMode]::Decompress,
@@ -92,6 +110,9 @@ try {
         $codec.Dispose()
         $codec = $null
         $destinationStream.Flush()
+        if ([uint32]$transferred -ne $expectedUncompressedBytes) {
+            throw "Gzip trailer size mismatch: expected=$expectedUncompressedBytes actual=$transferred. The stream is truncated or malformed."
+        }
     }
 } catch {
     if ($null -ne $codec) { $codec.Dispose(); $codec = $null }

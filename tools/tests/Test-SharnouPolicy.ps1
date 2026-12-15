@@ -137,12 +137,12 @@ try {
     $fallbackClean = Join-Path $temp 'ast-fallback-clean'
     New-Item -ItemType Directory -Path $fallbackClean -Force | Out-Null
     Write-Fixture -Root $fallbackClean -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + "Write-Output 'cmake.exe is a string, not a command'")
-    Invoke-PolicyCase -Name 'ast-parser-error-uses-safe-lexical-fallback' -Root $fallbackClean -ExpectedPass $true
+    Invoke-PolicyCase -Name 'unparseable-active-powershell-rejected' -Root $fallbackClean -ExpectedPass $false
 
     $fallbackBlocked = Join-Path $temp 'ast-fallback-blocked'
     New-Item -ItemType Directory -Path $fallbackBlocked -Force | Out-Null
     Write-Fixture -Root $fallbackBlocked -RelativePath 'malformed.ps1' -Text ("if (" + [Environment]::NewLine + '& ' + $tokens.tool3 + '.exe --version')
-    Invoke-PolicyCase -Name 'ast-parser-error-fallback-still-rejects-prohibited-command' -Root $fallbackBlocked -ExpectedPass $false
+    Invoke-PolicyCase -Name 'unparseable-active-powershell-with-prohibited-token-rejected' -Root $fallbackBlocked -ExpectedPass $false
 
     $comments = Join-Path $temp 'comments-only'
     New-Item -ItemType Directory -Path $comments -Force | Out-Null

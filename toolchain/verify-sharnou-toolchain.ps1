@@ -159,12 +159,62 @@ if (-not $pe.amd64) {
 }
 
 $compilerPolicy = $contract.compiler
+$requiredCompilerFields = @(
+    'source_language',
+    'current_engine_source_language',
+    'expected_engine_source_language',
+    'expected_cli_profile',
+    'cli_contract_qualified',
+    'source_language_compatibility_qualified',
+    'abi_ffi_qualified',
+    'engine_vertical_slice_qualified',
+    'product_build_authorized',
+    'approved_sha256',
+    'qualification_source_sha',
+    'qualification_evidence',
+    'blocking_issues'
+)
+foreach ($fieldName in $requiredCompilerFields) {
+    if ($null -eq $compilerPolicy.PSObject.Properties[$fieldName]) {
+        Write-VerificationResult -Status 'INVALID_COMPATIBILITY_CONTRACT' -ExitCode 5 -Detail "Required compiler contract field is missing: $fieldName"
+    }
+}
+
+$flagNames = @(
+    'cli_contract_qualified',
+    'source_language_compatibility_qualified',
+    'abi_ffi_qualified',
+    'engine_vertical_slice_qualified',
+    'product_build_authorized'
+)
+foreach ($flagName in $flagNames) {
+    $flagValue = $compilerPolicy.$flagName
+    if ($flagValue -isnot [bool]) {
+        Write-VerificationResult -Status 'INVALID_COMPATIBILITY_FLAGS' -ExitCode 5 -Detail "Compiler qualification flag must be a JSON boolean: $flagName"
+    }
+}
+
+if ([string]$compilerPolicy.source_language -cne [string]$compilerPolicy.expected_engine_source_language) {
+    Write-VerificationResult -Status 'BLOCKED_COMPILER_LANGUAGE_PROFILE_MISMATCH' -ExitCode 4 -Detail 'The declared compiler source language does not match the contract engine source language.'
+}
+if ([string]$compilerPolicy.current_engine_source_language -cne [string]$compilerPolicy.expected_engine_source_language) {
+    Write-VerificationResult -Status 'BLOCKED_ENGINE_SOURCE_LANGUAGE_MISMATCH' -ExitCode 4 -Detail 'The current Engine source tree is not in the compiler contract source language; a PE identity cannot authorize this build.'
+}
+if ([string]$compilerPolicy.expected_cli_profile -cne 'sharnou-engine-native-driver/1') {
+    Write-VerificationResult -Status 'BLOCKED_UNRECOGNIZED_CLI_PROFILE' -ExitCode 4 -Detail 'The compiler CLI profile is not the registered Sharnou Engine native-driver profile.'
+}
+if ($compilerPolicy.blocking_issues -isnot [System.Array] -or $compilerPolicy.blocking_issues.Count -gt 0) {
+    Write-VerificationResult -Status 'BLOCKED_QUALIFICATION_ISSUES_OPEN' -ExitCode 4 -Detail 'Compiler/build qualification issues remain open or the blocking issue list is malformed.' -Facts ([pscustomobject]@{
+        blocking_issues = @($compilerPolicy.blocking_issues)
+    })
+}
+
 $compatibilityFlags = @(
-    [bool]$compilerPolicy.cli_contract_qualified,
-    [bool]$compilerPolicy.source_language_compatibility_qualified,
-    [bool]$compilerPolicy.abi_ffi_qualified,
-    [bool]$compilerPolicy.engine_vertical_slice_qualified,
-    [bool]$compilerPolicy.product_build_authorized
+    $compilerPolicy.cli_contract_qualified,
+    $compilerPolicy.source_language_compatibility_qualified,
+    $compilerPolicy.abi_ffi_qualified,
+    $compilerPolicy.engine_vertical_slice_qualified,
+    $compilerPolicy.product_build_authorized
 )
 if ($compatibilityFlags -contains $false) {
     Write-VerificationResult -Status 'BLOCKED_COMPATIBILITY_UNQUALIFIED' -ExitCode 4 -Detail 'The candidate has a valid AMD64 PE32+ identity, but source-language, CLI, ABI/FFI, native vertical-slice and product-build qualification are not all accepted.' -Facts ([pscustomobject]@{

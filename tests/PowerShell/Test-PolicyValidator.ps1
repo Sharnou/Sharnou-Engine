@@ -81,7 +81,8 @@ Write-Host "Do not invoke cmake or msbuild."
 
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
     Assert-Fail 'Start-Process forbidden executable is detected' {
-        New-TestFile 'tools\bad.ps1' "Start-Process -FilePath 'msbuild.exe' -ArgumentList 'project' " | Out-Null
+        $commandText = 'Start-' + "Process -FilePath 'msbuild.exe' -ArgumentList 'project'"
+        New-TestFile 'tools\bad.ps1' $commandText | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
         if ($?) { throw 'Expected Start-Process invocation to fail.' }
     }

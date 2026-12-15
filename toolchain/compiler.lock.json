@@ -1,0 +1,39 @@
+{
+  "schema": "sharnou-compiler-distribution-lock/1",
+  "status": "SOURCE_PIN_ONLY_NOT_DISTRIBUTED",
+  "source": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "entry_point": "Stage0/SharnouCompiler.ps1",
+    "entry_point_git_blob_sha1": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "source_language": "Sharnou",
+    "native_cpp_frontend": false,
+    "actual_cli": [
+      "-Source",
+      "-Output",
+      "-OutputKind"
+    ]
+  },
+  "binary_distribution": {
+    "status": "NOT_PUBLISHED",
+    "members": []
+  },
+  "engine_driver_contract": {
+    "id": "sharnou-engine-cxx-driver/1",
+    "status": "NOT_COMPATIBLE",
+    "required_cli": [
+      "--target",
+      "--subsystem",
+      "--source-root",
+      "--entry",
+      "--output"
+    ],
+    "compatibility_gate": "Sharnou/Sharnou-Engine#83",
+    "qualification_disposition": "DEFER"
+  },
+  "limitations": [
+    "No approved standalone compiler executable distribution is present in the pinned compiler repository/release.",
+    "The pinned Stage0 compiler is Sharnou-language-specific and does not implement the current C++ driver contract.",
+    "No executable SHA-256, byte length, PE profile or approved distribution member is asserted by this source-only lock."
+  ]
+}

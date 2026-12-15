@@ -163,6 +163,31 @@ try {
     Write-Utf8Json -Path $wrongSchema.manifest -Value $wrongSchema.document
     $results.Add((Invoke-GuardCase -Name 'unsupported-schema-rejected' -ManifestPath $wrongSchema.manifest -PackageRoot $wrongSchema.root -ExpectedPass $false))
 
+    $extraExe = New-PackageFixture -Name 'extra-executable-mislabeled-as-data'
+    $extraExePath = Join-Path $extraExe.root 'Helper.exe'
+    [System.IO.File]::WriteAllText($extraExePath, 'HELPER', [System.Text.UTF8Encoding]::new($false))
+    $extraExeBytes = [System.IO.File]::ReadAllBytes($extraExePath)
+    $extraExe.document.members = @($extraExe.document.members) + @([pscustomobject]@{
+        path = 'Helper.exe'
+        role = 'runtime-data'
+        bytes = $extraExeBytes.Length
+        sha256 = (Get-FileHash -LiteralPath $extraExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    })
+    Write-Utf8Json -Path $extraExe.manifest -Value $extraExe.document
+    $results.Add((Invoke-GuardCase -Name 'additional-executable-cannot-be-mislabeled-as-data' -ManifestPath $extraExe.manifest -PackageRoot $extraExe.root -ExpectedPass $false))
+
+    $wrongDllRole = New-PackageFixture -Name 'dll-mislabeled-as-data' -Files @{
+        'SharnouEngine.exe' = 'EXEC'
+        'Runtime.dll' = 'DLL'
+    }
+    $wrongDllRole.document.members[1].role = 'runtime-data'
+    Write-Utf8Json -Path $wrongDllRole.manifest -Value $wrongDllRole.document
+    $results.Add((Invoke-GuardCase -Name 'dll-cannot-be-mislabeled-as-runtime-data' -ManifestPath $wrongDllRole.manifest -PackageRoot $wrongDllRole.root -ExpectedPass $false))
+
+    $missingMember = New-PackageFixture -Name 'missing-listed-member'
+    Remove-Item -LiteralPath (Join-Path $missingMember.root 'SharnouEngine.exe') -Force
+    $results.Add((Invoke-GuardCase -Name 'manifest-listed-executable-must-exist' -ManifestPath $missingMember.manifest -PackageRoot $missingMember.root -ExpectedPass $false))
+
     $positiveReport = Join-Path $temp 'valid-under-limit.report.json'
     if (-not (Test-Path -LiteralPath $positiveReport -PathType Leaf)) {
         $diagnostics = $results | ConvertTo-Json -Depth 8

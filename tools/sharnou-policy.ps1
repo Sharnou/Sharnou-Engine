@@ -25,7 +25,7 @@ function Test-IsForbiddenToolText {
 
 function Test-PowerShellLaunchExpression {
     param(
-        [System.Management.Automation.Language.ExpressionAst] $Expression,
+        [System.Management.Automation.Language.Ast] $Expression,
         [System.Collections.Generic.HashSet[string]] $AssignedToolVariables
     )
 

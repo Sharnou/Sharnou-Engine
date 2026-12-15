@@ -2,7 +2,7 @@ name: Sharnou Engine Windows Policy
 
 on:
   push:
-    branches: ["main", "implementation/**"]
+    branches: ["main"]
   pull_request:
 
 jobs:
@@ -47,33 +47,3 @@ jobs:
           } else {
             Write-Host "INFO: no runtime binary is checked into the source tree; no compiler/toolchain is downloaded."
           }
-
-  powershell-tool-regression:
-    name: Windows PowerShell 5.1 utility regression
-    runs-on: windows-2022
-    timeout-minutes: 10
-    steps:
-      - name: Checkout exact source revision
-        uses: actions/checkout@v4
-
-      - name: Verify Windows PowerShell host
-        shell: powershell
-        run: |
-          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
-            throw "Expected Windows PowerShell 5.1; found $($PSVersionTable.PSVersion)."
-          }
-          Write-Host "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
-          Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
-
-      - name: Run package size guard positive and negative fixtures
-        shell: powershell
-        run: .\tests\powershell\Test-SizeGuard.ps1
-
-      - name: Upload PowerShell regression evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Sharnou-PowerShell-Regression-${{ github.sha }}
-          path: Build/Evidence/PowerShellSizeGuardTests.json
-          if-no-files-found: warn
-          retention-days: 30

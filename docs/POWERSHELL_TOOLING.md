@@ -38,6 +38,12 @@ The guard sums the actual byte lengths of all package members, including the exe
 
 The guard does not create or qualify a package. Until the compiler/build prerequisites produce a genuine Engine executable and a closed runtime package, the default guard intentionally fails because its manifest/package inputs are absent.
 
+## Runtime package manifest producer
+
+`tools/New-SharnouRuntimePackageManifest.ps1` creates a deterministic `sharnou-runtime-package/1` manifest from an already-staged package directory. It enumerates all files, sorts their relative paths ordinally, hashes each file while holding a read-only file handle, and then invokes `tools/size_guard.ps1` as a separate process to validate manifest syntax, file-set closure, byte counts, hashes, path policy and the configured size ceiling before publication. Existing manifest output is never replaced unless `-Force` is supplied. The manifest is published outside the package root.
+
+This is a file-inventory and integrity-manifest producer only. It does not build or inspect the Engine PE, infer required runtime DLLs from source references, resolve imports, create game assets, or qualify a package. The authoritative shipped-module list remains governed by the accepted #76 binary/import closure and #95 dependency contract. Product package use remains blocked until those inputs exist; #96 owns the clean-host/offline runtime qualification.
+
 ## Repository policy validator
 
 \`tools/sharnou-policy.rules.json\` is the versioned rule set used by \`tools/sharnou-policy.ps1\`. The validator consumes the versioned `sharnou-policy-rules/2` file. It checks prohibited build-project filenames, PowerShell command ASTs (including direct invocations and static Start-Process file paths), chained shell/workflow invocations defined by the rules file, selected native-process-launch forms, and the approved runtime model/texture extensions.

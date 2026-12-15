@@ -116,9 +116,21 @@ try {
         $crcPath = Join-Path $temporaryRoot 'crc-corrupt.gltfz'
         $crcOutput = Join-Path $temporaryRoot 'crc-corrupt.gltf'
         [System.IO.File]::WriteAllBytes($crcPath, $corruptBytes)
+        $onDiskBytes = [System.IO.File]::ReadAllBytes($crcPath)
+        $onDiskCrc = [System.BitConverter]::ToUInt32($onDiskBytes, $crcOffset)
+        if ($onDiskCrc -ne $mutatedCrc) { throw 'CRC corruption fixture bytes changed before packer invocation.' }
+        Write-Host ('CRC_FIXTURE_ON_DISK crc=0x{0:X8}' -f $onDiskCrc)
         $rejected = $false
-        try { $null = & $script:packer -Mode decompress -Path $crcPath -MaxOutputBytes 65536 } catch { $rejected = $true }
-        if (-not $rejected) { throw 'Gzip stream with a corrupted CRC32 trailer was accepted.' }
+        $failureMessage = ''
+        try {
+            $packerOutput = & $script:packer -Mode decompress -Path $crcPath -MaxOutputBytes 65536 *>&1 | Out-String
+            Write-Host ('CRC_PACKER_RETURNED output=' + $packerOutput)
+        } catch {
+            $failureMessage = [string]$_.Exception.Message
+            Write-Host ('CRC_PACKER_EXCEPTION ' + $failureMessage)
+            if ($failureMessage -match 'Gzip CRC32 mismatch') { $rejected = $true }
+        }
+        if (-not $rejected) { throw 'Gzip stream with a corrupted CRC32 trailer was accepted or rejected for an unrelated reason.' }
         if (Test-Path -LiteralPath $crcOutput) { throw 'CRC mismatch failure left a destination file.' }
         $leftovers = @(Get-ChildItem -LiteralPath $temporaryRoot -File -Filter '.crc-corrupt.gltf.*.tmp' -ErrorAction SilentlyContinue)
         if ($leftovers.Count -ne 0) { throw 'CRC mismatch failure left temporary output files.' }

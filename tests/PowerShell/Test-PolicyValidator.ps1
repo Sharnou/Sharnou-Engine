@@ -146,6 +146,16 @@ Write-Host "Do not invoke cmake or msbuild."
         Write-Host ('FIXTURE_RESULT ' + $case.name + ' ' + $case.outcome + ' ' + $detailText)
     }
 
+    if ($failed -gt 0) {
+        $debugPath = Join-Path $repo 'Build\Evidence\PowerShell\PolicyDiagnostics.debug.json'
+        $debugDirectory = Split-Path -Parent $debugPath
+        if (-not (Test-Path -LiteralPath $debugDirectory -PathType Container)) {
+            New-Item -ItemType Directory -Path $debugDirectory -Force | Out-Null
+        }
+        $debugJson = @($results.ToArray()) | ConvertTo-Json -Depth 8
+        [System.IO.File]::WriteAllText($debugPath, $debugJson, [System.Text.UTF8Encoding]::new($false))
+    }
+
     $report = [pscustomobject]@{
         schema = 'sharnou-policy-tests/1'
         passed = $passed

@@ -117,13 +117,27 @@ try {
     if (-not (Test-Path -LiteralPath $transport -PathType Leaf)) { throw 'Compression reported success without producing the .gltfz output.' }
     if ($compress.StdOut -notmatch 'RUNTIME_ASSET=NO') { throw 'Transport helper did not disclose that .gltfz is not a runtime asset.' }
 
+    # Remove the original file so normal decompression exercises the real restore path.
+    Remove-Item -LiteralPath $source -Force
     $decompress = Invoke-Pack -Mode decompress -Path $transport -MaximumOutputBytes 4096
-    Assert-PackCase -Name 'glTF transport decompression round-trips exact bytes' -Result $decompress -ExpectedExitCode 1 -ExpectedDiagnostic 'Output already exists'
-    $decompressForce = Invoke-Pack -Mode decompress -Path $transport -MaximumOutputBytes 4096 -Force
-    Assert-PackCase -Name 'explicit Force permits restoration over an existing source' -Result $decompressForce -ExpectedExitCode 0
+    Assert-PackCase -Name 'glTF transport decompression restores missing source' -Result $decompress -ExpectedExitCode 0
     $restored = [System.IO.File]::ReadAllBytes($source)
-    if (-not [System.Linq.Enumerable]::SequenceEqual([byte[]]$originalBytes, [byte[]]$restored)) {
+    if ([Convert]::ToBase64String($originalBytes) -cne [Convert]::ToBase64String($restored)) {
         throw 'Round-trip restored bytes differ from the original glTF bytes.'
+    }
+
+    # A second decompression must not overwrite a pre-existing source without Force.
+    $sentinelBytes = [System.Text.Encoding]::ASCII.GetBytes('preserve-existing-source')
+    Write-TestBytes -Path $source -Bytes $sentinelBytes
+    $noOverwriteRestore = Invoke-Pack -Mode decompress -Path $transport -MaximumOutputBytes 4096
+    Assert-PackCase -Name 'decompression does not overwrite existing source by default' -Result $noOverwriteRestore -ExpectedExitCode 1 -ExpectedDiagnostic 'Output already exists'
+    if ([Convert]::ToBase64String($sentinelBytes) -cne [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($source))) {
+        throw 'Rejected decompression changed the existing destination.'
+    }
+    $forceRestore = Invoke-Pack -Mode decompress -Path $transport -MaximumOutputBytes 4096 -Force
+    Assert-PackCase -Name 'Force atomically restores over existing source' -Result $forceRestore -ExpectedExitCode 0
+    if ([Convert]::ToBase64String($originalBytes) -cne [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($source))) {
+        throw 'Forced decompression did not restore the original source bytes.'
     }
 
     $overwriteHash = (Get-FileHash -LiteralPath $transport -Algorithm SHA256).Hash

@@ -249,7 +249,106 @@
         ]
       }
     ],
-    "import_descriptor_count": 10
+    "import_descriptor_count": 10,
+    "number_of_rva_and_sizes": 16,
+    "data_directories": [
+      {
+        "index": 0,
+        "name": "EXPORT",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 1,
+        "name": "IMPORT",
+        "rva": 18176,
+        "size": 220
+      },
+      {
+        "index": 2,
+        "name": "RESOURCE",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 3,
+        "name": "EXCEPTION",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 4,
+        "name": "SECURITY",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 5,
+        "name": "BASERELOC",
+        "rva": 20480,
+        "size": 12
+      },
+      {
+        "index": 6,
+        "name": "DEBUG",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 7,
+        "name": "ARCH",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 8,
+        "name": "GLOBALPTR",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 9,
+        "name": "TLS",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 10,
+        "name": "LOAD_CONFIG",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 11,
+        "name": "BOUND_IMPORT",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 12,
+        "name": "IAT",
+        "rva": 16496,
+        "size": 312
+      },
+      {
+        "index": 13,
+        "name": "DELAY_IMPORT",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 14,
+        "name": "CLR",
+        "rva": 0,
+        "size": 0
+      },
+      {
+        "index": 15,
+        "name": "RESERVED",
+        "rva": 0,
+        "size": 0
+      }
+    ]
   },
   "vendor_provenance": {
     "status": "REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED",

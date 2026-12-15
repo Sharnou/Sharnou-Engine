@@ -133,6 +133,16 @@ try {
         Invoke-Guard -Manifest $manifest
     }
 
+    Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'sample.dll') -Force
+
+    Assert-Fail 'unmanifested DLL cannot be omitted from size accounting' {
+        $unlistedBytes = [byte[]](1..32)
+        Write-FixtureFile -Path 'unlisted.dll' -Bytes $unlistedBytes | Out-Null
+        $manifest = Write-Manifest -Files @($engine)
+        Invoke-Guard -Manifest $manifest
+    }
+    Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'unlisted.dll') -Force
+
     Assert-Fail 'path traversal' {
         $bad = $engine.PSObject.Copy()
         $bad.path = '../outside.exe'

@@ -15,6 +15,7 @@ on:
   pull_request:
     paths:
       - "toolchain/compiler.lock.json"
+      - "toolchain/schemas/sharnou-engine-compiler-lock-1.schema.json"
       - "toolchain/sharnou-toolchain.contract.json"
       - "toolchain/verify-sharnou-toolchain.ps1"
       - "toolchain/build-sharnou-engine.ps1"

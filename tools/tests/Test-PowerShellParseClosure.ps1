@@ -86,7 +86,7 @@ foreach ($file in @($scriptFiles.ToArray() | Sort-Object FullName)) {
         }
         $utf8 = [System.Text.UTF8Encoding]::new($false, $true)
         $sourceText = $utf8.GetString($bytes)
-        $ast = [System.Management.Automation.Language.Parser]::ParseInput($sourceText, [ref]$tokens, [ref]$errors, $file.FullName)
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($sourceText, [ref]$tokens, [ref]$errors)
         $fileErrors = @($errors)
     } catch {
         $fileErrors = @([pscustomobject]@{

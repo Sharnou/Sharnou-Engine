@@ -53,7 +53,7 @@ jobs:
           if ($lock.compiler.native_cpp_frontend -ne $false) { throw 'The current bootstrap must not claim a C++ frontend.' }
           if ($lock.output.path -ne 'Build/Runtime/SharnouEngine.exe') { throw 'Unexpected canonical Engine output path.' }
           if ($lock.pe_import_profile.schema -ne 'sharnou-pe-import-profile/1') { throw 'Pinned PE import profile schema is missing or unsupported.' }
-          if ($lock.pe_import_profile.import_modules.Count -ne 5 -or $lock.pe_import_profile.import_symbols.Count -ne 28 -or $lock.pe_import_profile.import_descriptor_count -ne 10 -or $lock.pe_import_profile.import_descriptor_rows.Count -ne 10) { throw 'Pinned PE profile must contain five DLLs, 28 APIs and ten ordered descriptor rows.' }
+          if ($lock.pe_import_profile.import_modules.Count -ne 5 -or $lock.pe_import_profile.import_symbols.Count -ne 28 -or $lock.pe_import_profile.import_descriptor_count -ne 10 -or $lock.pe_import_profile.import_descriptor_rows.Count -ne 10 -or $lock.pe_import_profile.number_of_rva_and_sizes -ne 16 -or $lock.pe_import_profile.data_directories.Count -ne 16) { throw 'Pinned PE profile must contain five DLLs, 28 APIs, ten ordered descriptor rows and all sixteen data-directory entries.' }
           if ($lock.pe_import_profile.import_modules -notcontains 'D3DCOMPILER_47.dll' -or $lock.pe_import_profile.import_symbols -notcontains 'D3DCompile') { throw 'Pinned PE profile omits the declared shader-compiler dependency.' }
           if ($contract.runtime.indexed_triangle.shader_compiler -ne 'D3DCompiler_47.dll / D3DCompile') { throw 'Runtime shader-compiler declaration differs from the pinned PE profile.' }
           if ($lock.vendor_provenance.status -ne 'REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED') { throw 'Unexpected or missing vendor source provenance disposition.' }
@@ -70,8 +70,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\toolchain\test-pe-import-profile.ps1
           $report = Get-Content -LiteralPath .\Build\Evidence\PeImportProfileTests.json -Raw | ConvertFrom-Json
-          if ($report.schema -ne 'sharnou-pe-import-profile-tests/1' -or $report.passed -ne 20 -or $report.failed -ne 0) {
-            throw 'Exact PE import-profile fixtures did not pass 20/20.'
+          if ($report.schema -ne 'sharnou-pe-import-profile-tests/1' -or $report.passed -ne 32 -or $report.failed -ne 0) {
+            throw 'Exact PE import-profile and data-directory fixtures did not pass 32/32.'
           }
           Write-Host ('PASS: exact PE import-profile fixtures ' + $report.passed + '/' + $report.total)
 

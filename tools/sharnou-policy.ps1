@@ -41,7 +41,7 @@ function Test-ActiveCommandLine {
         }
     }
 
-    if ($Extension -in @('.cpp', '.c', '.cc', '.h', '.hpp')) {
+    if ($Extension -in @('.cpp', '.c', '.cc', '.cxx', '.h', '.hpp', '.hxx')) {
         if ($trimmed.StartsWith('//') -or $trimmed.StartsWith('/*') -or $trimmed.StartsWith('*')) {
             return $false
         }

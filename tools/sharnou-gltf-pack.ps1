@@ -47,7 +47,17 @@ function Publish-TemporaryOutput {
         if (-not $AllowOverwrite) {
             throw "Output already exists; pass -Force to replace it: $OutputPath"
         }
-        [System.IO.File]::Replace($TemporaryPath, $OutputPath, $null)
+
+        # .NET Framework's File.Replace requires a valid backup path.
+        # Keep the backup beside the destination so replacement stays on one volume.
+        $backupPath = $OutputPath + '.backup.' + [Guid]::NewGuid().ToString('N')
+        try {
+            [System.IO.File]::Replace($TemporaryPath, $OutputPath, $backupPath)
+        } finally {
+            if (Test-Path -LiteralPath $backupPath) {
+                Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
+            }
+        }
     } else {
         [System.IO.File]::Move($TemporaryPath, $OutputPath)
     }

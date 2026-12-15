@@ -16,6 +16,10 @@ function Stop-PackageManifest {
     throw "PACKAGE_MANIFEST_REJECTED: $Message"
 }
 
+if ([string]::IsNullOrWhiteSpace($PackageId)) {
+    Stop-PackageManifest 'PackageId must contain at least one non-whitespace character.'
+}
+
 try {
     $root = [System.IO.Path]::GetFullPath($PackageRoot)
 }

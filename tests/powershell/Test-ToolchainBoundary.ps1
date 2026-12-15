@@ -118,9 +118,6 @@ try {
     # A structurally plausible AMD64 PE32+ is still not proof of the compiler CLI or language.
     $amd64Path = New-PeFixture -Path (Join-Path $temporaryRoot 'amd64-unqualified.exe')
     $amd64 = Invoke-WindowsPowerShell -ScriptPath $verifierPath -Arguments @('-Compiler', $amd64Path)
-    Write-Host ("VERIFIER_AMD64_EXIT={0}" -f $amd64.exitCode)
-    Write-Host ("VERIFIER_AMD64_STDOUT={0}" -f $amd64.stdout)
-    Write-Host ("VERIFIER_AMD64_STDERR={0}" -f $amd64.stderr)
     Assert-Case -Name 'AMD64 PE presence does not qualify compiler compatibility' -Passed (
         $amd64.exitCode -eq 3 -and
         $amd64.stdout.Contains('STATUS=PRESENT_UNQUALIFIED') -and
@@ -173,6 +170,20 @@ try {
     Assert-Case -Name 'blocked compiler status is not described as product build success' -Passed (
         $buildOutputText -notmatch '(?i)ENGINE_BUILD_RESULT=PASS|PASS:\s+.*SharnouEngine\.exe'
     ) -Detail 'No product-build success marker is emitted for the unqualified compiler candidate.'
+
+    # A missing compiler must also stop the build wrapper before any compiler invocation.
+    $missingBuildOutput = Join-Path $temporaryRoot 'MissingCompilerEngine.exe'
+    $missingBuild = Invoke-WindowsPowerShell -ScriptPath $buildPath -Arguments @(
+        '-Compiler', $missingPath,
+        '-Output', $missingBuildOutput
+    )
+    $missingBuildText = $missingBuild.stdout + [Environment]::NewLine + $missingBuild.stderr
+    Assert-Case -Name 'build wrapper blocks when approved compiler is missing' -Passed (
+        $missingBuild.exitCode -ne 0 -and
+        $missingBuildText.Contains('ENGINE_BUILD_BLOCKED:') -and
+        $missingBuildText.Contains('no approved self-contained compiler executable is present') -and
+        -not (Test-Path -LiteralPath $missingBuildOutput)
+    ) -Detail 'Missing compiler is classified as BLOCKED and no executable is produced.'
 }
 finally {
     if (Test-Path -LiteralPath $temporaryRoot) {
@@ -180,7 +191,7 @@ finally {
     }
 }
 
-if ($passedCount -ne $caseCount -or $caseCount -ne 8) {
+if ($passedCount -ne $caseCount -or $caseCount -ne 9) {
     throw "Toolchain boundary tests incomplete: $passedCount/$caseCount cases."
 }
 

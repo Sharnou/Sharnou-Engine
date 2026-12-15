@@ -198,7 +198,15 @@ if ([string]$compilerPolicy.source_language -cne [string]$compilerPolicy.expecte
     Write-VerificationResult -Status 'BLOCKED_COMPILER_LANGUAGE_PROFILE_MISMATCH' -ExitCode 4 -Detail 'The declared compiler source language does not match the contract engine source language.'
 }
 if ([string]$compilerPolicy.current_engine_source_language -cne [string]$compilerPolicy.expected_engine_source_language) {
-    Write-VerificationResult -Status 'BLOCKED_ENGINE_SOURCE_LANGUAGE_MISMATCH' -ExitCode 4 -Detail 'The current Engine source tree is not in the compiler contract source language; a PE identity cannot authorize this build.'
+    Write-VerificationResult -Status 'BLOCKED_ENGINE_SOURCE_LANGUAGE_MISMATCH' -ExitCode 4 -Detail 'The current Engine source tree is not in the compiler contract source language; a PE identity cannot authorize this build.' -Facts ([pscustomobject]@{
+        compiler_path = $found
+        pe_observation = $pe
+        source_language = $compilerPolicy.source_language
+        current_engine_source_language = $compilerPolicy.current_engine_source_language
+        expected_engine_source_language = $compilerPolicy.expected_engine_source_language
+        expected_cli_profile = $compilerPolicy.expected_cli_profile
+        blocking_issues = @($compilerPolicy.blocking_issues)
+    })
 }
 if ([string]$compilerPolicy.expected_cli_profile -cne 'sharnou-engine-native-driver/1') {
     Write-VerificationResult -Status 'BLOCKED_UNRECOGNIZED_CLI_PROFILE' -ExitCode 4 -Detail 'The compiler CLI profile is not the registered Sharnou Engine native-driver profile.'

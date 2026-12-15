@@ -111,6 +111,31 @@ try {
     Save-Text $manifest '{"schema":'
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0) 'malformed manifest fails closed' $r.output
+    $duplicateJson = '{"schema":"sharnou-runtime-package/1","schema":"sharnou-runtime-package/1","members":[]}'
+    Save-Text $manifest $duplicateJson
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Duplicate JSON object member name')) 'duplicate top-level JSON member rejected' $r.output
+
+    $escapedDuplicateJson = '{"schema":"sharnou-runtime-package/1","members":[],"\u0073chema":"sharnou-runtime-package/1"}'
+    Save-Text $manifest $escapedDuplicateJson
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Duplicate JSON object member name')) 'escaped-equivalent JSON member name rejected' $r.output
+
+    $nestedDuplicateJson = '{"schema":"sharnou-runtime-package/1","members":[{"path":"SharnouEngine.exe","path":"SharnouEngine.exe","size_bytes":10,"sha256":"' + $record.sha256 + '"}]}'
+    Save-Text $manifest $nestedDuplicateJson
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Duplicate JSON object member name')) 'nested duplicate JSON member rejected' $r.output
+
+    $manifestBody = [Text.UTF8Encoding]::new($false).GetBytes('{"schema":"sharnou-runtime-package/1","members":[]}')
+    $bomBytes = [byte[]]@([byte]0xEF,[byte]0xBB,[byte]0xBF) + $manifestBody
+    [IO.File]::WriteAllBytes($manifest,$bomBytes)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('without a byte-order mark')) 'UTF-8 BOM is rejected' $r.output
+
+    [IO.File]::WriteAllBytes($manifest,[byte[]]@([byte]0x7B,[byte]0x22,[byte]0x78,[byte]0x22,[byte]0x3A,[byte]0x22,[byte]0xC3,[byte]0x28,[byte]0x22,[byte]0x7D))
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('not valid UTF-8')) 'malformed UTF-8 manifest is rejected' $r.output
+
     Save-Manifest $manifest @()
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('no members')) 'empty package member list fails closed' $r.output

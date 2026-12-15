@@ -19,7 +19,17 @@ try {
     if (-not (Test-Path -LiteralPath $rulesFullPath -PathType Leaf)) { throw "Policy rules file does not exist: $rulesFullPath" }
 
     $rules = Get-Content -LiteralPath $rulesFullPath -Raw | ConvertFrom-Json
-    if ($rules.schema -cne 'sharnou-policy-rules/1') { throw 'Unsupported Sharnou policy rules schema.' }
+    if ($rules.schema -cne 'sharnou-policy-rules/2') { throw 'Unsupported Sharnou policy rules schema.' }
+    $chainedToolPattern = [string]$rules.chained_invocation_pattern
+    if ([string]::IsNullOrWhiteSpace($chainedToolPattern)) {
+        throw 'Missing chained-invocation pattern in Sharnou policy rules.'
+    }
+    try {
+        $null = [regex]::new($chainedToolPattern)
+    }
+    catch {
+        throw "Invalid chained-invocation regex in Sharnou policy rules: $($_.Exception.Message)"
+    }
     $violations = New-Object 'System.Collections.Generic.List[string]'
     $excluded = @($rules.excluded_directory_segments | ForEach-Object { [string]$_ })
     $activeExtensions = @($rules.active_extensions | ForEach-Object { ([string]$_).ToLowerInvariant() })
@@ -137,7 +147,6 @@ try {
             # Recognize shell/workflow command chaining that the anchored start-of-line
             # patterns cannot see (for example: echo ready && cmake.exe --build .).
             if ($extension -in @('.cmd', '.bat', '.sh', '.yml', '.yaml')) {
-                $chainedToolPattern = '(?i)(?:[;&|]\s*)(?:run:\s*)?(?:&\s*)?(?:Start-Process\s+(?:-FilePath\s+)?)?"?(?:msbuild|devenv|vcpkg|cmake|Unity|UnrealBuildTool)(?:\.exe)?"?(?=\s|$)'
                 if ($line -match $chainedToolPattern) {
                     Add-Violation -List $violations -Message ("FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: chained-command" -f $relative, $lineNumber)
                 }

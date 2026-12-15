@@ -1,0 +1,90 @@
+name: Sharnou Engine PowerShell Utility Regression
+
+on:
+  push:
+    branches:
+      - fix/ps-eng-0-1-size-guard-20261215
+    paths:
+      - "tools/size_guard.ps1"
+      - "tools/tests/Test-SizeGuard.ps1"
+      - "docs/PS_ENG_0_1_PACKAGE_MANIFEST.md"
+      - ".github/workflows/ps-eng-0-1-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    name: Windows PowerShell 5.1 size-guard fixtures
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Record host and execute regression fixtures
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\Evidence\PS-ENG-0.1'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $hostFacts = [pscustomobject]@{
+            schema = 'sharnou-powershell-host/1'
+            source_sha = $env:GITHUB_SHA
+            powershell_version = $PSVersionTable.PSVersion.ToString()
+            edition = $PSVersionTable.PSEdition
+            os_caption = $os.Caption
+            os_build = $os.BuildNumber
+            architecture = $env:PROCESSOR_ARCHITECTURE
+          }
+          $hostFacts | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'WindowsPowerShell51-Host.json') -Encoding UTF8
+          .\tools\tests\Test-SizeGuard.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-SizeGuard.log')
+          if ($LASTEXITCODE -ne 0) { throw "Size guard fixtures failed: $LASTEXITCODE" }
+
+      - name: Upload raw Windows PowerShell 5.1 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS-ENG-0.1-WindowsPowerShell51-${{ github.sha }}
+          path: Build/Evidence/PS-ENG-0.1/**
+          if-no-files-found: warn
+          retention-days: 30
+
+  powershell-7:
+    name: PowerShell 7 size-guard fixtures
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Record host and execute regression fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\Evidence\PS-ENG-0.1'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $hostFacts = [pscustomobject]@{
+            schema = 'sharnou-powershell-host/1'
+            source_sha = $env:GITHUB_SHA
+            powershell_version = $PSVersionTable.PSVersion.ToString()
+            edition = $PSVersionTable.PSEdition
+            os_caption = $os.Caption
+            os_build = $os.BuildNumber
+            architecture = $env:PROCESSOR_ARCHITECTURE
+          }
+          $hostFacts | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'PowerShell7-Host.json') -Encoding utf8
+          .\tools\tests\Test-SizeGuard.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-SizeGuard.log')
+          if ($LASTEXITCODE -ne 0) { throw "Size guard fixtures failed: $LASTEXITCODE" }
+
+      - name: Upload raw PowerShell 7 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS-ENG-0.1-PowerShell7-${{ github.sha }}
+          path: Build/Evidence/PS-ENG-0.1/**
+          if-no-files-found: warn
+          retention-days: 30

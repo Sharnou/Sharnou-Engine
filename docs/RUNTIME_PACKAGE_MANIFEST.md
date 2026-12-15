@@ -48,6 +48,18 @@ The values in this example are illustrative only; real manifests must contain ha
 
 Paths are resolved beneath the package root. A file or intermediate directory that is a Windows reparse point or symbolic link is rejected. Path comparisons are case-insensitive on Windows, matching the target filesystem semantics.
 
+## Manifest production
+
+`tools/New-SharnouRuntimePackageManifest.ps1` generates this manifest from a finalized staging directory. Example:
+
+```powershell
+powershell.exe -NoProfile -File tools/New-SharnouRuntimePackageManifest.ps1 -PackageRoot Build/Package
+```
+
+The producer requires a real `SharnouEngine.exe`, enumerates every payload file below the package root, rejects reparse points and unsafe/ambiguous paths, and records byte lengths and SHA-256 values. It writes a UTF-8-no-BOM LF-only manifest and refuses to replace an existing manifest unless `-Force` is explicitly supplied. Additional critical runtime members can be named through `-RequiredRuntimeMember`; all package files are listed regardless of whether they are marked required.
+
+The producer and size guard have separate responsibilities: the producer creates the hash manifest, while `tools/size_guard.ps1` independently reopens and re-verifies the package before computing its total size. Neither tool builds or validates the Engine executable.
+
 ## Package-size calculation
 
 The guard sums the verified `size_bytes` values for all declared payload files. The manifest file itself is not included. The default maximum is **1 GiB = 1,073,741,824 bytes**. A total equal to the configured limit is accepted; a total greater than the limit is rejected.

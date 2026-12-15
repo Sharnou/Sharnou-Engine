@@ -3,6 +3,8 @@ param(
     [string] $PackageRoot = '',
     [string] $ManifestPath = '',
     [long] $LimitBytes = 1073741824,
+    [ValidateRange(1, 100000)]
+    [int] $MaximumMembers = 100000,
     [string] $ReportPath = ''
 )
 
@@ -10,7 +12,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:SizeGuardMaximumManifestBytes = 16MB
-$script:SizeGuardMaximumMembers = 100000
+$script:SizeGuardMaximumMembers = $MaximumMembers
 $script:SizeGuardMaximumJsonDepth = 64
 $script:SizeGuardMaximumPathLength = 1024
 $script:SizeGuardMaximumPathSegments = 64

@@ -118,7 +118,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Sharnou-PowerShell-Policy-${{ github.sha }}
-          path: |\n            Build/Evidence/PowerShell-Policy.Tests.json\n            Build/Evidence/PowerShell-Policy.Repository.json
+          path: |
+            Build/Evidence/PowerShell-Policy.Tests.json
+            Build/Evidence/PowerShell-Policy.Repository.json
           if-no-files-found: warn
           retention-days: 30
   gltf-transport-regression:

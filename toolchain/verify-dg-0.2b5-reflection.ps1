@@ -205,957 +205,23 @@ $directNames=@($parsed|Select-Object -Skip 3|ForEach-Object {$_.name})
 Check "base-and-direct-method-boundary" (($baseNames -join ",") -eq "QueryInterface,AddRef,Release" -and $directNames.Count -eq 19 -and $declaration.inherited_override_names.Count -eq 3 -and $declaration.direct_method_count -eq 19) "The first three entries are the IUnknown overrides; the remaining 19 are ID3D11ShaderReflection direct methods."
 
 $macroSource=[string]$headerTexts["basetyps.h"]
-$cppBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
-$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)#endif')
-$cppText=$cppBranch.Groups["body"].Value;$cText=$cBranch.Groups["body"].Value
+$cppBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)\r?\n#else\r?\n\s*#define\s+interface\s+struct')
+$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>')
+$cppText=$cppBranch.Groups['body'].Value;$cText=$cBranch.Groups['body'].Value
+$cppNormalized=[regex]::Replace($cppText,'\s+',' ').Trim()
+$cNormalized=[regex]::Replace($cText,'\s+',' ').Trim()
 $cppMacroPass=(
-    [regex]::IsMatch($cppText,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+interface\s+DECLSPEC_NOVTABLE\s+iface\s*:\s*public\s+baseiface\s*
-Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
-Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
-
-$unknownCppSpan=SpanById $provenance "IUnknown_CXX_DECLARATION"
-$unknownCSpan=SpanById $provenance "IUnknown_C_VTABLE"
-$unknownCpp=@([regex]::Matches($unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-$unknownC=@([regex]::Matches($unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-$unknownPass=(($unknownCpp -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownC -join ",") -eq "QueryInterface,AddRef,Release" -and ($baseNames -join ",") -eq ($unknownC -join ","))
-Check "b4-iunknown-slot-reconciliation" $unknownPass "The exact B.4 accepted Unknwnbase.h C++ and C declarations independently reparse to the same three base slots used by B.5."
-
-$argExpected=@{
-QueryInterface=@("REFIID iid","LPVOID *ppv")
-GetDesc=@("D3D11_SHADER_DESC *pDesc")
-GetConstantBufferByIndex=@("UINT Index")
-GetConstantBufferByName=@("LPCSTR Name")
-GetResourceBindingDesc=@("UINT ResourceIndex","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetInputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetOutputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetPatchConstantParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetVariableByName=@("LPCSTR Name")
-GetResourceBindingDescByName=@("LPCSTR Name","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetMinFeatureLevel=@("enum D3D_FEATURE_LEVEL* pLevel")
-GetThreadGroupSize=@("UINT* pSizeX","UINT* pSizeY","UINT* pSizeZ")
-}
-$signaturePass=$true
-foreach($m in $parsed){
-    if($argExpected.ContainsKey($m.name)){
-        foreach($token in $argExpected[$m.name]){
-            $norm=[regex]::Replace($token,'\s+',' ').Trim()
-            $sourceNorm=[regex]::Replace($m.arguments,'\s+',' ')
-            if(!$sourceNorm.Contains($norm)){$signaturePass=$false}
-        }
-    }else{
-        if($m.arguments -notmatch '^\s*THIS\s*$' -and $m.arguments -notmatch '^\s*THIS_\s*$'){$signaturePass=$false}
-    }
-}
-Check "method-parameter-signatures" $signaturePass "All 22 method arguments independently matched source spellings, directions and pointer depths; every zero-argument method retains only the THIS marker."
-
-$minwindef=[string]$headerTexts["minwindef.h"]
-$basetsd=[string]$headerTexts["basetsd.h"]
-$d3dcommon=[string]$headerTexts["d3dcommon.h"]
-$typePass=($minwindef.Contains("typedef unsigned int        UINT;") -and $minwindef.Contains("typedef int                 BOOL;") -and $minwindef.Contains("typedef void far            *LPVOID;") -and $basetsd.Contains("typedef unsigned __int64    UINT64, *PUINT64;") -and $d3dcommon.Contains("enum D3D_FEATURE_LEVEL") -and $d3dcommon.Contains("enum D3D_PRIMITIVE"))
-Check "parameter-and-return-type-provenance" $typePass "Exact Microsoft declarations resolve UINT/BOOL/LPVOID/UINT64 and both enum return types; B.1 LLP64 and pointer-width facts bound all widths."
-
-$scalarBytes=[Collections.Generic.List[object]]::new()
-$b1=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.1-Baseline.zip")
-try{
-    $typeData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-TypeDefinitions.json"))|ConvertFrom-Json
-    $layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-LayoutCalculations.json"))|ConvertFrom-Json
-    foreach($name in @("UINT","BOOL","ULONG","UINT64","HRESULT")){
-        $row=@($typeData.scalar_types|Where-Object {$_.name -eq $name})
-        if($row.Count -ne 1){throw "B.1 accepted type record missing/ambiguous: $name"}
-        $scalarBytes.Add($row[0])
-    }
-    $b1TypePass=($layout.pointer_bytes -eq 8 -and $layout.enum_bytes -eq 4 -and $layout.enum_signedness -eq "signed 32-bit int" -and ($scalarBytes|Where-Object {$_.name -eq "UINT" -and $_.width_bytes -eq 4 -and $_.signedness -eq "unsigned"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "BOOL" -and $_.width_bytes -eq 4 -and $_.signedness -eq "signed"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "UINT64" -and $_.width_bytes -eq 8 -and $_.signedness -eq "unsigned"}).Count -eq 1)
-}finally{$b1.Dispose()}
-$b3=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip")
-try{
-    $refData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-REFIID-Forms.json"))|ConvertFrom-Json
-    $hrData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-HRESULT-Semantics.json"))|ConvertFrom-Json
-    $b3TypePass=($refData.width_bytes -eq 8 -and $refData.c_form -eq "const IID * __MIDL_CONST" -and $refData.cpp_form -eq "const IID &" -and $hrData.width_bytes -eq 4 -and $hrData.signedness -eq "signed")
-}finally{$b3.Dispose()}
-Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
-
-$registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
-for($i=0;$i -lt 22;$i++){
-    if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
-}
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
-
-$selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
-$selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
-$selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
-$selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
-foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or @($provenance.documentation_snapshots|Where-Object {$_.id -eq $s.documentation_id}).Count -ne 1){$selectedPass=$false}
-}
-Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
-
-$interfaceDoc=[string]$docPlain["ID3D11ShaderReflection-Interface"]
-$d3dReflectDoc=[string]$docPlain["D3DReflect-Output"]
-$docSelectedPass=($interfaceDoc.Contains("inherits from the IUnknown interface") -and $d3dReflectDoc.Contains("Gets a pointer to a reflection interface") -and $docPlain["GetDesc"].Contains("Get a shader description") -and $docPlain["GetResourceBindingDesc"].Contains("Get a description of how a resource is bound") -and $docPlain["GetThreadGroupSize"].Contains("Retrieves the sizes") -and $docPlain["GetRequiresFlags"].Contains("Gets a group of flags"))
-Check "selected-method-official-semantics" $docSelectedPass "The interface inheritance, D3DReflect acquisition reference and four selected method summaries are supported by official Microsoft Learn snapshots."
-
-$semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no_runtime_reflection -and $declaration.no_method_dispatch -and $declaration.no_runtime_object_creation -and $vtable.no_runtime_vtable_inspection -and (Test-Path (Join-Path $Out "DG-0.2B.5-Unresolved.md")))
-Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
-
-$b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
-$b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
-$b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
-$b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
-try{
-    $b4Header=ReadZipEntry $b4 "Headers/10.0.26100.0/um/Unknwnbase.h"
-    $b4SourceHash=HashBytes $b4Header
-    $b4UnknwnText=[Text.Encoding]::UTF8.GetString($b4Header)
-    $b4IUnknownCpp=[regex]::Match($b4UnknwnText,'(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};')
-    $b4IUnknownC=[regex]::Match($b4UnknwnText,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    $b4CppNames=@([regex]::Matches($b4IUnknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-    $b4CNames=@([regex]::Matches($b4IUnknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-    $b4BasePass=($b4SourceHash -eq $expectedHashes["Unknwnbase.h"] -and $b4IUnknownCpp.Success -and $b4IUnknownC.Success -and ($b4CppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($b4CNames -join ",") -eq "QueryInterface,AddRef,Release")
-}finally{$b4.Dispose()}
-$predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
-Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
-
-$failed=@($Checks|Where-Object {!$_.passed})
-$verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2b5-independent-verification/1"
-    source_sha=$env:GITHUB_SHA
-    verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
-    passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
-    checks=@($Checks)
-    predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
-    iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
-    selected_methods=$selectedNames
-    unresolved=@()
-    excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
-    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
-    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_B5_ZIP_INSPECTION"}else{"REVISE"})
-    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
-}
-$verificationPath=Join-Path $Out "DG-0.2B.5-IndependentVerification.json"
-[IO.File]::WriteAllText($verificationPath,($verification|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
-$runPath=Join-Path $Out "DG-0.2B.5-Run.log"
-$runText=[IO.File]::ReadAllText($runPath)
-$runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
-[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
-
-$manifestLines=[Collections.Generic.List[string]]::new()
-$manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
-$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
-    if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
-    $data=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $data),$relative,$data.Length))
-}
-$manifestPath=Join-Path $Out "DG-0.2B.5-Hashes.txt"
-[IO.File]::WriteAllText($manifestPath,(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
-$manifestText=[IO.File]::ReadAllText($manifestPath)
-$manifestPass=$true
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name -ne "DG-0.2B.5-Hashes.txt"})){
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $lines=@($manifestText -split [char]10|Where-Object {$_.TrimEnd([char]13).Contains("  $relative  ($($file.Length) bytes)")})
-    $expected=HashBytes ([IO.File]::ReadAllBytes($file.FullName))
-    if($lines.Count -ne 1 -or !$lines[0].StartsWith($expected,[StringComparison]::Ordinal)){$manifestPass=$false}
-}
-if(!$manifestPass){throw "B.5 manifest self-audit failed."}
-if($failed.Count -gt 0){
-    $detail=($failed|ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
-    throw "Independent DG-0.2B.5 verification failed: $detail"
-}
-Write-Host "PASS_DG_0_2B_5_REFLECTION_INTERFACE: $($Checks.Count)/$($Checks.Count); manifest_records=$($manifestLines.Count-3); methods=$($parsed.Count); slots=$($vtable.complete_slot_count); bytes=$($vtable.amd64_vtable_pointer_array_bytes)."
-) -and
-    [regex]::IsMatch($cppText,'(?m)^#define\s+STDMETHOD\(method\)\s+virtual\s+COM_DECLSPEC_NOTHROW\s+HRESULT\s+STDMETHODCALLTYPE\s+method\s*
-Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
-Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
-
-$unknownCppSpan=SpanById $provenance "IUnknown_CXX_DECLARATION"
-$unknownCSpan=SpanById $provenance "IUnknown_C_VTABLE"
-$unknownCpp=@([regex]::Matches($unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-$unknownC=@([regex]::Matches($unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-$unknownPass=(($unknownCpp -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownC -join ",") -eq "QueryInterface,AddRef,Release" -and ($baseNames -join ",") -eq ($unknownC -join ","))
-Check "b4-iunknown-slot-reconciliation" $unknownPass "The exact B.4 accepted Unknwnbase.h C++ and C declarations independently reparse to the same three base slots used by B.5."
-
-$argExpected=@{
-QueryInterface=@("REFIID iid","LPVOID *ppv")
-GetDesc=@("D3D11_SHADER_DESC *pDesc")
-GetConstantBufferByIndex=@("UINT Index")
-GetConstantBufferByName=@("LPCSTR Name")
-GetResourceBindingDesc=@("UINT ResourceIndex","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetInputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetOutputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetPatchConstantParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetVariableByName=@("LPCSTR Name")
-GetResourceBindingDescByName=@("LPCSTR Name","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetMinFeatureLevel=@("enum D3D_FEATURE_LEVEL* pLevel")
-GetThreadGroupSize=@("UINT* pSizeX","UINT* pSizeY","UINT* pSizeZ")
-}
-$signaturePass=$true
-foreach($m in $parsed){
-    if($argExpected.ContainsKey($m.name)){
-        foreach($token in $argExpected[$m.name]){
-            $norm=[regex]::Replace($token,'\s+',' ').Trim()
-            $sourceNorm=[regex]::Replace($m.arguments,'\s+',' ')
-            if(!$sourceNorm.Contains($norm)){$signaturePass=$false}
-        }
-    }else{
-        if($m.arguments -notmatch '^\s*THIS\s*$' -and $m.arguments -notmatch '^\s*THIS_\s*$'){$signaturePass=$false}
-    }
-}
-Check "method-parameter-signatures" $signaturePass "All 22 method arguments independently matched source spellings, directions and pointer depths; every zero-argument method retains only the THIS marker."
-
-$minwindef=[string]$headerTexts["minwindef.h"]
-$basetsd=[string]$headerTexts["basetsd.h"]
-$d3dcommon=[string]$headerTexts["d3dcommon.h"]
-$typePass=($minwindef.Contains("typedef unsigned int        UINT;") -and $minwindef.Contains("typedef int                 BOOL;") -and $minwindef.Contains("typedef void far            *LPVOID;") -and $basetsd.Contains("typedef unsigned __int64    UINT64, *PUINT64;") -and $d3dcommon.Contains("enum D3D_FEATURE_LEVEL") -and $d3dcommon.Contains("enum D3D_PRIMITIVE"))
-Check "parameter-and-return-type-provenance" $typePass "Exact Microsoft declarations resolve UINT/BOOL/LPVOID/UINT64 and both enum return types; B.1 LLP64 and pointer-width facts bound all widths."
-
-$scalarBytes=[Collections.Generic.List[object]]::new()
-$b1=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.1-Baseline.zip")
-try{
-    $typeData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-TypeDefinitions.json"))|ConvertFrom-Json
-    $layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-LayoutCalculations.json"))|ConvertFrom-Json
-    foreach($name in @("UINT","BOOL","ULONG","UINT64","HRESULT")){
-        $row=@($typeData.scalar_types|Where-Object {$_.name -eq $name})
-        if($row.Count -ne 1){throw "B.1 accepted type record missing/ambiguous: $name"}
-        $scalarBytes.Add($row[0])
-    }
-    $b1TypePass=($layout.pointer_bytes -eq 8 -and $layout.enum_bytes -eq 4 -and $layout.enum_signedness -eq "signed 32-bit int" -and ($scalarBytes|Where-Object {$_.name -eq "UINT" -and $_.width_bytes -eq 4 -and $_.signedness -eq "unsigned"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "BOOL" -and $_.width_bytes -eq 4 -and $_.signedness -eq "signed"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "UINT64" -and $_.width_bytes -eq 8 -and $_.signedness -eq "unsigned"}).Count -eq 1)
-}finally{$b1.Dispose()}
-$b3=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip")
-try{
-    $refData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-REFIID-Forms.json"))|ConvertFrom-Json
-    $hrData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-HRESULT-Semantics.json"))|ConvertFrom-Json
-    $b3TypePass=($refData.width_bytes -eq 8 -and $refData.c_form -eq "const IID * __MIDL_CONST" -and $refData.cpp_form -eq "const IID &" -and $hrData.width_bytes -eq 4 -and $hrData.signedness -eq "signed")
-}finally{$b3.Dispose()}
-Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
-
-$registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
-for($i=0;$i -lt 22;$i++){
-    if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
-}
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
-
-$selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
-$selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
-$selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
-$selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
-foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
-}
-Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
-
-$interfaceDoc=[string]$docPlain["ID3D11ShaderReflection-Interface"]
-$d3dReflectDoc=[string]$docPlain["D3DReflect-Output"]
-$docSelectedPass=($interfaceDoc.Contains("inherits from the IUnknown interface") -and $d3dReflectDoc.Contains("Gets a pointer to a reflection interface") -and $docPlain["GetDesc"].Contains("Get a shader description") -and $docPlain["GetResourceBindingDesc"].Contains("Get a description of how a resource is bound") -and $docPlain["GetThreadGroupSize"].Contains("Retrieves the sizes") -and $docPlain["GetRequiresFlags"].Contains("Gets a group of flags"))
-Check "selected-method-official-semantics" $docSelectedPass "The interface inheritance, D3DReflect acquisition reference and four selected method summaries are supported by official Microsoft Learn snapshots."
-
-$semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no_runtime_reflection -and $declaration.no_method_dispatch -and $declaration.no_runtime_object_creation -and $vtable.no_runtime_vtable_inspection -and (Test-Path (Join-Path $Out "DG-0.2B.5-Unresolved.md")))
-Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
-
-$b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
-$b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
-$b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
-$b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
-try{
-    $b4Header=ReadZipEntry $b4 "Headers/10.0.26100.0/um/Unknwnbase.h"
-    $b4SourceHash=HashBytes $b4Header
-    $b4UnknwnText=[Text.Encoding]::UTF8.GetString($b4Header)
-    $b4IUnknownCpp=[regex]::Match($b4UnknwnText,'(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};')
-    $b4IUnknownC=[regex]::Match($b4UnknwnText,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    $b4CppNames=@([regex]::Matches($b4IUnknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-    $b4CNames=@([regex]::Matches($b4IUnknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-    $b4BasePass=($b4SourceHash -eq $expectedHashes["Unknwnbase.h"] -and $b4IUnknownCpp.Success -and $b4IUnknownC.Success -and ($b4CppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($b4CNames -join ",") -eq "QueryInterface,AddRef,Release")
-}finally{$b4.Dispose()}
-$predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
-Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
-
-$failed=@($Checks|Where-Object {!$_.passed})
-$verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2b5-independent-verification/1"
-    source_sha=$env:GITHUB_SHA
-    verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
-    passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
-    checks=@($Checks)
-    predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
-    iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
-    selected_methods=$selectedNames
-    unresolved=@()
-    excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
-    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
-    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_B5_ZIP_INSPECTION"}else{"REVISE"})
-    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
-}
-$verificationPath=Join-Path $Out "DG-0.2B.5-IndependentVerification.json"
-[IO.File]::WriteAllText($verificationPath,($verification|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
-$runPath=Join-Path $Out "DG-0.2B.5-Run.log"
-$runText=[IO.File]::ReadAllText($runPath)
-$runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
-[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
-
-$manifestLines=[Collections.Generic.List[string]]::new()
-$manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
-$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
-    if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
-    $data=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $data),$relative,$data.Length))
-}
-$manifestPath=Join-Path $Out "DG-0.2B.5-Hashes.txt"
-[IO.File]::WriteAllText($manifestPath,(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
-$manifestText=[IO.File]::ReadAllText($manifestPath)
-$manifestPass=$true
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name -ne "DG-0.2B.5-Hashes.txt"})){
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $lines=@($manifestText -split [char]10|Where-Object {$_.TrimEnd([char]13).Contains("  $relative  ($($file.Length) bytes)")})
-    $expected=HashBytes ([IO.File]::ReadAllBytes($file.FullName))
-    if($lines.Count -ne 1 -or !$lines[0].StartsWith($expected,[StringComparison]::Ordinal)){$manifestPass=$false}
-}
-if(!$manifestPass){throw "B.5 manifest self-audit failed."}
-if($failed.Count -gt 0){
-    $detail=($failed|ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
-    throw "Independent DG-0.2B.5 verification failed: $detail"
-}
-Write-Host "PASS_DG_0_2B_5_REFLECTION_INTERFACE: $($Checks.Count)/$($Checks.Count); manifest_records=$($manifestLines.Count-3); methods=$($parsed.Count); slots=$($vtable.complete_slot_count); bytes=$($vtable.amd64_vtable_pointer_array_bytes)."
-) -and
-    [regex]::IsMatch($cppText,'(?m)^#define\s+STDMETHOD_\(type,method\)\s+virtual\s+COM_DECLSPEC_NOTHROW\s+type\s+STDMETHODCALLTYPE\s+method\s*
-Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
-Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
-
-$unknownCppSpan=SpanById $provenance "IUnknown_CXX_DECLARATION"
-$unknownCSpan=SpanById $provenance "IUnknown_C_VTABLE"
-$unknownCpp=@([regex]::Matches($unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-$unknownC=@([regex]::Matches($unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-$unknownPass=(($unknownCpp -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownC -join ",") -eq "QueryInterface,AddRef,Release" -and ($baseNames -join ",") -eq ($unknownC -join ","))
-Check "b4-iunknown-slot-reconciliation" $unknownPass "The exact B.4 accepted Unknwnbase.h C++ and C declarations independently reparse to the same three base slots used by B.5."
-
-$argExpected=@{
-QueryInterface=@("REFIID iid","LPVOID *ppv")
-GetDesc=@("D3D11_SHADER_DESC *pDesc")
-GetConstantBufferByIndex=@("UINT Index")
-GetConstantBufferByName=@("LPCSTR Name")
-GetResourceBindingDesc=@("UINT ResourceIndex","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetInputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetOutputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetPatchConstantParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetVariableByName=@("LPCSTR Name")
-GetResourceBindingDescByName=@("LPCSTR Name","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetMinFeatureLevel=@("enum D3D_FEATURE_LEVEL* pLevel")
-GetThreadGroupSize=@("UINT* pSizeX","UINT* pSizeY","UINT* pSizeZ")
-}
-$signaturePass=$true
-foreach($m in $parsed){
-    if($argExpected.ContainsKey($m.name)){
-        foreach($token in $argExpected[$m.name]){
-            $norm=[regex]::Replace($token,'\s+',' ').Trim()
-            $sourceNorm=[regex]::Replace($m.arguments,'\s+',' ')
-            if(!$sourceNorm.Contains($norm)){$signaturePass=$false}
-        }
-    }else{
-        if($m.arguments -notmatch '^\s*THIS\s*$' -and $m.arguments -notmatch '^\s*THIS_\s*$'){$signaturePass=$false}
-    }
-}
-Check "method-parameter-signatures" $signaturePass "All 22 method arguments independently matched source spellings, directions and pointer depths; every zero-argument method retains only the THIS marker."
-
-$minwindef=[string]$headerTexts["minwindef.h"]
-$basetsd=[string]$headerTexts["basetsd.h"]
-$d3dcommon=[string]$headerTexts["d3dcommon.h"]
-$typePass=($minwindef.Contains("typedef unsigned int        UINT;") -and $minwindef.Contains("typedef int                 BOOL;") -and $minwindef.Contains("typedef void far            *LPVOID;") -and $basetsd.Contains("typedef unsigned __int64    UINT64, *PUINT64;") -and $d3dcommon.Contains("enum D3D_FEATURE_LEVEL") -and $d3dcommon.Contains("enum D3D_PRIMITIVE"))
-Check "parameter-and-return-type-provenance" $typePass "Exact Microsoft declarations resolve UINT/BOOL/LPVOID/UINT64 and both enum return types; B.1 LLP64 and pointer-width facts bound all widths."
-
-$scalarBytes=[Collections.Generic.List[object]]::new()
-$b1=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.1-Baseline.zip")
-try{
-    $typeData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-TypeDefinitions.json"))|ConvertFrom-Json
-    $layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-LayoutCalculations.json"))|ConvertFrom-Json
-    foreach($name in @("UINT","BOOL","ULONG","UINT64","HRESULT")){
-        $row=@($typeData.scalar_types|Where-Object {$_.name -eq $name})
-        if($row.Count -ne 1){throw "B.1 accepted type record missing/ambiguous: $name"}
-        $scalarBytes.Add($row[0])
-    }
-    $b1TypePass=($layout.pointer_bytes -eq 8 -and $layout.enum_bytes -eq 4 -and $layout.enum_signedness -eq "signed 32-bit int" -and ($scalarBytes|Where-Object {$_.name -eq "UINT" -and $_.width_bytes -eq 4 -and $_.signedness -eq "unsigned"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "BOOL" -and $_.width_bytes -eq 4 -and $_.signedness -eq "signed"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "UINT64" -and $_.width_bytes -eq 8 -and $_.signedness -eq "unsigned"}).Count -eq 1)
-}finally{$b1.Dispose()}
-$b3=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip")
-try{
-    $refData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-REFIID-Forms.json"))|ConvertFrom-Json
-    $hrData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-HRESULT-Semantics.json"))|ConvertFrom-Json
-    $b3TypePass=($refData.width_bytes -eq 8 -and $refData.c_form -eq "const IID * __MIDL_CONST" -and $refData.cpp_form -eq "const IID &" -and $hrData.width_bytes -eq 4 -and $hrData.signedness -eq "signed")
-}finally{$b3.Dispose()}
-Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
-
-$registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
-for($i=0;$i -lt 22;$i++){
-    if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
-}
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
-
-$selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
-$selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
-$selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
-$selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
-foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
-}
-Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
-
-$interfaceDoc=[string]$docPlain["ID3D11ShaderReflection-Interface"]
-$d3dReflectDoc=[string]$docPlain["D3DReflect-Output"]
-$docSelectedPass=($interfaceDoc.Contains("inherits from the IUnknown interface") -and $d3dReflectDoc.Contains("Gets a pointer to a reflection interface") -and $docPlain["GetDesc"].Contains("Get a shader description") -and $docPlain["GetResourceBindingDesc"].Contains("Get a description of how a resource is bound") -and $docPlain["GetThreadGroupSize"].Contains("Retrieves the sizes") -and $docPlain["GetRequiresFlags"].Contains("Gets a group of flags"))
-Check "selected-method-official-semantics" $docSelectedPass "The interface inheritance, D3DReflect acquisition reference and four selected method summaries are supported by official Microsoft Learn snapshots."
-
-$semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no_runtime_reflection -and $declaration.no_method_dispatch -and $declaration.no_runtime_object_creation -and $vtable.no_runtime_vtable_inspection -and (Test-Path (Join-Path $Out "DG-0.2B.5-Unresolved.md")))
-Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
-
-$b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
-$b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
-$b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
-$b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
-try{
-    $b4Header=ReadZipEntry $b4 "Headers/10.0.26100.0/um/Unknwnbase.h"
-    $b4SourceHash=HashBytes $b4Header
-    $b4UnknwnText=[Text.Encoding]::UTF8.GetString($b4Header)
-    $b4IUnknownCpp=[regex]::Match($b4UnknwnText,'(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};')
-    $b4IUnknownC=[regex]::Match($b4UnknwnText,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    $b4CppNames=@([regex]::Matches($b4IUnknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-    $b4CNames=@([regex]::Matches($b4IUnknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-    $b4BasePass=($b4SourceHash -eq $expectedHashes["Unknwnbase.h"] -and $b4IUnknownCpp.Success -and $b4IUnknownC.Success -and ($b4CppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($b4CNames -join ",") -eq "QueryInterface,AddRef,Release")
-}finally{$b4.Dispose()}
-$predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
-Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
-
-$failed=@($Checks|Where-Object {!$_.passed})
-$verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2b5-independent-verification/1"
-    source_sha=$env:GITHUB_SHA
-    verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
-    passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
-    checks=@($Checks)
-    predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
-    iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
-    selected_methods=$selectedNames
-    unresolved=@()
-    excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
-    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
-    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_B5_ZIP_INSPECTION"}else{"REVISE"})
-    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
-}
-$verificationPath=Join-Path $Out "DG-0.2B.5-IndependentVerification.json"
-[IO.File]::WriteAllText($verificationPath,($verification|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
-$runPath=Join-Path $Out "DG-0.2B.5-Run.log"
-$runText=[IO.File]::ReadAllText($runPath)
-$runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
-[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
-
-$manifestLines=[Collections.Generic.List[string]]::new()
-$manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
-$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
-    if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
-    $data=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $data),$relative,$data.Length))
-}
-$manifestPath=Join-Path $Out "DG-0.2B.5-Hashes.txt"
-[IO.File]::WriteAllText($manifestPath,(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
-$manifestText=[IO.File]::ReadAllText($manifestPath)
-$manifestPass=$true
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name -ne "DG-0.2B.5-Hashes.txt"})){
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $lines=@($manifestText -split [char]10|Where-Object {$_.TrimEnd([char]13).Contains("  $relative  ($($file.Length) bytes)")})
-    $expected=HashBytes ([IO.File]::ReadAllBytes($file.FullName))
-    if($lines.Count -ne 1 -or !$lines[0].StartsWith($expected,[StringComparison]::Ordinal)){$manifestPass=$false}
-}
-if(!$manifestPass){throw "B.5 manifest self-audit failed."}
-if($failed.Count -gt 0){
-    $detail=($failed|ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
-    throw "Independent DG-0.2B.5 verification failed: $detail"
-}
-Write-Host "PASS_DG_0_2B_5_REFLECTION_INTERFACE: $($Checks.Count)/$($Checks.Count); manifest_records=$($manifestLines.Count-3); methods=$($parsed.Count); slots=$($vtable.complete_slot_count); bytes=$($vtable.amd64_vtable_pointer_array_bytes)."
-)
+    $cppNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) interface DECLSPEC_NOVTABLE iface : public baseiface') -and
+    $cppNormalized.Contains('#define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method') -and
+    $cppNormalized.Contains('#define STDMETHOD_(type,method) virtual COM_DECLSPEC_NOTHROW type STDMETHODCALLTYPE method')
 )
 $cMacroPass=(
-    [regex]::IsMatch($cText,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+DECLARE_INTERFACE\(iface\)\s*
-Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
-Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
-
-$unknownCppSpan=SpanById $provenance "IUnknown_CXX_DECLARATION"
-$unknownCSpan=SpanById $provenance "IUnknown_C_VTABLE"
-$unknownCpp=@([regex]::Matches($unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-$unknownC=@([regex]::Matches($unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-$unknownPass=(($unknownCpp -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownC -join ",") -eq "QueryInterface,AddRef,Release" -and ($baseNames -join ",") -eq ($unknownC -join ","))
-Check "b4-iunknown-slot-reconciliation" $unknownPass "The exact B.4 accepted Unknwnbase.h C++ and C declarations independently reparse to the same three base slots used by B.5."
-
-$argExpected=@{
-QueryInterface=@("REFIID iid","LPVOID *ppv")
-GetDesc=@("D3D11_SHADER_DESC *pDesc")
-GetConstantBufferByIndex=@("UINT Index")
-GetConstantBufferByName=@("LPCSTR Name")
-GetResourceBindingDesc=@("UINT ResourceIndex","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetInputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetOutputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetPatchConstantParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetVariableByName=@("LPCSTR Name")
-GetResourceBindingDescByName=@("LPCSTR Name","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetMinFeatureLevel=@("enum D3D_FEATURE_LEVEL* pLevel")
-GetThreadGroupSize=@("UINT* pSizeX","UINT* pSizeY","UINT* pSizeZ")
-}
-$signaturePass=$true
-foreach($m in $parsed){
-    if($argExpected.ContainsKey($m.name)){
-        foreach($token in $argExpected[$m.name]){
-            $norm=[regex]::Replace($token,'\s+',' ').Trim()
-            $sourceNorm=[regex]::Replace($m.arguments,'\s+',' ')
-            if(!$sourceNorm.Contains($norm)){$signaturePass=$false}
-        }
-    }else{
-        if($m.arguments -notmatch '^\s*THIS\s*$' -and $m.arguments -notmatch '^\s*THIS_\s*$'){$signaturePass=$false}
-    }
-}
-Check "method-parameter-signatures" $signaturePass "All 22 method arguments independently matched source spellings, directions and pointer depths; every zero-argument method retains only the THIS marker."
-
-$minwindef=[string]$headerTexts["minwindef.h"]
-$basetsd=[string]$headerTexts["basetsd.h"]
-$d3dcommon=[string]$headerTexts["d3dcommon.h"]
-$typePass=($minwindef.Contains("typedef unsigned int        UINT;") -and $minwindef.Contains("typedef int                 BOOL;") -and $minwindef.Contains("typedef void far            *LPVOID;") -and $basetsd.Contains("typedef unsigned __int64    UINT64, *PUINT64;") -and $d3dcommon.Contains("enum D3D_FEATURE_LEVEL") -and $d3dcommon.Contains("enum D3D_PRIMITIVE"))
-Check "parameter-and-return-type-provenance" $typePass "Exact Microsoft declarations resolve UINT/BOOL/LPVOID/UINT64 and both enum return types; B.1 LLP64 and pointer-width facts bound all widths."
-
-$scalarBytes=[Collections.Generic.List[object]]::new()
-$b1=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.1-Baseline.zip")
-try{
-    $typeData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-TypeDefinitions.json"))|ConvertFrom-Json
-    $layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-LayoutCalculations.json"))|ConvertFrom-Json
-    foreach($name in @("UINT","BOOL","ULONG","UINT64","HRESULT")){
-        $row=@($typeData.scalar_types|Where-Object {$_.name -eq $name})
-        if($row.Count -ne 1){throw "B.1 accepted type record missing/ambiguous: $name"}
-        $scalarBytes.Add($row[0])
-    }
-    $b1TypePass=($layout.pointer_bytes -eq 8 -and $layout.enum_bytes -eq 4 -and $layout.enum_signedness -eq "signed 32-bit int" -and ($scalarBytes|Where-Object {$_.name -eq "UINT" -and $_.width_bytes -eq 4 -and $_.signedness -eq "unsigned"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "BOOL" -and $_.width_bytes -eq 4 -and $_.signedness -eq "signed"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "UINT64" -and $_.width_bytes -eq 8 -and $_.signedness -eq "unsigned"}).Count -eq 1)
-}finally{$b1.Dispose()}
-$b3=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip")
-try{
-    $refData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-REFIID-Forms.json"))|ConvertFrom-Json
-    $hrData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-HRESULT-Semantics.json"))|ConvertFrom-Json
-    $b3TypePass=($refData.width_bytes -eq 8 -and $refData.c_form -eq "const IID * __MIDL_CONST" -and $refData.cpp_form -eq "const IID &" -and $hrData.width_bytes -eq 4 -and $hrData.signedness -eq "signed")
-}finally{$b3.Dispose()}
-Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
-
-$registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
-for($i=0;$i -lt 22;$i++){
-    if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
-}
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
-
-$selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
-$selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
-$selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
-$selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
-foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
-}
-Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
-
-$interfaceDoc=[string]$docPlain["ID3D11ShaderReflection-Interface"]
-$d3dReflectDoc=[string]$docPlain["D3DReflect-Output"]
-$docSelectedPass=($interfaceDoc.Contains("inherits from the IUnknown interface") -and $d3dReflectDoc.Contains("Gets a pointer to a reflection interface") -and $docPlain["GetDesc"].Contains("Get a shader description") -and $docPlain["GetResourceBindingDesc"].Contains("Get a description of how a resource is bound") -and $docPlain["GetThreadGroupSize"].Contains("Retrieves the sizes") -and $docPlain["GetRequiresFlags"].Contains("Gets a group of flags"))
-Check "selected-method-official-semantics" $docSelectedPass "The interface inheritance, D3DReflect acquisition reference and four selected method summaries are supported by official Microsoft Learn snapshots."
-
-$semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no_runtime_reflection -and $declaration.no_method_dispatch -and $declaration.no_runtime_object_creation -and $vtable.no_runtime_vtable_inspection -and (Test-Path (Join-Path $Out "DG-0.2B.5-Unresolved.md")))
-Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
-
-$b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
-$b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
-$b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
-$b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
-try{
-    $b4Header=ReadZipEntry $b4 "Headers/10.0.26100.0/um/Unknwnbase.h"
-    $b4SourceHash=HashBytes $b4Header
-    $b4UnknwnText=[Text.Encoding]::UTF8.GetString($b4Header)
-    $b4IUnknownCpp=[regex]::Match($b4UnknwnText,'(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};')
-    $b4IUnknownC=[regex]::Match($b4UnknwnText,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    $b4CppNames=@([regex]::Matches($b4IUnknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-    $b4CNames=@([regex]::Matches($b4IUnknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-    $b4BasePass=($b4SourceHash -eq $expectedHashes["Unknwnbase.h"] -and $b4IUnknownCpp.Success -and $b4IUnknownC.Success -and ($b4CppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($b4CNames -join ",") -eq "QueryInterface,AddRef,Release")
-}finally{$b4.Dispose()}
-$predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
-Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
-
-$failed=@($Checks|Where-Object {!$_.passed})
-$verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2b5-independent-verification/1"
-    source_sha=$env:GITHUB_SHA
-    verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
-    passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
-    checks=@($Checks)
-    predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
-    iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
-    selected_methods=$selectedNames
-    unresolved=@()
-    excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
-    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
-    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_B5_ZIP_INSPECTION"}else{"REVISE"})
-    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
-}
-$verificationPath=Join-Path $Out "DG-0.2B.5-IndependentVerification.json"
-[IO.File]::WriteAllText($verificationPath,($verification|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
-$runPath=Join-Path $Out "DG-0.2B.5-Run.log"
-$runText=[IO.File]::ReadAllText($runPath)
-$runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
-[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
-
-$manifestLines=[Collections.Generic.List[string]]::new()
-$manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
-$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
-    if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
-    $data=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $data),$relative,$data.Length))
-}
-$manifestPath=Join-Path $Out "DG-0.2B.5-Hashes.txt"
-[IO.File]::WriteAllText($manifestPath,(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
-$manifestText=[IO.File]::ReadAllText($manifestPath)
-$manifestPass=$true
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name -ne "DG-0.2B.5-Hashes.txt"})){
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $lines=@($manifestText -split [char]10|Where-Object {$_.TrimEnd([char]13).Contains("  $relative  ($($file.Length) bytes)")})
-    $expected=HashBytes ([IO.File]::ReadAllBytes($file.FullName))
-    if($lines.Count -ne 1 -or !$lines[0].StartsWith($expected,[StringComparison]::Ordinal)){$manifestPass=$false}
-}
-if(!$manifestPass){throw "B.5 manifest self-audit failed."}
-if($failed.Count -gt 0){
-    $detail=($failed|ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
-    throw "Independent DG-0.2B.5 verification failed: $detail"
-}
-Write-Host "PASS_DG_0_2B_5_REFLECTION_INTERFACE: $($Checks.Count)/$($Checks.Count); manifest_records=$($manifestLines.Count-3); methods=$($parsed.Count); slots=$($vtable.complete_slot_count); bytes=$($vtable.amd64_vtable_pointer_array_bytes)."
-) -and
-    [regex]::IsMatch($cText,'(?m)^#define\s+STDMETHOD\(method\)\s+HRESULT\s+\(STDMETHODCALLTYPE\s+\*\s*method\)\s*
-Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
-Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
-
-$unknownCppSpan=SpanById $provenance "IUnknown_CXX_DECLARATION"
-$unknownCSpan=SpanById $provenance "IUnknown_C_VTABLE"
-$unknownCpp=@([regex]::Matches($unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-$unknownC=@([regex]::Matches($unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-$unknownPass=(($unknownCpp -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownC -join ",") -eq "QueryInterface,AddRef,Release" -and ($baseNames -join ",") -eq ($unknownC -join ","))
-Check "b4-iunknown-slot-reconciliation" $unknownPass "The exact B.4 accepted Unknwnbase.h C++ and C declarations independently reparse to the same three base slots used by B.5."
-
-$argExpected=@{
-QueryInterface=@("REFIID iid","LPVOID *ppv")
-GetDesc=@("D3D11_SHADER_DESC *pDesc")
-GetConstantBufferByIndex=@("UINT Index")
-GetConstantBufferByName=@("LPCSTR Name")
-GetResourceBindingDesc=@("UINT ResourceIndex","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetInputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetOutputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetPatchConstantParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetVariableByName=@("LPCSTR Name")
-GetResourceBindingDescByName=@("LPCSTR Name","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetMinFeatureLevel=@("enum D3D_FEATURE_LEVEL* pLevel")
-GetThreadGroupSize=@("UINT* pSizeX","UINT* pSizeY","UINT* pSizeZ")
-}
-$signaturePass=$true
-foreach($m in $parsed){
-    if($argExpected.ContainsKey($m.name)){
-        foreach($token in $argExpected[$m.name]){
-            $norm=[regex]::Replace($token,'\s+',' ').Trim()
-            $sourceNorm=[regex]::Replace($m.arguments,'\s+',' ')
-            if(!$sourceNorm.Contains($norm)){$signaturePass=$false}
-        }
-    }else{
-        if($m.arguments -notmatch '^\s*THIS\s*$' -and $m.arguments -notmatch '^\s*THIS_\s*$'){$signaturePass=$false}
-    }
-}
-Check "method-parameter-signatures" $signaturePass "All 22 method arguments independently matched source spellings, directions and pointer depths; every zero-argument method retains only the THIS marker."
-
-$minwindef=[string]$headerTexts["minwindef.h"]
-$basetsd=[string]$headerTexts["basetsd.h"]
-$d3dcommon=[string]$headerTexts["d3dcommon.h"]
-$typePass=($minwindef.Contains("typedef unsigned int        UINT;") -and $minwindef.Contains("typedef int                 BOOL;") -and $minwindef.Contains("typedef void far            *LPVOID;") -and $basetsd.Contains("typedef unsigned __int64    UINT64, *PUINT64;") -and $d3dcommon.Contains("enum D3D_FEATURE_LEVEL") -and $d3dcommon.Contains("enum D3D_PRIMITIVE"))
-Check "parameter-and-return-type-provenance" $typePass "Exact Microsoft declarations resolve UINT/BOOL/LPVOID/UINT64 and both enum return types; B.1 LLP64 and pointer-width facts bound all widths."
-
-$scalarBytes=[Collections.Generic.List[object]]::new()
-$b1=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.1-Baseline.zip")
-try{
-    $typeData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-TypeDefinitions.json"))|ConvertFrom-Json
-    $layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-LayoutCalculations.json"))|ConvertFrom-Json
-    foreach($name in @("UINT","BOOL","ULONG","UINT64","HRESULT")){
-        $row=@($typeData.scalar_types|Where-Object {$_.name -eq $name})
-        if($row.Count -ne 1){throw "B.1 accepted type record missing/ambiguous: $name"}
-        $scalarBytes.Add($row[0])
-    }
-    $b1TypePass=($layout.pointer_bytes -eq 8 -and $layout.enum_bytes -eq 4 -and $layout.enum_signedness -eq "signed 32-bit int" -and ($scalarBytes|Where-Object {$_.name -eq "UINT" -and $_.width_bytes -eq 4 -and $_.signedness -eq "unsigned"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "BOOL" -and $_.width_bytes -eq 4 -and $_.signedness -eq "signed"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "UINT64" -and $_.width_bytes -eq 8 -and $_.signedness -eq "unsigned"}).Count -eq 1)
-}finally{$b1.Dispose()}
-$b3=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip")
-try{
-    $refData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-REFIID-Forms.json"))|ConvertFrom-Json
-    $hrData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-HRESULT-Semantics.json"))|ConvertFrom-Json
-    $b3TypePass=($refData.width_bytes -eq 8 -and $refData.c_form -eq "const IID * __MIDL_CONST" -and $refData.cpp_form -eq "const IID &" -and $hrData.width_bytes -eq 4 -and $hrData.signedness -eq "signed")
-}finally{$b3.Dispose()}
-Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
-
-$registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
-for($i=0;$i -lt 22;$i++){
-    if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
-}
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
-
-$selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
-$selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
-$selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
-$selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
-foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
-}
-Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
-
-$interfaceDoc=[string]$docPlain["ID3D11ShaderReflection-Interface"]
-$d3dReflectDoc=[string]$docPlain["D3DReflect-Output"]
-$docSelectedPass=($interfaceDoc.Contains("inherits from the IUnknown interface") -and $d3dReflectDoc.Contains("Gets a pointer to a reflection interface") -and $docPlain["GetDesc"].Contains("Get a shader description") -and $docPlain["GetResourceBindingDesc"].Contains("Get a description of how a resource is bound") -and $docPlain["GetThreadGroupSize"].Contains("Retrieves the sizes") -and $docPlain["GetRequiresFlags"].Contains("Gets a group of flags"))
-Check "selected-method-official-semantics" $docSelectedPass "The interface inheritance, D3DReflect acquisition reference and four selected method summaries are supported by official Microsoft Learn snapshots."
-
-$semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no_runtime_reflection -and $declaration.no_method_dispatch -and $declaration.no_runtime_object_creation -and $vtable.no_runtime_vtable_inspection -and (Test-Path (Join-Path $Out "DG-0.2B.5-Unresolved.md")))
-Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
-
-$b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
-$b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
-$b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
-$b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
-try{
-    $b4Header=ReadZipEntry $b4 "Headers/10.0.26100.0/um/Unknwnbase.h"
-    $b4SourceHash=HashBytes $b4Header
-    $b4UnknwnText=[Text.Encoding]::UTF8.GetString($b4Header)
-    $b4IUnknownCpp=[regex]::Match($b4UnknwnText,'(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};')
-    $b4IUnknownC=[regex]::Match($b4UnknwnText,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    $b4CppNames=@([regex]::Matches($b4IUnknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-    $b4CNames=@([regex]::Matches($b4IUnknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-    $b4BasePass=($b4SourceHash -eq $expectedHashes["Unknwnbase.h"] -and $b4IUnknownCpp.Success -and $b4IUnknownC.Success -and ($b4CppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($b4CNames -join ",") -eq "QueryInterface,AddRef,Release")
-}finally{$b4.Dispose()}
-$predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
-Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
-
-$failed=@($Checks|Where-Object {!$_.passed})
-$verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2b5-independent-verification/1"
-    source_sha=$env:GITHUB_SHA
-    verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
-    passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
-    checks=@($Checks)
-    predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
-    iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
-    selected_methods=$selectedNames
-    unresolved=@()
-    excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
-    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
-    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_B5_ZIP_INSPECTION"}else{"REVISE"})
-    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
-}
-$verificationPath=Join-Path $Out "DG-0.2B.5-IndependentVerification.json"
-[IO.File]::WriteAllText($verificationPath,($verification|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
-$runPath=Join-Path $Out "DG-0.2B.5-Run.log"
-$runText=[IO.File]::ReadAllText($runPath)
-$runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
-[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
-
-$manifestLines=[Collections.Generic.List[string]]::new()
-$manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
-$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
-    if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
-    $data=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $data),$relative,$data.Length))
-}
-$manifestPath=Join-Path $Out "DG-0.2B.5-Hashes.txt"
-[IO.File]::WriteAllText($manifestPath,(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
-$manifestText=[IO.File]::ReadAllText($manifestPath)
-$manifestPass=$true
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name -ne "DG-0.2B.5-Hashes.txt"})){
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $lines=@($manifestText -split [char]10|Where-Object {$_.TrimEnd([char]13).Contains("  $relative  ($($file.Length) bytes)")})
-    $expected=HashBytes ([IO.File]::ReadAllBytes($file.FullName))
-    if($lines.Count -ne 1 -or !$lines[0].StartsWith($expected,[StringComparison]::Ordinal)){$manifestPass=$false}
-}
-if(!$manifestPass){throw "B.5 manifest self-audit failed."}
-if($failed.Count -gt 0){
-    $detail=($failed|ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
-    throw "Independent DG-0.2B.5 verification failed: $detail"
-}
-Write-Host "PASS_DG_0_2B_5_REFLECTION_INTERFACE: $($Checks.Count)/$($Checks.Count); manifest_records=$($manifestLines.Count-3); methods=$($parsed.Count); slots=$($vtable.complete_slot_count); bytes=$($vtable.amd64_vtable_pointer_array_bytes)."
-) -and
-    [regex]::IsMatch($cText,'(?m)^#define\s+STDMETHOD_\(type,method\)\s+type\s+\(STDMETHODCALLTYPE\s+\*\s*method\)\s*
-Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
-Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
-
-$unknownCppSpan=SpanById $provenance "IUnknown_CXX_DECLARATION"
-$unknownCSpan=SpanById $provenance "IUnknown_C_VTABLE"
-$unknownCpp=@([regex]::Matches($unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-$unknownC=@([regex]::Matches($unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-$unknownPass=(($unknownCpp -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownC -join ",") -eq "QueryInterface,AddRef,Release" -and ($baseNames -join ",") -eq ($unknownC -join ","))
-Check "b4-iunknown-slot-reconciliation" $unknownPass "The exact B.4 accepted Unknwnbase.h C++ and C declarations independently reparse to the same three base slots used by B.5."
-
-$argExpected=@{
-QueryInterface=@("REFIID iid","LPVOID *ppv")
-GetDesc=@("D3D11_SHADER_DESC *pDesc")
-GetConstantBufferByIndex=@("UINT Index")
-GetConstantBufferByName=@("LPCSTR Name")
-GetResourceBindingDesc=@("UINT ResourceIndex","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetInputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetOutputParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetPatchConstantParameterDesc=@("UINT ParameterIndex","D3D11_SIGNATURE_PARAMETER_DESC *pDesc")
-GetVariableByName=@("LPCSTR Name")
-GetResourceBindingDescByName=@("LPCSTR Name","D3D11_SHADER_INPUT_BIND_DESC *pDesc")
-GetMinFeatureLevel=@("enum D3D_FEATURE_LEVEL* pLevel")
-GetThreadGroupSize=@("UINT* pSizeX","UINT* pSizeY","UINT* pSizeZ")
-}
-$signaturePass=$true
-foreach($m in $parsed){
-    if($argExpected.ContainsKey($m.name)){
-        foreach($token in $argExpected[$m.name]){
-            $norm=[regex]::Replace($token,'\s+',' ').Trim()
-            $sourceNorm=[regex]::Replace($m.arguments,'\s+',' ')
-            if(!$sourceNorm.Contains($norm)){$signaturePass=$false}
-        }
-    }else{
-        if($m.arguments -notmatch '^\s*THIS\s*$' -and $m.arguments -notmatch '^\s*THIS_\s*$'){$signaturePass=$false}
-    }
-}
-Check "method-parameter-signatures" $signaturePass "All 22 method arguments independently matched source spellings, directions and pointer depths; every zero-argument method retains only the THIS marker."
-
-$minwindef=[string]$headerTexts["minwindef.h"]
-$basetsd=[string]$headerTexts["basetsd.h"]
-$d3dcommon=[string]$headerTexts["d3dcommon.h"]
-$typePass=($minwindef.Contains("typedef unsigned int        UINT;") -and $minwindef.Contains("typedef int                 BOOL;") -and $minwindef.Contains("typedef void far            *LPVOID;") -and $basetsd.Contains("typedef unsigned __int64    UINT64, *PUINT64;") -and $d3dcommon.Contains("enum D3D_FEATURE_LEVEL") -and $d3dcommon.Contains("enum D3D_PRIMITIVE"))
-Check "parameter-and-return-type-provenance" $typePass "Exact Microsoft declarations resolve UINT/BOOL/LPVOID/UINT64 and both enum return types; B.1 LLP64 and pointer-width facts bound all widths."
-
-$scalarBytes=[Collections.Generic.List[object]]::new()
-$b1=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.1-Baseline.zip")
-try{
-    $typeData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-TypeDefinitions.json"))|ConvertFrom-Json
-    $layout=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b1 "DG-0.2B.1-LayoutCalculations.json"))|ConvertFrom-Json
-    foreach($name in @("UINT","BOOL","ULONG","UINT64","HRESULT")){
-        $row=@($typeData.scalar_types|Where-Object {$_.name -eq $name})
-        if($row.Count -ne 1){throw "B.1 accepted type record missing/ambiguous: $name"}
-        $scalarBytes.Add($row[0])
-    }
-    $b1TypePass=($layout.pointer_bytes -eq 8 -and $layout.enum_bytes -eq 4 -and $layout.enum_signedness -eq "signed 32-bit int" -and ($scalarBytes|Where-Object {$_.name -eq "UINT" -and $_.width_bytes -eq 4 -and $_.signedness -eq "unsigned"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "BOOL" -and $_.width_bytes -eq 4 -and $_.signedness -eq "signed"}).Count -eq 1 -and ($scalarBytes|Where-Object {$_.name -eq "UINT64" -and $_.width_bytes -eq 8 -and $_.signedness -eq "unsigned"}).Count -eq 1)
-}finally{$b1.Dispose()}
-$b3=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip")
-try{
-    $refData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-REFIID-Forms.json"))|ConvertFrom-Json
-    $hrData=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b3 "DG-0.2B.3-HRESULT-Semantics.json"))|ConvertFrom-Json
-    $b3TypePass=($refData.width_bytes -eq 8 -and $refData.c_form -eq "const IID * __MIDL_CONST" -and $refData.cpp_form -eq "const IID &" -and $hrData.width_bytes -eq 4 -and $hrData.signedness -eq "signed")
-}finally{$b3.Dispose()}
-Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
-
-$registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
-for($i=0;$i -lt 22;$i++){
-    if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
-}
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
-
-$selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
-$selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})
-$selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
-$selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
-foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
-}
-Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
-
-$interfaceDoc=[string]$docPlain["ID3D11ShaderReflection-Interface"]
-$d3dReflectDoc=[string]$docPlain["D3DReflect-Output"]
-$docSelectedPass=($interfaceDoc.Contains("inherits from the IUnknown interface") -and $d3dReflectDoc.Contains("Gets a pointer to a reflection interface") -and $docPlain["GetDesc"].Contains("Get a shader description") -and $docPlain["GetResourceBindingDesc"].Contains("Get a description of how a resource is bound") -and $docPlain["GetThreadGroupSize"].Contains("Retrieves the sizes") -and $docPlain["GetRequiresFlags"].Contains("Gets a group of flags"))
-Check "selected-method-official-semantics" $docSelectedPass "The interface inheritance, D3DReflect acquisition reference and four selected method summaries are supported by official Microsoft Learn snapshots."
-
-$semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no_runtime_reflection -and $declaration.no_method_dispatch -and $declaration.no_runtime_object_creation -and $vtable.no_runtime_vtable_inspection -and (Test-Path (Join-Path $Out "DG-0.2B.5-Unresolved.md")))
-Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
-
-$b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
-$b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
-$b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
-$b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
-try{
-    $b4Header=ReadZipEntry $b4 "Headers/10.0.26100.0/um/Unknwnbase.h"
-    $b4SourceHash=HashBytes $b4Header
-    $b4UnknwnText=[Text.Encoding]::UTF8.GetString($b4Header)
-    $b4IUnknownCpp=[regex]::Match($b4UnknwnText,'(?ms)MIDL_INTERFACE\("00000000-0000-0000-C000-000000000046"\)\s*IUnknown\s*\{.*?\};')
-    $b4IUnknownC=[regex]::Match($b4UnknwnText,'(?ms)typedef struct IUnknownVtbl\s*\{.*?\}\s*IUnknownVtbl;')
-    $b4CppNames=@([regex]::Matches($b4IUnknownCpp.Value,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(')|ForEach-Object {$_.Groups["name"].Value})
-    $b4CNames=@([regex]::Matches($b4IUnknownC.Value,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)')|ForEach-Object {$_.Groups["name"].Value})
-    $b4BasePass=($b4SourceHash -eq $expectedHashes["Unknwnbase.h"] -and $b4IUnknownCpp.Success -and $b4IUnknownC.Success -and ($b4CppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($b4CNames -join ",") -eq "QueryInterface,AddRef,Release")
-}finally{$b4.Dispose()}
-$predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
-Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
-
-$failed=@($Checks|Where-Object {!$_.passed})
-$verification=[pscustomobject]@{
-    schema="sharnou-dg-0.2b5-independent-verification/1"
-    source_sha=$env:GITHUB_SHA
-    verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
-    passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
-    checks=@($Checks)
-    predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
-    iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
-    selected_methods=$selectedNames
-    unresolved=@()
-    excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
-    result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
-    disposition=$(if($failed.Count -eq 0){"ACCEPT_CANDIDATE_PENDING_EXTERNAL_B5_ZIP_INSPECTION"}else{"REVISE"})
-    no_compiler_or_runtime_probe=$true;manifest_excludes_itself=$true
-}
-$verificationPath=Join-Path $Out "DG-0.2B.5-IndependentVerification.json"
-[IO.File]::WriteAllText($verificationPath,($verification|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
-$runPath=Join-Path $Out "DG-0.2B.5-Run.log"
-$runText=[IO.File]::ReadAllText($runPath)
-$runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}" -f $verification.passed_checks,$Checks.Count,$failed.Count,$verification.disposition,[Environment]::NewLine)
-[IO.File]::WriteAllText($runPath,$runText,[Text.UTF8Encoding]::new($false))
-
-$manifestLines=[Collections.Generic.List[string]]::new()
-$manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
-$manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
-    if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
-    $data=[IO.File]::ReadAllBytes($file.FullName)
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $manifestLines.Add(("{0}  {1}  ({2} bytes)" -f (HashBytes $data),$relative,$data.Length))
-}
-$manifestPath=Join-Path $Out "DG-0.2B.5-Hashes.txt"
-[IO.File]::WriteAllText($manifestPath,(($manifestLines -join [Environment]::NewLine)+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
-$manifestText=[IO.File]::ReadAllText($manifestPath)
-$manifestPass=$true
-foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Where-Object {$_.Name -ne "DG-0.2B.5-Hashes.txt"})){
-    $relative=[IO.Path]::GetRelativePath($Out,$file.FullName).Replace([string][char]92,"/")
-    $lines=@($manifestText -split [char]10|Where-Object {$_.TrimEnd([char]13).Contains("  $relative  ($($file.Length) bytes)")})
-    $expected=HashBytes ([IO.File]::ReadAllBytes($file.FullName))
-    if($lines.Count -ne 1 -or !$lines[0].StartsWith($expected,[StringComparison]::Ordinal)){$manifestPass=$false}
-}
-if(!$manifestPass){throw "B.5 manifest self-audit failed."}
-if($failed.Count -gt 0){
-    $detail=($failed|ForEach-Object {"$($_.name): $($_.detail)"}) -join "; "
-    throw "Independent DG-0.2B.5 verification failed: $detail"
-}
-Write-Host "PASS_DG_0_2B_5_REFLECTION_INTERFACE: $($Checks.Count)/$($Checks.Count); manifest_records=$($manifestLines.Count-3); methods=$($parsed.Count); slots=$($vtable.complete_slot_count); bytes=$($vtable.amd64_vtable_pointer_array_bytes)."
-) -and
-    $cText.Contains("typedef interface iface") -and
-    $cText.Contains("struct iface##Vtbl") -and
-    $cText.Contains("lpVtbl")
+    $cNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) DECLARE_INTERFACE(iface)') -and
+    $cNormalized.Contains('#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('#define STDMETHOD_(type,method) type (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('typedef interface iface') -and
+    $cNormalized.Contains('struct iface##Vtbl') -and
+    $cNormalized.Contains('lpVtbl')
 )
 $macroPass=($cppBranch.Success -and $cBranch.Success -and $cppMacroPass -and $cMacroPass)
 Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
@@ -1222,6 +288,64 @@ try{
 }finally{$b3.Dispose()}
 Check "accepted-b1-b3-type-widths" ($b1TypePass -and $b3TypePass) "B.1 scalar/LLP64/enum/pointer widths and B.3 signed HRESULT plus C/C++ REFIID forms re-read from immutable accepted artifacts."
 
+$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
+$b2=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip")
+try{
+    $b2ParameterDoc=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b2 "DG-0.2B.2-ParameterLocations.json")) | ConvertFrom-Json
+    $stdcallHtml=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b2 "Sources/MicrosoftLearn/stdcall.html"))
+    $x64Html=[Text.Encoding]::UTF8.GetString((ReadZipEntry $b2 "Sources/MicrosoftLearn/x64-calling-convention.html"))
+    $stdcallPlain=GetPlainHtml $stdcallHtml
+    $x64Plain=GetPlainHtml $x64Html
+    $d3dReflectRows=@($b2ParameterDoc.parameters | Where-Object {$_.function -eq "D3DReflect"} | Sort-Object position)
+    $expectedD3DRegisters=@("RCX","RDX","R8","R9")
+    $b2PositionPass=$true
+    for($position=1;$position -le 4;$position++){
+        $row=@($d3dReflectRows | Where-Object {$_.position -eq $position})
+        if($row.Count -ne 1 -or $row[0].register -cne $expectedD3DRegisters[$position-1] -or $row[0].location_kind -cne "INTEGER_REGISTER"){$b2PositionPass=$false}
+    }
+    $b2MappingRule=([string]$b2ParameterDoc.mapping_rule).Contains("Integer/pointer parameters 1-4 in RCX,RDX,R8,R9")
+    $pInterface=@($d3dReflectRows | Where-Object {$_.position -eq 3 -and $_.name -eq "pInterface" -and $_.declared_type -eq "REFIID"})
+    $pInterfaceRegister=if($pInterface.Count -eq 1){[string]$pInterface[0].register}else{""}
+    $b2ReFiidPass=($pInterface.Count -eq 1 -and $pInterface[0].register -eq "R8" -and $pInterface[0].width_bytes -eq 8 -and $pInterface[0].pointer_depth -eq 1)
+}
+finally{$b2.Dispose()}
+
+$winntText=[string]$headerTexts["winnt.h"]
+$stdcallWinBranch=[regex]::Match($winntText,'(?ms)#if\s+defined\(_WIN32\)\s+\|\|\s+defined\(_MPPC_\).*?#ifdef\s+_68K_\s*#define\s+STDMETHODCALLTYPE\s+__cdecl\s*#else\s*#define\s+STDMETHODCALLTYPE\s+__stdcall\s*#endif')
+$stdcallLearnPass=$stdcallPlain.Contains("__stdcall is accepted and ignored by the compiler")
+$x64LearnPass=[regex]::IsMatch($x64Plain,'Integer arguments are passed in registers RCX\s*,\s*RDX\s*,\s*R8\s*,\s*and R9')
+
+$cppThisPass=($cppNormalized.Contains("#define THIS_") -and $cppNormalized.Contains("#define THIS void"))
+$cThisPass=($cNormalized.Contains("#define THIS_ INTERFACE FAR* This,") -and $cNormalized.Contains("#define THIS INTERFACE FAR* This"))
+$methodArgumentPass=$true
+$methodRegisterPass=$true
+for($methodIndex=0;$methodIndex -lt $parsed.Count;$methodIndex++){
+    $method=$parsed[$methodIndex]
+    $argumentText=[string]$method.arguments
+    $explicitText=""
+    if($argumentText -match '(?s)^\s*THIS_\s*(?<rest>.*)$'){
+        $explicitText=$Matches["rest"].Trim()
+    }elseif($argumentText -match '^\s*THIS\s*$'){
+        $explicitText=""
+    }else{
+        $methodArgumentPass=$false
+        continue
+    }
+    $explicitArgs=@()
+    if($explicitText.Length -gt 0){$explicitArgs=@($explicitText.Split(",") | ForEach-Object {$_.Trim()} | Where-Object {$_ -ne ""})}
+    if($explicitArgs.Count -gt 3){$methodArgumentPass=$false}
+    $record=$methods.methods[$methodIndex]
+    if($record.this_pointer_register -cne "RCX" -or $explicitArgs.Count -ne $record.explicit_parameters.Count){$methodRegisterPass=$false}
+    $expectedRegisters=@("RDX","R8","R9")
+    for($argumentIndex=0;$argumentIndex -lt $record.explicit_parameters.Count;$argumentIndex++){
+        if($record.explicit_parameters[$argumentIndex].first_explicit_parameter_register -cne $expectedRegisters[$argumentIndex]){$methodRegisterPass=$false}
+    }
+}
+$registerSourcePass=($vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0)
+$callFramePass=($b2PositionPass -and $b2MappingRule -and $b2ReFiidPass -and $stdcallWinBranch.Success -and $stdcallLearnPass -and $x64LearnPass -and $cppThisPass -and $cThisPass -and $methodArgumentPass -and $methodRegisterPass -and $registerSourcePass)
+$callFrameDetail=("C_THIS={0}; CPP_THIS={1}; B2_POSITION_MAP={2}; B2_REFIID_ROW={3}; WINNT_STDMETHODCALLTYPE={4}; STDCALL_LEARN={5}; X64_REGISTER_LEARN={6}; METHOD_ARGS={7}; METHOD_REGISTERS={8}; VTABLE_REGISTER_METADATA={9}. C THIS_ contributes the explicit interface pointer in position 1 (RCX); C++ carries implicit this in RCX. B.2's accepted position map assigns explicit method parameters 1-3 to RDX/R8/R9. Microsoft winnt.h resolves the Windows STDMETHODCALLTYPE branch to __stdcall, and Microsoft Learn states __stdcall is accepted/ignored on x64." -f $cThisPass,$cppThisPass,$b2PositionPass,$b2ReFiidPass,$stdcallWinBranch.Success,$stdcallLearnPass,$x64LearnPass,$methodArgumentPass,$methodRegisterPass,$registerSourcePass)
+Check "this-pointer-and-x64-call-frame-reconciliation" $callFramePass $callFrameDetail
+
 $registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -eq 3 -and $vtable.direct_method_count -eq 19 -and $vtable.pointer_width_bytes -eq 8 -and $vtable.amd64_vtable_pointer_array_bytes -eq 176 -and $vtable.this_register -eq "RCX" -and ($vtable.explicit_parameter_register_sequence -join ",") -eq "RDX,R8,R9" -and $vtable.maximum_explicit_parameter_count -eq 3 -and $vtable.max_total_call_arguments_including_this -eq 4 -and $vtable.stack_arguments_for_interface_methods -eq 0 -and $vtable.c_slots.Count -eq 22 -and $vtable.cpp_effective_slots.Count -eq 22)
 for($i=0;$i -lt 22;$i++){
     if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
@@ -1233,7 +357,7 @@ $selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subs
 $selectedPass=(($selectedNames -join ",") -eq ($selectedExpected -join ",") -and $semantics.selected_methods.Count -eq 4)
 $selectedIndex=@{GetDesc=3;GetResourceBindingDesc=6;GetThreadGroupSize=20;GetRequiresFlags=21}
 foreach($s in $semantics.selected_methods){
-    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or !$provenance.documentation_snapshots.id.Contains($s.documentation_id)){$selectedPass=$false}
+    if($s.vtable_index -ne $selectedIndex[[string]$s.name] -or @($provenance.documentation_snapshots | Where-Object {$_.id -eq $s.documentation_id}).Count -ne 1){$selectedPass=$false}
 }
 Check "selected-reflection-subset" $selectedPass "The initial ABI subset is exactly GetDesc(3), GetResourceBindingDesc(6), GetThreadGroupSize(20) and GetRequiresFlags(21); pointer-returning child-interface methods are excluded."
 
@@ -1246,7 +370,7 @@ $semanticsBoundary=($semantics.excluded_semantics.Count -ge 3 -and $semantics.no
 Check "reflection-lifetime-and-runtime-boundary" $semanticsBoundary "No method call, reflection-object creation or runtime vtable inspection occurred; child-pointer ownership and descriptor lifetime are explicitly excluded."
 
 $b1r=VerifyArchive ".\Build\Predecessors\DG-0.2B.1-Baseline.zip" "3afcdd5c67460005d5417fce735acb228c884421bfc6140e910e46d00fc130b0" 639092 "DG-0.2B.1-Hashes.txt" 24 32
-$b2r=VerifyArchive ".\Build\Predecessors\DG-0.2B.2-Call-Frame-ABI.zip" "668eb3214cd235aa7da3fe62d4606fe26549ed61ab35745e43df3c4e943f5df2" 297747 "DG-0.2B.2-Hashes.txt" 22 23
+# B.2 immutable archive SHA/CRC/manifest was verified before its ABI metadata was consumed.
 $b3r=VerifyArchive ".\Build\Predecessors\DG-0.2B.3-GUID-REFIID-HRESULT.zip" "404bfc80d71ac0b62dc3e92cc52e51a94b1764d8f1e121ebd22a7722ef6d2cfe" 514122 "DG-0.2B.3-Hashes.txt" 18 19
 $b4r=VerifyArchive ".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip" "9f96a807fc7df482ff4be73194d2661571ce289808f83d144f20c99391f1468a" 778683 "DG-0.2B.4-Hashes.txt" 37 38
 $b4=[System.IO.Compression.ZipFile]::OpenRead(".\Build\Predecessors\DG-0.2B.4-IUnknown-Blob-Interface.zip")
@@ -1263,17 +387,27 @@ try{
 $predecessorPass=($b1r.crc32 -eq "PASS_ALL_ENTRIES" -and $b2r.crc32 -eq "PASS_ALL_ENTRIES" -and $b3r.crc32 -eq "PASS_ALL_ENTRIES" -and $b4r.crc32 -eq "PASS_ALL_ENTRIES" -and $b1r.manifest -eq "PASS_ALL_RECORDS" -and $b2r.manifest -eq "PASS_ALL_RECORDS" -and $b3r.manifest -eq "PASS_ALL_RECORDS" -and $b4r.manifest -eq "PASS_ALL_RECORDS" -and $b4BasePass)
 Check "immutable-b1-b4-predecessor-archives" $predecessorPass "All four predecessor archives passed exact ZIP digests, entry counts, central-directory CRC32 and complete manifests; B.4's original Unknwnbase.h establishes the inherited base slots."
 
+
 $failed=@($Checks|Where-Object {!$_.passed})
+$candidateStatus=if($failed.Count -eq 0){"INDEPENDENT_VERIFICATION_PASS_PENDING_EXTERNAL_ZIP_INSPECTION"}else{"INDEPENDENT_VERIFICATION_FAILED"}
+foreach($name in @("DG-0.2B.5-Reflection-Declaration.json","DG-0.2B.5-Reflection-VTable.json","DG-0.2B.5-Reflection-Methods.json","DG-0.2B.5-Reflection-IID.json","DG-0.2B.5-Reflection-Semantics.json","DG-0.2B.5-SourceProvenance.json")){
+    $path=Join-Path $Out $name
+    $object=Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($null -ne $object.PSObject.Properties["status"]){$object.status=$candidateStatus}
+    [IO.File]::WriteAllText($path,($object|ConvertTo-Json -Depth 50),[Text.UTF8Encoding]::new($false))
+}
+
 $verification=[pscustomobject]@{
     schema="sharnou-dg-0.2b5-independent-verification/1"
     source_sha=$env:GITHUB_SHA
     verifier="Independent PowerShell verifier; no capture-script functions imported."
-    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions; reconcile B.4 IUnknown slots; verify parameter types and accepted B.1-B.3 type widths; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
+    method="Rehash pinned Microsoft SDK headers and raw Learn pages; re-find exact source spans; independently parse IID numeric initializer and GUID byte order; independently parse all STDMETHOD declarations and returns; re-evaluate C++/C basetyps.h expansions including THIS/THIS_; reconcile B.4 IUnknown slots; verify selected signatures and accepted B.1/B.2/B.3 type and x64 register facts; recompute full vtable count/size; revalidate all B.1-B.4 ZIP CRCs and complete manifests."
     passed_checks=($Checks.Count-$failed.Count);failed_checks=$failed.Count
     checks=@($Checks)
     predecessor_archives=@($b1r,$b2r,$b3r,$b4r)
     iid=$canonical;method_count=$parsed.Count;vtable_slots=$vtable.complete_slot_count;vtable_bytes=$vtable.amd64_vtable_pointer_array_bytes
     selected_methods=$selectedNames
+    b2_call_frame_reconciliation=@{mapping_rule=$b2ParameterDoc.mapping_rule;d3dreflect_parameter3_register=$pInterfaceRegister;stdcall_header_branch=$stdcallWinBranch.Value;stdcall_x64_documentation="__stdcall is accepted and ignored by the compiler";integer_register_sequence=@("RCX","RDX","R8","R9");com_this_rule="C THIS_ contributes first pointer argument; C++ this is implicit first argument.";components=@{c_this=$cThisPass;cpp_this=$cppThisPass;b2_position_map=$b2PositionPass;b2_refiid_row=$b2ReFiidPass;winnt_stdcall=$stdcallWinBranch.Success;stdcall_x64_doc=$stdcallLearnPass;x64_register_doc=$x64LearnPass;method_arg_counts=$methodArgumentPass;method_registers=$methodRegisterPass;vtable_register_metadata=$registerSourcePass}}
     unresolved=@()
     excluded=@("Method semantics beyond the four documented selected summaries; lifetime/ownership of child reflection pointers and descriptor/data beyond caller-managed storage; all runtime behavior.")
     result=$(if($failed.Count -eq 0){"PASS_DG_0_2B_5_REFLECTION_INTERFACE"}else{"FAIL_DG_0_2B_5"})
@@ -1290,7 +424,7 @@ $runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}
 $manifestLines=[Collections.Generic.List[string]]::new()
 $manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
 $manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
+$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261207.389.1")
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
     if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
     $data=[IO.File]::ReadAllBytes($file.FullName)

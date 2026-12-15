@@ -165,7 +165,8 @@ try {
 
     $positiveReport = Join-Path $temp 'valid-under-limit.report.json'
     if (-not (Test-Path -LiteralPath $positiveReport -PathType Leaf)) {
-        throw 'Positive case did not emit its machine-readable report.'
+        $diagnostics = $results | ConvertTo-Json -Depth 8
+        throw ('Positive case did not emit its machine-readable report. Prior case results: ' + $diagnostics)
     }
     $report = Get-Content -LiteralPath $positiveReport -Raw | ConvertFrom-Json
     if ($report.schema -cne 'sharnou-size-guard-report/1' -or $report.outcome -cne 'PASS' -or

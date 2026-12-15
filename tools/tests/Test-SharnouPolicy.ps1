@@ -128,14 +128,24 @@ try {
     $reportCase = Join-Path $temp 'report-closure'
     New-Item -ItemType Directory -Path $reportCase -Force | Out-Null
     Write-Fixture -Root $reportCase -RelativePath 'src/a.ps1' -Text '$x = 1'
-    $reportPath = Join-Path $temp 'clean-source-passes.json'
-    $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+    $insideReportRoot = Join-Path $reportCase 'Build/Evidence'
+    New-Item -ItemType Directory -Path $insideReportRoot -Force | Out-Null
+    $insideReportPath = Join-Path $insideReportRoot 'policy-report.json'
+    $insideReportPassed = $false
+    try {
+        $null = & $policy -RootPath $reportCase -ReportPath $insideReportPath
+        $insideReportPassed = $true
+    } catch { $insideReportPassed = $false }
+    if (-not $insideReportPassed -or -not (Test-Path -LiteralPath $insideReportPath -PathType Leaf)) {
+        throw 'An in-repository report under Build/Evidence was not safely emitted.'
+    }
+    $report = Get-Content -LiteralPath $insideReportPath -Raw | ConvertFrom-Json
     if ($report.schema -cne 'sharnou-source-policy-report/1' -or $report.outcome -cne 'PASS' -or
         $report.violation_count -ne 0 -or $report.scanned_active_files -ne 1) {
         throw 'Clean fixture report was not a bounded PASS.'
     }
     $script:passed++
-    $script:cases.Add([pscustomobject]@{name='machine-readable-report-verified';expected='PASS';actual='PASS';report_exists=$true;error=''})
+    $script:cases.Add([pscustomobject]@{name='in-repository-evidence-report-verified';expected='PASS';actual='PASS';report_exists=$true;error=''})
 
     $outcome = [pscustomobject]@{
         schema = 'sharnou-policy-tests/1'

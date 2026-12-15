@@ -246,34 +246,16 @@ try {
         $report.binary_total_bytes -ne 4 -or $report.runtime_data_total_bytes -ne 0 -or
         $report.package_total_bytes -ne 4 -or $report.member_count -ne 1 -or
         $report.binary_member_count -ne 1 -or $report.runtime_data_member_count -ne 0 -or
-        $report.manifest_sha256 -notmatch '^[0-9a-f]{64}
+        $report.manifest_sha256 -notmatch '^[0-9a-f]{64}$') {
         throw 'Machine-readable size-guard report did not match the accepted package facts.'
     }
     $script:passed++
-
-    $outcome = [pscustomobject]@{
-        schema = 'sharnou-size-guard-tests/1'
-        outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
-        passed = $script:passed
-        failed = $script:failed
-        total = $script:passed + $script:failed
-        cases = @($results.ToArray())
-        failures = @($script:failures.ToArray())
-    }
-    $json = $outcome | ConvertTo-Json -Depth 10
-    Write-Output $json
-    if ($script:failed -ne 0) {
-        throw "Size guard tests failed: $($script:failed) failure(s)."
-    }
-} finally {
-    if (Test-Path -LiteralPath $temp) {
-        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
-    }
-}
-) {
-        throw 'Machine-readable size-guard report did not match the accepted package facts.'
-    }
-    $script:passed++
+    $results.Add([pscustomobject]@{
+        name = 'size-guard-report-fields-verified'
+        expected = 'PASS'
+        actual = 'PASS'
+        error = ''
+    })
 
     $outcome = [pscustomobject]@{
         schema = 'sharnou-size-guard-tests/1'

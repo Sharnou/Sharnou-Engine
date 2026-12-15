@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string] $ManifestPath = (Join-Path $PSScriptRoot '..\Build\PackageManifest.json'),
-    [string] $PackageRoot = '',
+    [string] $PackageRoot = (Join-Path $PSScriptRoot '..\Build\Package'),
     [long] $LimitBytes = 1073741824,
     [string[]] $RequiredMember = @('SharnouEngine.exe'),
     [string] $ReportPath = ''

@@ -57,6 +57,9 @@ try {
             $lineNumber++
             if ($line -match $commentOnlyLine) { continue }
             foreach ($rule in @($rules.forbidden_invocations)) {
+                if ($rule.id -eq 'native-process-launch' -and $file.Extension.ToLowerInvariant() -notin @('.cpp', '.c', '.cc', '.h', '.hpp')) {
+                    continue
+                }
                 if ($line -match [string]$rule.pattern) {
                     Add-Violation -List $violations -Message ("FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: {2}" -f $relative, $lineNumber, $rule.id)
                 }

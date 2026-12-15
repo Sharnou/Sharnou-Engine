@@ -60,7 +60,7 @@ function Invoke-SharnouSizeGuard {
         throw "Runtime package manifest is missing: $manifest"
     }
 
-    $rootPrefixForManifest = $root.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $rootPrefixForManifest = $root.TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
     if (-not $manifest.StartsWith($rootPrefixForManifest, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw 'Runtime package manifest must be located inside the package root.'
     }

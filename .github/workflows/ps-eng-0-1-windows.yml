@@ -6,9 +6,11 @@ on:
       - fix/ps-eng-0-1-size-guard-20261215
     paths:
       - "tools/size_guard.ps1"
+      - "tools/sharnou-policy.ps1"
       - "tools/new-runtime-package-manifest.ps1"
       - "tools/tests/Test-SizeGuard.ps1"
       - "tools/tests/Test-PackageManifest.ps1"
+      - "tools/tests/Test-SharnouPolicy.ps1"
       - "docs/PS_ENG_0_1_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   workflow_dispatch:
@@ -44,6 +46,8 @@ jobs:
           $hostFacts | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'WindowsPowerShell51-Host.json') -Encoding UTF8
           .\tools\tests\Test-SizeGuard.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-SizeGuard.log')
           .\tools\tests\Test-PackageManifest.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-PackageManifest.log')
+          .\tools\tests\Test-SharnouPolicy.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-Policy.log')
+          .\tools\sharnou-policy.ps1 -ReportPath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.json') | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.log')
 
       - name: Upload raw Windows PowerShell 5.1 evidence
         if: always()
@@ -81,6 +85,8 @@ jobs:
           $hostFacts | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'PowerShell7-Host.json') -Encoding utf8
           .\tools\tests\Test-SizeGuard.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-SizeGuard.log')
           .\tools\tests\Test-PackageManifest.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-PackageManifest.log')
+          .\tools\tests\Test-SharnouPolicy.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-Policy.log')
+          .\tools\sharnou-policy.ps1 -ReportPath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.json') | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.log')
 
       - name: Upload raw PowerShell 7 evidence
         if: always()

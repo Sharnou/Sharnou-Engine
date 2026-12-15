@@ -1,0 +1,42 @@
+{
+  "schema": "sharnou-engine-compiler-lock/1",
+  "compiler": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "source": {
+      "entry": "Stage0/SharnouCompiler.ps1",
+      "git_blob_sha1": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+      "language": "Sharnou"
+    },
+    "command_line": {
+      "profile": "sharnou-stage0-powershell/1",
+      "host": "powershell.exe",
+      "parameters": [
+        "-Source",
+        "-Output",
+        "-OutputKind"
+      ],
+      "accepts_cpp": false
+    },
+    "engine_compatibility": {
+      "source_path": "src/SharnouEngine.cpp",
+      "source_language": "C++",
+      "required_profile": "sharnou-native-cxx-driver/1",
+      "compatible": false,
+      "disposition": "BLOCKED_SOURCE_AND_CLI_MISMATCH",
+      "accepted_evidence": null
+    },
+    "executable": {
+      "status": "NOT_PUBLISHED",
+      "path": null,
+      "sha256": null,
+      "machine": null
+    }
+  },
+  "policy": {
+    "external_compilers": false,
+    "automatic_downloads": false,
+    "arbitrary_pe_substitution": false,
+    "execute_unpinned_candidates": false
+  }
+}

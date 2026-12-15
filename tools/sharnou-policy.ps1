@@ -92,12 +92,12 @@ function Test-PowerShellToolInvocation {
             }
         })
         return [pscustomobject]@{
-            violation = $false
-            fallback = $true
+            violation = $true
+            fallback = $false
             parse_error_count = $parserErrorRecords.Count
             parser_errors = $parserErrorRecords
-            code = ''
-            detail = 'PowerShell AST parsing reported syntax diagnostics; bounded lexical policy fallback was used.'
+            code = 'UNPARSEABLE_ACTIVE_POWERSHELL'
+            detail = 'Active PowerShell source has parser errors and cannot pass repository policy.'
         }
     }
 
@@ -262,24 +262,14 @@ foreach ($file in $files) {
 
     if ($extension -in @('.ps1', '.psm1', '.psd1')) {
         $powerShellResult = Test-PowerShellToolInvocation -Text $content
-        if ($powerShellResult.fallback) {
-            $parserFallbackPaths.Add($relative)
-            $parserFallbackRecords.Add([pscustomobject]@{
-                path = $relative
-                parse_error_count = $powerShellResult.parse_error_count
-                parser_errors = @($powerShellResult.parser_errors)
-                fallback = 'BOUNDED_LEXICAL_SCAN'
-            })
-            $content = Remove-PolicyComments -Text $content -Extension $extension
-            if ($content -match $directInvocationPattern -or
-                $content -match $quotedInvocationPattern -or
-                $content -match $processInvocationPattern -or
-                $content -match $wrapperInvocationPattern -or
-                $content -match $nativeProcessPattern) {
-                Add-PolicyViolation -Code 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Path $relative -Detail 'Fallback lexical scan found an invocation matching the inherited prohibited-tool policy.'
+        if ($powerShellResult.violation) {
+            $detail = $powerShellResult.detail
+            if ($powerShellResult.parse_error_count -gt 0) {
+                $detail += ' Parser diagnostics: ' + (($powerShellResult.parser_errors | ForEach-Object {
+                    'line {0}, column {1}: {2}' -f $_.line, $_.column, $_.message
+                }) -join '; ')
             }
-        } elseif ($powerShellResult.violation) {
-            Add-PolicyViolation -Code $powerShellResult.code -Path $relative -Detail $powerShellResult.detail
+            Add-PolicyViolation -Code $powerShellResult.code -Path $relative -Detail $detail
         }
     } else {
         $content = Remove-PolicyComments -Text $content -Extension $extension

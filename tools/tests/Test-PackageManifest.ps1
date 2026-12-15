@@ -75,6 +75,22 @@ try {
         $null = & $guard -ManifestPath $validManifest -PackageRoot $validRoot -LimitBytes 1024
     }
 
+    Add-TestResult -Name 'existing-manifest-atomically-replaced-and-backup-cleaned' -ExpectedPass $true -Action {
+        $newData = [System.Text.Encoding]::UTF8.GetBytes('additional package data')
+        [System.IO.File]::WriteAllBytes((Join-Path $validRoot 'additional.bin'), $newData)
+        $updatedReport = & $generator -PackageRoot $validRoot -OutputPath $validManifest
+        $updatedManifest = Get-Content -LiteralPath $validManifest -Raw | ConvertFrom-Json
+        if ($updatedReport.outcome -cne 'PASS' -or
+            $updatedManifest.members.Count -ne 4 -or
+            @($updatedManifest.members | Where-Object { $_.path -eq 'additional.bin' }).Count -ne 1) {
+            throw 'Existing manifest was not atomically replaced with the updated closed file set.'
+        }
+        if (Get-ChildItem -LiteralPath $temp -File -Filter '*.bak' -ErrorAction SilentlyContinue) {
+            throw 'Manifest replacement left a backup file behind.'
+        }
+        $null = & $guard -ManifestPath $validManifest -PackageRoot $validRoot -LimitBytes 1024
+    }
+
     $missingPrimary = New-PackageRoot -Name 'missing-primary' -IncludePrimary $false
     Add-TestResult -Name 'missing-primary-executable-rejected' -ExpectedPass $false -Action {
         & $generator -PackageRoot $missingPrimary -OutputPath (Join-Path $temp 'missing-primary.json')

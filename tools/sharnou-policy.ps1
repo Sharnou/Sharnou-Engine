@@ -85,7 +85,7 @@ $reportFullPath = $null
 if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
     $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
     if ($reportFullPath.StartsWith($script:rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        $relativeReport = $reportFullPath.Substring($script:rootPrefix.Length).Replace('\\', '/')
+        $relativeReport = $reportFullPath.Substring($script:rootPrefix.Length).Replace([string][char]92, '/')
         if (-not $relativeReport.StartsWith('Build/Evidence/', [System.StringComparison]::OrdinalIgnoreCase)) {
             throw 'SHARNOU_POLICY: an in-repository report must be under Build/Evidence/.'
         }

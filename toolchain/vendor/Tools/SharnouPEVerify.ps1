@@ -280,6 +280,28 @@ if (-not [string]::IsNullOrWhiteSpace($ImportProfilePath)) {
             -not $supportedNonzeroDirectoryIndices.Contains([int]$actualDirectory.index)) {
             Fail-PE ("Unsupported PE data directory index {0} ({1}) is present; this pinned runtime profile allows only import, base-relocation and IAT directories." -f $actualDirectory.index, $actualDirectory.name)
         }
+        if ($actualDirectory.rva -ne 0 -or $actualDirectory.size -ne 0) {
+            if ($actualDirectory.rva -eq 0 -or $actualDirectory.size -eq 0) {
+                Fail-PE ("PE data directory {0} has only one of RVA/size set." -f $actualDirectory.name)
+            }
+            $owningSections = @($sections | Where-Object {
+                $actualDirectory.rva -ge [UInt64]$_.Rva -and
+                ($actualDirectory.rva + $actualDirectory.size) -le ([UInt64]$_.Rva + [UInt64]$_.RawSize)
+            })
+            if ($owningSections.Count -ne 1) {
+                Fail-PE ("PE data directory {0} is not wholly contained in exactly one raw section." -f $actualDirectory.name)
+            }
+            $expectedOwner = switch ([int]$actualDirectory.index) {
+                1 { '.idata' }
+                5 { '.reloc' }
+                12 { '.idata' }
+                default { '' }
+            }
+            if ([string]$owningSections[0].Name -cne $expectedOwner) {
+                Fail-PE ("PE data directory {0} must be backed by {1}, found {2}." -f $actualDirectory.name, $expectedOwner, $owningSections[0].Name)
+            }
+            $null = Convert-RvaToOffset -Rva ([UInt64]$actualDirectory.rva) -Size ([UInt64]$actualDirectory.size) -Sections $sections.ToArray() -FileSize $bytes.Length
+        }
         $expectedDirectory = $expectedDirectories[[int]$actualDirectory.index]
         if ([int]$expectedDirectory.index -ne [int]$actualDirectory.index -or
             [string]$expectedDirectory.name -cne [string]$actualDirectory.name -or

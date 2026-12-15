@@ -99,6 +99,9 @@ foreach ($filePath in $packageFiles) {
         Stop-PackageManifest "Package contains a non-canonical file path: $relative"
     }
     $extension = [System.IO.Path]::GetExtension($relative)
+    if ($extension -ieq '.gltfz') {
+        Stop-PackageManifest "Transport-only .gltfz files are not permitted in runtime packages: $relative"
+    }
     if ($extension -ieq '.exe') {
         if (-not $relative.Equals($primary, [System.StringComparison]::OrdinalIgnoreCase)) {
             Stop-PackageManifest "Unexpected additional executable in runtime package: $relative"

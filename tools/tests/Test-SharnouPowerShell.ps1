@@ -420,6 +420,40 @@ try {
     $r = PackageManifest-Test $generatedPackage (Join-Path $temp 'member-limit-manifest.json') (Join-Path $temp 'member-limit-report.json') 100 2
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('Package inventory exceeds')) 'manifest producer enforces bounded filesystem entry count' $r.output
 
+    $lockedPackage = Join-Path $temp 'package-with-locked-file'
+    New-Item -ItemType Directory -Path $lockedPackage -Force | Out-Null
+    $lockedExe = Join-Path $lockedPackage 'SharnouEngine.exe'
+    [IO.File]::WriteAllBytes($lockedExe,[byte[]](1,2,3,4))
+    $lockedStream = [IO.File]::Open($lockedExe,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    try {
+        $r = PackageManifest-Test $lockedPackage (Join-Path $temp 'locked-manifest.json') (Join-Path $temp 'locked-report.json') 100
+    }
+    finally {
+        $lockedStream.Dispose()
+    }
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Package manifest generation failed')) 'manifest producer fails closed on a locked package member' $r.output
+
+    $junctionTarget = Join-Path $temp 'junction-target'
+    $junctionPackage = Join-Path $temp 'package-with-junction'
+    $junctionPath = Join-Path $junctionPackage 'LinkedAssets'
+    New-Item -ItemType Directory -Path $junctionTarget,$junctionPackage -Force | Out-Null
+    [IO.File]::WriteAllBytes((Join-Path $junctionPackage 'SharnouEngine.exe'),[byte[]](1,2,3,4))
+    $mklinkCommand = 'mklink /J "{0}" "{1}"' -f $junctionPath,$junctionTarget
+    $mklinkOutput = & $env:ComSpec /c $mklinkCommand 2>&1 | Out-String
+    $mklinkExitCode = [int]$LASTEXITCODE
+    if ($mklinkExitCode -eq 0 -and (Test-Path -LiteralPath $junctionPath)) {
+        try {
+            $r = PackageManifest-Test $junctionPackage (Join-Path $temp 'junction-manifest.json') (Join-Path $temp 'junction-report.json') 100
+            Assert-Case ($r.code -ne 0 -and $r.output.Contains('reparse point')) 'manifest producer rejects a directory junction in the package' $r.output
+        }
+        finally {
+            & $env:ComSpec /c ('rmdir "{0}"' -f $junctionPath) 2>&1 | Out-Null
+        }
+    }
+    else {
+        Assert-Case $false 'Windows runner permits creation of a directory-junction security fixture' ([string]$mklinkOutput)
+    }
+
     $outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
     $report = [pscustomobject]@{
         schema='sharnou-powershell-regression/2'

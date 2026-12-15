@@ -1,5 +1,5 @@
 {
-  "schema": "sharnou-policy-rules/1",
+  "schema": "sharnou-policy-rules/2",
   "excluded_directory_segments": [
     ".git",
     "legacy"
@@ -65,5 +65,6 @@
   "model_extensions": [
     ".gltf",
     ".glb"
-  ]
+  ],
+  "chained_invocation_pattern": "(?i)(?:[;&|]\\s*)(?:run:\\s*)?(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?\"?(?:msbuild|devenv|vcpkg|cmake|Unity|UnrealBuildTool)(?:\\.exe)?\"?(?=\\s|$)"
 }

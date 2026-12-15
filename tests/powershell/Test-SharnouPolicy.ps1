@@ -73,12 +73,14 @@ function Invoke-PolicyCase {
     param(
         [Parameter(Mandatory = $true)][string] $Name,
         [object[]] $Files = @(),
-        [bool] $ExpectedPass = $true
+        [bool] $ExpectedPass = $true,
+        [switch] $CreateReparseJunction
     )
 
     $caseRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('sharnou-policy-' + [guid]::NewGuid().ToString('N'))
     [System.IO.Directory]::CreateDirectory($caseRoot) | Out-Null
     $reportPath = Join-Path $caseRoot 'policy-report.json'
+    $junctionPath = $null
 
     try {
         foreach ($file in $Files) {
@@ -93,6 +95,13 @@ function Invoke-PolicyCase {
                 [string]$file.content,
                 [System.Text.UTF8Encoding]::new($false)
             )
+        }
+
+        if ($CreateReparseJunction) {
+            $outsideTarget = Join-Path $caseRoot 'outside-target'
+            [System.IO.Directory]::CreateDirectory($outsideTarget) | Out-Null
+            $junctionPath = Join-Path $caseRoot 'linked-source'
+            New-Item -ItemType Junction -Path $junctionPath -Target $outsideTarget -ErrorAction Stop | Out-Null
         }
 
         $processResult = Invoke-PolicyProcess -Root $caseRoot -OutputReport $reportPath
@@ -134,6 +143,9 @@ function Invoke-PolicyCase {
             stderr = $processResult.stderr.Trim()
         })
     } finally {
+        if ($null -ne $junctionPath -and [System.IO.Directory]::Exists($junctionPath)) {
+            [System.IO.Directory]::Delete($junctionPath, $false)
+        }
         if ([System.IO.Directory]::Exists($caseRoot)) {
             Remove-Item -LiteralPath $caseRoot -Recurse -Force
         }
@@ -241,6 +253,37 @@ Invoke-PolicyCase -Name 'shell script invocation is rejected' -Files @(
 Invoke-PolicyCase -Name 'Cxx source process invocation is rejected' -Files @(
     @{ path = 'src/build.cxx'; content = 'int main() { return system("vcpkg install"); }' }
 ) -ExpectedPass $false
+
+
+Invoke-PolicyCase -Name 'nested PowerShell command AST invocation is rejected' -Files @(
+    @{ path = 'build.ps1'; content = 'if ($true) { cmake --build . }' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'variable call operator bound to CMake is rejected' -Files @(
+    @{ path = 'build.ps1'; content = '$toolPath = ''C:\Tools\cmake.exe''; & $toolPath --build .' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'Start-Process variable bound to MSBuild is rejected' -Files @(
+    @{ path = 'build.ps1'; content = '$exe = ''C:\Tools\MSBuild.exe''; Start-Process -FilePath $exe' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'Invoke-Expression prohibited tool command is rejected' -Files @(
+    @{ path = 'build.ps1'; content = 'Invoke-Expression ''cmake --version''' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'ProcessStartInfo FileName prohibited assignment is rejected' -Files @(
+    @{ path = 'build.ps1'; content = '$info = [System.Diagnostics.ProcessStartInfo]::new(); $info.FileName = ''C:\Tools\vcpkg.exe''' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'PowerShell parse error fails closed' -Files @(
+    @{ path = 'broken.ps1'; content = 'if ($true) {' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'reparse-point directory is rejected without traversal' -CreateReparseJunction -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'assigned documentation string is not treated as execution' -Files @(
+    @{ path = 'docs.ps1'; content = '$message = ''Do not execute MSBuild.exe''; Write-Host $message' }
+) -ExpectedPass $true
 
 $report = [pscustomobject]@{
     schema = 'sharnou-policy-tests/1'

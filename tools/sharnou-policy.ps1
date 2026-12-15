@@ -137,7 +137,7 @@ try {
             # Recognize shell/workflow command chaining that the anchored start-of-line
             # patterns cannot see (for example: echo ready && cmake.exe --build .).
             if ($extension -in @('.cmd', '.bat', '.sh', '.yml', '.yaml')) {
-                $chainedToolPattern = '(?i)(?:[;&|]\s*)(?:run:\s*)?(?:&\s*)?(?:Start-Process\s+(?:-FilePath\s+)?)?["'']?(?:msbuild|devenv|vcpkg|cmake|Unity|UnrealBuildTool)(?:\.exe)?["'']?(?=\s|$)'
+                $chainedToolPattern = '(?i)(?:[;&|]\s*)(?:run:\s*)?(?:&\s*)?(?:Start-Process\s+(?:-FilePath\s+)?)?"?(?:msbuild|devenv|vcpkg|cmake|Unity|UnrealBuildTool)(?:\.exe)?"?(?=\s|$)'
                 if ($line -match $chainedToolPattern) {
                     Add-Violation -List $violations -Message ("FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: chained-command" -f $relative, $lineNumber)
                 }

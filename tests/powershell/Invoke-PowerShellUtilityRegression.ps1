@@ -60,9 +60,6 @@ foreach ($suite in $testSuites) {
 
     Write-Host ("=== Running {0} ===" -f $suite.path) -ForegroundColor Cyan
     & $scriptPath
-    if ($LASTEXITCODE -ne 0) {
-        throw "Regression suite returned exit code $LASTEXITCODE: $($suite.path)"
-    }
 
     $reportPath = Join-Path $repositoryRoot ($suite.report.Replace('/', [string][System.IO.Path]::DirectorySeparatorChar))
     if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {

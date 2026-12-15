@@ -129,6 +129,21 @@ try {
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_ACTIVE_INVOCATION')) 'active forbidden command rejected' $r.output
     Remove-Item -LiteralPath (Join-Path $policy 'src\bad.ps1') -Force
 
+    Save-Text (Join-Path $policy 'src\start-process.ps1') 'Start-Process -FilePath "cmake.exe" -ArgumentList "--build ."'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_ACTIVE_INVOCATION')) 'policy validator rejects Start-Process tool bootstrap' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'src\start-process.ps1') -Force
+
+    Save-Text (Join-Path $policy 'workflow.yml') 'run: cmake.exe --build .'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_ACTIVE_INVOCATION')) 'policy validator rejects inline workflow run command' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'workflow.yml') -Force
+
+    Save-Text (Join-Path $policy 'src\launcher.cpp') 'int main() { system("msbuild.exe /build"); }'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('native-process-launch')) 'policy validator rejects native process-launch of prohibited build tool' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'src\launcher.cpp') -Force
+
     Save-Text (Join-Path $policy 'CMakeLists.txt') 'forbidden build file'
     $r = Policy-Test $policy
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_BUILD_FILE')) 'forbidden build file rejected' $r.output

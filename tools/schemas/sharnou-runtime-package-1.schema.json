@@ -27,7 +27,8 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Safe package-root-relative file path. Windows path traversal, absolute paths, URI schemes, reserved names, alternate streams and reparse points are rejected by the runtime verifier."
+            "description": "Safe package-root-relative file path. Windows path traversal, absolute paths, URI schemes, reserved names, alternate streams and reparse points are rejected by the runtime verifier.",
+            "maxLength": 1024
           },
           "size_bytes": {
             "type": "integer",
@@ -38,7 +39,8 @@
             "pattern": "^[0-9A-Fa-f]{64}$"
           }
         }
-      }
+      },
+      "maxItems": 100000
     }
   }
 }

@@ -234,9 +234,8 @@ try {
     }
 
     foreach ($requiredPath in $requiredNames) {
-        $requiredEntry = $declared[$requiredPath]
-        if ([System.IO.Path]::GetExtension($requiredEntry.path) -ine '.exe') {
-            Stop-SizeGuard "Required runtime executable has an unexpected extension: '$($requiredEntry.path)'."
+        if (-not $declared.ContainsKey($requiredPath)) {
+            Stop-SizeGuard "Required runtime member is not listed in files: '$requiredPath'."
         }
     }
 

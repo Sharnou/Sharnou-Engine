@@ -127,7 +127,93 @@ foreach ($file in $allFiles) {
         $lineNumber = 0
         foreach ($line in $lines) {
             $lineNumber++
-            if ($line -match '^(\s*)run\s*:\s*(.*)$') {
+            if ($line -match '^(\s*)(?:-\s*)?run\s*:\s*(.*)
+                $runIndent = $Matches[1].Length
+                $inlineRun = ($Matches[2] -replace '\s+#.*$', '').Trim()
+                if (-not [string]::IsNullOrWhiteSpace($inlineRun) -and
+                    $inlineRun -notin @('|', '>', '|-', '|+', '>-', '>+')) {
+                    if ($inlineRun -match '(?i)(^|[\s;&|])(?:msbuild|devenv|vcpkg|cmake|unity|unrealbuildtool)(?:\.exe)?(?=$|[\s;&|])') {
+                        Add-PolicyViolation "FORBIDDEN ACTIVE WORKFLOW TOOL: $relativePath line $lineNumber"
+                    }
+                }
+                continue
+            }
+
+            if ($line -match '^\s*(?:-\s*)?uses\s*:\s*([^#\s]+)' -and
+                $Matches[1] -match '(?i)(?:setup-msbuild|setup-cmake|msvc-dev-cmd|unreal-build-tool)') {
+                Add-PolicyViolation "FORBIDDEN WORKFLOW TOOL ACTION: $relativePath line $lineNumber"
+            }
+
+            if ($runIndent -ge 0) {
+                if ([string]::IsNullOrWhiteSpace($line)) { continue }
+                $indent = ($line -replace '^(\s*).*$','$1').Length
+                if ($indent -le $runIndent) {
+                    $runIndent = -1
+                    continue
+                }
+                $candidate = $line -replace '\s+#.*$', ''
+                if ($candidate -match '(?i)(^|[\s;&|])(?:msbuild|devenv|vcpkg|cmake|unity|unrealbuildtool)(?:\.exe)?(?=$|[\s;&|])') {
+                    Add-PolicyViolation "FORBIDDEN ACTIVE WORKFLOW TOOL: $relativePath line $lineNumber"
+                }
+            }
+        }
+        continue
+    }
+
+    if ($extension -in @('.cpp', '.c', '.cc', '.h', '.hpp')) {
+        # Native-source policy checks are limited to process-launch/system execution
+        # expressions. Ordinary comments and descriptive string literals are not commands.
+        $withoutBlockComments = [regex]::Replace($source, '(?s)/\*.*?\*/', '')
+        $withoutComments = [regex]::Replace($withoutBlockComments, '(?m)^\s*//.*$', '')
+        $launchPattern = '(?is)\b(?:system|_wsystem|CreateProcessA|CreateProcessW|ShellExecuteA|ShellExecuteW)\s*\([^;]*(?:\bmsbuild(?:\.exe)?\b|\bdevenv(?:\.exe)?\b|\bvcpkg(?:\.exe)?\b|\bcmake(?:\.exe)?\b|\bUnity(?:\.exe)?\b|\bUnrealBuildTool(?:\.exe)?\b)'
+        if ($withoutComments -match $launchPattern) {
+            Add-PolicyViolation "FORBIDDEN ACTIVE NATIVE TOOL LAUNCH: $relativePath"
+        }
+    }
+}
+
+# Runtime texture policy:
+# - KTX2 is required for shipped 3D material textures.
+# - AVIF is required for shipped 2D/UI raster imagery.
+$textureDir = Join-Path $root 'assets/textures'
+if (Test-Path -LiteralPath $textureDir -PathType Container) {
+    Get-ChildItem -LiteralPath $textureDir -Recurse -File -Force | ForEach-Object {
+        if ($_.Name -ieq 'README.md') { return }
+        $extension = $_.Extension.ToLowerInvariant()
+        if ($extension -notin @('.avif', '.ktx2')) {
+            Add-PolicyViolation ("REJECTED TEXTURE FORMAT: " + (Get-RelativeRepositoryPath -Path $_.FullName))
+        }
+    }
+}
+
+# FBX/OBJ remain source/interchange input formats, never shipped runtime model containers.
+$modelDir = Join-Path $root 'assets/models'
+if (Test-Path -LiteralPath $modelDir -PathType Container) {
+    Get-ChildItem -LiteralPath $modelDir -Recurse -File -Force | ForEach-Object {
+        if ($_.Name -ieq 'README.md') { return }
+        $extension = $_.Extension.ToLowerInvariant()
+        if ($extension -notin @('.gltf', '.glb')) {
+            Add-PolicyViolation ("REJECTED RUNTIME MODEL FORMAT: " + (Get-RelativeRepositoryPath -Path $_.FullName))
+        }
+    }
+}
+
+if ($violations.Count -gt 0) {
+    foreach ($violation in $violations) {
+        [Console]::Error.WriteLine($violation)
+    }
+    [Console]::Error.WriteLine("POLICY_RESULT=FAIL violations=$($violations.Count)")
+    exit 1
+}
+
+Write-Host 'PASS: Sharnou Engine is using the Sharnou-only authoring/runtime policy.'
+Write-Host 'PASS: No Visual Studio/MSBuild/Windows SDK/CMake/vcpkg build path is active.'
+Write-Host 'PASS: 3D textures use KTX2; 2D raster visuals use AVIF.'
+Write-Host 'PASS: glTF/GLB are the approved runtime 3D containers.'
+Write-Host 'PASS: declarative contracts and source comments are not treated as executable tool commands.'
+Write-Host 'POLICY_RESULT=PASS violations=0'
+exit 0
+) {
                 $runIndent = $Matches[1].Length
                 $inlineRun = ($Matches[2] -replace '\s+#.*$', '').Trim()
                 if (-not [string]::IsNullOrWhiteSpace($inlineRun) -and

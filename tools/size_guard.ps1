@@ -160,7 +160,9 @@ if ($members.Count -eq 0) {
 
 $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 $verifiedMembers = New-Object 'System.Collections.Generic.List[object]'
-$totalBytes = [UInt64]0
+$binaryBytes = [UInt64]0
+$dataBytes = [UInt64]0
+$packageBytes = [UInt64]0
 $primaryFound = $false
 
 foreach ($member in $members) {
@@ -236,10 +238,21 @@ foreach ($member in $members) {
         Stop-SizeGuard "Only primaryExecutable may have role primary-executable: $relativePath"
     }
 
-    if ([UInt64]::MaxValue - $totalBytes -lt $actualBytes) {
+    if ([UInt64]::MaxValue - $packageBytes -lt $actualBytes) {
         Stop-SizeGuard 'Total package byte count overflowed UInt64.'
     }
-    $totalBytes += $actualBytes
+    $packageBytes += $actualBytes
+    if ($role -ceq 'runtime-data') {
+        if ([UInt64]::MaxValue - $dataBytes -lt $actualBytes) {
+            Stop-SizeGuard 'Runtime-data byte count overflowed UInt64.'
+        }
+        $dataBytes += $actualBytes
+    } else {
+        if ([UInt64]::MaxValue - $binaryBytes -lt $actualBytes) {
+            Stop-SizeGuard 'Runtime binary byte count overflowed UInt64.'
+        }
+        $binaryBytes += $actualBytes
+    }
     $verifiedMembers.Add([pscustomobject]@{
         path = $canonicalPath
         role = $role
@@ -264,18 +277,23 @@ foreach ($actualFile in $actualFiles) {
     }
 }
 
-if ($totalBytes -gt $LimitBytes) {
-    Stop-SizeGuard "Verified package is too large: $totalBytes bytes exceeds limit $LimitBytes bytes."
+if ($binaryBytes -gt $LimitBytes) {
+    Stop-SizeGuard "Verified runtime binaries are too large: $binaryBytes bytes exceeds limit $LimitBytes bytes. Runtime-data bytes are reported separately and are not included in the executable/DLL budget."
 }
 
 $report = [pscustomobject]@{
-    schema = 'sharnou-size-guard-report/1'
+    schema = 'sharnou-size-guard-report/2'
     outcome = 'PASS'
     manifest_sha256 = Get-Sha256 -Path $manifestFullPath
     package_root = $root
     primary_executable = ($primaryPath -replace '\\', '/')
     member_count = $verifiedMembers.Count
-    total_bytes = $totalBytes
+    binary_member_count = @($verifiedMembers | Where-Object { $_.role -ne 'runtime-data' }).Count
+    runtime_data_member_count = @($verifiedMembers | Where-Object { $_.role -eq 'runtime-data' }).Count
+    binary_total_bytes = $binaryBytes
+    runtime_data_total_bytes = $dataBytes
+    package_total_bytes = $packageBytes
+    limit_scope = 'primary-executable-and-runtime-dll'
     limit_bytes = $LimitBytes
     members = @($verifiedMembers.ToArray())
 }
@@ -285,6 +303,15 @@ if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
     $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
     if ($reportFullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-SizeGuard 'ReportPath must be outside the package root.'
+    }
+    if ($reportFullPath.Equals($manifestFullPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-SizeGuard 'ReportPath must not overwrite the package manifest.'
+    }
+    if (Test-Path -LiteralPath $reportFullPath) {
+        $reportItem = Get-Item -LiteralPath $reportFullPath -Force
+        if ($reportItem.PSIsContainer -or (($reportItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+            Stop-SizeGuard 'ReportPath must identify a regular file, not a directory or reparse point.'
+        }
     }
     $reportDirectory = Split-Path -Parent $reportFullPath
     if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {

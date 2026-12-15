@@ -17,7 +17,7 @@
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
-      "sha1": "9cfeb4862895ae4de2491cc3a130702f7a3de0b4"
+      "sha1": "2ebf65dc1166199d4c61285d3edd9b63d2e3e2d7"
     },
     {
       "path": "toolchain/vendor/Tests/Test-Stage7A.ps1",
@@ -263,7 +263,7 @@
       },
       {
         "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
-        "vendored_blob_sha1": "a16ccb23ea8837609a600b0b042681d024749e3a",
+        "vendored_blob_sha1": "2ebf65dc1166199d4c61285d3edd9b63d2e3e2d7",
         "upstream_blob_sha1_at_declared_commit": "3606b57920043882a2277ad41fd0e0578156944a"
       },
       {

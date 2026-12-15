@@ -18,7 +18,11 @@ $expected = @(
     'RepositoryPolicy.json'
 )
 $actual = @(Get-ChildItem -LiteralPath $directory -File -Force | ForEach-Object { $_.Name })
-if (($actual | Sort-Object) -join '|' -cne ($expected | Sort-Object) -join '|') {
+$actualSet = @($actual | Sort-Object)
+$expectedSet = @($expected | Sort-Object)
+$actualSetText = [string]::Join('|', $actualSet)
+$expectedSetText = [string]::Join('|', $expectedSet)
+if ($actualSetText -cne $expectedSetText) {
     throw "Unexpected PowerShell evidence file set. Expected=$($expected -join ', ') Actual=$($actual -join ', ')"
 }
 

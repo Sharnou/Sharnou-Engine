@@ -107,7 +107,7 @@ function Invoke-SizeGuardCase {
 
     try {
         foreach ($file in $Files) {
-            if ($file.create -eq $false) { continue }
+            if ($file.ContainsKey('create') -and $file['create'] -eq $false) { continue }
 
             $relative = [string]$file.path
             $destination = Join-Path $caseRoot ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
@@ -120,8 +120,8 @@ function Invoke-SizeGuardCase {
             [System.IO.File]::WriteAllBytes($destination, $bytes)
             $actualHash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
             $actualSize = [long]$bytes.Length
-            $memberSize = if ($null -ne $file.declared_size) { [long]$file.declared_size } else { $actualSize }
-            $memberHash = if ($null -ne $file.declared_hash) { [string]$file.declared_hash } else { $actualHash }
+            $memberSize = if ($file.ContainsKey('declared_size')) { [long]$file['declared_size'] } else { $actualSize }
+            $memberHash = if ($file.ContainsKey('declared_hash')) { [string]$file['declared_hash'] } else { $actualHash }
             $createdMembers.Add((New-ManifestMember -Path $relative -Size $memberSize -Hash $memberHash))
         }
 
@@ -215,7 +215,7 @@ Invoke-SizeGuardCase -Name 'missing manifest fails closed' -Files @(
 
 Invoke-SizeGuardCase -Name 'malformed JSON fails closed' -ManifestOverride '{ "schema": ' -ExpectedPass $false
 
-Invoke-SizeGuardCase -Name 'empty member list fails closed' -ManifestMembers @() -ExpectedPass $false
+Invoke-SizeGuardCase -Name 'empty member list fails closed' -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","members":[]}' -ExpectedPass $false
 
 Invoke-SizeGuardCase -Name 'missing required SharnouEngine executable fails' -Files @(
     @{ path = 'runtime.dll'; content = 'dll' }
@@ -225,7 +225,7 @@ Invoke-SizeGuardCase -Name 'missing listed member fails' -Files @(
     @{ path = 'SharnouEngine.exe'; content = 'engine' },
     @{ path = 'missing.dll'; content = ''; create = $false }
 ) -ManifestMembers @(
-    (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'c58e5a4d6c4e6b5e5c8a5f9d3c4e8c7a9b0d1e2f3a4b5c6d7e8f901234567890'),
+    (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8'),
     (New-ManifestMember -Path 'missing.dll' -Size 4 -Hash 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
 ) -ExpectedPass $false
 
@@ -248,8 +248,8 @@ Invoke-SizeGuardCase -Name 'drive-rooted path fails' -ManifestMembers @(
 Invoke-SizeGuardCase -Name 'duplicate member path fails' -Files @(
     @{ path = 'SharnouEngine.exe'; content = 'engine' }
 ) -ManifestMembers @(
-    (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'c58e5a4d6c4e6b5e5c8a5f9d3c4e8c7a9b0d1e2f3a4b5c6d7e8f901234567890'),
-    (New-ManifestMember -Path 'sharnouengine.EXE' -Size 6 -Hash 'c58e5a4d6c4e6b5e5c8a5f9d3c4e8c7a9b0d1e2f3a4b5c6d7e8f901234567890')
+    (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8'),
+    (New-ManifestMember -Path 'sharnouengine.EXE' -Size 6 -Hash 'ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8')
 ) -ExpectedPass $false
 
 Invoke-SizeGuardCase -Name 'unsupported member extension fails' -Files @(

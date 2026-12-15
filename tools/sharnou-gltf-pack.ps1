@@ -1,47 +1,153 @@
+# Bounded gzip transport helper for authored .gltf text.
+# .gltfz is an intermediate transport artifact, never a Sharnou runtime asset format.
+[CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet("compress","decompress")][string]$Mode,
-    [Parameter(Mandatory=$true)][string]$Path
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('compress', 'decompress')]
+    [string] $Mode,
+
+    [Parameter(Mandatory = $true)]
+    [string] $Path,
+
+    [long] $MaximumOutputBytes = 1GB,
+
+    [switch] $Force
 )
 
-$ErrorActionPreference = "Stop"
-$inputPath = [System.IO.Path]::GetFullPath($Path)
-if (-not [System.IO.File]::Exists($inputPath)) { throw "File not found: $inputPath" }
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
 
-function Copy-Gzip([string]$Source,[string]$Destination,[bool]$Compress) {
-    $sourceStream = $null
-    $destinationStream = $null
-    $codec = $null
-    try {
-        $sourceStream = [System.IO.File]::OpenRead($Source)
-        $destinationStream = [System.IO.File]::Create($Destination)
-        if ($Compress) {
-            $codec = [System.IO.Compression.GZipStream]::new($destinationStream,[System.IO.Compression.CompressionLevel]::Optimal,$false)
-            $sourceStream.CopyTo($codec)
-        } else {
-            $codec = [System.IO.Compression.GZipStream]::new($sourceStream,[System.IO.Compression.CompressionMode]::Decompress,$false)
-            $codec.CopyTo($destinationStream)
+function Copy-StreamWithLimit {
+    param(
+        [Parameter(Mandatory = $true)][System.IO.Stream] $Source,
+        [Parameter(Mandatory = $true)][System.IO.Stream] $Destination,
+        [Parameter(Mandatory = $true)][long] $MaximumBytes
+    )
+
+    $buffer = New-Object byte[] 65536
+    [long]$total = 0
+    while (($read = $Source.Read($buffer, 0, $buffer.Length)) -gt 0) {
+        if ([long]$read -gt ($MaximumBytes - $total)) {
+            throw "Payload exceeds the configured maximum output size of $MaximumBytes bytes."
         }
-    } finally {
-        if ($codec) { $codec.Dispose() }
-        if ($sourceStream) { $sourceStream.Dispose() }
-        if ($destinationStream) { $destinationStream.Dispose() }
+        $Destination.Write($buffer, 0, $read)
+        $total += $read
+    }
+    return $total
+}
+
+function Publish-TemporaryOutput {
+    param(
+        [string] $TemporaryPath,
+        [string] $OutputPath,
+        [bool] $AllowOverwrite
+    )
+
+    if (Test-Path -LiteralPath $OutputPath) {
+        if (-not $AllowOverwrite) {
+            throw "Output already exists; pass -Force to replace it: $OutputPath"
+        }
+        [System.IO.File]::Replace($TemporaryPath, $OutputPath, $null)
+    } else {
+        [System.IO.File]::Move($TemporaryPath, $OutputPath)
     }
 }
 
-if ($Mode -eq "compress") {
-    if ([System.IO.Path]::GetExtension($inputPath).ToLowerInvariant() -ne ".gltf") { throw "Compression input must be .gltf." }
-    $outputPath = $inputPath + "z"
-    Copy-Gzip -Source $inputPath -Destination $outputPath -Compress $true
-    $original = (Get-Item -LiteralPath $inputPath).Length
-    $compressed = (Get-Item -LiteralPath $outputPath).Length
-    $saving = if ($original -gt 0) { [math]::Round((1 - ($compressed / $original)) * 100,2) } else { 0 }
-    Write-Host "PASS: glTF packaged as $([System.IO.Path]::GetFileName($outputPath))"
-    Write-Host "Original bytes: $original"
-    Write-Host "Compressed bytes: $compressed"
-    Write-Host "Space saved: $saving%"
-} else {
-    if ([System.IO.Path]::GetExtension($inputPath).ToLowerInvariant() -ne ".gltfz") { throw "Decompression input must be .gltfz." }
-    $outputPath = $inputPath.Substring(0,$inputPath.Length-1)
-    Copy-Gzip -Source $inputPath -Destination $outputPath -Compress $false
-    Write-Host "PASS: glTF restored to $([System.IO.Path]::GetFileName($outputPath))"
+$inputStream = $null
+$outputStream = $null
+$codecStream = $null
+$temporaryPath = $null
+$outputPath = $null
+
+try {
+    if ($MaximumOutputBytes -le 0) {
+        throw 'MaximumOutputBytes must be greater than zero.'
+    }
+
+    $inputPath = [System.IO.Path]::GetFullPath($Path)
+    if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) {
+        throw "Input file not found: $inputPath"
+    }
+
+    $inputExtension = [System.IO.Path]::GetExtension($inputPath).ToLowerInvariant()
+    if ($Mode -eq 'compress') {
+        if ($inputExtension -ne '.gltf') {
+            throw 'Compression input must use the .gltf extension.'
+        }
+        $outputPath = $inputPath + 'z'
+    } else {
+        if ($inputExtension -ne '.gltfz') {
+            throw 'Decompression input must use the .gltfz transport extension.'
+        }
+        $outputPath = $inputPath.Substring(0, $inputPath.Length - 1)
+    }
+
+    $inputItem = Get-Item -LiteralPath $inputPath
+    if ($Mode -eq 'compress' -and [long]$inputItem.Length -gt $MaximumOutputBytes) {
+        throw "Input glTF exceeds the configured maximum output size of $MaximumOutputBytes bytes."
+    }
+    if ((Test-Path -LiteralPath $outputPath) -and -not $Force) {
+        throw "Output already exists; pass -Force to replace it: $outputPath"
+    }
+
+    $temporaryPath = $outputPath + '.tmp.' + [Guid]::NewGuid().ToString('N')
+    $inputStream = [System.IO.File]::Open(
+        $inputPath,
+        [System.IO.FileMode]::Open,
+        [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::Read
+    )
+    $outputStream = [System.IO.File]::Open(
+        $temporaryPath,
+        [System.IO.FileMode]::CreateNew,
+        [System.IO.FileAccess]::Write,
+        [System.IO.FileShare]::None
+    )
+
+    [long]$payloadBytes = 0
+    if ($Mode -eq 'compress') {
+        $codecStream = [System.IO.Compression.GZipStream]::new(
+            $outputStream,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $true
+        )
+        $payloadBytes = Copy-StreamWithLimit -Source $inputStream -Destination $codecStream -MaximumBytes $MaximumOutputBytes
+        $codecStream.Dispose()
+        $codecStream = $null
+    } else {
+        $codecStream = [System.IO.Compression.GZipStream]::new(
+            $inputStream,
+            [System.IO.Compression.CompressionMode]::Decompress,
+            $true
+        )
+        $payloadBytes = Copy-StreamWithLimit -Source $codecStream -Destination $outputStream -MaximumBytes $MaximumOutputBytes
+        $codecStream.Dispose()
+        $codecStream = $null
+    }
+
+    $outputStream.Flush()
+    $outputStream.Dispose()
+    $outputStream = $null
+    $inputStream.Dispose()
+    $inputStream = $null
+
+    Publish-TemporaryOutput -TemporaryPath $temporaryPath -OutputPath $outputPath -AllowOverwrite ([bool]$Force)
+    $temporaryPath = $null
+
+    Write-Host 'TRANSPORT_RESULT=PASS'
+    Write-Host "MODE=$Mode"
+    Write-Host "OUTPUT=$outputPath"
+    Write-Host "UNCOMPRESSED_BYTES=$payloadBytes"
+    Write-Host 'RUNTIME_ASSET=NO (.gltfz is transport-only; Engine runtime formats are governed separately.)'
+    exit 0
+} catch {
+    [Console]::Error.WriteLine("GLTF_TRANSPORT_FAIL: $($_.Exception.Message)")
+    exit 1
+} finally {
+    if ($null -ne $codecStream) { $codecStream.Dispose() }
+    if ($null -ne $outputStream) { $outputStream.Dispose() }
+    if ($null -ne $inputStream) { $inputStream.Dispose() }
+    if ($null -ne $temporaryPath -and (Test-Path -LiteralPath $temporaryPath)) {
+        Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
+    }
 }

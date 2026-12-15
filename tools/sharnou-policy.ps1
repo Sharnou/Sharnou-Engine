@@ -115,7 +115,9 @@ try {
             )
             if ($parseErrors.Count -gt 0) {
                 Add-Violation -List $violations -Message (
-                    "POWERSHELL_PARSE_ERROR: {0}: {1}" -f $relative, $parseErrors[0].Message
+                    "POWERSHELL_PARSE_ERROR: {0}:{1}: {2} [{3}]" -f
+                    $relative, $parseErrors[0].Extent.StartLineNumber,
+                    $parseErrors[0].Extent.Text, $parseErrors[0].Message
                 )
                 continue
             }

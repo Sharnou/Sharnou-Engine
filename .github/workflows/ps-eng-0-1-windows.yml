@@ -6,12 +6,14 @@ on:
       - "ps-eng/**"
     paths:
       - "tools/size_guard.ps1"
+      - "tools/sharnou-policy.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   pull_request:
     paths:
       - "tools/size_guard.ps1"
+      - "tools/sharnou-policy.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
@@ -41,7 +43,7 @@ jobs:
             throw "Expected Windows PowerShell 5.1, found $($PSVersionTable.PSVersion)."
           }
 
-      - name: Run size-guard positive and negative fixtures
+      - name: Run PowerShell policy and size-guard positive and negative fixtures
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -53,12 +55,18 @@ jobs:
           if ($testExitCode -ne 0) {
             throw "Size-guard regression suite failed with exit code $testExitCode."
           }
+          "POLICY_SOURCE_SHA=$env:GITHUB_SHA" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\policy-validator-tests.log' -Encoding utf8
+          & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '.\tests\PowerShell\Test-PolicyValidator.ps1' *>&1 | Tee-Object -FilePath '.\Build\Evidence\PS-ENG-0.1\policy-validator-tests.log' -Append
+          $policyExitCode = $LASTEXITCODE
+          if ($policyExitCode -ne 0) {
+            throw "Policy-validator regression suite failed with exit code $policyExitCode."
+          }
 
       - name: Upload raw PowerShell regression output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PS-ENG-0.1-size-guard-${{ github.sha }}
+          name: PS-ENG-0.1-powershell-${{ github.sha }}
           path: Build/Evidence/PS-ENG-0.1/**
           if-no-files-found: warn
           retention-days: 30

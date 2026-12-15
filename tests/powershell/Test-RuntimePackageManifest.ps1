@@ -109,6 +109,13 @@ try {
         totalBytes = [long]$guardReport.totalBytes
     })
 
+    $root = Join-Path $temporaryRoot 'whitespace-package-id'
+    [System.IO.Directory]::CreateDirectory($root) | Out-Null
+    Write-PackageFile -Root $root -RelativePath 'SharnouEngine.exe' -Bytes (New-TestBytes -Length 8)
+    Invoke-ExpectedFailure -Name 'whitespace-only package identifier rejected' -Action {
+        & $generatorPath -PackageRoot $root -PackageId '   ' | Out-Null
+    }
+
     $root = Join-Path $temporaryRoot 'missing-executable'
     [System.IO.Directory]::CreateDirectory($root) | Out-Null
     Write-PackageFile -Root $root -RelativePath 'runtime/EngineCore.dll' -Bytes (New-TestBytes -Length 8)
@@ -200,7 +207,7 @@ finally {
     }
 }
 
-if ($passedCount -ne $caseCount -or $caseCount -lt 8) {
+if ($passedCount -ne $caseCount -or $caseCount -lt 11) {
     throw "Package manifest tests incomplete: $passedCount/$caseCount cases."
 }
 $reportRoot = Join-Path $repositoryRoot 'Build/PowerShellEvidence'

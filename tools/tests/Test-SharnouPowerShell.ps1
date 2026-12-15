@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string] $ReportPath = (Join-Path $PSScriptRoot '..\..\Build\Evidence\PowerShellRegression.json'))
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -13,8 +13,8 @@ function Assert-Case([bool]$ok,[string]$name,[string]$detail='') {
     if ($ok) { $script:passed++; Write-Host "PASS: $name" }
     else { $script:failed++; Write-Host "FAIL: $name $detail" }
 }
-function Invoke-Child([string[]]$args) {
-    $output = & $powerShellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass @args 2>&1 | Out-String
+function Invoke-Child([string[]]$ChildArguments) {
+    $output = & $powerShellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass @ChildArguments 2>&1 | Out-String
     return [pscustomobject]@{ code = [int]$LASTEXITCODE; output = [string]$output }
 }
 function Save-Text([string]$path,[string]$value) {
@@ -137,6 +137,10 @@ try {
         powershell=[string]$PSVersionTable.PSVersion
         os=[Environment]::OSVersion.VersionString
     }
+    $reportFullPath = [IO.Path]::GetFullPath($ReportPath)
+    $reportParent = Split-Path -Parent $reportFullPath
+    if (-not (Test-Path -LiteralPath $reportParent -PathType Container)) { New-Item -ItemType Directory -Path $reportParent -Force | Out-Null }
+    Save-Text $reportFullPath ($report | ConvertTo-Json -Depth 5)
     Write-Host ($report | ConvertTo-Json -Depth 5)
     Write-Host "POWERSHELL_REGRESSION_RESULT=$($report.outcome)"
     if ($script:failed -ne 0) { exit 1 }

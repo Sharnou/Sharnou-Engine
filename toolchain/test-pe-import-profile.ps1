@@ -366,13 +366,45 @@ try {
     }
     Invoke-ExpectedBinaryReject -Name 'unterminated imported API string is rejected' -BinaryPath $unterminatedApi -ExpectedError 'Unterminated import string'
 
+    $reorderedDescriptors = New-MutatedPeFixture -Name 'reordered-import-descriptors' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $second = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 1
+        [byte[]]$firstBytes = New-Object byte[] 20
+        [byte[]]$secondBytes = New-Object byte[] 20
+        [System.Array]::Copy($bytes, $first.Offset, $firstBytes, 0, 20)
+        [System.Array]::Copy($bytes, $second.Offset, $secondBytes, 0, 20)
+        [System.Array]::Copy($secondBytes, 0, $bytes, $first.Offset, 20)
+        [System.Array]::Copy($firstBytes, 0, $bytes, $second.Offset, 20)
+    }
+    Invoke-ExpectedBinaryReject -Name 'reordered import descriptor rows are rejected' -BinaryPath $reorderedDescriptors -ExpectedError 'Exact import descriptor DLL mismatch at index 0'
+
+    $wrongDescriptorDll = New-MutatedPeFixture -Name 'wrong-descriptor-dll-mapping' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $d3d11 = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 4
+        Write-PeU32 -Bytes $bytes -Offset ($first.Offset + 12) -Value ([uint32]$d3d11.NameRva)
+    }
+    Invoke-ExpectedBinaryReject -Name 'DLL row reassignment with unchanged unique DLL set is rejected' -BinaryPath $wrongDescriptorDll -ExpectedError 'Exact import descriptor DLL mismatch at index 0'
+
+    $reorderedSymbols = New-MutatedPeFixture -Name 'reordered-import-symbols' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $lookupOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.OriginalFirstThunk -Size 16 -FileSize $bytes.Length
+        $firstValue = Read-PeU64 -Bytes $bytes -Offset $lookupOffset
+        $secondValue = Read-PeU64 -Bytes $bytes -Offset ($lookupOffset + 8)
+        Write-PeU64 -Bytes $bytes -Offset $lookupOffset -Value $secondValue
+        Write-PeU64 -Bytes $bytes -Offset ($lookupOffset + 8) -Value $firstValue
+    }
+    Invoke-ExpectedBinaryReject -Name 'reordered imported API symbols within one descriptor are rejected' -BinaryPath $reorderedSymbols -ExpectedError 'Exact import descriptor symbol mismatch at index 0'
+
     $report = [pscustomobject]@{
         schema = 'sharnou-pe-import-profile-tests/1'
         sourceSha = [string]$env:GITHUB_SHA
         profileSchema = [string]$lock.pe_import_profile.schema
         expectedDllCount = @($lock.pe_import_profile.import_modules).Count
         expectedApiCount = @($lock.pe_import_profile.import_symbols).Count
-        parserFixtureCount = 12
+        parserFixtureCount = 15
         passed = $passed
         failed = $failed
         total = $passed + $failed

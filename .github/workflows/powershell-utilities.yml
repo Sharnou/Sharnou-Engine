@@ -92,7 +92,7 @@ jobs:
           $checks = @(
             @{ Path = '.\Build\PowerShellEvidence\SizeGuardTests.json'; Schema = 'sharnou-size-guard-tests/1'; Minimum = 18 },
             @{ Path = '.\Build\PowerShellEvidence\PolicyGuardTests.json'; Schema = 'sharnou-policy-guard-tests/1'; Minimum = 14 },
-            @{ Path = '.\Build\PowerShellEvidence\GltfTransportTests.json'; Schema = 'sharnou-gltf-transport-tests/1'; Minimum = 14 }
+            @{ Path = '.\Build\PowerShellEvidence\GltfTransportTests.json'; Schema = 'sharnou-gltf-transport-tests/1'; Minimum = 16 }
           )
           foreach ($check in $checks) {
             if (-not (Test-Path -LiteralPath $check.Path -PathType Leaf)) { throw "Regression report is missing: $($check.Path)" }

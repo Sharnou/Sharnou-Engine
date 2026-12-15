@@ -153,16 +153,27 @@ try {
         '-Compiler', $fakeAmd64,
         '-Output', $buildOutput
     )
-    $buildOutputText = & $powerShellExe @buildArgs 2>&1
-    $buildExit = $LASTEXITCODE
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $buildOutputText = & $powerShellExe @buildArgs 2>&1
+        $buildExit = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    $buildOutputString = $buildOutputText | Out-String
+    Write-Host 'BUILD_WRAPPER_CAPTURE_BEGIN'
+    Write-Host $buildOutputString
+    Write-Host 'BUILD_WRAPPER_CAPTURE_END'
     $outputParent = Split-Path -Parent $buildOutput
     Assert-Case (
         $buildExit -ne 0 -and
         -not (Test-Path -LiteralPath $outputParent) -and
         -not (Test-Path -LiteralPath $buildOutput) -and
-        (($buildOutputText | Out-String).Contains('COMPILER_EXECUTABLE_NOT_PINNED')) -and
-        (($buildOutputText | Out-String).Contains('BUILD_GATE_BLOCKED'))
-    ) 'build wrapper stops before invoking arbitrary PE or creating output paths' ($buildOutputText | Out-String)
+        $buildOutputString.Contains('COMPILER_EXECUTABLE_NOT_PINNED') -and
+        $buildOutputString.Contains('BUILD_GATE_BLOCKED')
+    ) 'build wrapper stops before invoking arbitrary PE or creating output paths' $buildOutputString
 
     $outcome = if ($failed -eq 0) { 'PASS' } else { 'FAIL' }
     $report = [pscustomobject]@{

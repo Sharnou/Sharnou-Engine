@@ -13,6 +13,7 @@ $verifier = Join-Path $repoRoot 'toolchain\verify-sharnou-toolchain.ps1'
 $buildScript = Join-Path $repoRoot 'toolchain\build-sharnou-engine.ps1'
 $contract = Join-Path $repoRoot 'toolchain\sharnou-toolchain.contract.json'
 $lock = Join-Path $repoRoot 'toolchain\compiler.lock.json'
+$lockSchema = Join-Path $repoRoot 'toolchain\schemas\sharnou-engine-compiler-lock-1.schema.json'
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('SharnouToolchainGate-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $testRoot -Force
 $passed = 0
@@ -78,17 +79,20 @@ try {
     if (-not (Test-Path -LiteralPath $verifier -PathType Leaf) -or
         -not (Test-Path -LiteralPath $buildScript -PathType Leaf) -or
         -not (Test-Path -LiteralPath $contract -PathType Leaf) -or
-        -not (Test-Path -LiteralPath $lock -PathType Leaf)) {
+        -not (Test-Path -LiteralPath $lock -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $lockSchema -PathType Leaf)) {
         throw 'Required compiler gate input is missing from the repository.'
     }
 
     $lockData = Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json
     $contractData = Get-Content -LiteralPath $contract -Raw | ConvertFrom-Json
+    $lockSchemaData = Get-Content -LiteralPath $lockSchema -Raw | ConvertFrom-Json
     Assert-Case (
         $lockData.compiler.commit -eq '915ca1cfd9b6bd2644744a6964cdb5319ebf4e67' -and
         $lockData.compiler.source.git_blob_sha1 -eq '23d0dd2a99093f25abae5cc4bf1829f7f0e6a469' -and
-        $contractData.compiler.source_commit -eq $lockData.compiler.commit
-    ) 'compiler source pin and Stage0 blob are locked consistently'
+        $contractData.compiler.source_commit -eq $lockData.compiler.commit -and
+        $lockSchemaData.'$id' -eq 'https://sharnou.engine/schemas/sharnou-engine-compiler-lock-1.schema.json'
+    ) 'compiler source pin, Stage0 blob and lock schema are declared consistently'
 
     $missing = Invoke-Verifier
     Assert-Case (
@@ -178,6 +182,7 @@ try {
         compiler_stage0_blob_sha1 = [string]$lockData.compiler.source.git_blob_sha1
         input_sha256 = [pscustomobject]@{
             lock = (Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant()
+            lock_schema = (Get-FileHash -LiteralPath $lockSchema -Algorithm SHA256).Hash.ToLowerInvariant()
             contract = (Get-FileHash -LiteralPath $contract -Algorithm SHA256).Hash.ToLowerInvariant()
             verifier = (Get-FileHash -LiteralPath $verifier -Algorithm SHA256).Hash.ToLowerInvariant()
             build_script = (Get-FileHash -LiteralPath $buildScript -Algorithm SHA256).Hash.ToLowerInvariant()

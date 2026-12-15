@@ -135,12 +135,11 @@ try {
         Assert-NoReparsePoint -RootPath $rootFull -FullPath $fullPath
 
         $actualFile = Get-Item -LiteralPath $fullPath -Force
-        try {
-            [long]$declaredBytes = $member.bytes
+        if ($null -eq $member.bytes -or
+            ($member.bytes -isnot [int] -and $member.bytes -isnot [long])) {
+            Stop-SizeGuard "Byte count for '$relative' must be a JSON integer."
         }
-        catch {
-            Stop-SizeGuard "Invalid byte count for '$relative'."
-        }
+        [long]$declaredBytes = $member.bytes
         if ($declaredBytes -lt 0 -or $actualFile.Length -ne $declaredBytes) {
             Stop-SizeGuard "Byte-count mismatch for '$relative': manifest=$declaredBytes actual=$($actualFile.Length)."
         }
@@ -185,11 +184,12 @@ try {
 
     # Prove manifest closure for every executable and DLL found under the package root.
     # This prevents an omitted runtime library from escaping the size calculation.
-    $inventory = @(Get-ChildItem -LiteralPath $rootFull -Recurse -File -Force)
+    $inventory = @(Get-ChildItem -LiteralPath $rootFull -Recurse -Force)
     foreach ($item in $inventory) {
         if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             Stop-SizeGuard "Reparse point found in package inventory: $($item.FullName)"
         }
+        if ($item.PSIsContainer) { continue }
         $extension = $item.Extension.ToLowerInvariant()
         if ($extension -notin @('.exe', '.dll')) { continue }
         $relative = Get-RelativePathFromRoot -RootPath $rootFull -FullPath $item.FullName
@@ -225,6 +225,9 @@ try {
     }
 
     if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
+        if ([System.IO.Path]::GetExtension($ReportPath).ToLowerInvariant() -in @('.exe', '.dll')) {
+            Stop-SizeGuard 'The evidence report cannot use an executable or library extension.'
+        }
         $reportFull = [System.IO.Path]::GetFullPath($ReportPath)
         $reportDirectory = Split-Path -Parent $reportFull
         if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {

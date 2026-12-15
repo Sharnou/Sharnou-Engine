@@ -15,6 +15,18 @@ on:
       - "tools/tests/Test-GltfTransport.ps1"
       - "docs/PS_ENG_0_1_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
+  pull_request:
+    paths:
+      - "tools/size_guard.ps1"
+      - "tools/sharnou-policy.ps1"
+      - "tools/sharnou-gltf-pack.ps1"
+      - "tools/new-runtime-package-manifest.ps1"
+      - "tools/tests/Test-SizeGuard.ps1"
+      - "tools/tests/Test-PackageManifest.ps1"
+      - "tools/tests/Test-SharnouPolicy.ps1"
+      - "tools/tests/Test-GltfTransport.ps1"
+      - "docs/PS_ENG_0_1_PACKAGE_MANIFEST.md"
+      - ".github/workflows/ps-eng-0-1-windows.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +34,7 @@ permissions:
 
 jobs:
   windows-powershell-51:
-    name: Windows PowerShell 5.1 size-guard fixtures
+    name: Windows PowerShell 5.1 utility regression
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
@@ -62,7 +74,7 @@ jobs:
           retention-days: 30
 
   powershell-7:
-    name: PowerShell 7 size-guard fixtures
+    name: PowerShell 7 utility regression
     runs-on: windows-2022
     timeout-minutes: 10
     steps:

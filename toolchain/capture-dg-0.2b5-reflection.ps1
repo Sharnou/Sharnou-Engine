@@ -207,23 +207,37 @@ for($i=0;$i -lt $matches.Count;$i++){
 if(@($methodRecords|Where-Object {$_.category -eq "IUnknown_override"}).Count -ne 3){throw "IUnknown override count is not exactly three."}
 
 $basisTypes=[string]$Texts["basetyps.h"]
-$cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else'
-$cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
-$cppMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
-$cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)#endif')
+$cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct'
+$cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
+$cppMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)\r?\n#else\r?\n\s*#define\s+interface\s+struct')
+$cMacroBody=[regex]::Match($basisTypes,$cGate)
 if(!$cppMacroBody.Success -or !$cMacroBody.Success){throw "basetyps.h does not expose independently capturable C++ and C interface macro branches."}
 $cppMacros=$cppMacroBody.Groups["body"].Value
 $cMacros=$cMacroBody.Groups["body"].Value
-$cppMacroPass = (
-    [regex]::IsMatch($cppMacros,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+interface\s+DECLSPEC_NOVTABLE\s+iface\s*:\s*public\s+baseiface\s*
-
+$cppNormalized=[regex]::Replace($cppMacros,'\s+',' ').Trim()
+$cNormalized=[regex]::Replace($cMacros,'\s+',' ').Trim()
+$cppMacroPass=(
+    $cppNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) interface DECLSPEC_NOVTABLE iface : public baseiface') -and
+    $cppNormalized.Contains('#define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method') -and
+    $cppNormalized.Contains('#define STDMETHOD_(type,method) virtual COM_DECLSPEC_NOTHROW type STDMETHODCALLTYPE method')
+)
+$cMacroPass=(
+    $cNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) DECLARE_INTERFACE(iface)') -and
+    $cNormalized.Contains('#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('#define STDMETHOD_(type,method) type (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('typedef interface iface') -and
+    $cNormalized.Contains('struct iface##Vtbl') -and
+    $cNormalized.Contains('lpVtbl')
+)
+if(!$cppMacroPass){throw 'Microsoft basetyps.h C++ macro expansion did not match the exact public-inheritance and virtual-method definitions.'}
+if(!$cMacroPass){throw 'Microsoft basetyps.h C macro expansion did not match the exact interface/vtable and function-pointer definitions.'}
 $spanList=[Collections.Generic.List[object]]::new()
 $spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
 $spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
 $spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
 $spanList.Add((GetSpan "ID3D11SHADERREFLECTION_INTERFACE_BLOCK" "d3d11shader.h" '(?ms)DECLARE_INTERFACE_\(ID3D11ShaderReflection,\s*IUnknown\)\s*\{.*?\};' $Texts $Paths))
-$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else' $Texts $Paths))
-$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" '(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>' $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_CPP_INTERFACE_MACROS" "basetyps.h" $cppGate $Texts $Paths))
+$spanList.Add((GetSpan "BASETYPS_C_INTERFACE_MACROS" "basetyps.h" $cGate $Texts $Paths))
 $spanList.Add((GetSpan "UINT32_TYPE" "minwindef.h" '(?m)^typedef unsigned int\s+UINT;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "BOOL32_TYPE" "minwindef.h" '(?m)^typedef int\s+BOOL;\s*$' $Texts $Paths))
 $spanList.Add((GetSpan "LPCSTR_TYPE" "minwindef.h" '(?m)^typedef const CHAR\s+\*LPCSTR;\s*$' $Texts $Paths))

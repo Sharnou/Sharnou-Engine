@@ -75,7 +75,7 @@ function Assert-SafePackageRelativePath {
 }
 
 function Get-FileRecord {
-    param([string] $RootPath, [string] $FilePath)
+    param([string] $RootPath, [string] $FilePath, [long] $RemainingBytes)
 
     $prefix = $RootPath.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $fullPath = [IO.Path]::GetFullPath($FilePath)
@@ -94,6 +94,9 @@ function Get-FileRecord {
         # Share-read denies new write/delete handles while the file is being hashed.
         $stream = [IO.File]::Open($fullPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
         [long]$lengthBefore = $stream.Length
+        if ($lengthBefore -gt $RemainingBytes) {
+            Stop-PackageManifestWriter "Runtime package member '$relative' causes the aggregate package size to exceed the configured size limit."
+        }
         $algorithm = [Security.Cryptography.SHA256]::Create()
         $digestBytes = $algorithm.ComputeHash($stream)
         if ($stream.Position -ne $lengthBefore -or $stream.Length -ne $lengthBefore) {
@@ -260,8 +263,11 @@ try {
     }
 
     $members = New-Object 'System.Collections.Generic.List[object]'
+    [long]$remainingBytes = $LimitBytes
     foreach ($relative in $paths) {
-        $members.Add((Get-FileRecord -RootPath $rootPath -FilePath $inventoryByPath[$relative]))
+        $record = Get-FileRecord -RootPath $rootPath -FilePath $inventoryByPath[$relative] -RemainingBytes $remainingBytes
+        $remainingBytes -= [long]$record.size_bytes
+        $members.Add($record)
     }
 
     $manifestObject = [pscustomobject]@{
@@ -289,6 +295,10 @@ try {
         $publishedManifest = $true
     }
     $tempManifest = $null
+
+    # Re-run the independent consumer against the published manifest to catch
+    # staging-tree changes between the pre-publication validation and rename.
+    $null = Invoke-SizeGuard -GuardPath $guardPath -ManifestFile $manifestFullPath -RootPath $rootPath -ReportFile $tempReport -MaximumBytes $LimitBytes -MemberLimit $MaximumMembers
 
     Write-Host 'PACKAGE_MANIFEST_RESULT=PASS'
     Write-Host "PACKAGE_MANIFEST_PATH=$manifestFullPath"

@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string] $RootPath = (Join-Path $PSScriptRoot '..'),
-    [string] $ReportPath = ''
+    [string] $ReportPath = '',
+    [switch] $FailOnParserFallback
 )
 
 Set-StrictMode -Version Latest
@@ -293,9 +294,18 @@ foreach ($file in $files) {
     }
 }
 
+$reportOutcome = if ($script:violations.Count -gt 0) {
+    'FAIL'
+} elseif ($parserFallbackPaths.Count -gt 0) {
+    'DEFER'
+} else {
+    'PASS'
+}
+
 $report = [pscustomobject]@{
     schema = 'sharnou-source-policy-report/1'
-    outcome = if ($script:violations.Count -eq 0) { 'PASS' } else { 'FAIL' }
+    outcome = $reportOutcome
+    parser_fallbacks_qualified = ($parserFallbackPaths.Count -eq 0)
     root = $root
     scanned_active_files = $scanned
     inventoried_files = $files.Count
@@ -314,4 +324,7 @@ Write-Output $json
 
 if ($script:violations.Count -gt 0) {
     throw "SHARNOU_POLICY: found $($script:violations.Count) repository policy violation(s)."
+}
+if ($FailOnParserFallback -and $parserFallbackPaths.Count -gt 0) {
+    throw "SHARNOU_POLICY: strict parser mode requires zero AST fallbacks; found $($parserFallbackPaths.Count). See the emitted DEFER report for exact paths and parser diagnostics."
 }

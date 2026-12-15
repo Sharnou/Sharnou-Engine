@@ -156,10 +156,15 @@ try {
                 Stop-PackageManifest "Required runtime member path contains an empty, traversal or Windows-ambiguous segment: '$required'."
             }
             $deviceBase = ($segment.Split('.')[0]).TrimEnd(' ', '.')
-            if ($deviceBase -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])
+            if ($deviceBase -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+                Stop-PackageManifest "Required runtime member path contains a reserved Windows device name: '$required'."
+            }
+        }
+        if (-not $requiredSet.Add($normalizedRequired)) {
             Stop-PackageManifest "Duplicate required runtime member: '$required'."
         }
     }
+
     if (-not $requiredSet.Contains('SharnouEngine.exe')) {
         Stop-PackageManifest "Required runtime members must include 'SharnouEngine.exe'."
     }

@@ -677,7 +677,7 @@ if ($script:violations.Count -gt 0) {
         }
 
         if (-not [string]::IsNullOrWhiteSpace($commandName)) {
-            $leaf = [System.IO.Path]::GetFileName($commandName.Trim('"', "'"))
+            $leaf = [System.IO.Path]::GetFileName($commandName.Trim([char[]]@([char]34, [char]39)))
             if ($leaf -match $forbiddenLeafPattern) {
                 return [pscustomobject]@{
                     violation = $true

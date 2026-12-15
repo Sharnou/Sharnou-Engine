@@ -23,6 +23,9 @@ function Get-RequiredProperty {
     if ($null -eq $property) {
         Stop-SizeGuard "Manifest property '$Name' is required."
     }
+    if ($property.Value -is [System.Array]) {
+        return ,$property.Value
+    }
     return $property.Value
 }
 

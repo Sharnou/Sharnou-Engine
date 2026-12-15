@@ -295,7 +295,7 @@ $registerPass=($vtable.complete_slot_count -eq 22 -and $vtable.base_slot_count -
 for($i=0;$i -lt 22;$i++){
     if($vtable.c_slots[$i].index -ne $i -or $vtable.cpp_effective_slots[$i].index -ne $i -or $vtable.c_slots[$i].method -cne $expectedNames[$i] -or $vtable.cpp_effective_slots[$i].method -cne $expectedNames[$i]){$registerPass=$false}
 }
-Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 × 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
+Check "method-index-and-vtable-byte-calculation" $registerPass "Both C and C++ effective slot lists have 22 entries at indexes 0–21; 22 x 8-byte AMD64 pointers = 176 bytes; this+up to three explicit args fit RCX/RDX/R8/R9."
 
 $selectedExpected=@("GetDesc","GetResourceBindingDesc","GetThreadGroupSize","GetRequiresFlags")
 $selectedNames=@($methods.methods|Where-Object {$_.selected_for_initial_abi_subset}|ForEach-Object {$_.name})

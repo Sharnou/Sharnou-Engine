@@ -170,12 +170,13 @@ try {
     New-Item -ItemType Directory -Path $insideReportRoot -Force | Out-Null
     $insideReportPath = Join-Path $insideReportRoot 'policy-report.json'
     $insideReportPassed = $false
+    $insideReportError = ''
     try {
         $null = & $policy -RootPath $reportCase -ReportPath $insideReportPath
         $insideReportPassed = $true
-    } catch { $insideReportPassed = $false }
+    } catch { $insideReportError = $_.Exception.Message; $insideReportPassed = $false }
     if (-not $insideReportPassed -or -not (Test-Path -LiteralPath $insideReportPath -PathType Leaf)) {
-        throw 'An in-repository report under Build/Evidence was not safely emitted.'
+        throw "An in-repository report under Build/Evidence was not safely emitted: $insideReportError"
     }
     $report = Get-Content -LiteralPath $insideReportPath -Raw | ConvertFrom-Json
     if ($report.schema -cne 'sharnou-source-policy-report/1' -or $report.outcome -cne 'PASS' -or

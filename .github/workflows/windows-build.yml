@@ -52,7 +52,11 @@ jobs:
           if ($contract.compiler.pinned_commit -ne $lock.compiler.commit) { throw 'Toolchain contract and compiler lock pin different compiler revisions.' }
           if ($lock.compiler.native_cpp_frontend -ne $false) { throw 'The current bootstrap must not claim a C++ frontend.' }
           if ($lock.output.path -ne 'Build/Runtime/SharnouEngine.exe') { throw 'Unexpected canonical Engine output path.' }
-          Write-Host 'PASS: immutable Sharnou compiler pin and native bootstrap contracts agree.'
+          if ($lock.pe_import_profile.schema -ne 'sharnou-pe-import-profile/1') { throw 'Pinned PE import profile schema is missing or unsupported.' }
+          if ($lock.pe_import_profile.import_modules.Count -ne 5 -or $lock.pe_import_profile.import_symbols.Count -ne 28) { throw 'Pinned PE profile must contain exactly five DLLs and 28 APIs.' }
+          if ($lock.pe_import_profile.import_modules -notcontains 'D3DCOMPILER_47.dll' -or $lock.pe_import_profile.import_symbols -notcontains 'D3DCompile') { throw 'Pinned PE profile omits the declared shader-compiler dependency.' }
+          if ($contract.runtime.indexed_triangle.shader_compiler -ne 'D3DCompiler_47.dll / D3DCompile') { throw 'Runtime shader-compiler declaration differs from the pinned PE profile.' }
+          Write-Host 'PASS: Sharnou compiler pin, native bootstrap and exact five-DLL/28-symbol PE profile agree.'
 
       - name: Run vendored compiler regression suite and build native Engine
         shell: powershell

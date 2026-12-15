@@ -5,7 +5,11 @@
   "description": "Integrity and package-member index consumed by tools/size_guard.ps1. This schema does not establish runtime compatibility or PE validity.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "package_id", "members"],
+  "required": [
+    "schema",
+    "package_id",
+    "members"
+  ],
   "properties": {
     "schema": {
       "const": "sharnou-runtime-binary-package/1"
@@ -28,17 +32,21 @@
     "member": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "size_bytes", "sha256"],
+      "required": [
+        "path",
+        "size_bytes",
+        "sha256"
+      ],
       "properties": {
         "path": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\u0000]+\\.(?:exe|dll)$"
+          "pattern": "^(?!/)(?!.*\\\\\\\\)(?!.*:)(?!.*(?:^|/)\\\\.{1,2}(?:/|$))(?!.*//)(?!.*(?:^|/)[^/]*[. ](?:/|$))[^\\\\u0000]+\\\\.(?:[eE][xX][eE]|[dD][lL][lL])$"
         },
         "size_bytes": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9223372036854775807
+          "maximum": 9223372036854776000
         },
         "sha256": {
           "type": "string",
@@ -46,5 +54,26 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "members": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "pattern": "(?:^|/)[Ss][Hh][Aa][Rr][Nn][Oo][Uu][Ee][Nn][Gg][Ii][Nn][Ee]\\\\.[Ee][Xx][Ee]$"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    }
+  ]
 }

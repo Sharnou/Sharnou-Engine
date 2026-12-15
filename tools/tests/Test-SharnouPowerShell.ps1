@@ -10,9 +10,22 @@ $assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
 $powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $script:passed = 0
 $script:failed = 0
+$script:cases = New-Object System.Collections.Generic.List[object]
 function Assert-Case([bool]$ok,[string]$name,[string]$detail='') {
-    if ($ok) { $script:passed++; Write-Host "PASS: $name" }
-    else { $script:failed++; Write-Host "FAIL: $name $detail" }
+    if ($ok) {
+        $script:passed++
+        $script:cases.Add([pscustomobject]@{ name=$name; outcome='PASS'; detail='' })
+        Write-Host "PASS: $name"
+    }
+    else {
+        $script:failed++
+        $script:cases.Add([pscustomobject]@{ name=$name; outcome='FAIL'; detail=$detail })
+        Write-Host "FAIL: $name $detail"
+    }
+}
+function Get-FileIdentity([string]$path) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Cannot hash missing test input: $path" }
+    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 function Invoke-Child([string[]]$ChildArguments) {
     $previousErrorAction = $ErrorActionPreference
@@ -72,6 +85,23 @@ try {
     Assert-Case ($r.code -eq 0) 'size guard under-limit package passes' $r.output
     $r = Size-Test $manifest $pkg 9
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('exceeds limit')) 'size guard over-limit package fails' $r.output
+
+    # A real package can contain the executable, runtime DLLs and non-executable payloads.
+    $multiPackage = Join-Path $temp 'multi-member-package'
+    New-Item -ItemType Directory -Path $multiPackage -Force | Out-Null
+    $multiRecords = @(
+        (Make-Record $multiPackage 'SharnouEngine.exe' ([byte[]](1..10))),
+        (Make-Record $multiPackage 'Runtime/SharnouGraphics.dll' ([byte[]](1..23))),
+        (Make-Record $multiPackage 'Assets/Characters/hero.bin' ([byte[]](1..31)))
+    )
+    $multiManifest = Join-Path $temp 'multi-package-manifest.json'
+    Save-Manifest $multiManifest $multiRecords
+    $multiTotal = ($multiRecords | Measure-Object -Property size_bytes -Sum).Sum
+    $multiReport = Join-Path $temp 'MultiPackageReport.json'
+    $r = Size-Test $multiManifest $multiPackage $multiTotal $multiReport
+    $parsedMulti = if (Test-Path -LiteralPath $multiReport -PathType Leaf) { Get-Content -LiteralPath $multiReport -Raw | ConvertFrom-Json } else { $null }
+    Assert-Case ($r.code -eq 0 -and $null -ne $parsedMulti -and $parsedMulti.total_bytes -eq $multiTotal -and $parsedMulti.member_count -eq 3) 'size guard closes and totals EXE, DLL and data members' $r.output
+
     $r = Size-Test (Join-Path $temp 'absent.json') $pkg 100
     Assert-Case ($r.code -ne 0 -and $r.output -match 'manifest is\s+missing') 'missing manifest fails closed' $r.output
 
@@ -97,6 +127,18 @@ try {
     Save-Manifest $manifest @($record,$record)
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0 -and $r.output -match 'Duplicate package\s+member') 'duplicate member rejected' $r.output
+    $caseVariant = [pscustomobject]@{ path='sharnouengine.exe'; size_bytes=10; sha256=$record.sha256 }
+    Save-Manifest $manifest @($record,$caseVariant)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'Duplicate package\s+member') 'case-insensitive duplicate member rejected' $r.output
+    $absolute = [pscustomobject]@{ path='C:/outside.bin'; size_bytes=1; sha256=('0' * 64) }
+    Save-Manifest $manifest @($record,$absolute)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('traversal')) 'absolute package path rejected' $r.output
+    $reserved = [pscustomobject]@{ path='CON.txt'; size_bytes=1; sha256=('0' * 64) }
+    Save-Manifest $manifest @($record,$reserved)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Reserved Windows device name')) 'reserved Windows device paths rejected' $r.output
     $escape = [pscustomobject]@{ path='../outside.bin'; size_bytes=1; sha256=('0' * 64) }
     Save-Manifest $manifest @($record,$escape)
     $r = Size-Test $manifest $pkg 100
@@ -212,13 +254,26 @@ try {
 
     $outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
     $report = [pscustomobject]@{
-        schema='sharnou-powershell-regression/1'
+        schema='sharnou-powershell-regression/2'
         outcome=$outcome
         passed=$script:passed
         failed=$script:failed
         total=($script:passed + $script:failed)
         powershell=[string]$PSVersionTable.PSVersion
         os=[Environment]::OSVersion.VersionString
+        runner_os=[string]$env:RUNNER_OS
+        runner_arch=[string]$env:RUNNER_ARCH
+        source_commit=[string]$env:GITHUB_SHA
+        source_ref=[string]$env:GITHUB_REF
+        workflow_run_id=[string]$env:GITHUB_RUN_ID
+        input_sha256=[pscustomobject]@{
+            size_guard=(Get-FileIdentity $sizeGuard)
+            policy_guard=(Get-FileIdentity $policyGuard)
+            policy_rules=(Get-FileIdentity $policyRules)
+            asset_pack=(Get-FileIdentity $assetPack)
+            regression_tests=(Get-FileIdentity $PSCommandPath)
+        }
+        cases=@($script:cases.ToArray())
     }
     $reportFullPath = [IO.Path]::GetFullPath($ReportPath)
     $reportParent = Split-Path -Parent $reportFullPath

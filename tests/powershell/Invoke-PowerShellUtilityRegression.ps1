@@ -47,7 +47,7 @@ $testSuites = @(
         path = 'tests/powershell/Test-RuntimePackageManifest.ps1'
         report = 'Build/PowerShellEvidence/RuntimePackageManifestTests.json'
         schema = 'sharnou-runtime-package-manifest-tests/1'
-        minimum = 8
+        minimum = 9
     },
     [pscustomobject]@{
         path = 'tests/powershell/Test-ToolchainBoundary.ps1'

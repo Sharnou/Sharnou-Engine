@@ -3,7 +3,9 @@ name: DG-0.2B.4 Windows AMD64 IUnknown and Blob Qualification
 on:
   push:
     branches:
+      - main
       - "build/e0-4-runtime-boundary-audit"
+      - "fix/dg-0-2b4-verifier-20261215"
     paths:
       - "toolchain/capture-dg-0.2b4-iunknown-blob.ps1"
       - "toolchain/verify-dg-0.2b4-iunknown-blob.ps1"
@@ -26,12 +28,13 @@ jobs:
       - name: Verify pinned Windows AMD64 runner
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $os = Get-CimInstance -ClassName Win32_OperatingSystem
           if ($os.BuildNumber -ne "20348" -or $env:RUNNER_ARCH -ne "X64") {
             throw "Expected Windows Server 2022 build 20348 on AMD64."
           }
-          if ($env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1") {
-            throw "Expected pinned win22 image 20261129.381.1; got $env:ImageOS $env:ImageVersion."
+          if ($env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261207.389.1") {
+            throw "Expected pinned win22 image 20261207.389.1; got $env:ImageOS $env:ImageVersion."
           }
           Write-Host "OS: $($os.Caption) build $($os.BuildNumber)"
           Write-Host "Architecture: $env:RUNNER_ARCH"
@@ -41,7 +44,7 @@ jobs:
       - name: Download immutable accepted B.1, B.2 and B.3 predecessor archives
         shell: pwsh
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = "Stop"
           $headers = @{
@@ -53,21 +56,85 @@ jobs:
           Invoke-WebRequest -Uri "https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16073760561/zip" -Headers $headers -OutFile "Build/Predecessors/DG-0.2B.1-Baseline.zip"
           Invoke-WebRequest -Uri "https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16076343609/zip" -Headers $headers -OutFile "Build/Predecessors/DG-0.2B.2-Call-Frame-ABI.zip"
           Invoke-WebRequest -Uri "https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/16079838043/zip" -Headers $headers -OutFile "Build/Predecessors/DG-0.2B.3-GUID-REFIID-HRESULT.zip"
-          Get-Item "Build/Predecessors/*.zip" | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+          $archives = @(Get-ChildItem -LiteralPath "Build/Predecessors" -File -Filter "*.zip")
+          if ($archives.Count -ne 3) { throw "Expected exactly three immutable B.1/B.2/B.3 predecessor archives; found $($archives.Count)." }
+          $archives | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
 
       - name: Capture exact Microsoft source and official documentation
         shell: pwsh
         run: .\toolchain\capture-dg-0.2b4-iunknown-blob.ps1
 
+      - name: Bind exact workflow and script source identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = $env:GITHUB_WORKSPACE
+          $relativePaths = @(
+            ".github/workflows/dg-0-2b4-iunknown-blob.yml",
+            "toolchain/capture-dg-0.2b4-iunknown-blob.ps1",
+            "toolchain/verify-dg-0.2b4-iunknown-blob.ps1"
+          )
+          $records = foreach ($relative in $relativePaths) {
+            $path = Join-Path $root ($relative.Replace("/", [IO.Path]::DirectorySeparatorChar))
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required execution source is missing: $relative"
+            }
+            $item = Get-Item -LiteralPath $path -Force
+            $gitBlob = (& git -C $root rev-parse --verify ("HEAD:" + $relative) 2>&1 | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0 -or $gitBlob -notmatch '^[0-9a-fA-F]{40}$') {
+              throw "Could not resolve Git tree blob identity for $relative : $gitBlob"
+            }
+            [pscustomobject]@{
+              path = $relative
+              byte_length = [long]$item.Length
+              sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+              git_blob_sha1 = $gitBlob.ToLowerInvariant()
+            }
+          }
+          $execution = [pscustomobject]@{
+            schema = "sharnou-dg-0.2b4-execution-provenance/1"
+            source_sha = $env:GITHUB_SHA
+            github_ref = $env:GITHUB_REF
+            runner_image = $env:ImageOS
+            runner_image_version = $env:ImageVersion
+            runner_architecture = $env:RUNNER_ARCH
+            files = @($records)
+          }
+          $evidence = Join-Path $root "Build/Evidence/DG-0.2B.4"
+          $path = Join-Path $evidence "DG-0.2B.4-ExecutionProvenance.json"
+          [IO.File]::WriteAllText($path, ($execution | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
+          Write-Host "PASS: execution source identities bound to $env:GITHUB_SHA"
+
       - name: Independently verify declarations, vtable calculations, lifetime claims and predecessor archives
         shell: pwsh
-        run: .\toolchain\verify-dg-0.2b4-iunknown-blob.ps1
+        run: |
+          .\toolchain\verify-dg-0.2b4-iunknown-blob.ps1
+          $reportPath = ".\Build\Evidence\DG-0.2B.4\DG-0.2B.4-IndependentVerification.json"
+          $manifestPath = ".\Build\Evidence\DG-0.2B.4\DG-0.2B.4-Hashes.txt"
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf) -or -not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            throw "Independent verifier did not produce its report and closed hash manifest."
+          }
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.source_sha -cne $env:GITHUB_SHA -or $report.failed_checks -ne 0 -or
+              $report.disposition -cne "ACCEPT_CANDIDATE_PENDING_EXTERNAL_B4_ZIP_INSPECTION" -or
+              $report.result -cne "PASS_DG_0_2B_4_IUNKNOWN_BLOB") {
+            throw "B.4 verifier report does not show the exact-head candidate result with zero failed checks."
+          }
+          $execution = Get-Content -LiteralPath ".\Build\Evidence\DG-0.2B.4\DG-0.2B.4-ExecutionProvenance.json" -Raw | ConvertFrom-Json
+          if ($execution.source_sha -cne $env:GITHUB_SHA -or @($execution.files).Count -ne 3) {
+            throw "B.4 execution source provenance is incomplete or bound to a different head."
+          }
+          Write-Host "PASS: B.4 independent verification and source identities; acceptance still requires downloaded artifact inspection."
 
       - name: Upload raw sources and qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DG-0.2B.4-IUnknown-Blob-Interface
-          path: Build/Evidence/DG-0.2B.4/**
-          if-no-files-found: warn
+          name: DG-0.2B.4-IUnknown-Blob-${{ github.sha }}
+          path: |
+            Build/Evidence/DG-0.2B.4/**
+            toolchain/capture-dg-0.2b4-iunknown-blob.ps1
+            toolchain/verify-dg-0.2b4-iunknown-blob.ps1
+            .github/workflows/dg-0-2b4-iunknown-blob.yml
+          if-no-files-found: error
           retention-days: 90

@@ -215,6 +215,7 @@ try {
     }
 
     $json = ConvertTo-Json -InputObject $document -Depth 12
+    $json = $json.Replace(([string][char]13 + [string][char]10), [string][char]10)
     $json = $json.TrimEnd([char]13, [char]10) + [string][char]10
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     $temporaryPath = $manifestPath + '.tmp.' + [Guid]::NewGuid().ToString('N')

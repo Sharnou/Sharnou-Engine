@@ -13,16 +13,14 @@ function HashBytes([byte[]]$Bytes) {
 function ReadJson([string]$Name) {
     return Get-Content -LiteralPath (Join-Path $Out $Name) -Raw -Encoding UTF8 | ConvertFrom-Json
 }
-function GetGitBlobSha1([byte[]]$Bytes) {
-    $prefix=[Text.Encoding]::UTF8.GetBytes(("blob {0}" -f $Bytes.Length) + [char]0)
-    $stream=[IO.MemoryStream]::new()
-    try {
-        $stream.Write($prefix,0,$prefix.Length)
-        $stream.Write($Bytes,0,$Bytes.Length)
-        $sha=[Security.Cryptography.SHA1]::Create()
-        try { return ([BitConverter]::ToString($sha.ComputeHash($stream.ToArray()))).Replace("-","").ToLowerInvariant() }
-        finally { $sha.Dispose() }
-    } finally { $stream.Dispose() }
+function GetGitTreeBlobSha1([string]$RelativePath) {
+    $repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
+    $spec="HEAD:$RelativePath"
+    $output=(& git -C $repoRoot rev-parse --verify $spec 2>&1 | Out-String).Trim()
+    if($LASTEXITCODE -ne 0 -or $output -notmatch "^[0-9a-fA-F]{40}$"){
+        throw "Could not resolve exact Git tree blob identity for $RelativePath : $output"
+    }
+    return $output.ToLowerInvariant()
 }
 function Check([string]$Name,[bool]$Pass,[string]$Detail) {
     $Checks.Add([pscustomobject]@{name=$Name;passed=$Pass;detail=$Detail})
@@ -165,6 +163,9 @@ $expectedExecutionPaths=@(
 )
 $executionPass=($execution.schema -ceq "sharnou-dg-0.2b4-execution-provenance/1" -and
     $execution.source_sha -ceq $env:GITHUB_SHA -and
+    $execution.runner_image -ceq $provenance.runner_image.image_os -and
+    $execution.runner_image_version -ceq $provenance.runner_image.image_version -and
+    $execution.runner_architecture -ceq $provenance.runner_image.runner_arch -and
     @($execution.files).Count -eq $expectedExecutionPaths.Count)
 $actualExecutionPaths=@($execution.files | ForEach-Object {[string]$_.path} | Sort-Object)
 if(($actualExecutionPaths -join "|") -cne (($expectedExecutionPaths | Sort-Object) -join "|")){$executionPass=$false}
@@ -184,7 +185,7 @@ foreach($record in @($execution.files)){
     $raw=[IO.File]::ReadAllBytes($filePath)
     if($raw.LongLength -ne [long]$record.byte_length -or
        (HashBytes $raw) -cne ([string]$record.sha256).ToLowerInvariant() -or
-       (GetGitBlobSha1 $raw) -cne ([string]$record.git_blob_sha1).ToLowerInvariant()){
+       (GetGitTreeBlobSha1 $relative) -cne ([string]$record.git_blob_sha1).ToLowerInvariant()){
         $executionPass=$false
     }
 }

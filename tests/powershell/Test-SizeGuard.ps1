@@ -257,6 +257,21 @@ Invoke-SizeGuardCase -Name 'unsupported member extension fails' -Files @(
     @{ path = 'payload.gltfz'; content = 'data' }
 ) -ExpectedPass $false
 
+
+Invoke-SizeGuardCase -Name 'unlisted DLL in package root fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' },
+    @{ path = 'runtime.dll'; content = 'dll' }
+) -ManifestMembers @(
+    (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8')
+) -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'unlisted second executable in package root fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' },
+    @{ path = 'Unexpected.exe'; content = 'other' }
+) -ManifestMembers @(
+    (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8')
+) -ExpectedPass $false
+
 $report = [pscustomobject]@{
     schema = 'sharnou-size-guard-tests/1'
     powershell_version = $PSVersionTable.PSVersion.ToString()

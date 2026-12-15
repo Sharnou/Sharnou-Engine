@@ -8,18 +8,22 @@ on:
       - "tools/size_guard.ps1"
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
+      - "tools/New-SharnouRuntimePackageManifest.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - "docs/GLTF_GZIP_TRANSPORT.md"
+      - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   pull_request:
     paths:
       - "tools/size_guard.ps1"
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
+      - "tools/New-SharnouRuntimePackageManifest.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - "docs/GLTF_GZIP_TRANSPORT.md"
+      - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
 
 permissions:
@@ -47,7 +51,7 @@ jobs:
             throw "Expected Windows PowerShell 5.1, found $($PSVersionTable.PSVersion)."
           }
 
-      - name: Run all PowerShell utility positive and negative fixtures
+      - name: Run all PowerShell utility and packaging-manifest positive and negative fixtures
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -70,6 +74,12 @@ jobs:
           $transportExitCode = $LASTEXITCODE
           if ($transportExitCode -ne 0) {
             throw "glTF transport regression suite failed with exit code $transportExitCode."
+          }
+          "PACKAGE_MANIFEST_SOURCE_SHA=$env:GITHUB_SHA" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\package-manifest-tests.log' -Encoding utf8
+          & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '.\tests\PowerShell\Test-PackageManifest.ps1' *>&1 | Tee-Object -FilePath '.\Build\Evidence\PS-ENG-0.1\package-manifest-tests.log' -Append
+          $manifestExitCode = $LASTEXITCODE
+          if ($manifestExitCode -ne 0) {
+            throw "Package-manifest regression suite failed with exit code $manifestExitCode."
           }
 
       - name: Upload raw PowerShell regression output

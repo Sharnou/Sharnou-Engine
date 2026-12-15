@@ -50,7 +50,7 @@ function Get-SafePackagePath {
 
     $normalized = $segments -join [System.IO.Path]::DirectorySeparatorChar
     $fullPath = [System.IO.Path]::GetFullPath((Join-Path $Root $normalized))
-    $rootPrefix = $Root.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $rootPrefix = $Root.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
     if (-not $fullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-SizeGuard "Package member resolves outside the package root: $RelativePath"
     }
@@ -108,7 +108,7 @@ $rootItem = Get-Item -LiteralPath $root -Force
 if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
     Stop-SizeGuard 'The package root cannot itself be a reparse point or symbolic link.'
 }
-$rootPrefix = $root.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+$rootPrefix = $root.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
 
 if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
     Stop-SizeGuard "Package manifest is missing: $ManifestPath"

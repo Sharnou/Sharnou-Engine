@@ -283,6 +283,8 @@ try {
     exit 0
 }
 catch {
-    Write-Error $_
+    # Emit one unwrapped diagnostic line so CI and callers can match stable reason text.
+    $message = if ($_.Exception) { $_.Exception.Message } else { [string]$_ }
+    [Console]::Error.WriteLine("SIZE_GUARD_ERROR=$message")
     exit 1
 }

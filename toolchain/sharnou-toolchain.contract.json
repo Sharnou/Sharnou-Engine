@@ -74,7 +74,7 @@
     },
     "close_button_test": "Windows Server 2022 CI posts WM_SYSCOMMAND/SC_CLOSE to the actual process main-window handle and requires exit code 0",
     "pe_import_profile": "toolchain/compiler.lock.json#pe_import_profile",
-    "pe_import_profile_scope": "Exact normal imports: five DLLs and 28 API symbols; delay/forwarded/dynamic/loaded-module closure remains separately unqualified."
+    "pe_import_profile_scope": "Exact normal imports (five DLLs, 28 APIs, ten ordered descriptors), all sixteen PE data-directory entries, and IAT/relocation directory bounds. The pinned bootstrap permits nonzero IMPORT, BASERELOC and IAT directories only; exception, TLS, delay-import, bound-import, CLR, export and other unsupported directories must remain absent until separately implemented and qualified."
   },
   "limitations": [
     "Existing C++ Engine sources are reference-only and are not compiled.",

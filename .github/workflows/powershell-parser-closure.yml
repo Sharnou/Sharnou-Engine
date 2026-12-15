@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "implementation/ps-eng-0-2-*"
+      - "implementation/ps-eng-0-3-*"
     paths:
       - "toolchain/**.ps1"
       - "tools/**.ps1"

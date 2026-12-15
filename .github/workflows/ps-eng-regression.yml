@@ -6,12 +6,20 @@ on:
       - "ps-eng/**"
     paths:
       - "tools/size_guard.ps1"
+      - "tools/sharnou-policy.ps1"
+      - "tools/sharnou-gltf-pack.ps1"
       - "tests/powershell/**"
+      - "schemas/**"
+      - "docs/POWER_SHELL_RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-regression.yml"
   pull_request:
     paths:
       - "tools/size_guard.ps1"
+      - "tools/sharnou-policy.ps1"
+      - "tools/sharnou-gltf-pack.ps1"
       - "tests/powershell/**"
+      - "schemas/**"
+      - "docs/POWER_SHELL_RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-regression.yml"
 
 permissions:

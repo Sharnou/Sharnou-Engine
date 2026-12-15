@@ -84,10 +84,18 @@ function Test-PowerShellToolInvocation {
     $parseErrors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tokens, [ref]$parseErrors)
     if (@($parseErrors).Count -gt 0) {
+        $parserErrorRecords = @($parseErrors | ForEach-Object {
+            [pscustomobject]@{
+                message = $_.Message
+                line = $_.Extent.StartLineNumber
+                column = $_.Extent.StartColumnNumber
+            }
+        })
         return [pscustomobject]@{
             violation = $false
             fallback = $true
-            parse_error_count = @($parseErrors).Count
+            parse_error_count = $parserErrorRecords.Count
+            parser_errors = $parserErrorRecords
             code = ''
             detail = 'PowerShell AST parsing reported syntax diagnostics; bounded lexical policy fallback was used.'
         }
@@ -225,6 +233,7 @@ if ($null -ne $reportFullPath) {
 }
 $scanned = 0
 $parserFallbackPaths = New-Object 'System.Collections.Generic.List[string]'
+$parserFallbackRecords = New-Object 'System.Collections.Generic.List[object]'
 foreach ($file in $files) {
     $relative = $file.FullName.Substring($script:rootPrefix.Length).Replace([string][char]92, '/')
 
@@ -255,6 +264,12 @@ foreach ($file in $files) {
         $powerShellResult = Test-PowerShellToolInvocation -Text $content
         if ($powerShellResult.fallback) {
             $parserFallbackPaths.Add($relative)
+            $parserFallbackRecords.Add([pscustomobject]@{
+                path = $relative
+                parse_error_count = $powerShellResult.parse_error_count
+                parser_errors = @($powerShellResult.parser_errors)
+                fallback = 'BOUNDED_LEXICAL_SCAN'
+            })
             $content = Remove-PolicyComments -Text $content -Extension $extension
             if ($content -match $directInvocationPattern -or
                 $content -match $quotedInvocationPattern -or
@@ -286,6 +301,7 @@ $report = [pscustomobject]@{
     inventoried_files = $files.Count
     powershell_ast_fallback_count = $parserFallbackPaths.Count
     powershell_ast_fallback_paths = @($parserFallbackPaths.ToArray())
+    powershell_ast_fallbacks = @($parserFallbackRecords.ToArray())
     violation_count = $script:violations.Count
     violations = @($script:violations.ToArray())
 }

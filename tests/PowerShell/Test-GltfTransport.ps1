@@ -110,6 +110,7 @@ try {
         $corruptBytes[$crcOffset] = [byte]([int]$corruptBytes[$crcOffset] -bxor 1)
         $mutatedCrc = [System.BitConverter]::ToUInt32($corruptBytes, $crcOffset)
         if ($mutatedCrc -eq $originalCrc) { throw 'CRC corruption fixture did not alter the CRC32 field.' }
+        Write-Host ('CRC_FIXTURE original=0x{0:X8} mutated=0x{1:X8} fileBytes={2} offset={3}' -f $originalCrc, $mutatedCrc, $corruptBytes.Length, $crcOffset)
         $crcPath = Join-Path $temporaryRoot 'crc-corrupt.gltfz'
         $crcOutput = Join-Path $temporaryRoot 'crc-corrupt.gltf'
         [System.IO.File]::WriteAllBytes($crcPath, $corruptBytes)

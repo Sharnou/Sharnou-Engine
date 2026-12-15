@@ -1,5 +1,5 @@
 {
-  "schema": "sharnou-toolchain-contract/2",
+  "schema": "sharnou-toolchain-contract/3",
   "name": "Sharnou Toolchain",
   "project": "honour-war",
   "platform": "Windows 10 x64",
@@ -7,19 +7,54 @@
   "authoring": "Sharnou-IDE",
   "external_downloads": false,
   "external_ide_required": false,
-  "forbidden": ["Visual Studio", "MSBuild", "Windows SDK", "CMake", "vcpkg", "Unity", "Unreal Engine"],
+  "forbidden": [
+    "Visual Studio",
+    "MSBuild",
+    "Windows SDK",
+    "CMake",
+    "vcpkg",
+    "Unity",
+    "Unreal Engine"
+  ],
   "compiler": {
-    "source": "self-contained Sharnou toolchain",
+    "source": "pinned Sharnou-language Stage0 compiler source",
     "required": true,
     "download_if_missing": false,
-    "fail_closed_if_missing": true
+    "fail_closed_if_missing": true,
+    "lock_path": "toolchain/compiler.lock.json",
+    "source_repository": "Sharnou/Sharnou-Compiler",
+    "source_commit": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+    "source_entry": "Stage0/SharnouCompiler.ps1",
+    "source_blob_sha1": "23d0dd2a99093f25abae5cc4bf1829f7f0e6a469",
+    "source_language": "Sharnou",
+    "cli_profile": "sharnou-stage0-powershell/1",
+    "cli_parameters": [
+      "-Source",
+      "-Output",
+      "-OutputKind"
+    ],
+    "engine_entry_source": "src/SharnouEngine.cpp",
+    "engine_entry_language": "C++",
+    "engine_required_cli_profile": "sharnou-native-cxx-driver/1",
+    "engine_compatible": false,
+    "compatibility_disposition": "BLOCKED_SOURCE_AND_CLI_MISMATCH",
+    "executable_available": false,
+    "executable_sha256": null,
+    "executable_path": null
   },
   "runtime": {
     "graphics": "Direct3D 11 runtime on Windows 10",
-    "asset_scene_containers": [".gltf", ".glb"],
-    "asset_textures_3d": [".ktx2"],
-    "asset_visuals_2d": [".avif"],
+    "asset_scene_containers": [
+      ".gltf",
+      ".glb"
+    ],
+    "asset_textures_3d": [
+      ".ktx2"
+    ],
+    "asset_visuals_2d": [
+      ".avif"
+    ],
     "gltf_texture_extension": "KHR_texture_basisu"
   },
-  "status": "contract-first; compiler binaries are not downloaded automatically"
+  "status": "BLOCKED: pinned Stage0 source and current C++ Engine entry/CLI are incompatible; no approved Engine compiler executable is published."
 }

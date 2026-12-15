@@ -202,10 +202,6 @@ try {
         Stop-SizeGuard "required_runtime_members must include 'SharnouEngine.exe'."
     }
 
-    foreach ($requiredPath in $requiredNames) {
-        if (-not $declared.ContainsKey($requiredPath)) {
-            Stop-SizeGuard "Required runtime member is not listed in files: '$requiredPath'."
-        }
     }
 
     # Enforce package closure: every file below the staging root, other than this

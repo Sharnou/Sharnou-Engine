@@ -52,8 +52,14 @@ function Assert-Fail {
         $script:failed++
         $script:results.Add([pscustomobject]@{name=$Name; outcome='FAIL'; detail='Expected policy rejection but validation passed.'})
     } catch {
-        $script:passed++
-        $script:results.Add([pscustomobject]@{name=$Name; outcome='PASS'})
+        $message = [string]$_.Exception.Message
+        if ($message -match 'Sharnou policy rejected the repository:') {
+            $script:passed++
+            $script:results.Add([pscustomobject]@{name=$Name; outcome='PASS'})
+        } else {
+            $script:failed++
+            $script:results.Add([pscustomobject]@{name=$Name; outcome='FAIL'; detail=("Unexpected failure instead of policy rejection: " + $message)})
+        }
     }
 }
 

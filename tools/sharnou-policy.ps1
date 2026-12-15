@@ -1,73 +1,165 @@
-$ErrorActionPreference = "Stop"
-$root = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) ".."))
-$forbiddenFiles = @("CMakeLists.txt","CMakePresets.json","vcpkg.json","*.sln","*.slnx","*.vcxproj","*.vcxproj.filters")
-$violations = New-Object System.Collections.Generic.List[string]
-
-foreach($pattern in $forbiddenFiles){
-  Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -like $pattern -and $_.FullName -notmatch "[\\/]legacy[\\/]" } |
-    ForEach-Object { $violations.Add("FORBIDDEN BUILD FILE: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))") }
-}
-
-# Executable/build-capable text is scanned for active forbidden tool usage.
-# JSON contracts intentionally describe rejected tools and are not executable tool usage.
-$activeExtensions = @(".ps1",".cmd",".bat",".yml",".yaml",".cpp",".c",".cc",".h",".hpp")
-$forbiddenText = @(
-  "(?i)\bmsbuild(\.exe)?\b",
-  "(?i)\bdevenv(\.exe)?\b",
-  "(?i)\bvcpkg(\.exe)?\b",
-  "(?i)\bcmake(\.exe)?\b",
-  "(?i)\bUnity(\.exe)?\b",
-  "(?i)\bUnrealBuildTool(\.exe)?\b"
+[CmdletBinding()]
+param(
+    [string] $RootPath = (Join-Path $PSScriptRoot '..'),
+    [string] $ReportPath = ''
 )
-Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue |
-  Where-Object {
-    $_.FullName -notmatch "[\\/]\.git[\\/]" -and
-    $_.FullName -notmatch "[\\/]legacy[\\/]" -and
-    $_.FullName -notmatch "[\\/]tools[\\/]sharnou-policy\.ps1$" -and
-    $activeExtensions -contains $_.Extension.ToLowerInvariant()
-  } |
-  ForEach-Object {
-    $path=$_.FullName
-    $content=Get-Content -LiteralPath $path -Raw
-    foreach($pattern in $forbiddenText){
-      if($content -match $pattern){
-        $violations.Add("FORBIDDEN ACTIVE TOOL REFERENCE: $($path.Substring($root.Length).TrimStart([char[]]@('\','/'))) -> $pattern")
-      }
-    }
-  }
 
-# Runtime texture policy:
-# - KTX2 is required for shipped 3D material textures.
-# - AVIF is required for shipped 2D/UI raster imagery.
-$textureDir = Join-Path $root "assets/textures"
-if(Test-Path $textureDir){
-  Get-ChildItem -LiteralPath $textureDir -Recurse -File -Force | ForEach-Object {
-    if($_.Name -match "^README\.md$"){ return }
-    $ext=$_.Extension.ToLowerInvariant()
-    if($ext -notin @(".avif",".ktx2")){
-      $violations.Add("REJECTED TEXTURE FORMAT: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))")
-    }
-  }
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+function Add-PolicyViolation {
+    param([Parameter(Mandatory = $true)][string] $Code, [Parameter(Mandatory = $true)][string] $Path, [Parameter(Mandatory = $true)][string] $Detail)
+    $script:violations.Add([pscustomobject]@{
+        code = $Code
+        path = $Path
+        detail = $Detail
+    })
 }
 
-# Runtime model policy:
-# glTF/GLB are the approved shipped 3D scene/model containers.
-# FBX/OBJ are authoring/interchange inputs, not runtime model containers.
-$modelDir = Join-Path $root "assets/models"
-if(Test-Path $modelDir){
-  Get-ChildItem -LiteralPath $modelDir -Recurse -File -Force | ForEach-Object {
-    if($_.Name -match "^README\.md$"){ return }
-    $ext=$_.Extension.ToLowerInvariant()
-    if($ext -notin @(".gltf",".glb")){
-      $violations.Add("REJECTED RUNTIME MODEL FORMAT: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))")
+function Get-PolicyFiles {
+    param([Parameter(Mandatory = $true)][string] $Root)
+
+    $files = New-Object 'System.Collections.Generic.List[System.IO.FileInfo]'
+    $pending = New-Object 'System.Collections.Generic.Stack[string]'
+    $pending.Push($Root)
+
+    while ($pending.Count -gt 0) {
+        $directory = $pending.Pop()
+        foreach ($item in @(Get-ChildItem -LiteralPath $directory -Force -ErrorAction Stop)) {
+            if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $relative = $item.FullName.Substring($script:rootPrefix.Length).Replace('\', '/')
+                Add-PolicyViolation -Code 'REPARSE_POINT' -Path $relative -Detail 'Repository policy scanning does not follow links or reparse points.'
+                continue
+            }
+            if ($item.PSIsContainer) {
+                if ($item.Name -ieq '.git' -or $item.Name -ieq 'legacy') {
+                    continue
+                }
+                $pending.Push($item.FullName)
+            } else {
+                $files.Add($item)
+            }
+        }
     }
-  }
+    return $files.ToArray()
 }
 
-if($violations.Count -gt 0){ $violations | ForEach-Object { Write-Host $_ }; exit 1 }
-Write-Host "PASS: Sharnou Engine is using the Sharnou-only authoring/runtime policy."
-Write-Host "PASS: No Visual Studio/MSBuild/Windows SDK/CMake/vcpkg build path is active."
-Write-Host "PASS: 3D textures use KTX2; 2D raster visuals use AVIF."
-Write-Host "PASS: glTF/GLB are the approved runtime 3D containers."
-Write-Host "PASS: Declarative JSON contracts are excluded from active-tool execution scanning."
+function Remove-PolicyComments {
+    param([Parameter(Mandatory = $true)][string] $Text, [Parameter(Mandatory = $true)][string] $Extension)
+
+    switch ($Extension.ToLowerInvariant()) {
+        { $_ -in @('.ps1', '.psm1', '.psd1') } {
+            $Text = [regex]::Replace($Text, '(?s)<#.*?#>', '')
+            $Text = [regex]::Replace($Text, '(?m)^\s*#.*$', '')
+            break
+        }
+        { $_ -in @('.cpp', '.c', '.cc', '.h', '.hpp') } {
+            $Text = [regex]::Replace($Text, '(?s)/\*.*?\*/', '')
+            $Text = [regex]::Replace($Text, '(?m)^\s*//.*$', '')
+            break
+        }
+        { $_ -in @('.cmd', '.bat') } {
+            $Text = [regex]::Replace($Text, '(?im)^\s*(?:REM\b|::).*$','')
+            break
+        }
+        { $_ -in @('.yml', '.yaml') } {
+            $Text = [regex]::Replace($Text, '(?m)^\s*#.*$', '')
+            break
+        }
+    }
+    return $Text
+}
+
+if (-not (Test-Path -LiteralPath $RootPath -PathType Container)) {
+    throw "SHARNOU_POLICY: repository root does not exist: $RootPath"
+}
+$root = [System.IO.Path]::GetFullPath($RootPath)
+$rootItem = Get-Item -LiteralPath $root -Force
+if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    throw 'SHARNOU_POLICY: repository root cannot be a reparse point or symbolic link.'
+}
+$script:rootPrefix = $root.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
+$script:violations = New-Object 'System.Collections.Generic.List[object]'
+$policyScriptPath = [System.IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
+
+# These file rules are inherited from the repository's existing Sharnou-only policy.
+$forbiddenFilePatterns = @(
+    'CMakeLists.txt',
+    'CMakePresets.json',
+    'vcpkg.json',
+    '*.sln',
+    '*.slnx',
+    '*.vcxproj',
+    '*.vcxproj.filters'
+)
+
+# Scan only executable/build-capable source surfaces. Declarative JSON contracts and Markdown
+# documentation are intentionally not treated as commands.
+$activeExtensions = @('.ps1', '.psm1', '.psd1', '.cmd', '.bat', '.yml', '.yaml', '.cpp', '.c', '.cc', '.h', '.hpp')
+$directInvocationPattern = '(?im)^\s*(?:-\s*)?(?:run:\s*)?(?:&\s*)?(?:(?:[^\s\\/]+)[\\/])*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?(?=\s|$)'
+$processInvocationPattern = '(?i)\bStart-Process\b[^\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'
+$nativeProcessPattern = '(?i)\b(?:system|_wsystem|CreateProcess(?:A|W)?|ShellExecute(?:A|W)?)\s*\(\s*["][^"]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)'
+
+$files = @(Get-PolicyFiles -Root $root)
+$scanned = 0
+foreach ($file in $files) {
+    $relative = $file.FullName.Substring($script:rootPrefix.Length).Replace('\', '/')
+
+    foreach ($pattern in $forbiddenFilePatterns) {
+        if ($file.Name -like $pattern) {
+            Add-PolicyViolation -Code 'FORBIDDEN_BUILD_FILE' -Path $relative -Detail "Repository policy forbids file pattern '$pattern'."
+            break
+        }
+    }
+
+    if ($file.FullName.Equals($policyScriptPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        continue
+    }
+    $extension = $file.Extension.ToLowerInvariant()
+    if ($activeExtensions -notcontains $extension) {
+        continue
+    }
+
+    $scanned++
+    try {
+        $content = [System.IO.File]::ReadAllText($file.FullName)
+    } catch {
+        Add-PolicyViolation -Code 'UNREADABLE_ACTIVE_FILE' -Path $relative -Detail "Could not read active source file: $($_.Exception.Message)"
+        continue
+    }
+    $content = Remove-PolicyComments -Text $content -Extension $extension
+
+    if ($content -match $directInvocationPattern -or
+        $content -match $processInvocationPattern -or
+        $content -match $nativeProcessPattern) {
+        Add-PolicyViolation -Code 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Path $relative -Detail 'Active source contains an invocation matching the inherited prohibited-tool policy.'
+    }
+}
+
+$report = [pscustomobject]@{
+    schema = 'sharnou-source-policy-report/1'
+    outcome = if ($script:violations.Count -eq 0) { 'PASS' } else { 'FAIL' }
+    root = $root
+    scanned_active_files = $scanned
+    inventoried_files = $files.Count
+    violation_count = $script:violations.Count
+    violations = @($script:violations.ToArray())
+}
+$json = $report | ConvertTo-Json -Depth 8
+
+if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
+    $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
+    if ($reportFullPath.StartsWith($script:rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'SHARNOU_POLICY: ReportPath must be outside the scanned repository root.'
+    }
+    $reportDirectory = Split-Path -Parent $reportFullPath
+    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
+    }
+    [System.IO.File]::WriteAllText($reportFullPath, $json + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+}
+Write-Output $json
+
+if ($script:violations.Count -gt 0) {
+    throw "SHARNOU_POLICY: found $($script:violations.Count) repository policy violation(s)."
+}

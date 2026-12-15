@@ -56,7 +56,11 @@ foreach ($record in $manifest.files) {
 
 $actualNames = @(Get-ChildItem -LiteralPath $directory -File -Force | ForEach-Object { $_.Name })
 $expectedPackageNames = @($expectedNames + 'Manifest.json')
-if (($actualNames | Sort-Object) -join '|' -cne ($expectedPackageNames | Sort-Object) -join '|') {
+$actualPackageSet = @($actualNames | Sort-Object)
+$expectedPackageSet = @($expectedPackageNames | Sort-Object)
+$actualPackageSetText = [string]::Join('|', $actualPackageSet)
+$expectedPackageSetText = [string]::Join('|', $expectedPackageSet)
+if ($actualPackageSetText -cne $expectedPackageSetText) {
     throw "Evidence directory file-set closure mismatch. Actual=$($actualNames -join ', ')"
 }
 

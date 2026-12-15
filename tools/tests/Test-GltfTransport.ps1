@@ -96,6 +96,23 @@ try {
         throw 'Corrupt gzip failure left a partial output file.'
     }
 
+    $validCompressedForTruncation = Join-Path $temp 'valid-for-truncation.gltfz'
+    $null = & $transport -Mode compress -Path $source -OutputPath $validCompressedForTruncation -MaxExpandedBytes 4096
+    $compressedBytes = [System.IO.File]::ReadAllBytes($validCompressedForTruncation)
+    if ($compressedBytes.Length -le 12) { throw 'Valid compressed fixture was unexpectedly short.' }
+    $truncatedBytes = New-Object byte[] ($compressedBytes.Length - 4)
+    [Array]::Copy($compressedBytes, $truncatedBytes, $truncatedBytes.Length)
+    $truncatedInput = Join-Path $temp 'truncated.gltfz'
+    $truncatedOutput = Join-Path $temp 'truncated-output.gltf'
+    Write-TestBytes -Path $truncatedInput -Bytes $truncatedBytes
+    Add-TransportCase -Name 'truncated-gzip-trailer-rejected-without-output' -ExpectedPass $false -Action {
+        & $transport -Mode decompress -Path $truncatedInput -OutputPath $truncatedOutput -MaxExpandedBytes 4096
+        if (Test-Path -LiteralPath $truncatedOutput) { throw 'Truncated gzip produced an output file.' }
+    }
+    if (Test-Path -LiteralPath $truncatedOutput) {
+        throw 'Truncated gzip failure left a partial output file.'
+    }
+
     $largeSource = Join-Path $temp 'larger-than-limit.gltf'
     Write-TestBytes -Path $largeSource -Bytes ([System.Text.Encoding]::UTF8.GetBytes(('A' * 4096)))
     $largeCompressed = Join-Path $temp 'larger-than-limit.gltfz'
@@ -109,6 +126,10 @@ try {
         throw 'Over-limit decompression left a partial output file.'
     }
 
+    Add-TransportCase -Name 'compression-source-byte-bound-enforced' -ExpectedPass $false -Action {
+        & $transport -Mode compress -Path $largeSource -OutputPath (Join-Path $temp 'compression-over-limit.gltfz') -MaxExpandedBytes 128
+    }
+
     $overwriteSource = Join-Path $temp 'overwrite.gltf'
     $overwriteOutput = Join-Path $temp 'overwrite.gltfz'
     Write-TestBytes -Path $overwriteSource -Bytes $payload
@@ -119,6 +140,11 @@ try {
     Add-TransportCase -Name 'existing-output-replaced-with-force' -ExpectedPass $true -Action {
         $report = & $transport -Mode compress -Path $overwriteSource -OutputPath $overwriteOutput -MaxExpandedBytes 4096 -Force
         if ($report.outcome -cne 'PASS') { throw 'Forced replacement did not PASS.' }
+    }
+
+    $leftoverBackups = @(Get-ChildItem -LiteralPath $temp -File -Filter '*.bak' -ErrorAction SilentlyContinue)
+    if ($leftoverBackups.Count -ne 0) {
+        throw "Force replacement left $($leftoverBackups.Count) backup file(s)."
     }
 
     $empty = Join-Path $temp 'empty.gltf'
@@ -134,6 +160,10 @@ try {
     $temporaryFiles = @(Get-ChildItem -LiteralPath $temp -File -Filter '*.tmp' -ErrorAction SilentlyContinue)
     if ($temporaryFiles.Count -ne 0) {
         throw "Transport failure left $($temporaryFiles.Count) temporary output file(s)."
+    }
+    $backupFiles = @(Get-ChildItem -LiteralPath $temp -File -Filter '*.bak' -ErrorAction SilentlyContinue)
+    if ($backupFiles.Count -ne 0) {
+        throw "Transport operation left $($backupFiles.Count) backup file(s)."
     }
     $script:passed++
     $script:cases.Add([pscustomobject]@{

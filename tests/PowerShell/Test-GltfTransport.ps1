@@ -101,6 +101,22 @@ try {
         if ($leftovers.Count -ne 0) { throw 'Truncated gzip failure left temporary output files.' }
     }
 
+    Assert-Fail 'gzip CRC corruption is rejected and temporary output is cleaned' {
+        $validBytes = [System.IO.File]::ReadAllBytes($compressedPath)
+        if ($validBytes.Length -lt 18) { throw 'Valid gzip fixture unexpectedly short.' }
+        $corruptBytes = [byte[]]$validBytes.Clone()
+        $corruptBytes[$corruptBytes.Length - 8] = $corruptBytes[$corruptBytes.Length - 8] -bxor 0x01
+        $crcPath = Join-Path $temporaryRoot 'crc-corrupt.gltfz'
+        $crcOutput = Join-Path $temporaryRoot 'crc-corrupt.gltf'
+        [System.IO.File]::WriteAllBytes($crcPath, $corruptBytes)
+        $rejected = $false
+        try { $null = & $script:packer -Mode decompress -Path $crcPath -MaxOutputBytes 65536 } catch { $rejected = $true }
+        if (-not $rejected) { throw 'Gzip stream with a corrupted CRC32 trailer was accepted.' }
+        if (Test-Path -LiteralPath $crcOutput) { throw 'CRC mismatch failure left a destination file.' }
+        $leftovers = @(Get-ChildItem -LiteralPath $temporaryRoot -File -Filter '.crc-corrupt.gltf.*.tmp' -ErrorAction SilentlyContinue)
+        if ($leftovers.Count -ne 0) { throw 'CRC mismatch failure left temporary output files.' }
+    }
+
     Assert-Fail 'unsupported compression extension is rejected' {
         $wrongPath = Join-Path $temporaryRoot 'not-scene.txt'
         [System.IO.File]::WriteAllText($wrongPath, 'x')

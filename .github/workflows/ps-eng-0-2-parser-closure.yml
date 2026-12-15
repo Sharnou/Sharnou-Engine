@@ -1,0 +1,118 @@
+name: Sharnou Engine PowerShell Parser Closure
+
+on:
+  push:
+    branches:
+      - main
+      - "restore/dg-0-2b-accepted-tooling-20261215"
+      - "fix/ps-eng-0-2-parser-closure-20261215"
+    paths:
+      - "**/*.ps1"
+      - "**/*.psm1"
+      - "**/*.psd1"
+      - ".github/workflows/ps-eng-0-2-parser-closure.yml"
+  pull_request:
+    paths:
+      - "**/*.ps1"
+      - "**/*.psm1"
+      - "**/*.psd1"
+      - ".github/workflows/ps-eng-0-2-parser-closure.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    name: Windows PowerShell 5.1 parser closure
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Run parser positive and negative self-tests
+        shell: powershell
+        run: .\tools\tests\Test-PowerShellParserClosure.ps1 -SelfTest
+
+      - name: Parse every tracked PowerShell source file
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\Evidence\PS-ENG-0.2'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $hostFacts = [pscustomobject]@{
+            schema = 'sharnou-powershell-parser-host/1'
+            source_sha = $env:GITHUB_SHA
+            powershell_version = $PSVersionTable.PSVersion.ToString()
+            edition = $PSVersionTable.PSEdition
+            os_caption = $os.Caption
+            os_build = $os.BuildNumber
+            architecture = $env:PROCESSOR_ARCHITECTURE
+          }
+          [IO.File]::WriteAllText((Join-Path $evidence 'WindowsPowerShell51-Host.json'), ($hostFacts | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+          $reportPath = Join-Path $evidence 'WindowsPowerShell51-ParserClosure.json'
+          .\tools\tests\Test-PowerShellParserClosure.ps1 -ReportPath $reportPath | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-ParserClosure.log')
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.outcome -cne 'PASS' -or $report.failed_path_count -ne 0 -or
+              $report.parsed_file_count -ne ($report.tracked_path_count - $report.excluded_count) -or
+              $report.source_sha -cne $env:GITHUB_SHA -or $report.parsed_file_count -lt 1) {
+            throw 'Windows PowerShell 5.1 parser closure did not PASS with complete tracked-file coverage.'
+          }
+
+      - name: Upload Windows PowerShell 5.1 parser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS-ENG-0.2-WindowsPowerShell51-${{ github.sha }}
+          path: Build/Evidence/PS-ENG-0.2/**
+          if-no-files-found: error
+          retention-days: 30
+
+  powershell-7:
+    name: PowerShell 7 parser closure
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Run parser positive and negative self-tests
+        shell: pwsh
+        run: .\tools\tests\Test-PowerShellParserClosure.ps1 -SelfTest
+
+      - name: Parse every tracked PowerShell source file
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\Evidence\PS-ENG-0.2'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $hostFacts = [pscustomobject]@{
+            schema = 'sharnou-powershell-parser-host/1'
+            source_sha = $env:GITHUB_SHA
+            powershell_version = $PSVersionTable.PSVersion.ToString()
+            edition = $PSVersionTable.PSEdition
+            os_caption = $os.Caption
+            os_build = $os.BuildNumber
+            architecture = $env:PROCESSOR_ARCHITECTURE
+          }
+          [IO.File]::WriteAllText((Join-Path $evidence 'PowerShell7-Host.json'), ($hostFacts | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+          $reportPath = Join-Path $evidence 'PowerShell7-ParserClosure.json'
+          .\tools\tests\Test-PowerShellParserClosure.ps1 -ReportPath $reportPath | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-ParserClosure.log')
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.outcome -cne 'PASS' -or $report.failed_path_count -ne 0 -or
+              $report.parsed_file_count -ne ($report.tracked_path_count - $report.excluded_count) -or
+              $report.source_sha -cne $env:GITHUB_SHA -or $report.parsed_file_count -lt 1) {
+            throw 'PowerShell 7 parser closure did not PASS with complete tracked-file coverage.'
+          }
+
+      - name: Upload PowerShell 7 parser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS-ENG-0.2-PowerShell7-${{ github.sha }}
+          path: Build/Evidence/PS-ENG-0.2/**
+          if-no-files-found: error
+          retention-days: 30

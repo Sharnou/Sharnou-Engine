@@ -9,6 +9,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$script:SizeGuardMaximumManifestBytes = 16MB
+$script:SizeGuardMaximumMembers = 100000
+$script:SizeGuardMaximumJsonDepth = 64
+$script:SizeGuardMaximumPathLength = 1024
+$script:SizeGuardMaximumPathSegments = 64
+$script:SizeGuardMaximumPathSegmentLength = 255
+
 function Stop-SizeGuard {
     param([Parameter(Mandatory = $true)][string] $Message)
     throw "Package size guard failed: $Message"
@@ -56,6 +63,9 @@ function Assert-NoReparsePoint {
 function Assert-SafeRelativePath {
     param([Parameter(Mandatory = $true)][string] $RelativePath)
 
+    if ($RelativePath.Length -gt $script:SizeGuardMaximumPathLength) {
+        Stop-SizeGuard "Package path exceeds maximum path length $($script:SizeGuardMaximumPathLength)."
+    }
     if ([string]::IsNullOrWhiteSpace($RelativePath) -or
         $RelativePath.Contains('\') -or
         $RelativePath.StartsWith('/') -or
@@ -67,7 +77,14 @@ function Assert-SafeRelativePath {
         Stop-SizeGuard "Unsafe package path traversal or invalid relative path: '$RelativePath'."
     }
 
-    foreach ($segment in ($RelativePath -split '/')) {
+    $segments = @($RelativePath -split '/')
+    if ($segments.Count -gt $script:SizeGuardMaximumPathSegments) {
+        Stop-SizeGuard "Package path exceeds maximum segment depth $($script:SizeGuardMaximumPathSegments)."
+    }
+    foreach ($segment in $segments) {
+        if ($segment.Length -gt $script:SizeGuardMaximumPathSegmentLength) {
+            Stop-SizeGuard "Package path segment exceeds $($script:SizeGuardMaximumPathSegmentLength) characters."
+        }
         if ($segment.Length -eq 0 -or $segment.EndsWith('.') -or $segment.EndsWith(' ')) {
             Stop-SizeGuard "Unsafe package path segment in '$RelativePath'."
         }
@@ -123,6 +140,11 @@ function Read-SizeGuardJsonString {
 }
 
 function Read-SizeGuardJsonValue {
+    param([int] $Depth = 0)
+
+    if ($Depth -gt $script:SizeGuardMaximumJsonDepth) {
+        Stop-SizeGuard "Package manifest JSON nesting exceeds maximum depth $($script:SizeGuardMaximumJsonDepth)."
+    }
     Skip-SizeGuardJsonWhitespace
     if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length) {
         Stop-SizeGuard 'Unexpected end of JSON while checking duplicate object members.'
@@ -155,7 +177,7 @@ function Read-SizeGuardJsonValue {
                 Stop-SizeGuard 'Malformed JSON object while checking duplicate member names.'
             }
             $script:SizeGuardJsonIndex++
-            Read-SizeGuardJsonValue
+            Read-SizeGuardJsonValue -Depth ($Depth + 1)
             Skip-SizeGuardJsonWhitespace
             if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length) {
                 Stop-SizeGuard 'Unterminated JSON object while checking duplicate member names.'
@@ -183,7 +205,7 @@ function Read-SizeGuardJsonValue {
             return
         }
         while ($true) {
-            Read-SizeGuardJsonValue
+            Read-SizeGuardJsonValue -Depth ($Depth + 1)
             Skip-SizeGuardJsonWhitespace
             if ($script:SizeGuardJsonIndex -ge $script:SizeGuardJsonText.Length) {
                 Stop-SizeGuard 'Unterminated JSON array while checking duplicate member names.'
@@ -221,7 +243,7 @@ function Assert-NoDuplicateJsonObjectMembers {
     param([Parameter(Mandatory = $true)][string] $JsonText)
     $script:SizeGuardJsonText = $JsonText
     $script:SizeGuardJsonIndex = 0
-    Read-SizeGuardJsonValue
+    Read-SizeGuardJsonValue -Depth 0
     Skip-SizeGuardJsonWhitespace
     if ($script:SizeGuardJsonIndex -ne $script:SizeGuardJsonText.Length) {
         Stop-SizeGuard 'Trailing data after JSON root value.'
@@ -270,6 +292,9 @@ try {
     if ($manifestInfo.Length -eq 0) {
         Stop-SizeGuard 'Package manifest is empty.'
     }
+    if ($manifestInfo.Length -gt $script:SizeGuardMaximumManifestBytes) {
+        Stop-SizeGuard "Package manifest exceeds maximum size $($script:SizeGuardMaximumManifestBytes) bytes."
+    }
 
     $manifestBytes = [System.IO.File]::ReadAllBytes($manifestFullPath)
     if ($manifestBytes.Length -ge 3 -and
@@ -301,6 +326,9 @@ try {
     if ($null -eq $manifest.PSObject.Properties['members'] -or
         $null -eq $manifest.members -or @($manifest.members).Count -eq 0) {
         Stop-SizeGuard 'Package manifest has no members.'
+    }
+    if (@($manifest.members).Count -gt $script:SizeGuardMaximumMembers) {
+        Stop-SizeGuard "Package manifest exceeds maximum member count $($script:SizeGuardMaximumMembers)."
     }
     $topLevelNames = @($manifest.PSObject.Properties | ForEach-Object { $_.Name })
     $unexpectedTopLevel = @($topLevelNames | Where-Object { $_ -notin @('schema', 'members') })
@@ -389,7 +417,14 @@ try {
     }
 
     # The manifest must describe the complete package file set, not just native binaries.
-    $inventory = @(Get-ChildItem -LiteralPath $rootPath -Recurse -Force)
+    # Bound inventory memory before retaining file metadata for closure reconciliation.
+    $inventory = New-Object System.Collections.Generic.List[object]
+    Get-ChildItem -LiteralPath $rootPath -Recurse -Force | ForEach-Object {
+        if ($inventory.Count -ge $script:SizeGuardMaximumMembers) {
+            Stop-SizeGuard "Package inventory exceeds maximum member count $($script:SizeGuardMaximumMembers)."
+        }
+        $inventory.Add($_)
+    }
     foreach ($item in $inventory) {
         if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             Stop-SizeGuard "Package contains a reparse point: $($item.FullName)"

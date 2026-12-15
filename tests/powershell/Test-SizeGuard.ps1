@@ -41,6 +41,7 @@ function Invoke-GuardProcess {
     param(
         [string] $Manifest,
         [string] $PackageRoot,
+        [string] $ReportPath,
         [long] $Limit
     )
 
@@ -52,7 +53,7 @@ function Invoke-GuardProcess {
         (Quote-ProcessArgument $Manifest),
         (Quote-ProcessArgument $PackageRoot),
         $Limit,
-        (Quote-ProcessArgument (Join-Path $PackageRoot 'guard-report.json'))
+        (Quote-ProcessArgument $ReportPath)
     )
     $start.WorkingDirectory = $PackageRoot
     $start.UseShellExecute = $false
@@ -78,7 +79,7 @@ function Invoke-GuardProcess {
             exit_code = $process.ExitCode
             stdout = $stdoutTask.Result
             stderr = $stderrTask.Result
-            report_path = Join-Path $PackageRoot 'guard-report.json'
+            report_path = $ReportPath
         }
     } finally {
         $process.Dispose()
@@ -99,12 +100,23 @@ function Invoke-SizeGuardCase {
         [string] $ManifestOverride = '',
         [switch] $OmitManifest,
         [switch] $ManifestBom,
-        [switch] $ManifestInvalidUtf8
+        [switch] $ManifestInvalidUtf8,
+        [switch] $PlaceManifestInsidePackage,
+        [switch] $PlaceReportInsidePackage
     )
 
     $caseRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('sharnou-size-guard-' + [guid]::NewGuid().ToString('N'))
     [System.IO.Directory]::CreateDirectory($caseRoot) | Out-Null
+    $packageRoot = Join-Path $caseRoot 'package'
+    [System.IO.Directory]::CreateDirectory($packageRoot) | Out-Null
     $manifestPath = Join-Path $caseRoot 'package-manifest.json'
+    if ($PlaceManifestInsidePackage) {
+        $manifestPath = Join-Path $packageRoot 'package-manifest.json'
+    }
+    $reportPath = Join-Path $caseRoot 'guard-report.json'
+    if ($PlaceReportInsidePackage) {
+        $reportPath = Join-Path $packageRoot 'guard-report.json'
+    }
     $createdMembers = [System.Collections.Generic.List[object]]::new()
 
     try {
@@ -112,7 +124,7 @@ function Invoke-SizeGuardCase {
             if ($file.ContainsKey('create') -and $file['create'] -eq $false) { continue }
 
             $relative = [string]$file.path
-            $destination = Join-Path $caseRoot ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+            $destination = Join-Path $packageRoot ($relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
             $parent = [System.IO.Path]::GetDirectoryName($destination)
             if (-not [string]::IsNullOrWhiteSpace($parent)) {
                 [System.IO.Directory]::CreateDirectory($parent) | Out-Null
@@ -160,7 +172,7 @@ function Invoke-SizeGuardCase {
             }
         }
 
-        $processResult = Invoke-GuardProcess -Manifest $manifestPath -PackageRoot $caseRoot -Limit $LimitBytes
+        $processResult = Invoke-GuardProcess -Manifest $manifestPath -PackageRoot $packageRoot -Limit $LimitBytes -ReportPath $reportPath
         $actualPass = ($processResult.exit_code -eq 0)
         $casePassed = ($actualPass -eq $ExpectedPass)
         if ($casePassed -and $ExpectedPass) {

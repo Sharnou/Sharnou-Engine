@@ -101,7 +101,20 @@ $rootItem = Get-Item -LiteralPath $packageRoot -Force
 if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
     Stop-SizeGuard 'The package root must not be a symbolic link or reparse point.'
 }
-$rawJson = [System.IO.File]::ReadAllText($manifestFullPath, [System.Text.Encoding]::UTF8)
+$manifestBytes = [System.IO.File]::ReadAllBytes($manifestFullPath)
+if ($manifestBytes.Length -ge 3 -and
+    $manifestBytes[0] -eq 0xEF -and
+    $manifestBytes[1] -eq 0xBB -and
+    $manifestBytes[2] -eq 0xBF) {
+    Stop-SizeGuard 'UTF-8 BOM is not permitted in the package manifest.'
+}
+try {
+    $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+    $rawJson = $strictUtf8.GetString($manifestBytes)
+}
+catch {
+    Stop-SizeGuard "The package manifest is not valid UTF-8: $($_.Exception.Message)"
+}
 if ([string]::IsNullOrWhiteSpace($rawJson)) { Stop-SizeGuard 'The package manifest is empty.' }
 
 $jsonDocument = $null

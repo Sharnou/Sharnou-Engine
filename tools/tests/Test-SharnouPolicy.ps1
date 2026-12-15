@@ -1,0 +1,155 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$policy = Join-Path $repo 'tools\sharnou-policy.ps1'
+if (-not (Test-Path -LiteralPath $policy -PathType Leaf)) {
+    throw "Policy validator not found: $policy"
+}
+
+$temp = Join-Path ([System.IO.Path]::GetTempPath()) ('sharnou-policy-tests-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temp -Force | Out-Null
+$script:passed = 0
+$script:failed = 0
+$script:failures = New-Object 'System.Collections.Generic.List[string]'
+$script:cases = New-Object 'System.Collections.Generic.List[object]'
+
+function Get-RuleTokens {
+    return [pscustomobject]@{
+        tool1 = (@('MS', 'Build') -join '')
+        tool2 = (@('de', 'venv') -join '')
+        tool3 = (@('cm', 'ake') -join '')
+        tool4 = (@('vcp', 'kg') -join '')
+        tool5 = (@('Un', 'ity') -join '')
+        tool6 = (@('Unreal', 'BuildTool') -join '')
+    }
+}
+
+function Write-Fixture {
+    param([string]$Root, [string]$RelativePath, [string]$Text)
+    $path = Join-Path $Root ($RelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+    $parent = Split-Path -Parent $path
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    [System.IO.File]::WriteAllText($path, $Text, [System.Text.UTF8Encoding]::new($false))
+}
+
+function Invoke-PolicyCase {
+    param([string]$Name, [string]$Root, [bool]$ExpectedPass)
+    $report = Join-Path $temp ($Name + '.json')
+    $passed = $false
+    $errorText = ''
+    try {
+        $output = & $policy -RootPath $Root -ReportPath $report
+        $passed = $true
+    } catch {
+        $errorText = $_.Exception.Message
+        $passed = $false
+    }
+    if ($passed -eq $ExpectedPass) { $script:passed++ }
+    else {
+        $script:failed++
+        $script:failures.Add("$Name expected pass=$ExpectedPass actual pass=$passed error=$errorText")
+    }
+    $script:cases.Add([pscustomobject]@{
+        name = $Name
+        expected = if ($ExpectedPass) { 'PASS' } else { 'REJECT' }
+        actual = if ($passed) { 'PASS' } else { 'REJECT' }
+        report_exists = (Test-Path -LiteralPath $report -PathType Leaf)
+        error = $errorText
+    })
+}
+
+$tokens = Get-RuleTokens
+try {
+    $clean = Join-Path $temp 'clean'
+    New-Item -ItemType Directory -Path $clean -Force | Out-Null
+    Write-Fixture -Root $clean -RelativePath 'src/clean.ps1' -Text '$value = 1' + [Environment]::NewLine
+    Invoke-PolicyCase -Name 'clean-source-passes' -Root $clean -ExpectedPass $true
+
+    $fileRule = Join-Path $temp 'forbidden-file'
+    New-Item -ItemType Directory -Path $fileRule -Force | Out-Null
+    $forbiddenName = (@('CMake', 'Lists', '.txt') -join '')
+    Write-Fixture -Root $fileRule -RelativePath $forbiddenName -Text 'forbidden file fixture'
+    Invoke-PolicyCase -Name 'forbidden-build-file-rejected' -Root $fileRule -ExpectedPass $false
+
+    $direct = Join-Path $temp 'direct-command'
+    New-Item -ItemType Directory -Path $direct -Force | Out-Null
+    Write-Fixture -Root $direct -RelativePath 'run.ps1' -Text ('& ' + $tokens.tool1 + '.exe /version')
+    Invoke-PolicyCase -Name 'direct-tool-invocation-rejected' -Root $direct -ExpectedPass $false
+
+    $process = Join-Path $temp 'process-command'
+    New-Item -ItemType Directory -Path $process -Force | Out-Null
+    Write-Fixture -Root $process -RelativePath 'run.ps1' -Text ('Start-Process -FilePath ' + $tokens.tool2 + '.exe')
+    Invoke-PolicyCase -Name 'process-launch-rejected' -Root $process -ExpectedPass $false
+
+    $native = Join-Path $temp 'native-command'
+    New-Item -ItemType Directory -Path $native -Force | Out-Null
+    Write-Fixture -Root $native -RelativePath 'launcher.cpp' -Text ('int main() { system("' + $tokens.tool3 + ' --version"); }')
+    Invoke-PolicyCase -Name 'native-process-launch-rejected' -Root $native -ExpectedPass $false
+
+    $yaml = Join-Path $temp 'workflow-command'
+    New-Item -ItemType Directory -Path $yaml -Force | Out-Null
+    Write-Fixture -Root $yaml -RelativePath 'workflow.yml' -Text ('steps:' + [Environment]::NewLine + '  - run: ' + $tokens.tool4 + ' install')
+    Invoke-PolicyCase -Name 'workflow-run-command-rejected' -Root $yaml -ExpectedPass $false
+
+    $comments = Join-Path $temp 'comments-only'
+    New-Item -ItemType Directory -Path $comments -Force | Out-Null
+    Write-Fixture -Root $comments -RelativePath 'comments.ps1' -Text ('# ' + $tokens.tool1 + '.exe is only mentioned in a comment' + [Environment]::NewLine)
+    Write-Fixture -Root $comments -RelativePath 'comment.cpp' -Text ('/* ' + $tokens.tool3 + ' build comment */' + [Environment]::NewLine + 'int main() { return 0; }')
+    Write-Fixture -Root $comments -RelativePath 'comments.yml' -Text ('# ' + $tokens.tool4 + ' comment only' + [Environment]::NewLine)
+    Invoke-PolicyCase -Name 'comment-only-mentions-pass' -Root $comments -ExpectedPass $true
+
+    $stringOnly = Join-Path $temp 'string-only'
+    New-Item -ItemType Directory -Path $stringOnly -Force | Out-Null
+    Write-Fixture -Root $stringOnly -RelativePath 'messages.ps1' -Text ("Write-Output '" + $tokens.tool1 + " is not executed'")
+    Invoke-PolicyCase -Name 'non-executable-string-passes' -Root $stringOnly -ExpectedPass $true
+
+    $declarative = Join-Path $temp 'declarative'
+    New-Item -ItemType Directory -Path $declarative -Force | Out-Null
+    Write-Fixture -Root $declarative -RelativePath 'tooling.json' -Text ('{"rejected": "' + $tokens.tool1 + '"}')
+    Invoke-PolicyCase -Name 'json-contract-reference-is-not-execution' -Root $declarative -ExpectedPass $true
+
+    $legacy = Join-Path $temp 'legacy-exclusion'
+    New-Item -ItemType Directory -Path $legacy -Force | Out-Null
+    $legacyName = (@('CMake', 'Lists', '.txt') -join '')
+    Write-Fixture -Root $legacy -RelativePath ('legacy/' + $legacyName) -Text 'historical excluded file'
+    Invoke-PolicyCase -Name 'legacy-tree-remains-excluded' -Root $legacy -ExpectedPass $true
+
+    $workflowComment = Join-Path $temp 'workflow-comment'
+    New-Item -ItemType Directory -Path $workflowComment -Force | Out-Null
+    Write-Fixture -Root $workflowComment -RelativePath 'workflow.yaml' -Text ('# - run: ' + $tokens.tool5 + ' action' + [Environment]::NewLine)
+    Invoke-PolicyCase -Name 'workflow-comment-is-not-execution' -Root $workflowComment -ExpectedPass $true
+
+    $reportCase = Join-Path $temp 'report-closure'
+    New-Item -ItemType Directory -Path $reportCase -Force | Out-Null
+    Write-Fixture -Root $reportCase -RelativePath 'src/a.ps1' -Text '$x = 1'
+    $reportPath = Join-Path $temp 'clean-source-passes.json'
+    $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+    if ($report.schema -cne 'sharnou-source-policy-report/1' -or $report.outcome -cne 'PASS' -or
+        $report.violation_count -ne 0 -or $report.scanned_active_files -ne 1) {
+        throw 'Clean fixture report was not a bounded PASS.'
+    }
+    $script:passed++
+    $script:cases.Add([pscustomobject]@{name='machine-readable-report-verified';expected='PASS';actual='PASS';report_exists=$true;error=''})
+
+    $outcome = [pscustomobject]@{
+        schema = 'sharnou-policy-tests/1'
+        outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
+        passed = $script:passed
+        failed = $script:failed
+        total = $script:passed + $script:failed
+        cases = @($script:cases.ToArray())
+        failures = @($script:failures.ToArray())
+    }
+    Write-Output ($outcome | ConvertTo-Json -Depth 10)
+    if ($script:failed -ne 0) { throw "Policy validator fixtures failed: $($script:failed) failure(s)." }
+} finally {
+    if (Test-Path -LiteralPath $temp) {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

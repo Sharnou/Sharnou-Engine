@@ -6,11 +6,15 @@ on:
       - implementation/ps-eng-0-1
     paths:
       - tools/size_guard.ps1
+      - tools/sharnou-policy.ps1
+      - tools/sharnou-policy.rules.json
       - tests/powershell/**
       - .github/workflows/powershell-utilities.yml
   pull_request:
     paths:
       - tools/size_guard.ps1
+      - tools/sharnou-policy.ps1
+      - tools/sharnou-policy.rules.json
       - tests/powershell/**
       - .github/workflows/powershell-utilities.yml
   workflow_dispatch:
@@ -52,21 +56,47 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\tests\powershell\Test-SizeGuard.ps1
 
-      - name: Validate machine-readable regression report
+      - name: Run source-policy positive, negative and false-positive fixtures
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $path = '.\Build\PowerShellEvidence\SizeGuardTests.json'
-          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Size-guard test report is missing.' }
-          $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
-          if ($report.schema -ne 'sharnou-size-guard-tests/1' -or
+          & .\tests\powershell\Test-PolicyGuard.ps1
+
+      - name: Validate the actual repository source policy
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reportPath = '.\Build\PowerShellEvidence\PolicyMainBranchReport.json'
+          & .\tools\sharnou-policy.ps1 -ReportPath $reportPath
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'Actual repository policy report is missing.' }
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-engine-policy-report/1' -or
               $report.outcome -ne 'PASS' -or
-              $report.passed -ne $report.testCount -or
-              $report.failed -ne 0 -or
-              $report.testCount -lt 18) {
-            throw 'Size-guard machine-readable test report failed its independent workflow assertions.'
+              $report.violationCount -ne 0) {
+            throw 'The actual repository source policy did not pass.'
           }
-          Write-Host ("SIZE_GUARD_REPORT_VALID=PASS ({0}/{1})" -f $report.passed, $report.testCount)
+          Write-Host ("REPOSITORY_POLICY=PASS; scanned={0}" -f $report.scannedActiveFileCount)
+
+      - name: Validate machine-readable regression reports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $checks = @(
+            @{ Path = '.\Build\PowerShellEvidence\SizeGuardTests.json'; Schema = 'sharnou-size-guard-tests/1'; Minimum = 18 },
+            @{ Path = '.\Build\PowerShellEvidence\PolicyGuardTests.json'; Schema = 'sharnou-policy-guard-tests/1'; Minimum = 14 }
+          )
+          foreach ($check in $checks) {
+            if (-not (Test-Path -LiteralPath $check.Path -PathType Leaf)) { throw "Regression report is missing: $($check.Path)" }
+            $report = Get-Content -LiteralPath $check.Path -Raw | ConvertFrom-Json
+            if ($report.schema -ne $check.Schema -or
+                $report.outcome -ne 'PASS' -or
+                $report.passed -ne $report.testCount -or
+                $report.failed -ne 0 -or
+                $report.testCount -lt $check.Minimum) {
+              throw "Regression report failed validation: $($check.Path)"
+            }
+            Write-Host ("REPORT_VALID=PASS; path={0}; cases={1}/{2}" -f $check.Path, $report.passed, $report.testCount)
+          }
 
       - name: Upload raw PowerShell regression evidence
         if: always()

@@ -94,7 +94,7 @@ jobs:
           $output = & ./tests/PowerShell/Test-SizeGuard.ps1 | Out-String
           $output | Out-File -LiteralPath Build/Evidence/PowerShell/SizeGuardTests.json -Encoding utf8
           $report = $output | ConvertFrom-Json
-          if ($report.schema -ne 'sharnou-size-guard-tests/1' -or $report.passed -ne 10 -or $report.failed -ne 0) {
+          if ($report.schema -ne 'sharnou-size-guard-tests/1' -or $report.passed -ne 11 -or $report.failed -ne 0) {
             throw "Size guard regression tests failed: $output"
           }
           Write-Host "PASS: size guard fixtures $($report.passed)/$($report.total)."

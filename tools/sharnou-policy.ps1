@@ -537,7 +537,7 @@ function Test-PowerShellToolInvocation {
     $tokens = $null
     $parseErrors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tokens, [ref]$parseErrors)
-    if ($parseErrors.Count -gt 0) {
+    if (@($parseErrors).Count -gt 0) {
         return [pscustomobject]@{
             violation = $true
             code = 'UNPARSEABLE_ACTIVE_POWERSHELL'

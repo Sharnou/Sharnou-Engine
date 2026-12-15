@@ -196,7 +196,7 @@ try {
     $peShaped = Join-Path $temp 'amd64-pe-shaped-not-a-compiler.exe'
     Write-PeFixture -Path $peShaped -Machine 0x8664
     $peHash = (Get-FileHash -LiteralPath $peShaped -Algorithm SHA256).Hash.ToLowerInvariant()
-    $blocked = Invoke-ExpectedVerifierCase -Name 'amd64-pe-with-unqualified-contract-still-blocked' -CompilerPath $peShaped -ExpectedStatus 'BLOCKED_COMPATIBILITY_UNQUALIFIED' -ExpectedExitCode 4
+    $blocked = Invoke-ExpectedVerifierCase -Name 'amd64-pe-with-unqualified-contract-still-blocked' -CompilerPath $peShaped -ExpectedStatus 'BLOCKED_ENGINE_SOURCE_LANGUAGE_MISMATCH' -ExpectedExitCode 4
     if ($blocked.facts.pe_observation.sha256 -cne $peHash -or $blocked.facts.pe_observation.amd64 -ne $true) {
         throw 'The PE-shaped fixture was not correctly identified as AMD64 while remaining blocked.'
     }

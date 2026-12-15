@@ -133,13 +133,6 @@ try {
             }
         }
 
-        $codec.Dispose()
-        $codec = $null
-        $destinationStream.Flush()
-        $totalOutputBytes = $destinationStream.Length
-        if ($totalOutputBytes -gt $MaxOutputBytes) {
-            Stop-GltfTransport "Compressed output exceeded MaxOutputBytes $MaxOutputBytes."
-        }
     } else {
         $codec = [System.IO.Compression.GZipStream]::new(
             $sourceStream,
@@ -162,8 +155,14 @@ try {
         $destinationStream.Flush()
     }
 
+    if ($Mode -eq 'decompress') { $totalInputBytes = $sourceStream.Length }
     $codec.Dispose()
     $codec = $null
+    $destinationStream.Flush()
+    $totalOutputBytes = $destinationStream.Length
+    if ($totalOutputBytes -gt $MaxOutputBytes) {
+        Stop-GltfTransport "Transport output exceeded MaxOutputBytes $MaxOutputBytes."
+    }
     $destinationStream.Dispose()
     $destinationStream = $null
     $sourceStream.Dispose()

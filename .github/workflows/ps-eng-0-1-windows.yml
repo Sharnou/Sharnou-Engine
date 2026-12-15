@@ -9,10 +9,11 @@ on:
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
       - "tools/New-SharnouRuntimePackageManifest.ps1"
+      - "toolchain/*.ps1"
+      - "toolchain/**/*.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - "docs/GLTF_GZIP_TRANSPORT.md"
-      - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   pull_request:
     paths:
@@ -20,10 +21,11 @@ on:
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
       - "tools/New-SharnouRuntimePackageManifest.ps1"
+      - "toolchain/*.ps1"
+      - "toolchain/**/*.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - "docs/GLTF_GZIP_TRANSPORT.md"
-      - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
 
 permissions:

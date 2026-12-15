@@ -1,0 +1,118 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$generator = Join-Path $repo 'tools\new-runtime-package-manifest.ps1'
+$guard = Join-Path $repo 'tools\size_guard.ps1'
+foreach ($required in @($generator, $guard)) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+        throw "Required package utility not found: $required"
+    }
+}
+
+$temp = Join-Path ([System.IO.Path]::GetTempPath()) ('sharnou-package-manifest-tests-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temp -Force | Out-Null
+$script:passed = 0
+$script:failed = 0
+$script:failures = New-Object 'System.Collections.Generic.List[string]'
+$results = New-Object 'System.Collections.Generic.List[object]'
+
+function Add-TestResult {
+    param([string]$Name, [bool]$ExpectedPass, [scriptblock]$Action)
+    $actualPass = $false
+    $errorText = ''
+    try {
+        & $Action
+        $actualPass = $true
+    } catch {
+        $errorText = $_.Exception.Message
+        $actualPass = $false
+    }
+    if ($actualPass -eq $ExpectedPass) { $script:passed++ }
+    else {
+        $script:failed++
+        $script:failures.Add("$Name expected pass=$ExpectedPass actual pass=$actualPass error=$errorText")
+    }
+    $results.Add([pscustomobject]@{
+        name = $Name
+        expected = if ($ExpectedPass) { 'PASS' } else { 'REJECT' }
+        actual = if ($actualPass) { 'PASS' } else { 'REJECT' }
+        error = $errorText
+    })
+}
+
+function New-PackageRoot {
+    param([string]$Name, [bool]$IncludePrimary = $true)
+    $root = Join-Path $temp $Name
+    New-Item -ItemType Directory -Path $root -Force | Out-Null
+    if ($IncludePrimary) {
+        [System.IO.File]::WriteAllBytes((Join-Path $root 'SharnouEngine.exe'), [System.Text.Encoding]::UTF8.GetBytes('EXECUTABLE'))
+    }
+    [System.IO.File]::WriteAllBytes((Join-Path $root 'Runtime.dll'), [System.Text.Encoding]::UTF8.GetBytes('DLLDATA'))
+    [System.IO.File]::WriteAllBytes((Join-Path $root 'config.bin'), [System.Text.Encoding]::UTF8.GetBytes('CONFIG'))
+    return $root
+}
+
+try {
+    $validRoot = New-PackageRoot -Name 'valid'
+    $validManifest = Join-Path $temp 'valid.manifest.json'
+    $generationReport = & $generator -PackageRoot $validRoot -OutputPath $validManifest
+    $document = Get-Content -LiteralPath $validManifest -Raw | ConvertFrom-Json
+    if ($generationReport.schema -cne 'sharnou-package-manifest-generation-report/1' -or
+        $generationReport.outcome -cne 'PASS' -or
+        $document.schema -cne 'sharnou-runtime-package/1' -or
+        $document.members.Count -ne 3 -or
+        @($document.members | Where-Object { $_.role -eq 'primary-executable' }).Count -ne 1) {
+        throw 'Valid package manifest generation report or manifest fields were inconsistent.'
+    }
+    $script:passed++
+    $results.Add([pscustomobject]@{name='valid-manifest-generation';expected='PASS';actual='PASS';error=''})
+
+    Add-TestResult -Name 'generated-manifest-passes-size-guard' -ExpectedPass $true -Action {
+        $null = & $guard -ManifestPath $validManifest -PackageRoot $validRoot -LimitBytes 1024
+    }
+
+    $missingPrimary = New-PackageRoot -Name 'missing-primary' -IncludePrimary $false
+    Add-TestResult -Name 'missing-primary-executable-rejected' -ExpectedPass $false -Action {
+        & $generator -PackageRoot $missingPrimary -OutputPath (Join-Path $temp 'missing-primary.json')
+    }
+
+    $emptyRoot = Join-Path $temp 'empty'
+    New-Item -ItemType Directory -Path $emptyRoot -Force | Out-Null
+    Add-TestResult -Name 'empty-package-rejected' -ExpectedPass $false -Action {
+        & $generator -PackageRoot $emptyRoot -OutputPath (Join-Path $temp 'empty.json')
+    }
+
+    Add-TestResult -Name 'manifest-output-inside-package-rejected' -ExpectedPass $false -Action {
+        & $generator -PackageRoot $validRoot -OutputPath (Join-Path $validRoot 'manifest.json')
+    }
+
+    Add-TestResult -Name 'traversal-primary-path-rejected' -ExpectedPass $false -Action {
+        & $generator -PackageRoot $validRoot -OutputPath (Join-Path $temp 'traversal.json') -PrimaryExecutable '../outside.exe'
+    }
+
+    $extraExeRoot = New-PackageRoot -Name 'extra-executable'
+    [System.IO.File]::WriteAllText((Join-Path $extraExeRoot 'Helper.exe'), 'OTHER')
+    Add-TestResult -Name 'additional-executable-rejected' -ExpectedPass $false -Action {
+        & $generator -PackageRoot $extraExeRoot -OutputPath (Join-Path $temp 'extra.json')
+    }
+
+    $outcome = [pscustomobject]@{
+        schema = 'sharnou-package-manifest-tests/1'
+        outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
+        passed = $script:passed
+        failed = $script:failed
+        total = $script:passed + $script:failed
+        cases = @($results.ToArray())
+        failures = @($script:failures.ToArray())
+    }
+    Write-Output ($outcome | ConvertTo-Json -Depth 10)
+    if ($script:failed -ne 0) { throw "Package manifest generator tests failed: $($script:failed) failure(s)." }
+} finally {
+    if (Test-Path -LiteralPath $temp) {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

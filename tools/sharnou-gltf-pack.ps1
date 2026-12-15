@@ -109,6 +109,90 @@ function Copy-StreamBounded {
     return $total
 }
 
+
+function Assert-GzipSingleMemberIntegrity {
+    param(
+        [Parameter(Mandatory = $true)][string] $GzipPath,
+        [Parameter(Mandatory = $true)][string] $UncompressedPath,
+        [Parameter(Mandatory = $true)][long] $ExpectedUncompressedBytes
+    )
+
+    $gzipStream = $null
+    $plainStream = $null
+    try {
+        $gzipStream = [System.IO.File]::OpenRead($GzipPath)
+        if ($gzipStream.Length -lt 18) {
+            Stop-GltfTransport 'GZIP member is truncated: the minimum header, DEFLATE payload and trailer are not present.'
+        }
+
+        $header = [byte[]]::new(10)
+        $headerRead = $gzipStream.Read($header, 0, $header.Length)
+        if ($headerRead -ne $header.Length) {
+            Stop-GltfTransport 'GZIP header is truncated.'
+        }
+        if ($header[0] -ne 0x1F -or $header[1] -ne 0x8B -or $header[2] -ne 8) {
+            Stop-GltfTransport 'Input is not a supported GZIP/DEFLATE member.'
+        }
+        if (($header[3] -band 0xE0) -ne 0) {
+            Stop-GltfTransport 'GZIP header uses reserved flag bits.'
+        }
+
+        # This transport writer emits exactly one GZIP member. Validate the final
+        # RFC 1952 CRC32 and ISIZE trailer rather than relying on GZipStream alone:
+        # some runtime versions accept a missing trailer after returning all data.
+        $trailer = [byte[]]::new(8)
+        $gzipStream.Position = $gzipStream.Length - 8
+        $trailerRead = $gzipStream.Read($trailer, 0, $trailer.Length)
+        if ($trailerRead -ne 8) {
+            Stop-GltfTransport 'GZIP integrity trailer is truncated.'
+        }
+        $declaredCrc = [long][System.BitConverter]::ToUInt32($trailer, 0)
+        $declaredSize = [long][System.BitConverter]::ToUInt32($trailer, 4)
+        $expectedModuloSize = $ExpectedUncompressedBytes % 4294967296L
+        if ($declaredSize -ne $expectedModuloSize) {
+            Stop-GltfTransport "GZIP ISIZE mismatch: trailer=$declaredSize actual=$expectedModuloSize."
+        }
+
+        $plainStream = [System.IO.File]::OpenRead($UncompressedPath)
+        if ($plainStream.Length -ne $ExpectedUncompressedBytes) {
+            Stop-GltfTransport "Decompressed byte count mismatch: stream=$ExpectedUncompressedBytes file=$($plainStream.Length)."
+        }
+
+        $crc = [long]4294967295
+        $buffer = [byte[]]::new(65536)
+        while (($read = $plainStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            for ($i = 0; $i -lt $read; $i++) {
+                $index = [int](($crc -bxor [long]$buffer[$i]) -band 0xFF)
+                $value = ($crc -shr 8) -bxor [long]$script:GzipCrc32Table[$index]
+                $crc = $value -band 0xFFFFFFFFL
+            }
+        }
+        $actualCrc = ($crc -bxor 0xFFFFFFFFL) -band 0xFFFFFFFFL
+        if ($actualCrc -ne $declaredCrc) {
+            Stop-GltfTransport ("GZIP CRC32 mismatch: trailer=0x{0:X8} actual=0x{1:X8}." -f $declaredCrc, $actualCrc)
+        }
+    }
+    finally {
+        if ($null -ne $plainStream) { $plainStream.Dispose() }
+        if ($null -ne $gzipStream) { $gzipStream.Dispose() }
+    }
+}
+
+# RFC 1952 uses the reflected IEEE CRC-32 polynomial 0xEDB88320.
+$script:GzipCrc32Table = [long[]]::new(256)
+for ($tableIndex = 0; $tableIndex -lt 256; $tableIndex++) {
+    $tableValue = [long]$tableIndex
+    for ($bit = 0; $bit -lt 8; $bit++) {
+        if (($tableValue -band 1) -ne 0) {
+            $tableValue = ($tableValue -shr 1) -bxor 3988292384L
+        }
+        else {
+            $tableValue = $tableValue -shr 1
+        }
+    }
+    $script:GzipCrc32Table[$tableIndex] = $tableValue -band 0xFFFFFFFFL
+}
+
 try {
     $inputPath = [System.IO.Path]::GetFullPath($Path)
 }
@@ -187,6 +271,7 @@ try {
     $sourceStream = $null
 
     if ($Mode -ceq 'decompress') {
+        Assert-GzipSingleMemberIntegrity -GzipPath $inputPath -UncompressedPath $tempPath -ExpectedUncompressedBytes $processedBytes
         Assert-Gltf20Json -GltfPath $tempPath -MaximumBytes $MaxBytes
     }
 

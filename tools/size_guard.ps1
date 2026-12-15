@@ -113,8 +113,9 @@ if ($document -is [System.Array] -or $null -eq $document -or
 if ([string]$document.schema -cne 'sharnou-runtime-binary-package/1') {
     Stop-SizeGuard "Unsupported package manifest schema: $($document.schema)"
 }
-if (-not (Test-HasProperty -Value $document -Name 'members')) {
-    Stop-SizeGuard 'Package manifest is missing its members array.'
+if (-not (Test-HasProperty -Value $document -Name 'members') -or
+    $document.members -isnot [System.Array]) {
+    Stop-SizeGuard 'Package manifest members must be a JSON array.'
 }
 
 $members = @($document.members)
@@ -146,92 +147,6 @@ foreach ($member in $members) {
         $member.size_bytes -is [decimal] -or $member.size_bytes -is [string] -or
         $sizeText -notmatch '^[0-9]+$' -or
         -not ([long]::TryParse($sizeText, [ref]$declaredSize)) -or $declaredSize -lt 0) {
-    }
-
-    $expectedHash = [string]$member.sha256
-    if ($expectedHash -notmatch '^[0-9A-Fa-f]{64}$') {
-        Stop-SizeGuard "Invalid SHA-256 value for member: $relativePath"
-    }
-
-    $target = [System.IO.Path]::GetFullPath((Join-Path $root ($relativePath.Replace('/', [System.IO.Path]::DirectorySeparatorChar))))
-    $rootPrefix = $root.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-    if (-not $target.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        Stop-SizeGuard "Member resolves outside the package root: $relativePath"
-    }
-
-    $segments = $relativePath.Split('/')
-    $currentPath = $root
-    for ($index = 0; $index -lt $segments.Length; $index++) {
-        $currentPath = Join-Path $currentPath $segments[$index]
-        if (-not (Test-Path -LiteralPath $currentPath)) {
-            Stop-SizeGuard "Package member is missing: $relativePath"
-        }
-        Assert-NoReparsePoint -Path $currentPath
-        if ($index -lt ($segments.Length - 1) -and
-            -not [System.IO.Directory]::Exists($currentPath)) {
-            Stop-SizeGuard "A parent path segment is not a directory: $relativePath"
-        }
-    }
-
-    if (-not [System.IO.File]::Exists($target)) {
-        Stop-SizeGuard "Package member is not a regular file: $relativePath"
-    }
-
-    $actualFile = [System.IO.FileInfo]::new($target)
-    $actualSize = [long]$actualFile.Length
-    if ($actualSize -ne $declaredSize) {
-        Stop-SizeGuard "Byte-count mismatch for $relativePath: manifest=$declaredSize actual=$actualSize"
-    }
-
-    $actualHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualHash -cne $expectedHash.ToLowerInvariant()) {
-        Stop-SizeGuard "SHA-256 mismatch for package member: $relativePath"
-    }
-
-    if ($totalBytes -gt ([long]::MaxValue - $actualSize)) {
-        Stop-SizeGuard 'Total package byte count overflows Int64.'
-    }
-    $totalBytes += $actualSize
-
-    if ([System.IO.Path]::GetFileName($relativePath) -ieq 'SharnouEngine.exe') {
-        $engineExecutableCount++
-    }
-
-    $verifiedMembers.Add([pscustomobject]@{
-        path = $relativePath
-        size_bytes = $actualSize
-        sha256 = $actualHash
-    })
-}
-
-if ($engineExecutableCount -ne 1) {
-    Stop-SizeGuard "Package must contain exactly one SharnouEngine.exe; found $engineExecutableCount."
-}
-
-$manifestHash = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash.ToLowerInvariant()
-$report = [pscustomobject]@{
-    schema = 'sharnou-size-guard-report/1'
-    outcome = 'PASS'
-    manifest_sha256 = $manifestHash
-    member_count = $verifiedMembers.Count
-    members = $verifiedMembers.ToArray()
-    total_bytes = $totalBytes
-    limit_bytes = $LimitBytes
-    limit_policy = 'total_bytes <= limit_bytes'
-}
-
-if ($totalBytes -gt $LimitBytes) {
-    Stop-SizeGuard "Verified runtime binaries total $totalBytes bytes, exceeding the $LimitBytes-byte limit."
-}
-
-Write-GuardReport -Path $ReportPath -Report $report
-Write-Host ('Verified runtime binaries: {0} member(s)' -f $verifiedMembers.Count)
-Write-Host ('Runtime binary size: {0:N2} MiB ({1} bytes)' -f ($totalBytes / 1MB), $totalBytes)
-Write-Host ('Package limit: {0:N2} MiB ({1} bytes)' -f ($LimitBytes / 1MB), $LimitBytes)
-Write-Host ('Manifest SHA-256: {0}' -f $manifestHash)
-Write-Host 'PASS: Sharnou runtime binary package size and member integrity verified.'
- -or
-        -not [long]::TryParse($sizeText, [ref]$declaredSize) -or $declaredSize -lt 0) {
         Stop-SizeGuard "Invalid non-negative integer size_bytes for member: $relativePath"
     }
 
@@ -267,7 +182,7 @@ Write-Host 'PASS: Sharnou runtime binary package size and member integrity verif
     $actualFile = [System.IO.FileInfo]::new($target)
     $actualSize = [long]$actualFile.Length
     if ($actualSize -ne $declaredSize) {
-        Stop-SizeGuard "Byte-count mismatch for $relativePath: manifest=$declaredSize actual=$actualSize"
+        Stop-SizeGuard ("Byte-count mismatch for {0}: manifest={1} actual={2}" -f $relativePath, $declaredSize, $actualSize)
     }
 
     $actualHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()

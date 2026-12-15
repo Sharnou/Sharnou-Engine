@@ -2,11 +2,15 @@ name: Sharnou Engine Windows Policy
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "build/**"]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   sharnou-only-validation:
+    name: Repository policy and contract validation
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
@@ -15,7 +19,14 @@ jobs:
 
       - name: Enforce Sharnou-only build policy
         shell: pwsh
-        run: ./tools/sharnou-policy.ps1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tools/sharnou-policy.ps1 | Out-String
+          $report = $output | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-policy-report/1' -or $report.outcome -ne 'PASS' -or $report.violationCount -ne 0) {
+            throw "Sharnou policy validation failed: $output"
+          }
+          Write-Host $output
 
       - name: Validate canonical engine contract
         shell: pwsh
@@ -47,3 +58,113 @@ jobs:
           } else {
             Write-Host "INFO: no runtime binary is checked into the source tree; no compiler/toolchain is downloaded."
           }
+
+  # Independent script checks; these tests do not qualify a native Engine build.
+  powershell-regressions:
+    name: PowerShell utility regression tests
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record Windows and PowerShell execution environment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path Build/Evidence/PowerShell -Force | Out-Null
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $environment = [pscustomobject]@{
+            schema = 'sharnou-powershell-test-environment/1'
+            sourceSha = $env:GITHUB_SHA
+            osCaption = $os.Caption
+            osBuild = $os.BuildNumber
+            architecture = $env:RUNNER_ARCH
+            powershellVersion = $PSVersionTable.PSVersion.ToString()
+            powershellEdition = $PSVersionTable.PSEdition
+            observedAtUtc = [DateTime]::UtcNow.ToString('o')
+          }
+          $environment | ConvertTo-Json -Depth 5 | Out-File -LiteralPath Build/Evidence/PowerShell/Environment.json -Encoding utf8
+          Write-Host ($environment | ConvertTo-Json -Depth 5)
+
+      - name: Execute size guard positive and negative fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Test-SizeGuard.ps1 | Out-String
+          $output | Out-File -LiteralPath Build/Evidence/PowerShell/SizeGuardTests.json -Encoding utf8
+          $report = $output | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-size-guard-tests/1' -or $report.passed -ne 11 -or $report.failed -ne 0) {
+            throw "Size guard regression tests failed: $output"
+          }
+          Write-Host "PASS: size guard fixtures $($report.passed)/$($report.total)."
+
+      - name: Execute policy validator positive and negative fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Test-PolicyValidator.ps1 | Out-String
+          $output | Out-File -LiteralPath Build/Evidence/PowerShell/PolicyTests.json -Encoding utf8
+          $report = $output | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-policy-tests/1' -or $report.passed -ne 11 -or $report.failed -ne 0) {
+            throw "Policy validator regression tests failed: $output"
+          }
+          Write-Host "PASS: policy validator fixtures $($report.passed)/$($report.total)."
+
+      - name: Execute glTF gzip transport positive and negative fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Test-GltfTransport.ps1 | Out-String
+          $output | Out-File -LiteralPath Build/Evidence/PowerShell/GltfTransportTests.json -Encoding utf8
+          $report = $output | ConvertFrom-Json
+          foreach ($case in $report.tests) {
+            Write-Host ("FIXTURE_RESULT " + $case.name + " " + $case.outcome + $(if ($case.PSObject.Properties["detail"] -and $case.detail) { " " + $case.detail } else { "" }))
+          }
+          if ($report.schema -ne 'sharnou-gltf-transport-tests/1' -or $report.passed -ne 11 -or $report.failed -ne 0) {
+            throw "glTF transport regression tests failed: $output"
+          }
+          Write-Host "PASS: glTF transport fixtures $($report.passed)/$($report.total)."
+
+      - name: Verify policy against exact repository tree
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tools/sharnou-policy.ps1 | Out-String
+          $output | Out-File -LiteralPath Build/Evidence/PowerShell/RepositoryPolicy.json -Encoding utf8
+          $report = $output | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-policy-report/1' -or $report.outcome -ne 'PASS' -or $report.violationCount -ne 0) {
+            throw "Repository policy validation failed: $output"
+          }
+          Write-Host "PASS: exact-tree policy scan inspected $($report.scannedFiles) files."
+
+      - name: Build closed PowerShell evidence manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Write-EvidenceManifest.ps1 | Out-String
+          $result = $output | ConvertFrom-Json
+          if ($result.schema -ne 'sharnou-powershell-evidence-manifest-result/1' -or $result.recordCount -ne 5 -or $result.sourceSha -ne $env:GITHUB_SHA) {
+            throw "PowerShell evidence manifest creation failed: $output"
+          }
+          Write-Host $output
+
+      - name: Independently verify evidence hashes and package closure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Verify-EvidenceManifest.ps1 | Out-String
+          $result = $output | ConvertFrom-Json
+          if ($result.schema -ne 'sharnou-powershell-evidence-verification/1' -or $result.outcome -ne 'PASS' -or $result.verifiedCount -ne 5 -or $result.sourceSha -ne $env:GITHUB_SHA) {
+            throw "PowerShell evidence verification failed: $output"
+          }
+          Write-Host $output
+
+      - name: Upload PowerShell regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-PowerShell-Regression-${{ github.sha }}
+          path: Build/Evidence/PowerShell/**
+          if-no-files-found: warn
+          retention-days: 30

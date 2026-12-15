@@ -63,15 +63,12 @@ function Invoke-ExpectedReject {
     $rejected = $false
     $detail = ''
     try {
-        $output = & $script:verifierPath -Path $BinaryPath -ImportProfilePath $ProfilePath *>&1 | Out-String
-        if ($output -notmatch 'PE verifier:\s*PASS') {
-            throw 'Verifier returned without a PASS marker, but no terminating error was raised.'
-        }
+        $null = & $script:verifierPath -Path $BinaryPath -ImportProfilePath $ProfilePath *>&1
     } catch {
         $rejected = $true
         $detail = [string]$_.Exception.Message
     }
-    if (-not $rejected) { $detail = 'Verifier accepted a deliberately mismatched import profile.' }
+    if (-not $rejected) { $detail = 'Verifier returned normally for a deliberately mismatched import profile.' }
     Record-Result -Name $Name -Success $rejected -Detail $detail
 }
 

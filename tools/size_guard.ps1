@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
-    [string] $Root = (Join-Path $PSScriptRoot '..\Build\Package'),
-    [string] $ManifestPath = '',
+    [string] $PackageRoot = (Join-Path $PSScriptRoot '..\Build\Package'),
+    [string] $ManifestPath = (Join-Path $PSScriptRoot '..\Build\PackageManifest.json'),
     [long] $LimitBytes = 1073741824,
-    [string] $ReportPath = ''
+    [string] $ReportPath = (Join-Path $PSScriptRoot '..\Build\Evidence\SizeGuardReport.json')
 )
 
 Set-StrictMode -Version Latest
@@ -19,7 +19,7 @@ function Get-Sha256 {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
-function Get-RelativePathFromRoot {
+function Get-PackageRelativePath {
     param(
         [Parameter(Mandatory = $true)][string] $RootPath,
         [Parameter(Mandatory = $true)][string] $FullPath
@@ -27,7 +27,7 @@ function Get-RelativePathFromRoot {
     $prefix = $RootPath.TrimEnd([System.IO.Path]::DirectorySeparatorChar) +
         [System.IO.Path]::DirectorySeparatorChar
     if (-not $FullPath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        Stop-SizeGuard "Path escapes the package root: $FullPath"
+        Stop-SizeGuard "Package path escapes the package root: $FullPath"
     }
     return $FullPath.Substring($prefix.Length).Replace([System.IO.Path]::DirectorySeparatorChar, '/')
 }
@@ -37,17 +37,43 @@ function Assert-NoReparsePoint {
         [Parameter(Mandatory = $true)][string] $RootPath,
         [Parameter(Mandatory = $true)][string] $FullPath
     )
-    $relative = Get-RelativePathFromRoot -RootPath $RootPath -FullPath $FullPath
-    $currentPath = $RootPath
-    $rootItem = Get-Item -LiteralPath $RootPath -Force
+    $relative = Get-PackageRelativePath -RootPath $RootPath -FullPath $FullPath
+    $rootItem = Get-Item -LiteralPath $RootPath -Force -ErrorAction Stop
     if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-        Stop-SizeGuard 'The package root must not be a reparse point.'
+        Stop-SizeGuard 'Package root must not be a reparse point.'
     }
+
+    $currentPath = $RootPath
     foreach ($segment in ($relative -split '/')) {
         $currentPath = Join-Path $currentPath $segment
         $item = Get-Item -LiteralPath $currentPath -Force -ErrorAction Stop
         if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            Stop-SizeGuard "Reparse points are not permitted in package paths: $relative"
+            Stop-SizeGuard "Package path contains a reparse point: $relative"
+        }
+    }
+}
+
+function Assert-SafeRelativePath {
+    param([Parameter(Mandatory = $true)][string] $RelativePath)
+
+    if ([string]::IsNullOrWhiteSpace($RelativePath) -or
+        $RelativePath.Contains('\') -or
+        $RelativePath.StartsWith('/') -or
+        $RelativePath -match '^[A-Za-z]:' -or
+        $RelativePath -match '^[A-Za-z][A-Za-z0-9+\.-]*:' -or
+        $RelativePath -match '(^|/)\.\.?(/|$)' -or
+        $RelativePath -match '//' -or
+        $RelativePath -match '[<>:"|?*\x00-\x1F]') {
+        Stop-SizeGuard "Unsafe package path traversal or invalid relative path: '$RelativePath'."
+    }
+
+    foreach ($segment in ($RelativePath -split '/')) {
+        if ($segment.Length -eq 0 -or $segment.EndsWith('.') -or $segment.EndsWith(' ')) {
+            Stop-SizeGuard "Unsafe package path segment in '$RelativePath'."
+        }
+        $deviceStem = ($segment -split '\.')[0]
+        if ($deviceStem -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+            Stop-SizeGuard "Reserved Windows device name in package path '$RelativePath'."
         }
     }
 }
@@ -57,195 +83,185 @@ try {
         Stop-SizeGuard 'LimitBytes must be a positive integer.'
     }
 
-    if (-not (Test-Path -LiteralPath $Root -PathType Container)) {
-        Stop-SizeGuard "Package root does not exist: $Root"
+    if (-not (Test-Path -LiteralPath $PackageRoot -PathType Container)) {
+        Stop-SizeGuard "Package root is missing: $PackageRoot"
     }
-    $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd(
+    $rootPath = [System.IO.Path]::GetFullPath($PackageRoot).TrimEnd(
         [System.IO.Path]::DirectorySeparatorChar
     )
-    if ([string]::IsNullOrWhiteSpace($ManifestPath)) {
-        $ManifestPath = Join-Path $rootFull 'package.manifest.json'
+    $manifestFullPath = [System.IO.Path]::GetFullPath($ManifestPath)
+    $manifestLeaf = $rootPath.TrimEnd([System.IO.Path]::DirectorySeparatorChar) +
+        [System.IO.Path]::DirectorySeparatorChar
+    if ($manifestFullPath.StartsWith($manifestLeaf, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-SizeGuard 'Package manifest must be stored outside the package root.'
     }
-    $manifestFull = [System.IO.Path]::GetFullPath($ManifestPath)
-    $manifestRelative = Get-RelativePathFromRoot -RootPath $rootFull -FullPath $manifestFull
-    if (-not (Test-Path -LiteralPath $manifestFull -PathType Leaf)) {
-        Stop-SizeGuard "Required package manifest is missing: $manifestFull"
+    if (-not (Test-Path -LiteralPath $manifestFullPath -PathType Leaf)) {
+        Stop-SizeGuard "Package manifest is missing: $manifestFullPath"
     }
-    Assert-NoReparsePoint -RootPath $rootFull -FullPath $manifestFull
 
-    $manifestText = [System.IO.File]::ReadAllText($manifestFull, [System.Text.Encoding]::UTF8)
+    $manifestInfo = Get-Item -LiteralPath $manifestFullPath -Force
+    if (($manifestInfo.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        Stop-SizeGuard 'Package manifest must not be a reparse point.'
+    }
+    if ($manifestInfo.Length -eq 0) {
+        Stop-SizeGuard 'Package manifest is empty.'
+    }
+
+    $manifestText = [System.IO.File]::ReadAllText($manifestFullPath, [System.Text.Encoding]::UTF8)
     try {
         $manifest = ConvertFrom-Json -InputObject $manifestText -ErrorAction Stop
     }
     catch {
-        Stop-SizeGuard "Package manifest is not valid JSON: $($_.Exception.Message)"
+        Stop-SizeGuard "Package manifest is malformed JSON: $($_.Exception.Message)"
     }
     if ($null -eq $manifest -or $manifest -isnot [pscustomobject]) {
         Stop-SizeGuard 'Package manifest root must be a JSON object.'
     }
-    if ([string]$manifest.schema -cne 'sharnou-runtime-package-manifest/1') {
-        Stop-SizeGuard 'Unsupported or missing manifest schema; expected sharnou-runtime-package-manifest/1.'
+    if ($null -eq $manifest.PSObject.Properties['schema'] -or
+        [string]$manifest.schema -cne 'sharnou-runtime-package/1') {
+        Stop-SizeGuard 'Unsupported package manifest schema; expected sharnou-runtime-package/1.'
     }
-    if ($null -eq $manifest.members -or @($manifest.members).Count -eq 0) {
-        Stop-SizeGuard 'Manifest must contain at least one runtime member.'
+    if ($null -eq $manifest.PSObject.Properties['members'] -or
+        $null -eq $manifest.members -or @($manifest.members).Count -eq 0) {
+        Stop-SizeGuard 'Package manifest has no members.'
+    }
+    $topLevelNames = @($manifest.PSObject.Properties | ForEach-Object { $_.Name })
+    if (($topLevelNames | Where-Object { $_ -notin @('schema', 'members') }).Count -gt 0) {
+        Stop-SizeGuard 'Package manifest contains unsupported top-level properties.'
     }
 
-    $memberMap = @{}
-    $manifestMembers = New-Object System.Collections.Generic.List[object]
-    $engineExecutableCount = 0
+    $memberMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+    $verifiedMembers = New-Object System.Collections.Generic.List[object]
     [long]$totalBytes = 0
+    $engineExecutableCount = 0
 
     foreach ($member in @($manifest.members)) {
         if ($null -eq $member -or $member -isnot [pscustomobject]) {
-            Stop-SizeGuard 'Every manifest member must be a JSON object.'
+            Stop-SizeGuard 'Each package member must be a JSON object.'
         }
-        foreach ($requiredProperty in @('path', 'bytes', 'sha256', 'role')) {
-            if ($null -eq $member.PSObject.Properties[$requiredProperty]) {
-                Stop-SizeGuard "Manifest member is missing required property '$requiredProperty'."
+        $propertyNames = @($member.PSObject.Properties | ForEach-Object { $_.Name })
+        foreach ($requiredName in @('path', 'size_bytes', 'sha256')) {
+            if ($null -eq $member.PSObject.Properties[$requiredName]) {
+                Stop-SizeGuard "Package member is missing '$requiredName'."
             }
         }
-
-        $relative = [string]$member.path
-        if ([string]::IsNullOrWhiteSpace($relative) -or
-            $relative.Contains('\') -or
-            $relative.StartsWith('/') -or
-            $relative -match '^[A-Za-z]:' -or
-            $relative -match '^[A-Za-z][A-Za-z0-9+\.-]*:' -or
-            $relative -match '(^|/)\.\.?(/|$)' -or
-            $relative -match '//') {
-            Stop-SizeGuard "Unsafe or non-canonical package-relative path: '$relative'."
-        }
-        $extension = [System.IO.Path]::GetExtension($relative).ToLowerInvariant()
-        if ($extension -notin @('.exe', '.dll')) {
-            Stop-SizeGuard "Only shipped EXE and DLL members are accepted by this guard: '$relative'."
+        if (($propertyNames | Where-Object { $_ -notin @('path', 'size_bytes', 'sha256') }).Count -gt 0) {
+            Stop-SizeGuard 'Package member contains unsupported properties.'
         }
 
-        $key = $relative.ToLowerInvariant()
-        if ($memberMap.ContainsKey($key)) {
-            Stop-SizeGuard "Duplicate package member path: '$relative'."
+        $relativePath = [string]$member.path
+        Assert-SafeRelativePath -RelativePath $relativePath
+        if ($memberMap.ContainsKey($relativePath)) {
+            Stop-SizeGuard "Duplicate package member path: '$relativePath'."
+        }
+
+        if ($null -eq $member.size_bytes -or
+            ($member.size_bytes -isnot [int] -and $member.size_bytes -isnot [long])) {
+            Stop-SizeGuard "Byte count for '$relativePath' must be a JSON integer."
+        }
+        [long]$declaredBytes = $member.size_bytes
+        if ($declaredBytes -lt 0) {
+            Stop-SizeGuard "Byte count for '$relativePath' cannot be negative."
+        }
+        $declaredHash = [string]$member.sha256
+        if ($declaredHash -notmatch '^[0-9A-Fa-f]{64}$') {
+            Stop-SizeGuard "Invalid SHA-256 value for '$relativePath'."
         }
 
         $fullPath = [System.IO.Path]::GetFullPath(
-            [System.IO.Path]::Combine($rootFull, $relative.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+            [System.IO.Path]::Combine($rootPath, $relativePath.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
         )
-        $null = Get-RelativePathFromRoot -RootPath $rootFull -FullPath $fullPath
+        $null = Get-PackageRelativePath -RootPath $rootPath -FullPath $fullPath
         if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
-            Stop-SizeGuard "Manifest member is missing: '$relative'."
+            Stop-SizeGuard "Package member is missing: '$relativePath'."
         }
-        Assert-NoReparsePoint -RootPath $rootFull -FullPath $fullPath
+        Assert-NoReparsePoint -RootPath $rootPath -FullPath $fullPath
 
-        $actualFile = Get-Item -LiteralPath $fullPath -Force
-        if ($null -eq $member.bytes -or
-            ($member.bytes -isnot [int] -and $member.bytes -isnot [long])) {
-            Stop-SizeGuard "Byte count for '$relative' must be a JSON integer."
-        }
-        [long]$declaredBytes = $member.bytes
-        if ($declaredBytes -lt 0 -or $actualFile.Length -ne $declaredBytes) {
-            Stop-SizeGuard "Byte-count mismatch for '$relative': manifest=$declaredBytes actual=$($actualFile.Length)."
-        }
-
-        $declaredHash = [string]$member.sha256
-        if ($declaredHash -notmatch '^[0-9A-Fa-f]{64}$') {
-            Stop-SizeGuard "Invalid SHA-256 value for '$relative'."
+        $fileInfo = Get-Item -LiteralPath $fullPath -Force
+        if ($fileInfo.Length -ne $declaredBytes) {
+            Stop-SizeGuard "Byte-count mismatch for '$relativePath': manifest=$declaredBytes actual=$($fileInfo.Length)."
         }
         $actualHash = Get-Sha256 -Path $fullPath
         if ($actualHash -cne $declaredHash.ToLowerInvariant()) {
-            Stop-SizeGuard "SHA-256 mismatch for '$relative'."
+            Stop-SizeGuard "SHA-256 mismatch for '$relativePath'."
         }
 
-        $role = [string]$member.role
-        if ($extension -eq '.exe') {
-            if ($role -cne 'engine-executable' -or
-                [System.IO.Path]::GetFileName($relative) -cne 'SharnouEngine.exe') {
-                Stop-SizeGuard "The only accepted executable is SharnouEngine.exe with role engine-executable; rejected '$relative'."
-            }
+        if ([System.IO.Path]::GetFileName($relativePath) -ceq 'SharnouEngine.exe') {
             $engineExecutableCount++
         }
-        elseif ($role -cne 'runtime-library') {
-            Stop-SizeGuard "DLL member '$relative' must have role runtime-library."
-        }
-
         if ($totalBytes -gt ([long]::MaxValue - $declaredBytes)) {
-            Stop-SizeGuard 'Package byte total exceeds the supported integer range.'
+            Stop-SizeGuard 'Runtime package size exceeds the supported integer range.'
         }
         $totalBytes += $declaredBytes
-        $memberMap[$key] = $true
-        $manifestMembers.Add([pscustomobject]@{
-            path = $relative
-            role = $role
-            bytes = $declaredBytes
+        $memberMap.Add($relativePath, [pscustomobject]@{
+            path = $relativePath
+            size_bytes = $declaredBytes
+            sha256 = $actualHash
+        })
+        $verifiedMembers.Add([pscustomobject]@{
+            path = $relativePath
+            size_bytes = $declaredBytes
             sha256 = $actualHash
         })
     }
 
     if ($engineExecutableCount -ne 1) {
-        Stop-SizeGuard "Manifest must contain exactly one SharnouEngine.exe; found $engineExecutableCount."
+        Stop-SizeGuard "Required SharnouEngine.exe member is missing or duplicated; count=$engineExecutableCount."
     }
 
-    # Prove manifest closure for every executable and DLL found under the package root.
-    # This prevents an omitted runtime library from escaping the size calculation.
-    $inventory = @(Get-ChildItem -LiteralPath $rootFull -Recurse -Force)
+    # The manifest must describe the complete package file set, not just native binaries.
+    $inventory = @(Get-ChildItem -LiteralPath $rootPath -Recurse -Force)
     foreach ($item in $inventory) {
         if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            Stop-SizeGuard "Reparse point found in package inventory: $($item.FullName)"
+            Stop-SizeGuard "Package contains a reparse point: $($item.FullName)"
         }
         if ($item.PSIsContainer) { continue }
-        $extension = $item.Extension.ToLowerInvariant()
-        if ($extension -notin @('.exe', '.dll')) { continue }
-        $relative = Get-RelativePathFromRoot -RootPath $rootFull -FullPath $item.FullName
-        $key = $relative.ToLowerInvariant()
-        if (-not $memberMap.ContainsKey($key)) {
-            Stop-SizeGuard "Unmanifested runtime binary found: '$relative'."
+        $relativePath = Get-PackageRelativePath -RootPath $rootPath -FullPath $item.FullName
+        if (-not $memberMap.ContainsKey($relativePath)) {
+            Stop-SizeGuard "Unmanifested package file: '$relativePath'."
         }
     }
-
-    foreach ($entry in $manifestMembers) {
-        $fullPath = Join-Path $rootFull ($entry.path.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
-        if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
-            Stop-SizeGuard "Manifest closure changed during verification: '$($entry.path)'."
-        }
+    if ($inventory.Count -ne $memberMap.Count) {
+        Stop-SizeGuard "Package manifest closure mismatch: manifest=$($memberMap.Count) inventory=$($inventory | Where-Object { -not $_.PSIsContainer } | Measure-Object | Select-Object -ExpandProperty Count)."
     }
 
-    # A 1 GiB package ceiling is strict: exactly 1 GiB is not below the limit.
-    if ($totalBytes -ge $LimitBytes) {
-        Stop-SizeGuard ("Runtime binary package is at or above the configured limit: {0} bytes >= {1} bytes." -f $totalBytes, $LimitBytes)
+    # The configured size limit is inclusive: exactly the limit is accepted.
+    if ($totalBytes -gt $LimitBytes) {
+        Stop-SizeGuard ("Runtime package size {0} bytes exceeds limit {1} bytes." -f $totalBytes, $LimitBytes)
     }
 
-    $manifestHash = Get-Sha256 -Path $manifestFull
+    $manifestHash = Get-Sha256 -Path $manifestFullPath
     $report = [pscustomobject]@{
         schema = 'sharnou-package-size-report/1'
         outcome = 'PASS'
-        package_root = $rootFull
-        manifest_path = $manifestRelative
+        package_root = $rootPath
+        manifest_path = $manifestFullPath
         manifest_sha256 = $manifestHash
         limit_bytes = $LimitBytes
-        total_runtime_binary_bytes = $totalBytes
-        member_count = $manifestMembers.Count
-        members = @($manifestMembers.ToArray())
+        total_bytes = $totalBytes
+        member_count = $verifiedMembers.Count
+        members = @($verifiedMembers.ToArray())
     }
 
     if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
-        if ([System.IO.Path]::GetExtension($ReportPath).ToLowerInvariant() -in @('.exe', '.dll')) {
-            Stop-SizeGuard 'The evidence report cannot use an executable or library extension.'
+        $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
+        $reportParent = Split-Path -Parent $reportFullPath
+        if (-not (Test-Path -LiteralPath $reportParent -PathType Container)) {
+            $null = New-Item -ItemType Directory -Path $reportParent -Force
         }
-        $reportFull = [System.IO.Path]::GetFullPath($ReportPath)
-        $reportDirectory = Split-Path -Parent $reportFull
-        if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
-            $null = New-Item -ItemType Directory -Path $reportDirectory -Force
-        }
-        $json = $report | ConvertTo-Json -Depth 8
+        $reportJson = $report | ConvertTo-Json -Depth 8
         [System.IO.File]::WriteAllText(
-            $reportFull,
-            $json + [Environment]::NewLine,
-            (New-Object System.Text.UTF8Encoding($false))
+            $reportFullPath,
+            $reportJson + [Environment]::NewLine,
+            [System.Text.UTF8Encoding]::new($false)
         )
     }
 
-    Write-Host 'PASS: package manifest and runtime-binary closure verified.'
-    Write-Host ("Runtime binary size: {0:N2} MiB ({1} bytes)." -f ($totalBytes / 1MB), $totalBytes)
-    Write-Host ("Package limit: {0} bytes; exact-limit packages are rejected." -f $LimitBytes)
-    Write-Host ("Manifest SHA-256: {0}" -f $manifestHash)
-    Write-Host ("Verified EXE/DLL members: {0}" -f $manifestMembers.Count)
+    Write-Host 'SIZE_GUARD_RESULT=PASS'
+    Write-Host ("PACKAGE_SIZE_BYTES={0}" -f $totalBytes)
+    Write-Host ("PACKAGE_LIMIT_BYTES={0}" -f $LimitBytes)
+    Write-Host ("PACKAGE_MEMBER_COUNT={0}" -f $verifiedMembers.Count)
+    Write-Host ("PACKAGE_MANIFEST_SHA256={0}" -f $manifestHash)
     exit 0
 }
 catch {

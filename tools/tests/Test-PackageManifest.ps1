@@ -100,6 +100,36 @@ try {
         & $generator -PackageRoot $extraExeRoot -OutputPath (Join-Path $temp 'extra.json')
     }
 
+    $transportRoot = New-PackageRoot -Name 'transport-only-gzip'
+    [System.IO.File]::WriteAllBytes((Join-Path $transportRoot 'scene.gltfz'), [System.Text.Encoding]::UTF8.GetBytes('GZIP-TRANSPORT'))
+    Add-TestResult -Name 'transport-only-gltfz-rejected-by-manifest-producer' -ExpectedPass $false -Action {
+        & $generator -PackageRoot $transportRoot -OutputPath (Join-Path $temp 'transport.json')
+    }
+
+    $guardTransportRoot = New-PackageRoot -Name 'guard-transport-only-gzip'
+    [System.IO.File]::WriteAllBytes((Join-Path $guardTransportRoot 'scene.gltfz'), [System.Text.Encoding]::UTF8.GetBytes('GZIP-TRANSPORT'))
+    $guardMembers = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($packageFile in @(Get-ChildItem -LiteralPath $guardTransportRoot -File -Recurse)) {
+        $relativePath = $packageFile.FullName.Substring($guardTransportRoot.Length + 1).Replace([string][char]92, '/')
+        $role = if ($packageFile.Extension -ieq '.exe') { 'primary-executable' } elseif ($packageFile.Extension -ieq '.dll') { 'runtime-dll' } else { 'runtime-data' }
+        $guardMembers.Add([pscustomobject]@{
+            path = $relativePath
+            role = $role
+            bytes = $packageFile.Length
+            sha256 = (Get-FileHash -LiteralPath $packageFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        })
+    }
+    $guardManifest = Join-Path $temp 'transport-manifest.json'
+    $guardDocument = [pscustomobject]@{
+        schema = 'sharnou-runtime-package/1'
+        primaryExecutable = 'SharnouEngine.exe'
+        members = @($guardMembers.ToArray())
+    }
+    [System.IO.File]::WriteAllText($guardManifest, ($guardDocument | ConvertTo-Json -Depth 8), [System.Text.UTF8Encoding]::new($false))
+    Add-TestResult -Name 'transport-only-gltfz-rejected-by-size-guard' -ExpectedPass $false -Action {
+        & $guard -ManifestPath $guardManifest -PackageRoot $guardTransportRoot -LimitBytes 4096
+    }
+
     $outcome = [pscustomobject]@{
         schema = 'sharnou-package-manifest-tests/1'
         outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }

@@ -6,6 +6,7 @@ on:
       - "ps-eng/**"
     paths:
       - "tools/size_guard.ps1"
+      - "toolchain/**/*.ps1"
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
       - "tests/powershell/**"
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - "tools/size_guard.ps1"
+      - "toolchain/**/*.ps1"
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
       - "tests/powershell/**"

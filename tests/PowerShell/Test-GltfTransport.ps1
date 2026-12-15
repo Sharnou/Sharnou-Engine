@@ -73,10 +73,32 @@ try {
         if ($currentHash -cne $originalHash) { throw 'Existing destination changed after bounded decompression failure.' }
     }
 
-    Assert-Fail 'invalid gzip data is rejected without leaving output' {
+    Assert-Pass 'invalid gzip data is rejected and temporary output is cleaned' {
         $badPath = Join-Path $temporaryRoot 'invalid.gltfz'
+        $badOutput = Join-Path $temporaryRoot 'invalid.gltf'
         [System.IO.File]::WriteAllBytes($badPath, [byte[]](1,2,3,4,5,6,7,8))
-        $null = & $script:packer -Mode decompress -Path $badPath -MaxOutputBytes 1024
+        $rejected = $false
+        try { $null = & $script:packer -Mode decompress -Path $badPath -MaxOutputBytes 1024 } catch { $rejected = $true }
+        if (-not $rejected) { throw 'Invalid gzip input was accepted.' }
+        if (Test-Path -LiteralPath $badOutput) { throw 'Invalid gzip failure left a destination file.' }
+        $leftovers = @(Get-ChildItem -LiteralPath $temporaryRoot -File -Filter '.invalid.gltf.*.tmp' -ErrorAction SilentlyContinue)
+        if ($leftovers.Count -ne 0) { throw 'Invalid gzip failure left temporary output files.' }
+    }
+
+    Assert-Pass 'truncated gzip footer is rejected and temporary output is cleaned' {
+        $validBytes = [System.IO.File]::ReadAllBytes($compressedPath)
+        if ($validBytes.Length -lt 22) { throw 'Valid gzip fixture unexpectedly short.' }
+        $truncatedBytes = New-Object byte[] ($validBytes.Length - 4)
+        [System.Array]::Copy($validBytes, 0, $truncatedBytes, 0, $truncatedBytes.Length)
+        $truncatedPath = Join-Path $temporaryRoot 'truncated.gltfz'
+        $truncatedOutput = Join-Path $temporaryRoot 'truncated.gltf'
+        [System.IO.File]::WriteAllBytes($truncatedPath, $truncatedBytes)
+        $rejected = $false
+        try { $null = & $script:packer -Mode decompress -Path $truncatedPath -MaxOutputBytes 65536 } catch { $rejected = $true }
+        if (-not $rejected) { throw 'Truncated gzip input was accepted.' }
+        if (Test-Path -LiteralPath $truncatedOutput) { throw 'Truncated gzip failure left a destination file.' }
+        $leftovers = @(Get-ChildItem -LiteralPath $temporaryRoot -File -Filter '.truncated.gltf.*.tmp' -ErrorAction SilentlyContinue)
+        if ($leftovers.Count -ne 0) { throw 'Truncated gzip failure left temporary output files.' }
     }
 
     Assert-Fail 'unsupported compression extension is rejected' {

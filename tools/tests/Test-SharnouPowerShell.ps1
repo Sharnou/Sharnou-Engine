@@ -53,8 +53,8 @@ function Save-Manifest([string]$path,[object[]]$members) {
     $m = [pscustomobject]@{ schema='sharnou-runtime-package/1'; members=@($members) }
     Save-Text $path ($m | ConvertTo-Json -Depth 8)
 }
-function Size-Test([string]$manifest,[string]$root,[long]$limit,[string]$report='') {
-    $arguments = @('-File',$sizeGuard,'-ManifestPath',$manifest,'-PackageRoot',$root,'-LimitBytes',[string]$limit)
+function Size-Test([string]$manifest,[string]$root,[long]$limit,[string]$report='',[int]$maximumMembers=100000) {
+    $arguments = @('-File',$sizeGuard,'-ManifestPath',$manifest,'-PackageRoot',$root,'-LimitBytes',[string]$limit,'-MaximumMembers',[string]$maximumMembers)
     if (-not [string]::IsNullOrWhiteSpace($report)) { $arguments += @('-ReportPath',$report) }
     return Invoke-Child $arguments
 }
@@ -163,17 +163,14 @@ try {
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('nesting exceeds maximum depth')) 'excessively nested manifest JSON rejected' $r.output
 
-    $memberJson = '{"path":"x.bin","size_bytes":0,"sha256":"' + ('0' * 64) + '"}'
-    $memberBuilder = New-Object System.Text.StringBuilder
-    [void]$memberBuilder.Append('{"schema":"sharnou-runtime-package/1","members":[')
-    for ($memberIndex = 0; $memberIndex -lt 100001; $memberIndex++) {
-        if ($memberIndex -gt 0) { [void]$memberBuilder.Append(',') }
-        [void]$memberBuilder.Append($memberJson)
-    }
-    [void]$memberBuilder.Append(']}')
-    Save-Text $manifest $memberBuilder.ToString()
-    $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('maximum member count')) 'excessive manifest member count rejected' $r.output
+    $manyMembers = @(
+        [pscustomobject]@{ path='one.bin'; size_bytes=0; sha256=('0' * 64) },
+        [pscustomobject]@{ path='two.bin'; size_bytes=0; sha256=('0' * 64) },
+        [pscustomobject]@{ path='three.bin'; size_bytes=0; sha256=('0' * 64) }
+    )
+    Save-Manifest $manifest $manyMembers
+    $r = Size-Test $manifest $pkg 100 '' 2
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('maximum member count 2')) 'manifest member-count limit rejects the first member beyond the configured bound' $r.output
 
     $bad = [pscustomobject]@{ path='SharnouEngine.exe'; size_bytes=9; sha256=$record.sha256 }
     Save-Manifest $manifest @($bad)

@@ -42,13 +42,18 @@ function Get-ForbiddenToolInvocation {
     param([string]$Line, [string[]]$Tools)
     foreach ($tool in $Tools) {
         $escaped = [regex]::Escape($tool)
-        $pattern = '(?i)(?:^\s*(?:&\s*)?(?:["'']?)(?:[A-Za-z]:[\\/][^"''\s;&|]*[\\/])?' +
-            $escaped + '(?:\.exe)?(?=\s|$|["''])|' +
-            '\bStart-Process\b[^\r\n]*["'']?(?:[A-Za-z]:[\\/][^"''\s;&|]*[\\/])?' +
-            $escaped + '(?:\.exe)?(?=\s|$|["''])|' +
-            '\bProcessStartInfo\b[^\r\n]*["'']?(?:[A-Za-z]:[\\/][^"''\s;&|]*[\\/])?' +
-            $escaped + '(?:\.exe)?(?=\s|$|["'']))'
-        if ($Line -match $pattern) { return $tool }
+        $binary = $escaped + '(?:\.exe)?'
+        $patterns = @(
+            '(?i)^\s*(?:&\s*)?(?:"[^"]*\\)?' + $binary + '(?=\s|$|["''])',
+            '(?i)\bStart-Process\b[^\r\n]*\b' + $binary + '(?=\s|$|["''])',
+            '(?i)\bProcessStartInfo\b[^\r\n]*\b' + $binary + '(?=\s|$|["''])',
+            '(?i)\b(?:cmd|cmd\.exe)\b[^\r\n]*/(?:c|k)\s+[^;\r\n]*\b' + $binary + '(?=\s|$|["''])',
+            '(?i)\b(?:powershell|powershell\.exe|pwsh|pwsh\.exe)\b[^\r\n]*-(?:command|c)\s+[^;\r\n]*\b' + $binary + '(?=\s|$|["''])',
+            '(?i)\b(?:System\.Diagnostics\.)?Process\]::Start\s*\([^\r\n]*\b' + $binary + '(?=\s|$|["''])'
+        )
+        foreach ($pattern in $patterns) {
+            if ($Line -match $pattern) { return $tool }
+        }
     }
     return $null
 }

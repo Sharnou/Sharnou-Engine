@@ -229,6 +229,34 @@ foreach($doc in $provenance.documentation_snapshots){
 Check "microsoft-learn.snapshots" ($docPass -and $provenance.documentation_snapshots.Count -eq 11) "All 11 official Microsoft Learn raw HTML snapshots retain HTTP 200 provenance, hashes, byte lengths and the required excerpt anchors."
 
 $unknownCppSpan=GetSpanById $provenance "IUNKNOWN_CPP_DECLARATION"
+$unknownCppAltSpan=GetSpanById $provenance "IUNKNOWN_CPP_DECLARATION_ALT"
+$unknownCppBaseSpan=GetSpanById $provenance "IUNKNOWN_CPP_DECLARATION_BASE"
+$unknownCppBaseAltSpan=GetSpanById $provenance "IUNKNOWN_CPP_DECLARATION_BASE_ALT"
+$unknownCppVariantSpans=@($unknownCppSpan,$unknownCppAltSpan,$unknownCppBaseSpan,$unknownCppBaseAltSpan)
+$variantRecords=@($unknownDecl.cpp_source_variants)
+$variantPass=($variantRecords.Count -eq 4)
+$expectedVariantIds=@("IUNKNOWN_CPP_DECLARATION","IUNKNOWN_CPP_DECLARATION_ALT","IUNKNOWN_CPP_DECLARATION_BASE","IUNKNOWN_CPP_DECLARATION_BASE_ALT")
+for($vi=0;$vi -lt $expectedVariantIds.Count;$vi++){
+    $span=$unknownCppVariantSpans[$vi]
+    $record=@($variantRecords | Where-Object {$_.source_span_id -ceq $expectedVariantIds[$vi]})
+    $variantNames=@([regex]::Matches([string]$span.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(') | ForEach-Object {$_.Groups["name"].Value})
+    if($record.Count -ne 1 -or
+       ($variantNames -join ",") -cne "QueryInterface,AddRef,Release" -or
+       $record[0].iid_uuid -cne "00000000-0000-0000-C000-000000000046" -or
+       ($record[0].method_order -join ",") -cne ($variantNames -join ",") -or
+       $record[0].header -cne $span.header -or
+       $record[0].line_start -ne $span.line_start -or
+       $record[0].sha256_utf8 -cne $span.sha256_utf8){
+        $variantPass=$false
+    }
+}
+if($variantRecords.Count -ne 4 -or
+   @($variantRecords | Where-Object {$_.header -ceq "unknwn.h"}).Count -ne 2 -or
+   @($variantRecords | Where-Object {$_.header -ceq "unknwnbase.h"}).Count -ne 2){
+    $variantPass=$false
+}
+Check "iunknown.cpp-conditional-variants" $variantPass "All four mutually exclusive IUnknown C++ declaration blocks across canonical Unknwn.h and Unknwnbase.h are independently span-rehashed and reconcile to the same IID and three-method order."
+
 $unknownCSpan=GetSpanById $provenance "IUNKNOWN_C_VTABLE"
 $unknownInterfaceSpan=GetSpanById $provenance "IUNKNOWN_C_INTERFACE_POINTER"
 $unknownCppNames=@([regex]::Matches([string]$unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(') | ForEach-Object {$_.Groups["name"].Value})

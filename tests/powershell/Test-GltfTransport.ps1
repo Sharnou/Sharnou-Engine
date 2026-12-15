@@ -199,7 +199,7 @@ Invoke-TransportCase -Name 'compression output limit is enforced' -Mode compress
 Invoke-TransportCase -Name 'decompression input limit is enforced' -Mode decompress -FileName 'input.gltfz' -InputBytes $gzipPayload -MaxInputBytes 8
 Invoke-TransportCase -Name 'decompression output limit is enforced' -Mode decompress -FileName 'expanded.gltfz' -InputBytes $largeGzip -MaxOutputBytes 1024
 Invoke-TransportCase -Name 'invalid GZip signature fails without output' -Mode decompress -FileName 'invalid.gltfz' -InputBytes ([byte[]](0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19))
-Invoke-TransportCase -Name 'truncated GZip trailer fails without output' -Mode decompress -FileName 'truncated.gltfz' -InputBytes ([byte[]]$gzipPayload[0..($gzipPayload.Length - 5)])
+Invoke-TransportCase -Name 'truncated GZip trailer fails without output' -Mode decompress -FileName 'truncated.gltfz' -InputBytes ([byte[]]$gzipPayload[0..($gzipPayload.Length - 9)])
 Invoke-TransportCase -Name 'corrupt GZip checksum fails without output' -Mode decompress -FileName 'corrupt.gltfz' -InputBytes $corruptTrailer
 Invoke-TransportCase -Name 'compression refuses to overwrite existing output' -Mode compress -FileName 'existing.gltf' -InputBytes $payload -ExistingOutputText 'preserve existing compressed data'
 Invoke-TransportCase -Name 'decompression refuses to overwrite existing output' -Mode decompress -FileName 'existing.gltfz' -InputBytes $gzipPayload -ExistingOutputText 'preserve existing source data'

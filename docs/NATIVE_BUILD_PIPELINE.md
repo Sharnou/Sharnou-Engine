@@ -35,7 +35,7 @@ Run on Windows Server 2022 x64:
 9. Write Build/Evidence/EngineBuildEvidence.json; the next CI step re-computes the hashes and PE profile and compares them with the recorded evidence.
 10. Upload the executable, logs, exit code, and evidence manifest as a CI artifact only after every required step succeeds.
 
-## PE acceptance profile
+## Historical E0.1 PE acceptance profile (not the current E0.3 profile)
 
 The independently parsed output must be:
 
@@ -86,3 +86,26 @@ Only a same-commit Windows run with:
 - a machine-readable evidence manifest whose hashes revalidate in the subsequent CI step;
 
 can support ACCEPT for this narrowly stated E0.1 scope. Any missing, skipped, stale, or inconclusive evidence remains REVISE or DEFER. A passing bootstrap does not qualify later Engine milestones.
+
+
+## Current E0.3 interactive/indexed-triangle profile — superseding addendum
+
+The four-DLL/25-symbol profile above is retained as the **historical E0.1 bootstrap profile only**. It is not the expected import set for the current E0.3 interactive/indexed-triangle candidate.
+
+The current E0.3 candidate uses the versioned `pe_import_profile` in `toolchain/compiler.lock.json`. Its exact normal-import profile is:
+
+- Five DLLs: `D3D11.dll`, `D3DCOMPILER_47.dll`, `DXGI.dll`, `KERNEL32.dll` and `USER32.dll`.
+- Twenty-eight imported API symbols, including `D3DCompile` for the bounded inline vertex/pixel shader path.
+- AMD64 PE32+, Windows CUI subsystem 3, and four locked sections: `.text`, `.rdata`, `.idata`, `.reloc`.
+
+The current build verifier reads the expected DLL/API arrays from `toolchain/compiler.lock.json`; the profile is no longer intended to exist only as a duplicated hard-coded list in the verifier source. The independent PE parser must derive the actual DLL/API names from the generated executable and compare those bytes-derived observations with the locked profile.
+
+The E0.3 runtime candidate extends the bounded bootstrap with:
+
+- Indexed D3D11 triangle rendering using a three-vertex, three-index triangle-list draw.
+- A GPU staging-texture readback captured as `SharnouEngineFrameCapture.rgba` and verified by `toolchain/verify-indexed-triangle-capture.ps1`.
+- An interactive window loop with a registered native window procedure and a bounded Windows close-button/SC_CLOSE observation.
+
+This remains a **bounded native bootstrap/interactive vertical slice**, not complete Engine or game acceptance. It does not establish general scene/mesh rendering, PBR/material systems, animation, gameplay, world streaming, MMORPG networking, the full IDE runtime protocol, hardware-tier coverage, or final clean-host DLL/module closure. Normal-import verification alone does not prove delay-import, forwarded-export, bound-import, dynamic-load, TLS, CLR, exception/unwind or runtime-loaded-module closure; those remain separately gated by #76 and #95/#96.
+
+The compiler lock and import profile identify the executable candidate's stated contract. The actual exact-head Windows PE and runtime artifacts remain the qualification targets; updating a contract or verifier list alone cannot accept the candidate.

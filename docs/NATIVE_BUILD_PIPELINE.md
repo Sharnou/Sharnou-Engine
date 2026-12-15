@@ -118,6 +118,18 @@ The independent PE verifier now checks each descriptor row in order, including i
 
 The exact Windows PE test script uses the two actual build outputs as positive inputs and derives mutated hostile fixtures from the built EXE. Its current regression corpus includes malformed/missing descriptor fields, unmapped name and lookup RVAs, non-ASCII and unterminated DLL/API strings, truncated or unterminated descriptor/thunk arrays, overlapping and undersized IAT regions, reordered descriptors, DLL-to-descriptor reassignment with the same global DLL set, and reordered symbols within a descriptor. These tests exercise the declared normal-import parser; they do not establish delay-import, forwarded-export, bound-import, dynamic-load, TLS, CLR, exception/unwind or loaded-module closure.
 
+The same lock also fixes the **complete sixteen-entry PE optional-header data-directory vector** (`NumberOfRvaAndSizes = 16`). In the current E0.3 image, only these three directories are nonzero:
+
+| Directory | RVA | Size | Required backing section |
+|---|---:|---:|---|
+| IMPORT | `0x00004700` | 220 bytes | `.idata` |
+| BASERELOC | `0x00005000` | 12 bytes | `.reloc` |
+| IAT | `0x00004070` | 312 bytes | `.idata` |
+
+EXPORT, RESOURCE, EXCEPTION, SECURITY, DEBUG, ARCH, GLOBALPTR, TLS, LOAD_CONFIG, BOUND_IMPORT, DELAY_IMPORT, CLR and RESERVED are all locked to zero for this bootstrap. The PE verifier rejects any unexpected nonzero directory, verifies the three permitted ranges are wholly backed by exactly one raw section, and checks that IMPORT/IAT resolve to `.idata` while BASERELOC resolves to `.reloc`. The Windows fixture suite adds mutations for the unsupported directory types and the 15/17 data-directory count boundaries.
+
+This is an **absence/fail-closed profile**, not an implementation of the absent capabilities. In particular, the build candidate contains no exception directory, TLS directory, delay-import directory, bound-import table, CLR header or export directory. The verifier does not decode relocation block entries or claim unwind support; it only checks the declared directory identity/bounds and the exact current profile. Any future need for one of the absent directories requires a separately implemented and tested decoder before the pinned profile can change.
+
 The E0.3 runtime candidate extends the bounded bootstrap with:
 
 - Indexed D3D11 triangle rendering using a three-vertex, three-index triangle-list draw.

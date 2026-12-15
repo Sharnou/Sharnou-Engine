@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.engine/schemas/sharnou-engine-compiler-lock-1.schema.json",
+  "title": "Sharnou Engine compiler provenance lock",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "compiler",
+    "policy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou-engine-compiler-lock/1"
+    },
+    "compiler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "commit",
+        "source",
+        "command_line",
+        "engine_compatibility",
+        "executable"
+      ],
+      "properties": {
+        "repository": {
+          "const": "Sharnou/Sharnou-Compiler"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entry",
+            "git_blob_sha1",
+            "language"
+          ],
+          "properties": {
+            "entry": {
+              "const": "Stage0/SharnouCompiler.ps1"
+            },
+            "git_blob_sha1": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "language": {
+              "const": "Sharnou"
+            }
+          }
+        },
+        "command_line": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "host",
+            "parameters",
+            "accepts_cpp"
+          ],
+          "properties": {
+            "profile": {
+              "const": "sharnou-stage0-powershell/1"
+            },
+            "host": {
+              "const": "powershell.exe"
+            },
+            "parameters": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "-Source",
+                  "-Output",
+                  "-OutputKind"
+                ]
+              }
+            },
+            "accepts_cpp": {
+              "const": false
+            }
+          }
+        },
+        "engine_compatibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_path",
+            "source_language",
+            "required_profile",
+            "compatible",
+            "disposition",
+            "accepted_evidence"
+          ],
+          "properties": {
+            "source_path": {
+              "type": "string"
+            },
+            "source_language": {
+              "const": "C++"
+            },
+            "required_profile": {
+              "const": "sharnou-native-cxx-driver/1"
+            },
+            "compatible": {
+              "const": false
+            },
+            "disposition": {
+              "const": "BLOCKED_SOURCE_AND_CLI_MISMATCH"
+            },
+            "accepted_evidence": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "executable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "path",
+            "sha256",
+            "machine"
+          ],
+          "properties": {
+            "status": {
+              "const": "NOT_PUBLISHED"
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-fA-F]{64}$"
+            },
+            "machine": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "AMD64",
+                null
+              ]
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "external_compilers",
+        "automatic_downloads",
+        "arbitrary_pe_substitution",
+        "execute_unpinned_candidates"
+      ],
+      "properties": {
+        "external_compilers": {
+          "const": false
+        },
+        "automatic_downloads": {
+          "const": false
+        },
+        "arbitrary_pe_substitution": {
+          "const": false
+        },
+        "execute_unpinned_candidates": {
+          "const": false
+        }
+      }
+    }
+  }
+}

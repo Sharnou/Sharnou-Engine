@@ -1,0 +1,147 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$sizeGuard = Join-Path $repoRoot 'tools\size_guard.ps1'
+$policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
+$policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
+$powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$script:passed = 0
+$script:failed = 0
+function Assert-Case([bool]$ok,[string]$name,[string]$detail='') {
+    if ($ok) { $script:passed++; Write-Host "PASS: $name" }
+    else { $script:failed++; Write-Host "FAIL: $name $detail" }
+}
+function Invoke-Child([string[]]$args) {
+    $output = & $powerShellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass @args 2>&1 | Out-String
+    return [pscustomobject]@{ code = [int]$LASTEXITCODE; output = [string]$output }
+}
+function Save-Text([string]$path,[string]$value) {
+    [IO.File]::WriteAllText($path,$value,[Text.UTF8Encoding]::new($false))
+}
+function Make-Record([string]$root,[string]$name,[byte[]]$bytes) {
+    $path = Join-Path $root $name
+    $parent = Split-Path -Parent $path
+    if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    [IO.File]::WriteAllBytes($path,$bytes)
+    return [pscustomobject]@{ path=$name; size_bytes=$bytes.Length; sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+}
+function Save-Manifest([string]$path,[object[]]$members) {
+    $m = [pscustomobject]@{ schema='sharnou-runtime-package/1'; members=@($members) }
+    Save-Text $path ($m | ConvertTo-Json -Depth 8)
+}
+function Size-Test([string]$manifest,[string]$root,[long]$limit) {
+    return Invoke-Child @('-File',$sizeGuard,'-ManifestPath',$manifest,'-PackageRoot',$root,'-LimitBytes',[string]$limit)
+}
+function Policy-Test([string]$root) {
+    return Invoke-Child @('-File',$policyGuard,'-Root',$root,'-RulesPath',$policyRules)
+}
+
+$temp = Join-Path $env:TEMP ('Sharnou-PS-' + [Guid]::NewGuid().ToString('N'))
+$pkg = Join-Path $temp 'package'
+$policy = Join-Path $temp 'policy'
+$manifest = Join-Path $temp 'manifest.json'
+New-Item -ItemType Directory -Path $pkg,$policy -Force | Out-Null
+try {
+    Write-Host "HOST_POWERSHELL=$($PSVersionTable.PSVersion)"
+    $record = Make-Record $pkg 'SharnouEngine.exe' ([byte[]](1..10))
+    Save-Manifest $manifest @($record)
+    $r = Size-Test $manifest $pkg 10
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS')) 'size guard exact-limit package passes' $r.output
+    $r = Size-Test $manifest $pkg 11
+    Assert-Case ($r.code -eq 0) 'size guard under-limit package passes' $r.output
+    $r = Size-Test $manifest $pkg 9
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('exceeds limit')) 'size guard over-limit package fails' $r.output
+    $r = Size-Test (Join-Path $temp 'absent.json') $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('manifest is missing')) 'missing manifest fails closed' $r.output
+
+    Save-Text $manifest ''
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('manifest is empty')) 'empty manifest fails closed' $r.output
+    Save-Text $manifest '{"schema":'
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0) 'malformed manifest fails closed' $r.output
+    Save-Manifest $manifest @()
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('no members')) 'empty package member list fails closed' $r.output
+
+    $bad = [pscustomobject]@{ path='SharnouEngine.exe'; size_bytes=9; sha256=$record.sha256 }
+    Save-Manifest $manifest @($bad)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Byte-count mismatch')) 'manifest byte-count mismatch rejected' $r.output
+    $bad = [pscustomobject]@{ path='SharnouEngine.exe'; size_bytes=10; sha256=('0' * 64) }
+    Save-Manifest $manifest @($bad)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('SHA-256 mismatch')) 'manifest hash mismatch rejected' $r.output
+
+    Save-Manifest $manifest @($record,$record)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Duplicate package member')) 'duplicate member rejected' $r.output
+    $escape = [pscustomobject]@{ path='../outside.bin'; size_bytes=1; sha256=('0' * 64) }
+    Save-Manifest $manifest @($record,$escape)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('traversal')) 'traversal path rejected' $r.output
+
+    $other = Make-Record $pkg 'other.dll' ([byte[]](1,2))
+    Save-Manifest $manifest @($record)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Unmanifested package file')) 'unmanifested package file rejected' $r.output
+    Remove-Item -LiteralPath (Join-Path $pkg 'other.dll') -Force
+
+    $other = Make-Record $pkg 'Other.dll' ([byte[]](1,2))
+    Save-Manifest $manifest @($other)
+    $r = Size-Test $manifest $pkg 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('SharnouEngine.exe')) 'required Engine executable enforced' $r.output
+
+    # Policy positive fixture: valid assets, a documentary comment and an ignored legacy directory.
+    New-Item -ItemType Directory -Path (Join-Path $policy 'src'),(Join-Path $policy 'assets\textures'),(Join-Path $policy 'assets\models'),(Join-Path $policy 'legacy') -Force | Out-Null
+    Save-Text (Join-Path $policy 'src\comment.ps1') ("# cmake.exe --build ." + [Environment]::NewLine + "Write-Output 'clean'" + [Environment]::NewLine)
+    Save-Text (Join-Path $policy 'README.md') 'Documentary mention of rejected tool names.'
+    [IO.File]::WriteAllBytes((Join-Path $policy 'assets\textures\hero.ktx2'),[byte[]](0,1))
+    [IO.File]::WriteAllBytes((Join-Path $policy 'assets\textures\ui.avif'),[byte[]](0,1))
+    [IO.File]::WriteAllBytes((Join-Path $policy 'assets\models\hero.glb'),[byte[]](0,1))
+    Save-Text (Join-Path $policy 'legacy\CMakeLists.txt') 'ignored legacy file'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SHARNOU_POLICY_RESULT=PASS')) 'policy clean fixture and comments pass' $r.output
+
+    Save-Text (Join-Path $policy 'src\bad.ps1') 'cmake.exe --build .'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_ACTIVE_INVOCATION')) 'active forbidden command rejected' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'src\bad.ps1') -Force
+
+    Save-Text (Join-Path $policy 'CMakeLists.txt') 'forbidden build file'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_BUILD_FILE')) 'forbidden build file rejected' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'CMakeLists.txt') -Force
+
+    [IO.File]::WriteAllBytes((Join-Path $policy 'assets\textures\bad.png'),[byte[]](0,1))
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('REJECTED_TEXTURE_FORMAT')) 'noncanonical runtime texture rejected' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'assets\textures\bad.png') -Force
+
+    [IO.File]::WriteAllBytes((Join-Path $policy 'assets\models\bad.fbx'),[byte[]](0,1))
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('REJECTED_RUNTIME_MODEL_FORMAT')) 'noncanonical runtime model rejected' $r.output
+
+    $r = Policy-Test $repoRoot
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SHARNOU_POLICY_RESULT=PASS')) 'actual Engine repository policy passes' $r.output
+
+    $outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
+    $report = [pscustomobject]@{
+        schema='sharnou-powershell-regression/1'
+        outcome=$outcome
+        passed=$script:passed
+        failed=$script:failed
+        total=($script:passed + $script:failed)
+        powershell=[string]$PSVersionTable.PSVersion
+        os=[Environment]::OSVersion.VersionString
+    }
+    Write-Host ($report | ConvertTo-Json -Depth 5)
+    Write-Host "POWERSHELL_REGRESSION_RESULT=$($report.outcome)"
+    if ($script:failed -ne 0) { exit 1 }
+    exit 0
+}
+finally {
+    Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+}

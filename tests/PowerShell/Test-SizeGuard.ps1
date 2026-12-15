@@ -234,6 +234,27 @@ try {
     Write-JsonFile -Path $unsupported.Manifest -Value $doc
     Assert-GuardCase -Name 'unsupported manifest schema rejected' -ManifestPath $unsupported.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'Unsupported package manifest schema'
 
+    $emptyRequired = New-Package -Name 'empty-required' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
+    $doc = Get-Content -LiteralPath $emptyRequired.Manifest -Raw | ConvertFrom-Json
+    $doc.required_runtime_members = @()
+    Write-JsonFile -Path $emptyRequired.Manifest -Value $doc
+    Assert-GuardCase -Name 'empty required-runtime array rejected' -ManifestPath $emptyRequired.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'required_runtime_members must be a non-empty'
+
+    $absolute = New-Package -Name 'absolute-member-path' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
+    $doc = Get-Content -LiteralPath $absolute.Manifest -Raw | ConvertFrom-Json
+    $doc.files[0].path = 'C:/outside.exe'
+    Write-JsonFile -Path $absolute.Manifest -Value $doc
+    Assert-GuardCase -Name 'drive-qualified member path rejected' -ManifestPath $absolute.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'rooted or contains'
+
+    $negativeSize = New-Package -Name 'negative-member-size' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
+    $doc = Get-Content -LiteralPath $negativeSize.Manifest -Raw | ConvertFrom-Json
+    $doc.files[0].size_bytes = -1
+    Write-JsonFile -Path $negativeSize.Manifest -Value $doc
+    Assert-GuardCase -Name 'negative member size rejected' -ManifestPath $negativeSize.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'Invalid non-negative integer'
+
+    $invalidLimit = New-Package -Name 'invalid-limit' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
+    Assert-GuardCase -Name 'non-positive size limit rejected' -ManifestPath $invalidLimit.Manifest -MaximumBytes 0 -ExpectedExitCode 1 -ExpectedDiagnostic 'MaximumBytes must be greater than zero'
+
     Write-Host ("SIZE_GUARD_TESTS={0} passed={1} total={2}" -f $(if ($passed -eq $total) { 'PASS' } else { 'FAIL' }), $passed, $total)
     if ($passed -ne $total) {
         exit 1

@@ -69,8 +69,9 @@ Log "DG-0.2B.4 read-only IUnknown / ID3D10Blob source and Microsoft documentatio
 Log "No compiler, DLL load, COM activation, QueryInterface, AddRef, Release, GetBufferPointer, GetBufferSize, D3DCompiler API or callback is invoked. No Engine runtime/source/import/EXE is modified."
 if ($env:RUNNER_OS -ne "Windows" -or $env:RUNNER_ARCH -ne "X64") { throw "Requires Windows AMD64 runner." }
 $os = Get-CimInstance -ClassName Win32_OperatingSystem
-if ($os.BuildNumber -ne "20348" -or $env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1") {
-    throw "Runner image differs from accepted B.1-B.3 Windows image."
+$acceptedRunnerImages = @('20261129.381.1', '20261207.389.1', '20261213.394.1')
+if ($os.BuildNumber -ne "20348" -or $env:ImageOS -ne "win22" -or $acceptedRunnerImages -notcontains $env:ImageVersion) {
+    throw "Runner must be Windows Server 2022 build 20348 on an explicitly accepted win22 image. Actual: $($env:ImageOS) $($env:ImageVersion)."
 }
 $sdkVersion = "10.0.26100.0"
 $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")

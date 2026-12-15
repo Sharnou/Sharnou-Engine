@@ -15,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $script:MaximumManifestPathLength = 1024
 $script:MaximumPathSegments = 64
 $script:MaximumPathSegmentLength = 255
+$temporaryPath = $null
 
 function Stop-PackageManifest {
     param([Parameter(Mandatory = $true)][string] $Message)
@@ -50,11 +51,11 @@ function Get-PackageRelativePath {
         [Parameter(Mandatory = $true)][string] $FullPath
     )
 
-    $prefix = $RootPath.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $prefix = $RootPath.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
     if (-not $FullPath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-PackageManifest "File escaped the selected package root: $FullPath"
     }
-    return $FullPath.Substring($prefix.Length).Replace('\\', '/')
+    return $FullPath.Substring($prefix.Length).Replace([string][char]92, '/')
 }
 
 function Assert-SafePackagePath {
@@ -62,7 +63,7 @@ function Assert-SafePackagePath {
 
     if ([string]::IsNullOrWhiteSpace($RelativePath) -or
         $RelativePath.Length -gt $script:MaximumManifestPathLength -or
-        $RelativePath.Contains('\\') -or
+        $RelativePath.Contains([string][char]92) -or
         $RelativePath.StartsWith('/') -or
         $RelativePath -match '^[A-Za-z]:' -or
         $RelativePath -match '^[A-Za-z][A-Za-z0-9+.-]*:' -or
@@ -99,7 +100,7 @@ function Get-FileIdentity {
             $Path,
             [System.IO.FileMode]::Open,
             [System.IO.FileAccess]::Read,
-            [System.IO.FileShare]::Read
+            [System.IO.FileShare]::None
         )
         $initialLength = [long]$stream.Length
         $hasher = [System.Security.Cryptography.SHA256]::Create()
@@ -128,7 +129,7 @@ function Assert-PathOutsidePackage {
     )
 
     $candidate = [System.IO.Path]::GetFullPath($CandidatePath)
-    $prefix = $PackageRootPath.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $prefix = $PackageRootPath.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
     if ([System.StringComparer]::OrdinalIgnoreCase.Equals($candidate, $PackageRootPath) -or
         $candidate.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-PackageManifest "$Description must be outside the runtime package root."
@@ -151,8 +152,8 @@ try {
     if (-not (Test-Path -LiteralPath $PackageRoot -PathType Container)) {
         Stop-PackageManifest "Package root is missing: $PackageRoot"
     }
-    $rootPath = [System.IO.Path]::GetFullPath($PackageRoot).TrimEnd([char[]]@('\\', '/'))
-    $volumeRoot = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($PackageRoot)).TrimEnd([char[]]@('\\', '/'))
+    $rootPath = [System.IO.Path]::GetFullPath($PackageRoot).TrimEnd([char[]]@([char]92, [char]47))
+    $volumeRoot = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($PackageRoot)).TrimEnd([char[]]@([char]92, [char]47))
     if ([System.StringComparer]::OrdinalIgnoreCase.Equals($rootPath, $volumeRoot)) {
         Stop-PackageManifest 'Package root must not be a filesystem volume root.'
     }
@@ -167,9 +168,29 @@ try {
     if ([System.StringComparer]::OrdinalIgnoreCase.Equals($manifestFullPath, $reportFullPath)) {
         Stop-PackageManifest 'Manifest path and size report path must be different files.'
     }
-    if ((Test-Path -LiteralPath $manifestFullPath) -and -not $Force.IsPresent) {
-        Stop-PackageManifest "Manifest already exists; pass -Force to replace it: $manifestFullPath"
+    if (Test-Path -LiteralPath $manifestFullPath) {
+        $existingManifest = Get-Item -LiteralPath $manifestFullPath -Force
+        if ($existingManifest.PSIsContainer) {
+            Stop-PackageManifest "Manifest path is an existing directory: $manifestFullPath"
+        }
+        if (($existingManifest.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Stop-PackageManifest "Existing manifest path is a reparse point: $manifestFullPath"
+        }
+        if (-not $Force.IsPresent) {
+            Stop-PackageManifest "Manifest already exists; pass -Force to replace it: $manifestFullPath"
+        }
     }
+
+    if (Test-Path -LiteralPath $reportFullPath) {
+        $existingReport = Get-Item -LiteralPath $reportFullPath -Force
+        if ($existingReport.PSIsContainer) {
+            Stop-PackageManifest "Report path is an existing directory: $reportFullPath"
+        }
+        if (($existingReport.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Stop-PackageManifest "Existing report path is a reparse point: $reportFullPath"
+        }
+    }
+    Assert-NoReparseAncestors -FullPath $reportFullPath
 
     $manifestParent = Split-Path -Parent $manifestFullPath
     if (-not (Test-Path -LiteralPath $manifestParent -PathType Container)) {
@@ -228,8 +249,9 @@ try {
         members = $members
     }
     $manifestJson = $manifestObject | ConvertTo-Json -Depth 8
-    $manifestJson = $manifestJson -replace "\r\n", "\n"
-    $manifestBytes = [System.Text.UTF8Encoding]::new($false).GetBytes($manifestJson + "\n")
+    $manifestJson = $manifestJson.Replace("`r`n", "`n").Replace("`r", "`n")
+    $manifestJson = $manifestJson.TrimEnd([char[]]@([char]13, [char]10)) + "`n"
+    $manifestBytes = [System.Text.UTF8Encoding]::new($false).GetBytes($manifestJson)
 
     $temporaryPath = Join-Path $manifestParent ('.' + [System.IO.Path]::GetFileName($manifestFullPath) + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
     [System.IO.File]::WriteAllBytes($temporaryPath, $manifestBytes)

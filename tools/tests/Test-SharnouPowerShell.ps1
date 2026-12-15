@@ -7,7 +7,8 @@ $sizeGuard = Join-Path $repoRoot 'tools\size_guard.ps1'
 $policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
 $policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
 $assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
-$powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$powerShellExe = (Get-Process -Id $PID).Path
+if ([string]::IsNullOrWhiteSpace($powerShellExe) -or -not (Test-Path -LiteralPath $powerShellExe -PathType Leaf)) { throw 'Could not resolve the current PowerShell host executable.' }
 $script:passed = 0
 $script:failed = 0
 function Assert-Case([bool]$ok,[string]$name,[string]$detail='') {
@@ -62,6 +63,7 @@ $manifest = Join-Path $temp 'manifest.json'
 New-Item -ItemType Directory -Path $pkg,$policy -Force | Out-Null
 try {
     Write-Host "HOST_POWERSHELL=$($PSVersionTable.PSVersion)"
+    Write-Host "HOST_POWERSHELL_EXE=$powerShellExe"
     $record = Make-Record $pkg 'SharnouEngine.exe' ([byte[]](1..10))
     Save-Manifest $manifest @($record)
     $sizeReport = Join-Path $temp 'SizeGuardReport.json'

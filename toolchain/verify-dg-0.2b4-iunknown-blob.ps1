@@ -182,12 +182,22 @@ foreach($doc in $provenance.documentation_snapshots){
 Check "microsoft-learn.snapshots" ($docPass -and $provenance.documentation_snapshots.Count -eq 11) "All 11 official Microsoft Learn raw HTML snapshots retain HTTP 200 provenance, hashes, byte lengths and the required excerpt anchors."
 
 $unknownCppSpan=GetSpanById $provenance "IUNKNOWN_CPP_DECLARATION"
+$unknownCppReplicaSpan=GetSpanById $provenance "IUNKNOWN_CPP_DECLARATION_REPLICA_1"
 $unknownCSpan=GetSpanById $provenance "IUNKNOWN_C_VTABLE"
 $unknownInterfaceSpan=GetSpanById $provenance "IUNKNOWN_C_INTERFACE_POINTER"
 $unknownCppNames=@([regex]::Matches([string]$unknownCppSpan.text,'virtual\s+(?:HRESULT|ULONG)\s+STDMETHODCALLTYPE\s+(?<name>QueryInterface|AddRef|Release)\s*\(') | ForEach-Object {$_.Groups["name"].Value})
 $unknownCNames=@([regex]::Matches([string]$unknownCSpan.text,'\*\s*(?<name>QueryInterface|AddRef|Release)\s*\)') | ForEach-Object {$_.Groups["name"].Value})
 $unknownCppPass=(($unknownCppNames -join ",") -eq "QueryInterface,AddRef,Release" -and ($unknownCNames -join ",") -eq "QueryInterface,AddRef,Release" -and $unknownCppSpan.text.Contains('00000000-0000-0000-C000-000000000046') -and $unknownInterfaceSpan.text.Contains("IUnknownVtbl") -and $unknownDecl.iid_uuid -eq "00000000-0000-0000-C000-000000000046")
 Check "iunknown.cpp-c-vtable" $unknownCppPass "Separate C++ and C IUnknown declarations both independently reparse to QueryInterface, AddRef, Release and the standard Microsoft IID."
+$duplicateHeaders=@($unknownDecl.duplicate_definition_headers | ForEach-Object {[string]$_})
+$duplicateHeaderPass=(
+    $duplicateHeaders.Count -eq 2 -and
+    $duplicateHeaders -contains 'Unknwn.h' -and
+    $duplicateHeaders -contains 'Unknwnbase.h' -and
+    $unknownCppReplicaSpan.text -ceq $unknownCppSpan.text -and
+    (HashBytes ([Text.Encoding]::UTF8.GetBytes([string]$unknownCppReplicaSpan.text))) -ceq [string]$unknownDecl.duplicate_definition_content_sha256
+)
+Check "iunknown.identical-sdk-header-replica" $duplicateHeaderPass "The two captured SDK header copies contain byte-identical IUnknown declarations; both exact source spans and the captured declaration digest are independently reconciled."
 
 $blobCppSpan=GetSpanById $provenance "ID3D10BLOB_CPP_INHERITANCE_AND_METHODS"
 $blobCSpan=GetSpanById $provenance "ID3D10BLOB_C_VTABLE"

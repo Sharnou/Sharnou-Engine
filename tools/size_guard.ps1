@@ -221,8 +221,9 @@ try {
             Stop-SizeGuard "Unmanifested package file: '$relativePath'."
         }
     }
-    if ($inventory.Count -ne $memberMap.Count) {
-        Stop-SizeGuard "Package manifest closure mismatch: manifest=$($memberMap.Count) inventory=$($inventory | Where-Object { -not $_.PSIsContainer } | Measure-Object | Select-Object -ExpandProperty Count)."
+    $inventoryFiles = @($inventory | Where-Object { -not $_.PSIsContainer })
+    if ($inventoryFiles.Count -ne $memberMap.Count) {
+        Stop-SizeGuard "Package manifest closure mismatch: manifest=$($memberMap.Count) inventory=$($inventoryFiles.Count)."
     }
 
     # The configured size limit is inclusive: exactly the limit is accepted.
@@ -245,6 +246,9 @@ try {
 
     if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
         $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
+        if ($reportFullPath.StartsWith($manifestLeaf, [System.StringComparison]::OrdinalIgnoreCase)) {
+            Stop-SizeGuard 'The size report must be written outside the package root.'
+        }
         $reportParent = Split-Path -Parent $reportFullPath
         if (-not (Test-Path -LiteralPath $reportParent -PathType Container)) {
             $null = New-Item -ItemType Directory -Path $reportParent -Force

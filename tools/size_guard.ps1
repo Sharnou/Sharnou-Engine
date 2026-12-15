@@ -52,6 +52,13 @@ function Resolve-PackageMemberPath {
         if ([string]::IsNullOrEmpty($segment) -or $segment -eq '.' -or $segment -eq '..') {
             Stop-SizeGuard "Package member path contains an empty, current-directory or traversal segment: '$RelativePath'."
         }
+        if ($segment.EndsWith(' ') -or $segment.EndsWith('.')) {
+            Stop-SizeGuard "Package member path contains a Windows-ambiguous trailing space or period: '$RelativePath'."
+        }
+        $deviceBase = ($segment.Split('.')[0]).TrimEnd(' ', '.')
+        if ($deviceBase -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+            Stop-SizeGuard "Package member path contains a reserved Windows device name: '$RelativePath'."
+        }
     }
 
     $relativeWindows = $normalized.Replace('/', [System.IO.Path]::DirectorySeparatorChar)

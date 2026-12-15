@@ -304,9 +304,25 @@ try {
     if ($sizeReport.schema -cne 'sharnou-package-size-report/1' -or
         $sizeReport.outcome -cne 'PASS' -or
         $sizeReport.manifest_sha256 -cne $manifestHash -or
+        -not [System.StringComparer]::OrdinalIgnoreCase.Equals([string]$sizeReport.package_root, $rootPath) -or
+        [long]$sizeReport.limit_bytes -ne $LimitBytes -or
         [long]$sizeReport.total_bytes -gt $LimitBytes -or
         [int]$sizeReport.member_count -ne $sortedMembers.Count) {
         Stop-PackageManifest 'Size-guard report does not reconcile with the generated manifest and package inventory.'
+    }
+
+    $reportMembers = @($sizeReport.members)
+    if ($reportMembers.Count -ne $members.Count) {
+        Stop-PackageManifest 'Size-guard report member array length differs from the generated manifest.'
+    }
+    for ($memberIndex = 0; $memberIndex -lt $members.Count; $memberIndex++) {
+        $expectedMember = $members[$memberIndex]
+        $actualMember = $reportMembers[$memberIndex]
+        if ([string]$actualMember.path -cne [string]$expectedMember.path -or
+            [long]$actualMember.size_bytes -ne [long]$expectedMember.size_bytes -or
+            [string]$actualMember.sha256 -cne [string]$expectedMember.sha256) {
+            Stop-PackageManifest "Size-guard report member mismatch at index $memberIndex."
+        }
     }
 
     Write-Host 'PACKAGE_MANIFEST_RESULT=PASS'

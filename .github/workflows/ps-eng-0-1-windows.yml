@@ -1,0 +1,61 @@
+name: Sharnou Engine PowerShell Utility Regression
+
+on:
+  push:
+    branches:
+      - "ps-eng/**"
+    paths:
+      - "tools/size_guard.ps1"
+      - "tests/PowerShell/**"
+      - ".github/workflows/ps-eng-0-1-windows.yml"
+  pull_request:
+    paths:
+      - "tools/size_guard.ps1"
+      - "tests/PowerShell/**"
+      - ".github/workflows/ps-eng-0-1-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    name: Windows PowerShell 5.1 utility regression
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact tested revision
+        uses: actions/checkout@v4
+
+      - name: Record runner and source identity
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
+          Write-Host "OS=$($os.Caption)"
+          Write-Host "OS_BUILD=$($os.BuildNumber)"
+          Write-Host "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw "Expected Windows PowerShell 5.1, found $($PSVersionTable.PSVersion)."
+          }
+
+      - name: Run size-guard positive and negative fixtures
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path '.\Build\Evidence\PS-ENG-0.1' -Force | Out-Null
+          "SOURCE_SHA=$env:GITHUB_SHA" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Encoding utf8
+          "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Encoding utf8 -Append
+          & .\tests\PowerShell\Test-SizeGuard.ps1 *>&1 | Tee-Object -FilePath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Append
+          if ($LASTEXITCODE -ne 0) {
+            throw "Size-guard regression suite failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Upload raw PowerShell regression output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS-ENG-0.1-size-guard-${{ github.sha }}
+          path: Build/Evidence/PS-ENG-0.1/**
+          if-no-files-found: warn
+          retention-days: 30

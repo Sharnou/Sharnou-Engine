@@ -10,7 +10,7 @@ Create the manifest from the actual candidate package directory:
 .\tools\new-runtime-package-manifest.ps1 -PackageRoot .\Build\Package -OutputPath .\Build\Evidence\RuntimePackageManifest.json -PrimaryExecutable SharnouEngine.exe
 ~~~
 
-The producer hashes every file, records its exact byte length, assigns the primary-executable/runtime-dll/runtime-data role, and rejects missing primary executables, extra executable files, package reparse points, empty packages, manifest destinations inside the package root, and transport-only .gltfz files.
+The producer hashes every file, records its exact byte length, assigns the primary-executable/runtime-dll/runtime-data role, and rejects missing primary executables, extra executable files, package reparse points, empty packages, manifest destinations inside the package root, and transport-only .gltfz files. Existing manifest files are replaced atomically using a same-directory temporary file and a cleanup-verified backup.
 
 ## Schema
 
@@ -56,7 +56,7 @@ The producer hashes every file, records its exact byte length, assigns the prima
 
 ## glTF transport utility
 
-The gzip helper remains explicitly transport-only. It performs bounded byte-preserving compression/decompression, uses temporary files and atomic replacement, and requires -Force to overwrite an existing output. It does not validate glTF semantics, parse the scene, or cook a production runtime asset.
+The gzip helper remains explicitly transport-only. It performs bounded byte-preserving compression/decompression, validates the GZIP header and uncompressed-size (ISIZE) trailer on decompression, uses temporary files and atomic replacement, and requires -Force to overwrite an existing output. Its machine report explicitly states that GZIP CRC32 is not independently verified; the helper is not an integrity authority. It does not validate glTF semantics, parse the scene, or cook a production runtime asset. A package manifest SHA-256 remains the separate byte-integrity check for packaged files.
 
 ~~~powershell
 .\tools\sharnou-gltf-pack.ps1 -Mode compress -Path .\Assets\Source\scene.gltf

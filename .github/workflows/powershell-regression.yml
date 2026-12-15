@@ -50,10 +50,24 @@ jobs:
             throw "Regression report was not produced."
           }
           $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
-          if ($report.schema -ne "sharnou-powershell-regression/1") { throw "Unexpected regression report schema." }
+          if ($report.schema -ne "sharnou-powershell-regression/2") { throw "Unexpected regression report schema." }
+          if ($report.outcome -notin @("PASS", "FAIL")) { throw "Invalid regression outcome." }
+          if ($report.passed -lt 0 -or $report.failed -lt 0 -or $report.total -ne ($report.passed + $report.failed)) {
+            throw "Regression case counters do not reconcile."
+          }
+          if (@($report.cases).Count -ne $report.total) { throw "Per-case report count does not match total." }
+          $failedCases = @($report.cases | Where-Object { $_.outcome -ne "PASS" })
+          if ($report.failed -ne $failedCases.Count) { throw "Failed-case count does not match per-case outcomes." }
+          foreach ($identity in @("size_guard", "policy_guard", "policy_rules", "asset_pack", "regression_tests")) {
+            $digest = [string]$report.input_sha256.$identity
+            if ($digest -notmatch "^[0-9a-f]{64}$") { throw "Missing or invalid source input SHA-256: $identity" }
+          }
+          if ($report.source_commit -ne $env:GITHUB_SHA) { throw "Regression report source commit differs from checked-out SHA." }
           Write-Host "REGRESSION_OUTCOME=$($report.outcome)"
           Write-Host "REGRESSION_PASSED=$($report.passed)"
           Write-Host "REGRESSION_FAILED=$($report.failed)"
+          Write-Host "REGRESSION_TOTAL=$($report.total)"
+          Write-Host "REGRESSION_SOURCE=$($report.source_commit)"
           if ($report.outcome -ne "PASS" -or $report.failed -ne 0) {
             throw "PowerShell regression report contains failures."
           }

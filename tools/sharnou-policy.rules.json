@@ -1,0 +1,45 @@
+{
+  "schema": "sharnou-policy-rules/1",
+  "excluded_directory_segments": [".git", "legacy"],
+  "forbidden_file_names": [
+    "CMakeLists.txt",
+    "CMakePresets.json",
+    "vcpkg.json",
+    "*.sln",
+    "*.slnx",
+    "*.vcxproj",
+    "*.vcxproj.filters"
+  ],
+  "active_extensions": [
+    ".ps1", ".psm1", ".psd1", ".cmd", ".bat",
+    ".yml", ".yaml", ".cpp", ".c", ".cc", ".h", ".hpp", ".sh"
+  ],
+  "forbidden_invocations": [
+    {
+      "id": "msbuild",
+      "pattern": "(?im)^\\s*(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?[\\\"']?msbuild(?:\\.exe)?[\\\"']?(?=\\s|$)"
+    },
+    {
+      "id": "visual-studio-devenv",
+      "pattern": "(?im)^\\s*(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?[\\\"']?devenv(?:\\.exe)?[\\\"']?(?=\\s|$)"
+    },
+    {
+      "id": "vcpkg",
+      "pattern": "(?im)^\\s*(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?[\\\"']?vcpkg(?:\\.exe)?[\\\"']?(?=\\s|$)"
+    },
+    {
+      "id": "cmake",
+      "pattern": "(?im)^\\s*(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?[\\\"']?cmake(?:\\.exe)?[\\\"']?(?=\\s|$)"
+    },
+    {
+      "id": "unity",
+      "pattern": "(?im)^\\s*(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?[\\\"']?Unity(?:\\.exe)?[\\\"']?(?=\\s|$)"
+    },
+    {
+      "id": "unreal-build-tool",
+      "pattern": "(?im)^\\s*(?:&\\s*)?(?:Start-Process\\s+(?:-FilePath\\s+)?)?[\\\"']?UnrealBuildTool(?:\\.exe)?[\\\"']?(?=\\s|$)"
+    }
+  ],
+  "texture_extensions": [".avif", ".ktx2"],
+  "model_extensions": [".gltf", ".glb"]
+}

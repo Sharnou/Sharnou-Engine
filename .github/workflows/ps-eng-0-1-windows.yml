@@ -46,9 +46,10 @@ jobs:
           New-Item -ItemType Directory -Path '.\Build\Evidence\PS-ENG-0.1' -Force | Out-Null
           "SOURCE_SHA=$env:GITHUB_SHA" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Encoding utf8
           "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Encoding utf8 -Append
-          & .\tests\PowerShell\Test-SizeGuard.ps1 *>&1 | Tee-Object -FilePath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Append
-          if ($LASTEXITCODE -ne 0) {
-            throw "Size-guard regression suite failed with exit code $LASTEXITCODE."
+          & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '.\tests\PowerShell\Test-SizeGuard.ps1' *>&1 | Tee-Object -FilePath '.\Build\Evidence\PS-ENG-0.1\size-guard-tests.log' -Append
+          $testExitCode = $LASTEXITCODE
+          if ($testExitCode -ne 0) {
+            throw "Size-guard regression suite failed with exit code $testExitCode."
           }
 
       - name: Upload raw PowerShell regression output

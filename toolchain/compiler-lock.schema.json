@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sharnou:compiler-distribution-lock:1",
+  "title": "Sharnou Compiler Distribution Lock",
+  "type": "object",
+  "required": [
+    "schema",
+    "status",
+    "source",
+    "binary_distribution",
+    "engine_driver_contract",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "sharnou-compiler-distribution-lock/1" },
+    "status": {
+      "enum": [
+        "SOURCE_PIN_ONLY_NOT_DISTRIBUTED",
+        "APPROVED_DISTRIBUTION"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "repository",
+        "commit",
+        "entry_point",
+        "entry_point_git_blob_sha1",
+        "source_language",
+        "native_cpp_frontend",
+        "actual_cli"
+      ],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "entry_point": { "type": "string", "minLength": 1 },
+        "entry_point_git_blob_sha1": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "source_language": { "type": "string", "minLength": 1 },
+        "native_cpp_frontend": { "type": "boolean" },
+        "actual_cli": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "binary_distribution": {
+      "type": "object",
+      "required": ["status", "members"],
+      "properties": {
+        "status": { "enum": ["NOT_PUBLISHED", "APPROVED"] },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "size_bytes",
+              "sha256",
+              "machine",
+              "optional_header",
+              "subsystem"
+            ],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "size_bytes": { "type": "integer", "minimum": 1 },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "machine": { "const": "0x8664" },
+              "optional_header": { "const": "0x020B" },
+              "subsystem": { "type": "integer", "minimum": 1, "maximum": 16 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "engine_driver_contract": {
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "required_cli",
+        "compatibility_gate",
+        "qualification_disposition"
+      ],
+      "properties": {
+        "id": { "const": "sharnou-engine-cxx-driver/1" },
+        "status": { "enum": ["NOT_COMPATIBLE", "ACCEPTED"] },
+        "required_cli": { "type": "array", "items": { "type": "string" } },
+        "compatibility_gate": { "type": "string", "minLength": 1 },
+        "qualification_disposition": { "enum": ["ACCEPT", "REVISE", "DEFER", "EXCLUDE"] },
+        "evidence": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

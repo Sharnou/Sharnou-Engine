@@ -100,6 +100,24 @@ The current E0.3 candidate uses the versioned `pe_import_profile` in `toolchain/
 
 The current build verifier reads the expected DLL/API arrays from `toolchain/compiler.lock.json`; the profile is no longer intended to exist only as a duplicated hard-coded list in the verifier source. The independent PE parser must derive the actual DLL/API names from the generated executable and compare those bytes-derived observations with the locked profile.
 
+The locked normal-import profile also freezes **all ten ordered import-descriptor rows**, not just the deduplicated set of DLL names and API names. This is necessary because a verifier based only on sets can miss a descriptor reorder, a DLL-to-descriptor reassignment, or a symbol moving into the wrong descriptor while the global set remains unchanged. The ordered mapping is stored in `pe_import_profile.import_descriptor_rows`; each row contains one DLL name and the ordered symbol list read from its lookup thunk table.
+
+The currently observed rows are:
+1. `KERNEL32.dll`: `GetStdHandle`, `WriteFile`, `ExitProcess`.
+2. `USER32.dll`: `wsprintfA`.
+3. `KERNEL32.dll`: `CreateFileA`, `GetFileSizeEx`, `ReadFile`, `CloseHandle`, `GetModuleHandleA`, `CreateThread`, `WaitForSingleObject`, `CreateMutexA`, `ReleaseMutex`.
+4. `USER32.dll`: `CreateWindowExA`, `ShowWindow`, `UpdateWindow`, `PeekMessageA`, `TranslateMessage`, `DispatchMessageA`, `DestroyWindow`.
+5. `D3D11.dll`: `D3D11CreateDeviceAndSwapChain`.
+6. `DXGI.dll`: `CreateDXGIFactory`.
+7. `KERNEL32.dll`: `QueryPerformanceCounter`, `QueryPerformanceFrequency`.
+8. `USER32.dll`: `IsWindow`.
+9. `D3DCOMPILER_47.dll`: `D3DCompile`.
+10. `USER32.dll`: `RegisterClassExA`, `DefWindowProcA`.
+
+The independent PE verifier now checks each descriptor row in order, including its DLL name and complete ordered API list. It also validates that every complete IAT range, including its null terminator, is within `IMAGE_DIRECTORY_ENTRY_IAT`, and that the IAT ranges belonging to separate descriptors do not overlap.
+
+The exact Windows PE test script uses the two actual build outputs as positive inputs and derives mutated hostile fixtures from the built EXE. Its current regression corpus includes malformed/missing descriptor fields, unmapped name and lookup RVAs, non-ASCII and unterminated DLL/API strings, truncated or unterminated descriptor/thunk arrays, overlapping and undersized IAT regions, reordered descriptors, DLL-to-descriptor reassignment with the same global DLL set, and reordered symbols within a descriptor. These tests exercise the declared normal-import parser; they do not establish delay-import, forwarded-export, bound-import, dynamic-load, TLS, CLR, exception/unwind or loaded-module closure.
+
 The E0.3 runtime candidate extends the bounded bootstrap with:
 
 - Indexed D3D11 triangle rendering using a three-vertex, three-index triangle-list draw.

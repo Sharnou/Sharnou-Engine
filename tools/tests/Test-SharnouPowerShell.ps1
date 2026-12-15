@@ -8,6 +8,7 @@ $policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
 $policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
 $assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
 $packageManifestGenerator = Join-Path $repoRoot 'tools\new-runtime-package-manifest.ps1'
+$packageManifestSchema = Join-Path $repoRoot 'tools\schemas\sharnou-runtime-package-1.schema.json'
 $powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $script:passed = 0
 $script:failed = 0
@@ -439,6 +440,7 @@ try {
             policy_rules=(Get-FileIdentity $policyRules)
             asset_pack=(Get-FileIdentity $assetPack)
             package_manifest_generator=(Get-FileIdentity $packageManifestGenerator)
+            package_manifest_schema=(Get-FileIdentity $packageManifestSchema)
             regression_tests=(Get-FileIdentity $PSCommandPath)
         }
         cases=@($script:cases.ToArray())

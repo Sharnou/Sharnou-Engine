@@ -178,7 +178,7 @@ Invoke-PolicyCase -Name 'native system CMake invocation is rejected' -Files @(
 ) -ExpectedPass $false
 
 Invoke-PolicyCase -Name 'workflow run CMake invocation is rejected' -Files @(
-    @{ path = '.github/workflows/build.yml'; content = 'steps: - name: forbidden run: cmake --version' }
+    @{ path = '.github/workflows/build.yml'; content = 'run: cmake --version' }
 ) -ExpectedPass $false
 
 Invoke-PolicyCase -Name 'comments and output strings are not invocations' -Files @(

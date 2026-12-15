@@ -121,7 +121,7 @@ jobs:
           foreach ($case in $report.tests) {
             Write-Host ("FIXTURE_RESULT " + $case.name + " " + $case.outcome + $(if ($case.PSObject.Properties["detail"] -and $case.detail) { " " + $case.detail } else { "" }))
           }
-          if ($report.schema -ne 'sharnou-gltf-transport-tests/1' -or $report.passed -ne 10 -or $report.failed -ne 0) {
+          if ($report.schema -ne 'sharnou-gltf-transport-tests/1' -or $report.passed -ne 11 -or $report.failed -ne 0) {
             throw "glTF transport regression tests failed: $output"
           }
           Write-Host "PASS: glTF transport fixtures $($report.passed)/$($report.total)."

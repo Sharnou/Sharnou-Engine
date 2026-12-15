@@ -2,6 +2,13 @@
 param([string]$EvidenceDirectory = ".\Build\Evidence\DG-0.2B.5")
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+$acceptedRunnerImages = @("20261129.381.1", "20261207.389.1", "20261213.394.1")
+$os = Get-CimInstance -ClassName Win32_OperatingSystem
+if ($env:RUNNER_OS -ne "Windows" -or $env:RUNNER_ARCH -ne "X64" -or
+    $os.BuildNumber -ne "20348" -or $env:ImageOS -ne "win22" -or
+    $acceptedRunnerImages -notcontains $env:ImageVersion) {
+    throw "B.4/B.5 verifier requires Windows Server 2022 build 20348 AMD64 on an explicitly accepted win22 image. Actual: $($os.Caption) build $($os.BuildNumber), $env:RUNNER_ARCH, $env:ImageOS $env:ImageVersion."
+}
 $Out=[IO.Path]::GetFullPath($EvidenceDirectory)
 $Checks=[Collections.Generic.List[object]]::new()
 
@@ -424,7 +431,7 @@ $runText+=("Independent verifier: {0}/{1} passed; failed={2}; disposition={3}{4}
 $manifestLines=[Collections.Generic.List[string]]::new()
 $manifestLines.Add("DG-0.2B.5 SHA-256 manifest; excludes itself.")
 $manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
+$manifestLines.Add(("SDK include: 10.0.26100.0; runner image: {0} {1}" -f $env:ImageOS, $env:ImageVersion))
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse|Sort-Object FullName)){
     if($file.Name -eq "DG-0.2B.5-Hashes.txt"){continue}
     $data=[IO.File]::ReadAllBytes($file.FullName)

@@ -140,16 +140,23 @@ $manifest = [pscustomobject]@{
 }
 $json = $manifest | ConvertTo-Json -Depth 8
 $tempPath = $outputFullPath + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
+$backupPath = $outputFullPath + '.' + [Guid]::NewGuid().ToString('N') + '.bak'
 try {
     [System.IO.File]::WriteAllText($tempPath, $json + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
     if (Test-Path -LiteralPath $outputFullPath -PathType Leaf) {
-        [System.IO.File]::Replace($tempPath, $outputFullPath, $null)
+        [System.IO.File]::Replace($tempPath, $outputFullPath, $backupPath)
+        if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+            Remove-Item -LiteralPath $backupPath -Force
+        }
     } else {
         [System.IO.File]::Move($tempPath, $outputFullPath)
     }
 } finally {
     if (Test-Path -LiteralPath $tempPath -PathType Leaf) {
         Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+        Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
     }
 }
 

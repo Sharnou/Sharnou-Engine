@@ -1,0 +1,107 @@
+name: Sharnou Engine PowerShell Parser Closure
+
+on:
+  push:
+    branches:
+      - "implementation/ps-eng-0-2-*"
+    paths:
+      - "toolchain/**.ps1"
+      - "tools/**.ps1"
+      - "tools/**.psm1"
+      - "tools/**.psd1"
+      - ".github/workflows/powershell-parser-closure.yml"
+  pull_request:
+    paths:
+      - "toolchain/**.ps1"
+      - "tools/**.ps1"
+      - "tools/**.psm1"
+      - "tools/**.psd1"
+      - ".github/workflows/powershell-parser-closure.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parser-and-utility-closure:
+    name: $@@{{ matrix.name }} PowerShell parser and utility regression
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows-PowerShell-5.1
+            shell: powershell
+            major: 5
+            minor: 1
+          - name: PowerShell-7
+            shell: pwsh
+            major: 7
+            minor: 0
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record host and source identity
+        shell: $@@{{ matrix.shell }}
+        env:
+          EXPECTED_MAJOR: $@@{{ matrix.major }}
+          EXPECTED_MINOR: $@@{{ matrix.minor }}
+        run: |
+          Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
+          Write-Host "RUNNER_OS=$env:RUNNER_OS"
+          Write-Host "RUNNER_ARCH=$env:RUNNER_ARCH"
+          Write-Host "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
+          Write-Host "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
+          if ($PSVersionTable.PSVersion.Major -ne [int]$env:EXPECTED_MAJOR) {
+            throw "Unexpected PowerShell major version."
+          }
+          if ([int]$env:EXPECTED_MINOR -gt 0 -and $PSVersionTable.PSVersion.Minor -ne [int]$env:EXPECTED_MINOR) {
+            throw "Unexpected PowerShell minor version."
+          }
+
+      - name: Run repository-wide active PowerShell parser closure
+        shell: $@@{{ matrix.shell }}
+        continue-on-error: true
+        run: .\tools\tests\Test-SharnouPowerShellParser.ps1
+
+      - name: Run existing PowerShell utility positive and negative fixtures
+        shell: $@@{{ matrix.shell }}
+        continue-on-error: true
+        run: .\tools\tests\Test-SharnouPowerShell.ps1
+
+      - name: Verify machine-readable parser and utility reports
+        if: always()
+        shell: $@@{{ matrix.shell }}
+        run: |
+          $parserPath = ".\Build\Evidence\PowerShellParserClosure.json"
+          $utilityPath = ".\Build\Evidence\PowerShellRegression.json"
+          if (-not (Test-Path -LiteralPath $parserPath -PathType Leaf)) { throw "Parser closure report missing." }
+          if (-not (Test-Path -LiteralPath $utilityPath -PathType Leaf)) { throw "PowerShell utility regression report missing." }
+
+          $parser = Get-Content -LiteralPath $parserPath -Raw | ConvertFrom-Json
+          $utility = Get-Content -LiteralPath $utilityPath -Raw | ConvertFrom-Json
+          if ($parser.schema -ne "sharnou-powershell-parser-closure/1") { throw "Unexpected parser report schema." }
+          if ($utility.schema -ne "sharnou-powershell-regression/1") { throw "Unexpected utility report schema." }
+
+          Write-Host "PARSER_OUTCOME=$($parser.outcome)"
+          Write-Host "PARSER_FILES=$($parser.scanned_file_count)"
+          Write-Host "PARSER_ERRORS=$($parser.parser_error_count)"
+          Write-Host "UTILITY_OUTCOME=$($utility.outcome)"
+          Write-Host "UTILITY_PASSED=$($utility.passed)"
+          Write-Host "UTILITY_FAILED=$($utility.failed)"
+
+          if ($parser.outcome -ne "PASS" -or $parser.parser_error_count -ne 0) { throw "Repository-wide PowerShell parser closure failed." }
+          if ($utility.outcome -ne "PASS" -or $utility.failed -ne 0) { throw "PowerShell utility regression suite failed." }
+
+      - name: Upload exact-head PowerShell evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-PowerShell-Closure-$@@{{ matrix.name }}-$@@{{ github.sha }}
+          path: |
+            Build/Evidence/PowerShellParserClosure.json
+            Build/Evidence/PowerShellRegression.json
+          if-no-files-found: error
+          retention-days: 30

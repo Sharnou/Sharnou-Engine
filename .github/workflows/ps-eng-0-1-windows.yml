@@ -70,7 +70,7 @@ jobs:
           $logPath = Join-Path $evidenceRoot 'repository-policy.log'
           $start = New-Object System.Diagnostics.ProcessStartInfo
           $start.FileName = 'powershell.exe'
-          $start.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\tools\sharnou-policy.ps1"'
+          $start.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\tools\sharnou-policy.ps1" -Root "' + $env:GITHUB_WORKSPACE + '"'
           $start.WorkingDirectory = $env:GITHUB_WORKSPACE
           $start.UseShellExecute = $false
           $start.CreateNoWindow = $true

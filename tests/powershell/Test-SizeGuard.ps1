@@ -101,7 +101,7 @@ function Invoke-GuardCase {
         case = $Name
         expected = if ($ExpectedPass) { 'PASS' } else { 'REJECT' }
         observed = if ($rejected) { 'REJECT' } else { 'PASS' }
-        detail = if ($rejected) { $failure } else { 'Validated manifest, binary closure, byte lengths and SHA-256.' }
+        detail = if ($rejected) { 'Observed expected fail-closed rejection.' } else { 'Validated manifest, binary closure, byte lengths and SHA-256.' }
     })
 }
 

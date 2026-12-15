@@ -54,10 +54,10 @@ function Test-ActiveCommandLine {
     $singleQuoted = "'" + "[^']*" + $tool + "'"
     $unquoted = '\S*' + $tool
     $directCommand = '(?i)^\s*(?:&\s*)?(?:' + $doubleQuoted + '|' + $singleQuoted + '|' + $unquoted + ')(?:\s|$)'
-    $processLaunch = '(?i)\b(?:Start-Process|Start-Job)\b[^\r\n]*\b' + $tool + '\b'
-    $cmdShell = '(?i)\bcmd(?:\.exe)?\s+/c\b[^\r\n]*\b' + $tool + '\b'
-    $nestedPowerShell = '(?i)\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]*\s+-command(?:\s+|=)[^\r\n]*\b' + $tool + '\b'
-    $nativeProcess = '(?i)\b(?:system|_wsystem|CreateProcessA|CreateProcessW|ShellExecuteA|ShellExecuteW)\s*\([^\r\n]*\b' + $tool + '\b'
+    $processLaunch = '(?i)^\s*(?:\$[A-Za-z_]\w*\s*=\s*)?(?:Start-Process|Start-Job)\b[^\r\n]*\b' + $tool + '\b'
+    $cmdShell = '(?i)^\s*(?:cmd(?:\.exe)?\s+/c|start(?:\.exe)?\s+)\b[^\r\n]*\b' + $tool + '\b'
+    $nestedPowerShell = '(?i)^\s*(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]*\s+-command(?:\s+|=)[^\r\n]*\b' + $tool + '\b'
+    $nativeProcess = '(?i)^\s*(?:(?:int|auto|bool|DWORD|void)\s+\w+\s*=\s*|(?:int|void)\s+main\s*\([^)]*\)\s*\{\s*(?:return\s+)?|return\s+)?(?:std::)?(?:system|_wsystem|CreateProcessA|CreateProcessW|ShellExecuteA|ShellExecuteW)\s*\([^\r\n]*\b' + $tool + '\b'
 
     # YAML run entries may place a command on the same line as the run key.
     $candidate = $candidate -replace '^\s*run:\s*', ''

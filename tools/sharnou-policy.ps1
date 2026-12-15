@@ -101,7 +101,7 @@ $forbiddenFiles = @(
     '*.vcxproj',
     '*.vcxproj.filters'
 )
-$activeExtensions = @('.ps1', '.cmd', '.bat', '.yml', '.yaml', '.cpp', '.c', '.cc', '.h', '.hpp')
+$activeExtensions = @('.ps1', '.psm1', '.psd1', '.cmd', '.bat', '.sh', '.yml', '.yaml', '.cpp', '.c', '.cc', '.cxx', '.h', '.hpp', '.hxx')
 $violations = [System.Collections.Generic.List[object]]::new()
 $filesScanned = 0
 $contentFilesScanned = 0

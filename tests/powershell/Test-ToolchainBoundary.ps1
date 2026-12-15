@@ -159,15 +159,16 @@ try {
         '-Compiler', $amd64Path,
         '-Output', $buildOutput
     )
+    $buildOutputText = $build.stdout + [Environment]::NewLine + $build.stderr
     Assert-Case -Name 'build wrapper blocks an unqualified AMD64 compiler' -Passed (
         $build.exitCode -ne 0 -and
-        $build.stdout.Contains('ENGINE_BUILD_BLOCKED:') -and
-        $build.stdout.Contains('NOT PROVEN') -and
+        $buildOutputText.Contains('ENGINE_BUILD_BLOCKED:') -and
+        $buildOutputText.Contains('NOT PROVEN') -and
         -not (Test-Path -LiteralPath $buildOutput)
     ) -Detail 'Build exits before the compiler invocation and produces no executable.'
 
     Assert-Case -Name 'blocked compiler status is not described as product build success' -Passed (
-        $build.stdout -notmatch '(?i)ENGINE_BUILD_RESULT=PASS|PASS:\s+.*SharnouEngine\.exe'
+        $buildOutputText -notmatch '(?i)ENGINE_BUILD_RESULT=PASS|PASS:\s+.*SharnouEngine\.exe'
     ) -Detail 'No product-build success marker is emitted for the unqualified compiler candidate.'
 }
 finally {

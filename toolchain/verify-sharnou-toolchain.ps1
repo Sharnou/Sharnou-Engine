@@ -92,7 +92,10 @@ try {
         $lockCompiler.source.language -cne 'Sharnou' -or
         $lockCompiler.command_line.profile -cne 'sharnou-stage0-powershell/1' -or
         @($lockCompiler.command_line.parameters).Count -ne 3 -or
-        ($lockCompiler.command_line.parameters -join '|') -cne '-Source|-Output|-OutputKind') {
+        ($lockCompiler.command_line.parameters -join '|') -cne '-Source|-Output|-OutputKind' -or
+        $lockCompiler.command_line.accepts_cpp -ne $false -or
+        $contractCompiler.download_if_missing -ne $false -or
+        $contractCompiler.fail_closed_if_missing -ne $true) {
         Write-CompilerGateBlocked -Code 'COMPILER_SOURCE_IDENTITY_INVALID' -Message 'Compiler source/Stage0 identity does not match the declared pin contract.' -ExitCode 7
     }
 

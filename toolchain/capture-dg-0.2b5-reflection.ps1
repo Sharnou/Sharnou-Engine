@@ -88,7 +88,8 @@ Log "DG-0.2B.5 source-only ID3D11ShaderReflection interface and vtable capture."
 Log "No compiler, DLL load, COM activation, D3DReflect, reflection method, QueryInterface, callback or runtime vtable inspection is performed."
 if($env:RUNNER_OS -ne "Windows" -or $env:RUNNER_ARCH -ne "X64"){throw "Windows AMD64 runner required."}
 $os=Get-CimInstance -ClassName Win32_OperatingSystem
-if($os.BuildNumber -ne "20348" -or $env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1"){throw "Runner image does not match accepted B.1-B.4 image."}
+$acceptedRunnerImages = @('20261129.381.1', '20261207.389.1', '20261213.394.1')
+if($os.BuildNumber -ne "20348" -or $env:ImageOS -ne "win22" -or $acceptedRunnerImages -notcontains $env:ImageVersion){throw "Runner must be Windows Server 2022 build 20348 on an explicitly accepted win22 image. Actual: $($env:ImageOS) $($env:ImageVersion)."}
 $pf86=[Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
 $sdkRoot=Join-Path (Join-Path $pf86 "Windows Kits\10\Include") $SdkVersion
 if(!(Test-Path -LiteralPath $sdkRoot -PathType Container)){throw "Pinned Windows SDK include directory missing."}

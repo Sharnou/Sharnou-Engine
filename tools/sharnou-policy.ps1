@@ -40,19 +40,33 @@ function Remove-CommentOnlyLine {
 
 function Get-ForbiddenToolInvocation {
     param([string]$Line, [string[]]$Tools)
-    foreach ($tool in $Tools) {
+
+    foreach ($toolValue in $Tools) {
+        $tool = [string]$toolValue
+        if ([string]::IsNullOrWhiteSpace($tool)) { continue }
         $escaped = [regex]::Escape($tool)
-        $binary = $escaped + '(?:\.exe)?'
-        $patterns = @(
-            '(?i)^\s*(?:&\s*)?(?:"[^"]*\\)?' + $binary + '(?=\s|$|["''])',
-            '(?i)\bStart-Process\b[^\r\n]*\b' + $binary + '(?=\s|$|["''])',
-            '(?i)\bProcessStartInfo\b[^\r\n]*\b' + $binary + '(?=\s|$|["''])',
-            '(?i)\b(?:cmd|cmd\.exe)\b[^\r\n]*/(?:c|k)\s+[^;\r\n]*\b' + $binary + '(?=\s|$|["''])',
-            '(?i)\b(?:powershell|powershell\.exe|pwsh|pwsh\.exe)\b[^\r\n]*-(?:command|c)\s+[^;\r\n]*\b' + $binary + '(?=\s|$|["''])',
-            '(?i)\b(?:System\.Diagnostics\.)?Process\]::Start\s*\([^\r\n]*\b' + $binary + '(?=\s|$|["''])'
+        $tokenPattern = '(?i)(?<![A-Za-z0-9_])' + $escaped + '(?:\.exe)?(?![A-Za-z0-9_])'
+        if (-not [System.Text.RegularExpressions.Regex]::IsMatch($Line, $tokenPattern)) { continue }
+
+        $directPattern = '^\s*(?:&\s*)?(?:"[^"]*[\\/])?' + $escaped + '(?:\.exe)?(?=\s|$|["''])'
+        $directInvocation = [System.Text.RegularExpressions.Regex]::IsMatch(
+            $Line, $directPattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
         )
-        foreach ($pattern in $patterns) {
-            if ($Line -match $pattern) { return $tool }
+        $processInvocation = [System.Text.RegularExpressions.Regex]::IsMatch(
+            $Line, '\b(?:Start-Process|ProcessStartInfo)\b|\bProcess\]::Start\s*\(',
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
+        )
+        $cmdWrapper = [System.Text.RegularExpressions.Regex]::IsMatch(
+            $Line, '\bcmd(?:\.exe)?\b[^\r\n]*/(?:c|k)\s+',
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
+        )
+        $powershellWrapper = [System.Text.RegularExpressions.Regex]::IsMatch(
+            $Line, '\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]*-(?:command|c)\s+',
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
+        )
+
+        if ($directInvocation -or $processInvocation -or $cmdWrapper -or $powershellWrapper) {
+            return $tool
         }
     }
     return $null

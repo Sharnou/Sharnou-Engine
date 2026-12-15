@@ -177,7 +177,7 @@
     "observed_mismatches": [
       {
         "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
-        "vendored_blob_sha1": "6daf59cd99954c8da3a8358b8ba92c3f31dd7a66a",
+        "vendored_blob_sha1": "6daf59cd99954c8da3a8358bba92c3f31dd7a66a",
         "upstream_blob_sha1_at_declared_commit": "ee01ef77b068df5d149934fbf463c43b34c54bf3"
       },
       {

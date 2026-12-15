@@ -7,13 +7,46 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $Path,
 
-    [long] $MaxOutputBytes = 1GB,
+    [long] $MaxOutputBytes = 256MB,
 
     [switch] $Force
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+function Get-GzipCrc32 {
+    param([Parameter(Mandatory = $true)][string] $Path)
+
+    [uint32[]]$table = New-Object 'System.UInt32[]' 256
+    [uint32]$polynomial = 0xEDB88320
+    for ($i = 0; $i -lt 256; $i++) {
+        [uint32]$value = [uint32]$i
+        for ($bit = 0; $bit -lt 8; $bit++) {
+            if (($value -band [uint32]1) -ne 0) {
+                $value = [uint32](($value -shr 1) -bxor $polynomial)
+            } else {
+                $value = [uint32]($value -shr 1)
+            }
+        }
+        $table[$i] = $value
+    }
+
+    [uint32]$crc = 0xFFFFFFFF
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        [byte[]]$buffer = New-Object byte[] 65536
+        while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            for ($offset = 0; $offset -lt $read; $offset++) {
+                $index = [int](($crc -bxor [uint32]$buffer[$offset]) -band 0xFF)
+                $crc = [uint32](($crc -shr 8) -bxor $table[$index])
+            }
+        }
+    } finally {
+        $stream.Dispose()
+    }
+    return [uint32]($crc -bxor [uint32]0xFFFFFFFF)
+}
 
 if ($MaxOutputBytes -le 0) { throw 'MaxOutputBytes must be greater than zero.' }
 $inputPath = [System.IO.Path]::GetFullPath($Path)
@@ -92,6 +125,7 @@ try {
         if ($sourceStream.Read($gzipTrailer, 0, $gzipTrailer.Length) -ne $gzipTrailer.Length) {
             throw 'Gzip transport trailer is truncated.'
         }
+        [uint32]$expectedCrc32 = [System.BitConverter]::ToUInt32($gzipTrailer, 0)
         [uint32]$expectedUncompressedBytes = [System.BitConverter]::ToUInt32($gzipTrailer, 4)
         $sourceStream.Seek(0, [System.IO.SeekOrigin]::Begin) | Out-Null
 
@@ -112,6 +146,10 @@ try {
         $destinationStream.Flush()
         if ([uint32]$transferred -ne $expectedUncompressedBytes) {
             throw "Gzip trailer size mismatch: expected=$expectedUncompressedBytes actual=$transferred. The stream is truncated or malformed."
+        }
+        $actualCrc32 = Get-GzipCrc32 -Path $tempPath
+        if ([uint32]$actualCrc32 -ne [uint32]$expectedCrc32) {
+            throw ('Gzip CRC32 mismatch: expected=0x{0:X8} actual=0x{1:X8}.' -f $expectedCrc32, $actualCrc32)
         }
     }
 } catch {

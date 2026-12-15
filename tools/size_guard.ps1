@@ -193,7 +193,7 @@ function Invoke-SharnouSizeGuard {
     $actualRuntimeBinaries = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction Stop |
         Where-Object { $_.Extension -in @('.exe', '.dll') })
     foreach ($actualBinary in $actualRuntimeBinaries) {
-        $relativeBinaryPath = $actualBinary.FullName.Substring($root.Length).TrimStart([char[]]@('\\', '/')).Replace('\\', '/')
+        $relativeBinaryPath = $actualBinary.FullName.Substring($root.Length).TrimStart([char[]]@('\', '/')).Replace('\', '/')
         Assert-NoReparsePoint -Path $actualBinary.FullName -Root $root
         if (-not $manifestRuntimePaths.Contains($relativeBinaryPath)) {
             throw "Unmanifested runtime binary is present in the package: $relativeBinaryPath"

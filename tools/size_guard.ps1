@@ -202,7 +202,6 @@ try {
         Stop-SizeGuard "required_runtime_members must include 'SharnouEngine.exe'."
     }
 
-    }
 
     # Enforce package closure: every file below the staging root, other than this
     # manifest, must appear exactly once in the manifest.

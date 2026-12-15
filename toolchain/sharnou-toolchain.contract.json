@@ -26,7 +26,8 @@
     "native_cpp_frontend": false,
     "download_if_missing": false,
     "external_compiler_fallback": false,
-    "fail_closed_on_pin_mismatch": true
+    "fail_closed_on_pin_mismatch": true,
+    "vendored_source_provenance": "REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED"
   },
   "pipeline": {
     "build": "toolchain/build-sharnou-engine.ps1",
@@ -71,7 +72,9 @@
       "dimensions": "960x540",
       "independent_verifier": "toolchain/verify-indexed-triangle-capture.ps1"
     },
-    "close_button_test": "Windows Server 2022 CI posts WM_SYSCOMMAND/SC_CLOSE to the actual process main-window handle and requires exit code 0"
+    "close_button_test": "Windows Server 2022 CI posts WM_SYSCOMMAND/SC_CLOSE to the actual process main-window handle and requires exit code 0",
+    "pe_import_profile": "toolchain/compiler.lock.json#pe_import_profile",
+    "pe_import_profile_scope": "Exact normal imports: five DLLs and 28 API symbols; delay/forwarded/dynamic/loaded-module closure remains separately unqualified."
   },
   "limitations": [
     "Existing C++ Engine sources are reference-only and are not compiled.",

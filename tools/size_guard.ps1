@@ -183,6 +183,23 @@ function Invoke-SharnouSizeGuard {
         }
     }
 
+    # The manifest must be closed over every executable and DLL physically present
+    # inside the package root. Otherwise an unlisted DLL could evade the 1 GiB total.
+    $manifestRuntimePaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($binaryRecord in $binaryRecords) {
+        $null = $manifestRuntimePaths.Add([string]$binaryRecord.path)
+    }
+
+    $actualRuntimeBinaries = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction Stop |
+        Where-Object { $_.Extension -in @('.exe', '.dll') })
+    foreach ($actualBinary in $actualRuntimeBinaries) {
+        $relativeBinaryPath = (Get-RelativePath -Base $root -Path $actualBinary.FullName).Replace('\', '/')
+        Assert-NoReparsePoint -Path $actualBinary.FullName -Root $root
+        if (-not $manifestRuntimePaths.Contains($relativeBinaryPath)) {
+            throw "Unmanifested runtime binary is present in the package: $relativeBinaryPath"
+        }
+    }
+
     $required = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($requiredPath in $document.requiredRuntimeBinaries) {
         $requiredValue = [string]$requiredPath

@@ -175,16 +175,15 @@ function Get-ActualPeProfile {
     }
     if (-not $terminated) { Fail-Evidence 'PE import descriptor array did not terminate.' }
 
-    $expectedModules = @('D3D11.dll', 'D3DCOMPILER_47.dll', 'DXGI.dll', 'KERNEL32.dll', 'USER32.dll')
-    $expectedSymbols = @(
-        'CloseHandle', 'CreateFileA', 'CreateMutexA', 'CreateThread',
-        'CreateWindowExA', 'CreateDXGIFactory', 'D3D11CreateDeviceAndSwapChain', 'D3DCompile', 'DefWindowProcA',
-        'DestroyWindow', 'DispatchMessageA', 'ExitProcess', 'GetFileSizeEx',
-        'GetModuleHandleA', 'GetStdHandle', 'IsWindow', 'PeekMessageA',
-        'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'ReadFile', 'RegisterClassExA',
-        'ReleaseMutex', 'ShowWindow', 'TranslateMessage', 'UpdateWindow',
-        'WaitForSingleObject', 'WriteFile', 'wsprintfA'
-    ) | Sort-Object
+    if ($null -eq $lock.pe_import_profile -or
+        [string]$lock.pe_import_profile.schema -cne 'sharnou-pe-import-profile/1') {
+        Fail-Evidence 'The compiler lock does not contain the required versioned PE import profile.'
+    }
+    $expectedModules = @($lock.pe_import_profile.import_modules | ForEach-Object { [string]$_ } | Sort-Object)
+    $expectedSymbols = @($lock.pe_import_profile.import_symbols | ForEach-Object { [string]$_ } | Sort-Object)
+    if ($expectedModules.Count -ne 5 -or $expectedSymbols.Count -ne 28) {
+        Fail-Evidence 'The pinned PE import profile must contain exactly five modules and 28 API symbols.'
+    }
     $actualModules = @($modules | Sort-Object)
     $actualSymbols = @($symbols | Sort-Object)
     if (($actualModules -join '|') -cne ($expectedModules -join '|')) {

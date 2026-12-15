@@ -196,6 +196,30 @@ try {
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_ACTIVE_INVOCATION')) 'active forbidden command rejected' $r.output
     Remove-Item -LiteralPath (Join-Path $policy 'src\bad.ps1') -Force
 
+    Save-Text (Join-Path $policy 'src\inline.ps1') "Write-Output 'ready'; cmake.exe --build ."
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('direct-command:cmake.exe')) 'PowerShell AST detects chained command invocation' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'src\inline.ps1') -Force
+
+    Save-Text (Join-Path $policy 'src\pipeline.ps1') 'Get-Location | cmake.exe --build .'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('direct-command:cmake.exe')) 'PowerShell AST detects pipeline command invocation' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'src\pipeline.ps1') -Force
+
+    Save-Text (Join-Path $policy 'src\literal.ps1') "Write-Output 'cmake.exe is mentioned as a literal, not executed'"
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SHARNOU_POLICY_RESULT=PASS')) 'PowerShell AST does not flag tool names inside ordinary string arguments' $r.output
+
+    Save-Text (Join-Path $policy 'chained.yml') 'run: echo ready && cmake.exe --build .'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('chained-command')) 'workflow validator detects chained shell tool invocation' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'chained.yml') -Force
+
+    Save-Text (Join-Path $policy 'chained.cmd') 'echo ready & cmake.exe --build .'
+    $r = Policy-Test $policy
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('chained-command')) 'batch validator detects chained shell tool invocation' $r.output
+    Remove-Item -LiteralPath (Join-Path $policy 'chained.cmd') -Force
+
     Save-Text (Join-Path $policy 'src\start-process.ps1') 'Start-Process -FilePath "cmake.exe" -ArgumentList "--build ."'
     $r = Policy-Test $policy
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('FORBIDDEN_ACTIVE_INVOCATION')) 'policy validator rejects Start-Process tool bootstrap' $r.output

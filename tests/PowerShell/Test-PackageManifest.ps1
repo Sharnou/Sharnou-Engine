@@ -216,11 +216,14 @@ try {
     $wrongManifestName = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-ManifestName manifest.json -Force'
     Assert-ManifestCase -Name 'non-canonical manifest filename rejected' -Result $wrongManifestName -ExpectedExitCode 1 -ExpectedDiagnostic 'ManifestName must be exactly'
 
-    $traversalRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments "-RequiredRuntimeMember '../escape.dll'"
-    Assert-ManifestCase -Name 'traversal in required-runtime path rejected' -Result $traversalRequired -ExpectedExitCode 1
+    $traversalRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-RequiredRuntimeMember SharnouEngine.exe ../escape.dll'
+    Assert-ManifestCase -Name 'traversal in required-runtime path rejected' -Result $traversalRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Required runtime member path is invalid'
 
-    $missingRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments "-RequiredRuntimeMember 'SharnouEngine.exe','Missing.dll'"
+    $missingRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-RequiredRuntimeMember SharnouEngine.exe Missing.dll'
     Assert-ManifestCase -Name 'missing explicitly required runtime member rejected' -Result $missingRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Required runtime member is missing'
+
+    $duplicateRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-RequiredRuntimeMember SharnouEngine.exe SharnouEngine.exe'
+    Assert-ManifestCase -Name 'duplicate explicitly required runtime member rejected' -Result $duplicateRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Duplicate required runtime member'
 
     Write-Host ("PACKAGE_MANIFEST_TESTS={0} passed={1} total={2}" -f $(if ($passed -eq $total) { 'PASS' } else { 'FAIL' }), $passed, $total)
     if ($passed -ne $total) {

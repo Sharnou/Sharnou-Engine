@@ -55,3 +55,7 @@ Decompression defaults to a 512 MiB output limit. Existing output is never repla
 \`.github/workflows/powershell-regression.yml\` runs \`tools/tests/Test-SharnouPowerShell.ps1\` on Windows Server 2022 using Windows PowerShell 5.1. The test report is written to \`Build/Evidence/PowerShellRegression.json\` and uploaded as a workflow artifact.
 
 This job qualifies only the tested PowerShell utility behavior on its exact source revision. It does not build, execute, package or qualify \`SharnouEngine.exe\`, and it does not supersede the compiler/build gates #83/#88/#89/#76 or the clean-host package gate #96.
+
+## Implementation candidate status — 2026-12-15
+
+The package size guard, policy validator, bounded glTF transport helper, versioned package schema and Windows PowerShell regression fixtures are implementation candidates on `implementation/ps-eng-0-1-clean-20261215`. Their exact-head Windows PowerShell 5.1 run and downloaded evidence review are pending. No Engine package, executable or runtime qualification is claimed.

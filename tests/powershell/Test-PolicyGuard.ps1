@@ -131,10 +131,8 @@ try {
 
     Invoke-PolicyCase -Name 'yaml-multiline-run-command' -ExpectedPass $false -ExpectedCode 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Populate {
         param($root)
-        Write-TestFile -Root $root -RelativePath '.github/workflows/build.yml' -Text "steps:
-  - name: forbidden
-    run: |
-      vcpkg install"
+        $yaml = "steps:" + [Environment]::NewLine + "  - name: forbidden" + [Environment]::NewLine + "    run: |" + [Environment]::NewLine + "      vcpkg install"
+        Write-TestFile -Root $root -RelativePath '.github/workflows/build.yml' -Text $yaml
     }
 
     Invoke-PolicyCase -Name 'native-source-process-launch' -ExpectedPass $false -ExpectedCode 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Populate {

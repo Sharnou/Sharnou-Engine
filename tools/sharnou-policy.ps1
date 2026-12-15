@@ -72,7 +72,10 @@ foreach ($file in $allFiles) {
         $parseErrors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$tokens, [ref]$parseErrors)
         if ($parseErrors.Count -gt 0) {
-            Add-PolicyViolation "UNPARSEABLE POWERSHELL: $relativePath"
+            foreach ($parseError in $parseErrors) {
+                $extent = $parseError.Extent
+                Add-PolicyViolation ("UNPARSEABLE POWERSHELL: {0}:{1}:{2}: {3}" -f $relativePath, $extent.StartLineNumber, $extent.StartColumnNumber, $parseError.Message)
+            }
             continue
         }
 

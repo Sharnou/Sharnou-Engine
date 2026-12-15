@@ -1,22 +1,44 @@
 [CmdletBinding()]
 param(
-    [string] $SourceRoot = (Join-Path $PSScriptRoot '..\src'),
-    [string] $Output = (Join-Path $PSScriptRoot '..\Build\Runtime\SharnouEngine.exe'),
+    [string] $SourceRoot = '',
+    [string] $Output = '',
     [string] $Compiler = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$repo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+
+# Resolve paths after the script file has been bound. This avoids relying on
+# automatic script-root variables during parameter default evaluation.
+$scriptFile = [string]$MyInvocation.MyCommand.Path
+if ([string]::IsNullOrWhiteSpace($scriptFile)) {
+    $scriptFile = [string]$PSCommandPath
+}
+if ([string]::IsNullOrWhiteSpace($scriptFile)) {
+    throw 'BUILD_GATE_BLOCKED: script path could not be resolved.'
+}
+$toolchainRoot = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($scriptFile))
+$repo = [System.IO.Path]::GetDirectoryName($toolchainRoot)
+if ([string]::IsNullOrWhiteSpace($repo)) {
+    throw 'BUILD_GATE_BLOCKED: repository root could not be resolved from the build script path.'
+}
+if ([string]::IsNullOrWhiteSpace($SourceRoot)) {
+    $SourceRoot = Join-Path $repo 'src'
+}
+if ([string]::IsNullOrWhiteSpace($Output)) {
+    $Output = Join-Path $repo 'Build\Runtime\SharnouEngine.exe'
+}
 
 Write-Host '=== Sharnou Engine native build gate ===' -ForegroundColor Cyan
 Write-Host 'Project: honour-war'
 Write-Host 'Target: Windows 10 x64'
 Write-Host 'Engine: SharnouEngine'
+Write-Host "BUILD_SCRIPT_PATH=$scriptFile"
+Write-Host "BUILD_REPOSITORY_ROOT=$repo"
 
-$contractPath = Join-Path $PSScriptRoot 'sharnou-toolchain.contract.json'
-$lockPath = Join-Path $PSScriptRoot 'compiler.lock.json'
-$verifierPath = Join-Path $PSScriptRoot 'verify-sharnou-toolchain.ps1'
+$contractPath = Join-Path $toolchainRoot 'sharnou-toolchain.contract.json'
+$lockPath = Join-Path $toolchainRoot 'compiler.lock.json'
+$verifierPath = Join-Path $toolchainRoot 'verify-sharnou-toolchain.ps1'
 
 foreach ($requiredFile in @($contractPath, $lockPath, $verifierPath)) {
     if (-not (Test-Path -LiteralPath $requiredFile -PathType Leaf)) {

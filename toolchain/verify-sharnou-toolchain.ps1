@@ -71,7 +71,17 @@ if ($optionalMagic -ne 0x020B) {
 }
 
 $file = Get-Item -LiteralPath $found
-$sha256 = (Get-FileHash -LiteralPath $found -Algorithm SHA256).Hash.ToLowerInvariant()
+$hashStream = $null
+$shaProvider = $null
+try {
+    $hashStream = [System.IO.File]::OpenRead($found)
+    $shaProvider = [System.Security.Cryptography.SHA256]::Create()
+    $sha256 = ([System.BitConverter]::ToString($shaProvider.ComputeHash($hashStream))).Replace('-', '').ToLowerInvariant()
+}
+finally {
+    if ($null -ne $shaProvider) { $shaProvider.Dispose() }
+    if ($null -ne $hashStream) { $hashStream.Dispose() }
+}
 
 # A valid AMD64 PE is only a binary-format observation. It does not prove that
 # the file implements the pinned Sharnou source language or the Engine build CLI.

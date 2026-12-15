@@ -72,9 +72,14 @@ function Invoke-GuardCase {
         [string]$ManifestPath,
         [string]$PackageRoot,
         [UInt64]$LimitBytes = 100,
-        [bool]$ExpectedPass
+        [bool]$ExpectedPass,
+        [string]$ReportPathOverride = ''
     )
-    $reportPath = Join-Path $temp ($Name + '.report.json')
+    $reportPath = if ([string]::IsNullOrWhiteSpace($ReportPathOverride)) {
+        Join-Path $temp ($Name + '.report.json')
+    } else {
+        $ReportPathOverride
+    }
     $actualPass = $false
     $errorText = ''
     try {
@@ -188,15 +193,84 @@ try {
     Remove-Item -LiteralPath (Join-Path $missingMember.root 'SharnouEngine.exe') -Force
     $results.Add((Invoke-GuardCase -Name 'manifest-listed-executable-must-exist' -ManifestPath $missingMember.manifest -PackageRoot $missingMember.root -ExpectedPass $false))
 
+    # Runtime-data files remain hash-checked and included in package closure, but the 1 GiB
+    # binary guard applies only to the primary EXE and runtime DLLs.
+    $runtimeData = New-PackageFixture -Name 'runtime-data-budget'
+    $dataDirectory = Join-Path $runtimeData.root 'Data'
+    New-Item -ItemType Directory -Path $dataDirectory -Force | Out-Null
+    $dataPath = Join-Path $dataDirectory 'scene.ktx2'
+    $dataBytes = New-Object byte[] 256
+    for ($i = 0; $i -lt $dataBytes.Length; $i++) { $dataBytes[$i] = [byte]($i % 251) }
+    [System.IO.File]::WriteAllBytes($dataPath, $dataBytes)
+    $runtimeData.document.members = @($runtimeData.document.members) + @([pscustomobject]@{
+        path = 'Data/scene.ktx2'
+        role = 'runtime-data'
+        bytes = $dataBytes.Length
+        sha256 = (Get-FileHash -LiteralPath $dataPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    })
+    Write-Utf8Json -Path $runtimeData.manifest -Value $runtimeData.document
+    $results.Add((Invoke-GuardCase -Name 'runtime-data-verified-but-excluded-from-binary-budget' -ManifestPath $runtimeData.manifest -PackageRoot $runtimeData.root -LimitBytes 4 -ExpectedPass $true))
+    $runtimeDataReportPath = Join-Path $temp 'runtime-data-verified-but-excluded-from-binary-budget.report.json'
+    $runtimeDataReport = Get-Content -LiteralPath $runtimeDataReportPath -Raw | ConvertFrom-Json
+    if ($runtimeDataReport.schema -cne 'sharnou-size-guard-report/2' -or
+        $runtimeDataReport.binary_total_bytes -ne 4 -or
+        $runtimeDataReport.runtime_data_total_bytes -ne 256 -or
+        $runtimeDataReport.package_total_bytes -ne 260 -or
+        $runtimeDataReport.limit_scope -cne 'primary-executable-and-runtime-dll') {
+        throw 'The size report did not separate runtime binaries from runtime data.'
+    }
+    $script:passed++
+
+    $dllBudget = New-PackageFixture -Name 'dll-counts-toward-binary-budget' -Files @{
+        'SharnouEngine.exe' = 'EXEC'
+        'Runtime/Renderer.dll' = 'DLL'
+    }
+    $results.Add((Invoke-GuardCase -Name 'runtime-dll-counted-in-binary-budget' -ManifestPath $dllBudget.manifest -PackageRoot $dllBudget.root -LimitBytes 6 -ExpectedPass $false))
+
+    $reportCollision = New-PackageFixture -Name 'report-collides-with-manifest'
+    $manifestBeforeCollision = (Get-FileHash -LiteralPath $reportCollision.manifest -Algorithm SHA256).Hash.ToLowerInvariant()
+    $results.Add((Invoke-GuardCase -Name 'report-cannot-overwrite-manifest' -ManifestPath $reportCollision.manifest -PackageRoot $reportCollision.root -ExpectedPass $false -ReportPathOverride $reportCollision.manifest))
+    $manifestAfterCollision = (Get-FileHash -LiteralPath $reportCollision.manifest -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($manifestAfterCollision -cne $manifestBeforeCollision) {
+        throw 'A colliding ReportPath overwrote the package manifest.'
+    }
+    $script:passed++
+
     $positiveReport = Join-Path $temp 'valid-under-limit.report.json'
     if (-not (Test-Path -LiteralPath $positiveReport -PathType Leaf)) {
         $diagnostics = $results | ConvertTo-Json -Depth 8
         throw ('Positive case did not emit its machine-readable report. Prior case results: ' + $diagnostics)
     }
     $report = Get-Content -LiteralPath $positiveReport -Raw | ConvertFrom-Json
-    if ($report.schema -cne 'sharnou-size-guard-report/1' -or $report.outcome -cne 'PASS' -or
-        $report.total_bytes -ne 4 -or $report.member_count -ne 1 -or
-        $report.manifest_sha256 -notmatch '^[0-9a-f]{64}$') {
+    if ($report.schema -cne 'sharnou-size-guard-report/2' -or $report.outcome -cne 'PASS' -or
+        $report.binary_total_bytes -ne 4 -or $report.runtime_data_total_bytes -ne 0 -or
+        $report.package_total_bytes -ne 4 -or $report.member_count -ne 1 -or
+        $report.binary_member_count -ne 1 -or $report.runtime_data_member_count -ne 0 -or
+        $report.manifest_sha256 -notmatch '^[0-9a-f]{64}
+        throw 'Machine-readable size-guard report did not match the accepted package facts.'
+    }
+    $script:passed++
+
+    $outcome = [pscustomobject]@{
+        schema = 'sharnou-size-guard-tests/1'
+        outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
+        passed = $script:passed
+        failed = $script:failed
+        total = $script:passed + $script:failed
+        cases = @($results.ToArray())
+        failures = @($script:failures.ToArray())
+    }
+    $json = $outcome | ConvertTo-Json -Depth 10
+    Write-Output $json
+    if ($script:failed -ne 0) {
+        throw "Size guard tests failed: $($script:failed) failure(s)."
+    }
+} finally {
+    if (Test-Path -LiteralPath $temp) {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+) {
         throw 'Machine-readable size-guard report did not match the accepted package facts.'
     }
     $script:passed++

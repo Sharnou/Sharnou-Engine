@@ -99,7 +99,7 @@ function Test-ForbiddenToolInvocation {
     $toolPrefix = '(?:[A-Za-z]:[^\x22\x27]*[\\/])?'
     $quotePrefix = '[\x22\x27]?'
     $direct = '^\s*(?:&\s*)?' + $quotePrefix + $toolPrefix + '(?:' + $ToolAlternation + ')(?:\.exe)?(?=[\x22\x27]?\s|$)'
-    $startProcess = '(?i)\bStart-Process(?:\s+-FilePath)?\s+' + $quotePrefix + $toolPrefix + '(?:' + $ToolAlternation + ')(?:\.exe)?(?=[\x22\x27]?\s|$)'
+    $startProcess = '(?i)^\s*(?:&\s*)?Start-Process(?:\s+-FilePath)?\s+' + $quotePrefix + $toolPrefix + '(?:' + $ToolAlternation + ')(?:\.exe)?(?=[\x22\x27]?\s|$)'
     $nativeProcess = '(?i)\b(?:system|_popen|popen)\s*\(\s*[\x22\x27]\s*' + $toolPrefix + '(?:' + $ToolAlternation + ')(?:\.exe)?(?=[\x22\x27\s])'
 
     $candidate = $Line

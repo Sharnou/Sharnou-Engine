@@ -55,6 +55,242 @@ function Remove-PolicyComments {
     )
 
     switch ($Extension.ToLowerInvariant()) {
+        { $_ -in @('.ps1', '.psm1', '.psd1') } {
+            $Text = [regex]::Replace($Text, '(?s)<#.*?#>', '')
+            $Text = [regex]::Replace($Text, '(?m)^\s*#.*
+            $Text = [regex]::Replace($Text, '(?s)/\*.*?\*/', '')
+            $Text = [regex]::Replace($Text, '(?m)^\s*//.*$', '')
+            break
+        }
+        { $_ -in @('.cmd', '.bat') } {
+            $Text = [regex]::Replace($Text, '(?im)^\s*(?:REM\b|::).*$','')
+            break
+        }
+        { $_ -in @('.yml', '.yaml') } {
+            $Text = [regex]::Replace($Text, '(?m)^\s*#.*$', '')
+            break
+        }
+    }
+    return $Text
+}
+
+function Test-PowerShellToolInvocation {
+    param([Parameter(Mandatory = $true)][string] $Text)
+
+    $tokens = $null
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tokens, [ref]$parseErrors)
+    if (@($parseErrors).Count -gt 0) {
+        return [pscustomobject]@{
+            violation = $false
+            fallback = $true
+            parse_error_count = @($parseErrors).Count
+            code = ''
+            detail = 'PowerShell AST parsing reported syntax diagnostics; bounded lexical policy fallback was used.'
+        }
+    }
+
+    $commands = $ast.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.CommandAst]
+    }, $true)
+
+    $forbiddenLeafPattern = '^(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?$'
+    $wrapperNames = @('powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', 'cmd', 'cmd.exe')
+
+    foreach ($command in $commands) {
+        $commandName = $command.GetCommandName()
+        if ([string]::IsNullOrWhiteSpace($commandName) -and $command.CommandElements.Count -gt 0) {
+            $head = $command.CommandElements[0]
+            if ($head -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                $commandName = $head.Value
+            }
+        }
+
+        if ([string]::IsNullOrWhiteSpace($commandName)) {
+            continue
+        }
+
+        $leaf = [System.IO.Path]::GetFileName($commandName.Trim([char[]]@([char]34, [char]39)))
+        if ($leaf -match $forbiddenLeafPattern) {
+            return [pscustomobject]@{
+                violation = $true
+                code = 'FORBIDDEN_ACTIVE_TOOL_INVOCATION'
+                detail = "PowerShell command invokes prohibited tool '$leaf'."
+            }
+        }
+
+        $extent = $command.Extent.Text
+        if ($leaf -ieq 'Start-Process' -and
+            $extent -match '(?i)(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?') {
+            return [pscustomobject]@{
+                violation = $true
+                code = 'FORBIDDEN_ACTIVE_TOOL_INVOCATION'
+                detail = 'Start-Process targets a prohibited build or game-development tool.'
+            }
+        }
+        if ($leaf -ieq 'Invoke-Expression' -and
+            $extent -match '(?i)(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?') {
+            return [pscustomobject]@{
+                violation = $true
+                code = 'DYNAMIC_PROHIBITED_TOOL_INVOCATION'
+                detail = 'Invoke-Expression contains a prohibited build or game-development tool token.'
+            }
+        }
+        if (($wrapperNames -contains $leaf.ToLowerInvariant()) -and
+            $extent -match '(?i)(?:-Command|-c\b|/c\b)[^\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?') {
+            return [pscustomobject]@{
+                violation = $true
+                code = 'FORBIDDEN_ACTIVE_TOOL_INVOCATION'
+                detail = 'A command-shell wrapper invokes a prohibited build or game-development tool.'
+            }
+        }
+    }
+
+    return [pscustomobject]@{
+        violation = $false
+        fallback = $false
+        parse_error_count = 0
+        code = ''
+        detail = ''
+    }
+}
+
+if (-not (Test-Path -LiteralPath $RootPath -PathType Container)) {
+    throw "SHARNOU_POLICY: repository root does not exist: $RootPath"
+}
+$root = [System.IO.Path]::GetFullPath($RootPath)
+$rootItem = Get-Item -LiteralPath $root -Force
+if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    throw 'SHARNOU_POLICY: repository root cannot be a reparse point or symbolic link.'
+}
+$script:rootPrefix = $root.TrimEnd([char[]]@([char]92, [char]47)) + [System.IO.Path]::DirectorySeparatorChar
+$script:violations = New-Object 'System.Collections.Generic.List[object]'
+$policyScriptPath = [System.IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
+
+$reportFullPath = $null
+if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
+    $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
+    if ($reportFullPath.StartsWith($script:rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $relativeReport = $reportFullPath.Substring($script:rootPrefix.Length).Replace([string][char]92, '/')
+        if (-not $relativeReport.StartsWith('Build/Evidence/', [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw 'SHARNOU_POLICY: an in-repository report must be under Build/Evidence/.'
+        }
+    }
+    $reportDirectory = Split-Path -Parent $reportFullPath
+    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
+    }
+    if (Test-Path -LiteralPath $reportFullPath) {
+        $reportItem = Get-Item -LiteralPath $reportFullPath -Force
+        if ($reportItem.PSIsContainer -or (($reportItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+            throw 'SHARNOU_POLICY: ReportPath must be a regular file, not a directory or reparse point.'
+        }
+    }
+}
+
+# These file rules are inherited from the existing Sharnou-only repository policy.
+$forbiddenFilePatterns = @(
+    'CMakeLists.txt',
+    'CMakePresets.json',
+    'vcpkg.json',
+    '*.sln',
+    '*.slnx',
+    '*.vcxproj',
+    '*.vcxproj.filters'
+)
+
+# Declarative JSON contracts and Markdown documentation are not executed command surfaces.
+$activeExtensions = @('.ps1', '.psm1', '.psd1', '.cmd', '.bat', '.yml', '.yaml', '.cpp', '.c', '.cc', '.h', '.hpp')
+$directInvocationPattern = '(?im)^\s*(?:-\s*)?(?:run:\s*)?(?:&\s*)?(?:(?:[^\s\\/]+)[\\/])*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?(?=\s|$)'
+$quotedInvocationPattern = '(?im)^\s*(?:(?:-\s*)?run:\s*)?(?:&\s*)?(?:"[^"\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?"|''[^''\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'')(?=\s|$)'
+$processInvocationPattern = '(?i)\bStart-Process\b[^\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'
+$wrapperInvocationPattern = '(?i)\b(?:powershell|pwsh|cmd)(?:\.exe)?\b[^\r\n]*(?:-Command|-c\b|/c\b)[^\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'
+$nativeProcessPattern = '(?i)\b(?:system|_wsystem|CreateProcess(?:A|W)?|ShellExecute(?:A|W)?)\s*\(\s*["][^"]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)'
+
+$files = @(Get-PolicyFiles -Root $root)
+if ($null -ne $reportFullPath) {
+    $files = @($files | Where-Object { -not $_.FullName.Equals($reportFullPath, [System.StringComparison]::OrdinalIgnoreCase) })
+}
+$scanned = 0
+$parserFallbackPaths = New-Object 'System.Collections.Generic.List[string]'
+foreach ($file in $files) {
+    $relative = $file.FullName.Substring($script:rootPrefix.Length).Replace([string][char]92, '/')
+
+    foreach ($pattern in $forbiddenFilePatterns) {
+        if ($file.Name -like $pattern) {
+            Add-PolicyViolation -Code 'FORBIDDEN_BUILD_FILE' -Path $relative -Detail "Repository policy forbids file pattern '$pattern'."
+            break
+        }
+    }
+
+    if ($file.FullName.Equals($policyScriptPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        continue
+    }
+    $extension = $file.Extension.ToLowerInvariant()
+    if ($activeExtensions -notcontains $extension) {
+        continue
+    }
+
+    $scanned++
+    try {
+        $content = [System.IO.File]::ReadAllText($file.FullName)
+    } catch {
+        Add-PolicyViolation -Code 'UNREADABLE_ACTIVE_FILE' -Path $relative -Detail "Could not read active source file: $($_.Exception.Message)"
+        continue
+    }
+
+    if ($extension -in @('.ps1', '.psm1', '.psd1')) {
+        $powerShellResult = Test-PowerShellToolInvocation -Text $content
+        if ($powerShellResult.fallback) {
+            $parserFallbackPaths.Add($relative)
+            $content = Remove-PolicyComments -Text $content -Extension $extension
+            if ($content -match $directInvocationPattern -or
+                $content -match $quotedInvocationPattern -or
+                $content -match $processInvocationPattern -or
+                $content -match $wrapperInvocationPattern -or
+                $content -match $nativeProcessPattern) {
+                Add-PolicyViolation -Code 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Path $relative -Detail 'Fallback lexical scan found an invocation matching the inherited prohibited-tool policy.'
+            }
+        } elseif ($powerShellResult.violation) {
+            Add-PolicyViolation -Code $powerShellResult.code -Path $relative -Detail $powerShellResult.detail
+        }
+    } else {
+        $content = Remove-PolicyComments -Text $content -Extension $extension
+        if ($content -match $directInvocationPattern -or
+            $content -match $quotedInvocationPattern -or
+            $content -match $processInvocationPattern -or
+            $content -match $wrapperInvocationPattern -or
+            $content -match $nativeProcessPattern) {
+            Add-PolicyViolation -Code 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Path $relative -Detail 'Active source contains an invocation matching the inherited prohibited-tool policy.'
+        }
+    }
+}
+
+$report = [pscustomobject]@{
+    schema = 'sharnou-source-policy-report/1'
+    outcome = if ($script:violations.Count -eq 0) { 'PASS' } else { 'FAIL' }
+    root = $root
+    scanned_active_files = $scanned
+    inventoried_files = $files.Count
+    powershell_ast_fallback_count = $parserFallbackPaths.Count
+    powershell_ast_fallback_paths = @($parserFallbackPaths.ToArray())
+    violation_count = $script:violations.Count
+    violations = @($script:violations.ToArray())
+}
+$json = $report | ConvertTo-Json -Depth 8
+
+if ($null -ne $reportFullPath) {
+    [System.IO.File]::WriteAllText($reportFullPath, $json + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+}
+Write-Output $json
+
+if ($script:violations.Count -gt 0) {
+    throw "SHARNOU_POLICY: found $($script:violations.Count) repository policy violation(s)."
+}
+, '')
+            break
+        }
         { $_ -in @('.cpp', '.c', '.cc', '.h', '.hpp') } {
             $Text = [regex]::Replace($Text, '(?s)/\*.*?\*/', '')
             $Text = [regex]::Replace($Text, '(?m)^\s*//.*$', '')

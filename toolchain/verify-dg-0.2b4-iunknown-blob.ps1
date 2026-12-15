@@ -293,7 +293,8 @@ $runText += ("Independent verifier: {0}/{1} passed; failures={2}; disposition={3
 $manifestLines=[Collections.Generic.List[string]]::new()
 $manifestLines.Add("DG-0.2B.4 SHA-256 manifest; excludes itself.")
 $manifestLines.Add("Source SHA: $env:GITHUB_SHA")
-$manifestLines.Add("SDK include: 10.0.26100.0; runner image: win22 20261129.381.1")
+$runnerOS=Get-CimInstance -ClassName Win32_OperatingSystem
+$manifestLines.Add("SDK include: 10.0.26100.0; runner OS: $($runnerOS.Caption) build $($runnerOS.BuildNumber); architecture: $env:RUNNER_ARCH; hosted image: $env:ImageOS $env:ImageVersion")
 foreach($file in @(Get-ChildItem -LiteralPath $Out -File -Recurse | Sort-Object FullName)){
     if($file.Name -eq "DG-0.2B.4-Hashes.txt"){continue}
     $bytes=[IO.File]::ReadAllBytes($file.FullName)

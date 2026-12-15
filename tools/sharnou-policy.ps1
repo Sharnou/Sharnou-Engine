@@ -7,6 +7,207 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+
+function Get-PolicyPowerShellAstInventory {
+    param([Parameter(Mandatory = $true)][string] $Path)
+
+    $tokens = $null
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        $Path, [ref]$tokens, [ref]$parseErrors
+    )
+    if ($parseErrors.Count -eq 0) {
+        $inventory = New-Object System.Collections.Generic.List[object]
+        foreach ($command in @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst]
+        }, $true))) {
+            $commandName = [string]$command.GetCommandName()
+            $filePathValue = ''
+            if ($commandName -ieq 'Start-Process') {
+                $elements = @($command.CommandElements)
+                $filePathExpression = $null
+                for ($i = 1; $i -lt $elements.Count; $i++) {
+                    $element = $elements[$i]
+                    if ($element -is [System.Management.Automation.Language.CommandParameterAst] -and
+                        $element.ParameterName -ieq 'FilePath') {
+                        if ($null -ne $element.Argument) {
+                            $filePathExpression = $element.Argument
+                        }
+                        elseif (($i + 1) -lt $elements.Count -and
+                            $elements[$i + 1] -isnot [System.Management.Automation.Language.CommandParameterAst]) {
+                            $filePathExpression = $elements[$i + 1]
+                        }
+                        break
+                    }
+                }
+                if ($null -eq $filePathExpression -and $elements.Count -gt 1 -and
+                    $elements[1] -isnot [System.Management.Automation.Language.CommandParameterAst]) {
+                    $filePathExpression = $elements[1]
+                }
+                if ($null -ne $filePathExpression) {
+                    if ($filePathExpression -is [System.Management.Automation.Language.StringConstantExpressionAst] -or
+                        $filePathExpression -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                        $filePathValue = [string]$filePathExpression.Value
+                    }
+                    else {
+                        $filePathValue = [string]$filePathExpression.Extent.Text
+                    }
+                    $filePathValue = $filePathValue.Trim('"', "'")
+                }
+            }
+            $inventory.Add([pscustomobject]@{
+                name = $commandName
+                line = [int]$command.Extent.StartLineNumber
+                start_process_file_path = $filePathValue
+            })
+        }
+        return [pscustomobject]@{
+            success = $true
+            parser = 'WindowsPowerShell'
+            parser_version = $PSVersionTable.PSVersion.ToString()
+            errors = @()
+            commands = @($inventory.ToArray())
+        }
+    }
+
+    # A small set of existing repository scripts use syntax that the legacy
+    # Windows PowerShell 5.1 parser rejects. Fall back to the installed
+    # PowerShell 7 parser; do not install or download any parser/toolchain.
+    $pwsh = Get-Command -Name 'pwsh.exe' -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($null -eq $pwsh) {
+        $firstError = $parseErrors[0]
+        return [pscustomobject]@{
+            success = $false
+            parser = 'WindowsPowerShell'
+            parser_version = $PSVersionTable.PSVersion.ToString()
+            errors = @([pscustomobject]@{
+                line = [int]$firstError.Extent.StartLineNumber
+                column = [int]$firstError.Extent.StartColumnNumber
+                message = [string]$firstError.Message
+            })
+            commands = @()
+        }
+    }
+
+    $helperPath = Join-Path ([System.IO.Path]::GetTempPath()) (
+        'Sharnou-PolicyAst-' + [Guid]::NewGuid().ToString('N') + '.ps1'
+    )
+    $helperSource = @'
+param([Parameter(Mandatory=$true)][string] $Path)
+$ErrorActionPreference = "Stop"
+$tokens = $null
+$parseErrors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($Path,[ref]$tokens,[ref]$parseErrors)
+if ($parseErrors.Count -gt 0) {
+    [pscustomobject]@{
+        success = $false
+        parser = "PowerShell"
+        parser_version = $PSVersionTable.PSVersion.ToString()
+        errors = @($parseErrors | ForEach-Object {
+            [pscustomobject]@{
+                line = [int]$_.Extent.StartLineNumber
+                column = [int]$_.Extent.StartColumnNumber
+                message = [string]$_.Message
+            }
+        })
+        commands = @()
+    } | ConvertTo-Json -Depth 8 -Compress
+    exit 2
+}
+$commands = New-Object System.Collections.Generic.List[object]
+foreach ($command in @($ast.FindAll({
+    param($node)
+    $node -is [System.Management.Automation.Language.CommandAst]
+},$true))) {
+    $name = [string]$command.GetCommandName()
+    $filePathValue = ""
+    if ($name -ieq "Start-Process") {
+        $elements = @($command.CommandElements)
+        $pathExpression = $null
+        for ($i = 1; $i -lt $elements.Count; $i++) {
+            $element = $elements[$i]
+            if ($element -is [System.Management.Automation.Language.CommandParameterAst] -and $element.ParameterName -ieq "FilePath") {
+                if ($null -ne $element.Argument) { $pathExpression = $element.Argument }
+                elseif (($i + 1) -lt $elements.Count -and $elements[$i + 1] -isnot [System.Management.Automation.Language.CommandParameterAst]) { $pathExpression = $elements[$i + 1] }
+                break
+            }
+        }
+        if ($null -eq $pathExpression -and $elements.Count -gt 1 -and $elements[1] -isnot [System.Management.Automation.Language.CommandParameterAst]) {
+            $pathExpression = $elements[1]
+        }
+        if ($null -ne $pathExpression) {
+            if ($pathExpression -is [System.Management.Automation.Language.StringConstantExpressionAst] -or $pathExpression -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                $filePathValue = [string]$pathExpression.Value
+            } else {
+                $filePathValue = [string]$pathExpression.Extent.Text
+            }
+            $filePathValue = $filePathValue.Trim('"',"'")
+        }
+    }
+    $commands.Add([pscustomobject]@{
+        name = $name
+        line = [int]$command.Extent.StartLineNumber
+        start_process_file_path = $filePathValue
+    })
+}
+[pscustomobject]@{
+    success = $true
+    parser = "PowerShell"
+    parser_version = $PSVersionTable.PSVersion.ToString()
+    errors = @()
+    commands = @($commands.ToArray())
+} | ConvertTo-Json -Depth 8 -Compress
+'@
+
+    try {
+        [System.IO.File]::WriteAllText(
+            $helperPath, $helperSource, (New-Object System.Text.UTF8Encoding($false))
+        )
+        $output = & $pwsh.Source -NoLogo -NoProfile -NonInteractive -File $helperPath -Path $Path 2>&1 | Out-String
+        $exitCode = $LASTEXITCODE
+        if ([string]::IsNullOrWhiteSpace($output)) {
+            throw 'PowerShell 7 AST helper produced no output.'
+        }
+        $result = ConvertFrom-Json -InputObject $output -ErrorAction Stop
+        if ($exitCode -ne 0 -or -not $result.success) {
+            return [pscustomobject]@{
+                success = $false
+                parser = [string]$result.parser
+                parser_version = [string]$result.parser_version
+                errors = @($result.errors)
+                commands = @()
+            }
+        }
+        return [pscustomobject]@{
+            success = $true
+            parser = [string]$result.parser
+            parser_version = [string]$result.parser_version
+            errors = @()
+            commands = @($result.commands)
+        }
+    }
+    catch {
+        return [pscustomobject]@{
+            success = $false
+            parser = 'PowerShellFallback'
+            parser_version = ''
+            errors = @([pscustomobject]@{
+                line = 0
+                column = 0
+                message = $_.Exception.Message
+            })
+            commands = @()
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $helperPath -PathType Leaf) {
+            Remove-Item -LiteralPath $helperPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Add-Violation {
     param(
         [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.Generic.List[string]] $List,
@@ -106,74 +307,41 @@ try {
         if ($isExcluded -or $activeExtensions -notcontains $extension) { continue }
 
         if ($extension -in @('.ps1', '.psm1', '.psd1')) {
-            # Use the PowerShell AST so ordinary string literals and comments
-            # are not confused with executable command invocations.
-            $tokens = $null
-            $parseErrors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                $file.FullName, [ref]$tokens, [ref]$parseErrors
-            )
-            if ($parseErrors.Count -gt 0) {
+            # Command ASTs distinguish executable command nodes from comments and string literals.
+            # Use PS 5.1 first; use the preinstalled PowerShell 7 parser only for legacy
+            # scripts whose syntax PS 5.1 cannot represent.
+            $astInventory = Get-PolicyPowerShellAstInventory -Path $file.FullName
+            if (-not $astInventory.success) {
+                $errorDetail = @($astInventory.errors | ForEach-Object {
+                    "{0}:{1} {2}" -f $_.line, $_.column, $_.message
+                }) -join '; '
                 Add-Violation -List $violations -Message (
-                    "POWERSHELL_PARSE_ERROR: {0}:{1}: {2} [{3}]" -f
-                    $relative, $parseErrors[0].Extent.StartLineNumber,
-                    $parseErrors[0].Extent.Text, $parseErrors[0].Message
+                    "POWERSHELL_PARSE_ERROR: {0}: parser={1} version={2}: {3}" -f
+                    $relative, $astInventory.parser, $astInventory.parser_version, $errorDetail
                 )
                 continue
             }
+            if ($astInventory.parser -eq 'PowerShell') {
+                Write-Host ("POWERSHELL_AST_FALLBACK={0} VERSION={1}" -f $relative, $astInventory.parser_version)
+            }
 
-            $commands = @($ast.FindAll({
-                param($node)
-                $node -is [System.Management.Automation.Language.CommandAst]
-            }, $true))
-
-            foreach ($command in $commands) {
-                $commandName = [string]$command.GetCommandName()
+            foreach ($command in @($astInventory.commands)) {
+                $commandName = [string]$command.name
+                $commandLine = [int]$command.line
                 if ($commandName -match $blockedExecutablePattern) {
                     Add-Violation -List $violations -Message (
                         "FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: direct-command:{2}" -f
-                        $relative, $command.Extent.StartLineNumber, $commandName
+                        $relative, $commandLine, $commandName
                     )
                     continue
                 }
-
-                if ($commandName -ieq 'Start-Process') {
-                    $elements = @($command.CommandElements)
-                    $filePathExpression = $null
-                    for ($i = 1; $i -lt $elements.Count; $i++) {
-                        $element = $elements[$i]
-                        if ($element -is [System.Management.Automation.Language.CommandParameterAst] -and
-                            $element.ParameterName -ieq 'FilePath') {
-                            if ($null -ne $element.Argument) {
-                                $filePathExpression = $element.Argument
-                            }
-                            elseif (($i + 1) -lt $elements.Count -and
-                                $elements[$i + 1] -isnot [System.Management.Automation.Language.CommandParameterAst]) {
-                                $filePathExpression = $elements[$i + 1]
-                            }
-                            break
-                        }
-                    }
-                    if ($null -eq $filePathExpression -and $elements.Count -gt 1 -and
-                        $elements[1] -isnot [System.Management.Automation.Language.CommandParameterAst]) {
-                        $filePathExpression = $elements[1]
-                    }
-                    if ($null -ne $filePathExpression) {
-                        if ($filePathExpression -is [System.Management.Automation.Language.StringConstantExpressionAst] -or
-                            $filePathExpression -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
-                            $filePathValue = [string]$filePathExpression.Value
-                        }
-                        else {
-                            $filePathValue = [string]$filePathExpression.Extent.Text
-                        }
-                        $filePathValue = $filePathValue.Trim('"', "'")
-                        if ($filePathValue -match $blockedExecutablePattern) {
-                            Add-Violation -List $violations -Message (
-                                "FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: Start-Process-FilePath" -f
-                                $relative, $command.Extent.StartLineNumber
-                            )
-                        }
-                    }
+                $startProcessPath = [string]$command.start_process_file_path
+                if (-not [string]::IsNullOrWhiteSpace($startProcessPath) -and
+                    $startProcessPath -match $blockedExecutablePattern) {
+                    Add-Violation -List $violations -Message (
+                        "FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: Start-Process-FilePath" -f
+                        $relative, $commandLine
+                    )
                 }
             }
             continue

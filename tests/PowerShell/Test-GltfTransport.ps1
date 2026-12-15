@@ -101,7 +101,6 @@ try {
         tests = @($results.ToArray())
     }
     $report | ConvertTo-Json -Depth 8
-    foreach ($case in $results) { Write-Host ('FIXTURE_RESULT ' + $case.name + ' ' + $case.outcome + $(if ($case.detail) { ' ' + $case.detail } else { '' })) }
 } finally {
     if (Test-Path -LiteralPath $temporaryRoot) {
         Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction SilentlyContinue

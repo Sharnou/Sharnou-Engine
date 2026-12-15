@@ -214,10 +214,25 @@ $cMacroBody=[regex]::Match($basisTypes,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*
 if(!$cppMacroBody.Success -or !$cMacroBody.Success){throw "basetyps.h does not expose independently capturable C++ and C interface macro branches."}
 $cppMacros=$cppMacroBody.Groups["body"].Value
 $cMacros=$cMacroBody.Groups["body"].Value
+$cppNormalized = [regex]::Replace($cppMacros,'\\s+',' ').Trim()
+$cNormalized = [regex]::Replace($cMacros,'\\s+',' ').Trim()
 $cppMacroPass = (
-    [regex]::IsMatch($cppMacros,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+interface\s+DECLSPEC_NOVTABLE\s+iface\s*:\s*public\s+baseiface\s*
-
+    $cppNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) interface DECLSPEC_NOVTABLE iface : public baseiface') -and
+    $cppNormalized.Contains('#define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method') -and
+    $cppNormalized.Contains('#define STDMETHOD_(type,method) virtual COM_DECLSPEC_NOTHROW type STDMETHODCALLTYPE method')
+)
+$cMacroPass = (
+    $cNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) DECLARE_INTERFACE(iface)') -and
+    $cNormalized.Contains('#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('#define STDMETHOD_(type,method) type (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('typedef interface iface') -and
+    $cNormalized.Contains('struct iface##Vtbl') -and
+    $cNormalized.Contains('lpVtbl')
+)
+if(!$cppMacroPass){throw 'Microsoft basetyps.h C++ macro expansion did not match the exact public-inheritance and virtual-method definitions.'}
+if(!$cMacroPass){throw 'Microsoft basetyps.h C macro expansion did not match the exact interface/vtable and function-pointer definitions.'}
 $spanList=[Collections.Generic.List[object]]::new()
+[Collections.Generic.List[object]]::new()
 $spanList.Add((GetSpan "IID_VERSION_WARNING" "d3d11shader.h" $warningPattern $Texts $Paths))
 $spanList.Add((GetSpan "IID_UUID_ANNOTATION" "d3d11shader.h" $uuidPattern $Texts $Paths))
 $spanList.Add((GetSpan "IID_DEFINE_GUID" "d3d11shader.h" $iidDefinePattern $Texts $Paths))
@@ -408,4 +423,3 @@ Log "IID=$canonical; methods=$($methodRecords.Count); base overrides=3; direct m
 Log "Selected ABI subset: $(@($selected|ForEach-Object {$_.name}) -join ', ')."
 WriteText (Join-Path $Out "DG-0.2B.5-Run.log") (($Log -join $NL)+$NL)
 if($methodRecords.Count -ne 22 -or $spanList.Count -lt 17 -or $Docs.Count -ne $methodDocSpecs.Count){throw "B.5 source capture counts unexpected."}
-)

@@ -41,7 +41,7 @@ function Invoke-ExpectedFailure {
         case = $Name
         expected = 'REJECT'
         observed = 'REJECT'
-        detail = $failure
+        detail = 'Observed expected fail-closed rejection.'
     })
 }
 

@@ -117,7 +117,9 @@ $forbiddenFilePatterns = @(
 # documentation are intentionally not treated as commands.
 $activeExtensions = @('.ps1', '.psm1', '.psd1', '.cmd', '.bat', '.yml', '.yaml', '.cpp', '.c', '.cc', '.h', '.hpp')
 $directInvocationPattern = '(?im)^\s*(?:-\s*)?(?:run:\s*)?(?:&\s*)?(?:(?:[^\s\\/]+)[\\/])*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?(?=\s|$)'
+$quotedInvocationPattern = '(?im)^\s*(?:(?:-\s*)?run:\s*)?(?:&\s*)?(?:"[^"\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?"|''[^''\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'')(?=\s|$)'
 $processInvocationPattern = '(?i)\bStart-Process\b[^\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'
+$wrapperInvocationPattern = '(?i)\b(?:powershell|pwsh|cmd)(?:\.exe)?\b[^\r\n]*(?:-Command|-c\b|/c\b)[^\r\n]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)(?:\.exe)?'
 $nativeProcessPattern = '(?i)\b(?:system|_wsystem|CreateProcess(?:A|W)?|ShellExecute(?:A|W)?)\s*\(\s*["][^"]*(?:MSBuild|devenv|cmake|vcpkg|Unity|UnrealBuildTool)'
 
 $files = @(Get-PolicyFiles -Root $root)
@@ -153,7 +155,9 @@ foreach ($file in $files) {
     $content = Remove-PolicyComments -Text $content -Extension $extension
 
     if ($content -match $directInvocationPattern -or
+        $content -match $quotedInvocationPattern -or
         $content -match $processInvocationPattern -or
+        $content -match $wrapperInvocationPattern -or
         $content -match $nativeProcessPattern) {
         Add-PolicyViolation -Code 'FORBIDDEN_ACTIVE_TOOL_INVOCATION' -Path $relative -Detail 'Active source contains an invocation matching the inherited prohibited-tool policy.'
     }

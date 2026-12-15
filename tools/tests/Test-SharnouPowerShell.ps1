@@ -7,6 +7,7 @@ $sizeGuard = Join-Path $repoRoot 'tools\size_guard.ps1'
 $policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
 $policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
 $assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
+$manifestGenerator = Join-Path $repoRoot 'tools\new-sharnou-package-manifest.ps1'
 $powerShellExe = (Get-Process -Id $PID).Path
 if ([string]::IsNullOrWhiteSpace($powerShellExe) -or -not (Test-Path -LiteralPath $powerShellExe -PathType Leaf)) { throw 'Could not resolve the current PowerShell host executable.' }
 $script:passed = 0
@@ -52,6 +53,11 @@ function Policy-Test([string]$root) {
 function Asset-Test([string]$mode,[string]$path,[long]$maxOutputBytes = 536870912,[switch]$force) {
     $arguments = @('-File',$assetPack,'-Mode',$mode,'-Path',$path)
     if ($mode -eq 'decompress') { $arguments += @('-MaxOutputBytes',[string]$maxOutputBytes) }
+    if ($force.IsPresent) { $arguments += '-Force' }
+    return Invoke-Child $arguments
+}
+function Manifest-Test([string]$root,[string]$manifestPath,[switch]$force) {
+    $arguments = @('-File',$manifestGenerator,'-PackageRoot',$root,'-ManifestPath',$manifestPath)
     if ($force.IsPresent) { $arguments += '-Force' }
     return Invoke-Child $arguments
 }
@@ -160,6 +166,88 @@ try {
     $r = Policy-Test $policy
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('REJECTED_RUNTIME_MODEL_FORMAT')) 'noncanonical runtime model rejected' $r.output
 
+
+
+    # The package-manifest producer emits a deterministic, complete file set;
+    # the existing consumer then re-verifies the produced records independently.
+    $manifestPackage = Join-Path $temp 'manifest-package'
+    $manifestOutput = Join-Path $temp 'PackageManifest.json'
+    $manifestOutput2 = Join-Path $temp 'PackageManifest-repeat.json'
+    New-Item -ItemType Directory -Path (Join-Path $manifestPackage 'Runtime') -Force | Out-Null
+    $engineFixtureBytes = [byte[]](0x4D,0x5A,0x01,0x02,0x03,0x04)
+    $runtimeFixtureBytes = [byte[]](11,22,33,44,55,66)
+    [IO.File]::WriteAllBytes((Join-Path $manifestPackage 'SharnouEngine.exe'),$engineFixtureBytes)
+    [IO.File]::WriteAllBytes((Join-Path $manifestPackage 'Runtime\SharnouRuntime.dll'),$runtimeFixtureBytes)
+
+    $r = Manifest-Test $manifestPackage $manifestOutput
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS')) 'manifest producer creates closed package manifest' $r.output
+
+    $generatedManifest = if (Test-Path -LiteralPath $manifestOutput -PathType Leaf) {
+        Get-Content -LiteralPath $manifestOutput -Raw | ConvertFrom-Json
+    } else { $null }
+    $validGeneratedManifest = $null -ne $generatedManifest -and
+        $generatedManifest.schema -ceq 'sharnou-runtime-package/1' -and
+        @($generatedManifest.members).Count -eq 2 -and
+        [string]$generatedManifest.members[0].path -ceq 'Runtime/SharnouRuntime.dll' -and
+        [string]$generatedManifest.members[1].path -ceq 'SharnouEngine.exe'
+    Assert-Case $validGeneratedManifest 'manifest producer emits schema-valid sorted root and nested members'
+
+    $expectedEngineHash = (Get-FileHash -LiteralPath (Join-Path $manifestPackage 'SharnouEngine.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $expectedRuntimeHash = (Get-FileHash -LiteralPath (Join-Path $manifestPackage 'Runtime\SharnouRuntime.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hashRecordsValid = $generatedManifest.members[0].size_bytes -eq $runtimeFixtureBytes.Length -and
+        $generatedManifest.members[0].sha256 -ceq $expectedRuntimeHash -and
+        $generatedManifest.members[1].size_bytes -eq $engineFixtureBytes.Length -and
+        $generatedManifest.members[1].sha256 -ceq $expectedEngineHash
+    Assert-Case $hashRecordsValid 'manifest producer records exact byte lengths and SHA-256 digests'
+
+    $manifestSizeReport = Join-Path $temp 'ManifestSizeGuardReport.json'
+    $r = Size-Test $manifestOutput $manifestPackage 1024 $manifestSizeReport
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS')) 'generated manifest passes independent package size guard' $r.output
+
+    $r = Manifest-Test $manifestPackage $manifestOutput2
+    $sameManifestBytes = $false
+    if ($r.code -eq 0 -and (Test-Path -LiteralPath $manifestOutput2 -PathType Leaf)) {
+        $sameManifestBytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes($manifestOutput)) -ceq
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($manifestOutput2))
+    }
+    Assert-Case $sameManifestBytes 'manifest generation is byte-deterministic for unchanged package files' $r.output
+
+    $manifestHashBeforeRefusal = (Get-FileHash -LiteralPath $manifestOutput -Algorithm SHA256).Hash
+    $r = Manifest-Test $manifestPackage $manifestOutput
+    $manifestHashAfterRefusal = (Get-FileHash -LiteralPath $manifestOutput -Algorithm SHA256).Hash
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('specify -Force') -and $manifestHashBeforeRefusal -ceq $manifestHashAfterRefusal) 'manifest producer refuses overwrite without Force and preserves prior output' $r.output
+
+    [IO.File]::WriteAllBytes((Join-Path $manifestPackage 'Runtime\SharnouRuntime.dll'),[byte[]](99,88,77,66))
+    $r = Size-Test $manifestOutput $manifestPackage 1024
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Byte-count mismatch')) 'size guard detects changed package member before manifest regeneration' $r.output
+
+    $r = Manifest-Test $manifestPackage $manifestOutput -force
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS')) 'manifest producer replaces output only with explicit Force' $r.output
+    $r = Size-Test $manifestOutput $manifestPackage 1024
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS')) 'regenerated manifest re-verifies changed package bytes' $r.output
+
+    $manifestInsideRoot = Join-Path $manifestPackage 'PackageManifest.json'
+    $r = Manifest-Test $manifestPackage $manifestInsideRoot
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('outside the package root')) 'manifest producer rejects output inside package root' $r.output
+
+    $packageWithoutEngine = Join-Path $temp 'package-without-engine'
+    New-Item -ItemType Directory -Path $packageWithoutEngine -Force | Out-Null
+    [IO.File]::WriteAllBytes((Join-Path $packageWithoutEngine 'Other.dll'),[byte[]](1,2,3))
+    $r = Manifest-Test $packageWithoutEngine (Join-Path $temp 'MissingEngineManifest.json')
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('SharnouEngine.exe')) 'manifest producer requires canonical root executable' $r.output
+
+    $emptyPackage = Join-Path $temp 'empty-package'
+    New-Item -ItemType Directory -Path $emptyPackage -Force | Out-Null
+    $r = Manifest-Test $emptyPackage (Join-Path $temp 'EmptyManifest.json')
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('contains no files')) 'manifest producer rejects empty package root' $r.output
+
+    $preserveHash = (Get-FileHash -LiteralPath $manifestOutput -Algorithm SHA256).Hash
+    $r = Manifest-Test $emptyPackage $manifestOutput -force
+    $preservedAfterFailure = (Get-FileHash -LiteralPath $manifestOutput -Algorithm SHA256).Hash
+    Assert-Case ($r.code -ne 0 -and $preserveHash -ceq $preservedAfterFailure) 'failed forced generation preserves previous manifest' $r.output
+
+    $manifestTemps = @(Get-ChildItem -LiteralPath $temp -Filter '*.tmp' -File -Recurse -ErrorAction SilentlyContinue)
+    Assert-Case ($manifestTemps.Count -eq 0) 'manifest producer removes temporary files after success and failure'
 
     # The .gltfz helper is a bounded transport codec, never a runtime asset format.
     $scene = Join-Path $temp 'scene-authoring.gltf'

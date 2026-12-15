@@ -81,6 +81,45 @@ function Invoke-ManifestProducer {
     return Invoke-ChildTool -ScriptPath $script:manifestTool -Arguments $arguments
 }
 
+function Invoke-ManifestProducerWithMembers {
+    param(
+        [string] $Root,
+        [string[]] $Members
+    )
+    $quotedMembers = @($Members | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ','
+    $commandText = "& '$script:manifestTool' -PackageRoot '$Root' -RequiredRuntimeMember @($quotedMembers)"
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = 'powershell.exe'
+    $start.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + $commandText + '"'
+    $start.WorkingDirectory = $script:repoRoot
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) {
+            throw 'Could not start powershell.exe for required-member manifest tests.'
+        }
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(30000)) {
+            try { $process.Kill() } catch {}
+            $process.WaitForExit()
+            throw 'Required-member manifest test exceeded the 30-second watchdog.'
+        }
+        $process.WaitForExit()
+        return [pscustomobject]@{
+            ExitCode = $process.ExitCode
+            StdOut = $stdoutTask.Result
+            StdErr = $stderrTask.Result
+        }
+    } finally {
+        $process.Dispose()
+    }
+}
+
 function Assert-ManifestCase {
     param(
         [string] $Name,
@@ -216,13 +255,13 @@ try {
     $wrongManifestName = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-ManifestName manifest.json -Force'
     Assert-ManifestCase -Name 'non-canonical manifest filename rejected' -Result $wrongManifestName -ExpectedExitCode 1 -ExpectedDiagnostic 'ManifestName must be exactly'
 
-    $traversalRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-RequiredRuntimeMember SharnouEngine.exe ../escape.dll'
-    Assert-ManifestCase -Name 'traversal in required-runtime path rejected' -Result $traversalRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Required runtime member path is invalid'
+    $traversalRequired = Invoke-ManifestProducerWithMembers -Root $validRoot -Members @('SharnouEngine.exe', '../escape.dll')
+    Assert-ManifestCase -Name 'traversal in required-runtime path rejected' -Result $traversalRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Required runtime member path contains an empty, traversal'
 
-    $missingRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-RequiredRuntimeMember SharnouEngine.exe Missing.dll'
+    $missingRequired = Invoke-ManifestProducerWithMembers -Root $validRoot -Members @('SharnouEngine.exe', 'Missing.dll')
     Assert-ManifestCase -Name 'missing explicitly required runtime member rejected' -Result $missingRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Required runtime member is missing'
 
-    $duplicateRequired = Invoke-ManifestProducer -Root $validRoot -ExtraArguments '-RequiredRuntimeMember SharnouEngine.exe SharnouEngine.exe'
+    $duplicateRequired = Invoke-ManifestProducerWithMembers -Root $validRoot -Members @('SharnouEngine.exe', 'SharnouEngine.exe')
     Assert-ManifestCase -Name 'duplicate explicitly required runtime member rejected' -Result $duplicateRequired -ExpectedExitCode 1 -ExpectedDiagnostic 'Duplicate required runtime member'
 
     Write-Host ("PACKAGE_MANIFEST_TESTS={0} passed={1} total={2}" -f $(if ($passed -eq $total) { 'PASS' } else { 'FAIL' }), $passed, $total)

@@ -78,8 +78,12 @@ try {
         ($contractCompiler.cli_profile -ceq $lockCompiler.command_line.profile) -and
         ($contractCompiler.engine_entry_source -ceq $lockCompiler.engine_compatibility.source_path) -and
         ($contractCompiler.engine_entry_language -ceq $lockCompiler.engine_compatibility.source_language) -and
+        ($contractCompiler.engine_required_cli_profile -ceq $lockCompiler.engine_compatibility.required_profile) -and
         ($contractCompiler.engine_compatible -eq [bool]$lockCompiler.engine_compatibility.compatible) -and
-        ($contractCompiler.compatibility_disposition -ceq $lockCompiler.engine_compatibility.disposition)
+        ($contractCompiler.compatibility_disposition -ceq $lockCompiler.engine_compatibility.disposition) -and
+        ($contractCompiler.executable_available -eq ($lockCompiler.executable.status -ceq 'ACCEPTED')) -and
+        ($contractCompiler.executable_sha256 -ceq $lockCompiler.executable.sha256) -and
+        ($contractCompiler.executable_path -ceq $lockCompiler.executable.path)
 
     if (-not $identityMatches) {
         Write-CompilerGateBlocked -Code 'TOOLCHAIN_LOCK_CONTRACT_MISMATCH' -Message 'Compiler lock and toolchain contract do not describe the same source, language, CLI and compatibility state.' -ExitCode 7

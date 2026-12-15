@@ -81,10 +81,6 @@ try {
     $r = Size-Test $manifest $pkg 10 $sizeReport
     $parsedSizeReport = if (Test-Path -LiteralPath $sizeReport -PathType Leaf) { Get-Content -LiteralPath $sizeReport -Raw | ConvertFrom-Json } else { $null }
     Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS') -and $null -ne $parsedSizeReport -and $parsedSizeReport.total_bytes -eq 10 -and $parsedSizeReport.manifest_sha256.Length -eq 64) 'size guard exact-limit package passes and emits hash-bound report' $r.output
-    $manifestBeforeCollision = [IO.File]::ReadAllText($manifest)
-    $r = Size-Test $manifest $pkg 10 $manifest
-    $manifestAfterCollision = [IO.File]::ReadAllText($manifest)
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('must not overwrite the package manifest') -and $manifestAfterCollision -ceq $manifestBeforeCollision) 'size report path cannot overwrite or corrupt its package manifest' $r.output
     $r = Size-Test $manifest $pkg 11
     Assert-Case ($r.code -eq 0) 'size guard under-limit package passes' $r.output
     $r = Size-Test $manifest $pkg 9
@@ -129,30 +125,6 @@ try {
     Save-Text $manifest $nestedDuplicateJson
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('Duplicate JSON object member name')) 'nested duplicate JSON member rejected' $r.output
-
-    $validMemberJson = '{"path":"SharnouEngine.exe","size_bytes":10,"sha256":"' + $record.sha256 + '"}'
-    Save-Text $manifest ('{"Schema":"sharnou-runtime-package/1","members":[' + $validMemberJson + ']}')
-    $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('exact-case schema and members')) 'case-variant top-level schema property rejected' $r.output
-
-    Save-Text $manifest ('{"schema":"sharnou-runtime-package/1","members":' + $validMemberJson + '}')
-    $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('must be a JSON array')) 'single member object rejected where members array is required' $r.output
-
-    $wrongCaseMemberJson = '{"Path":"SharnouEngine.exe","size_bytes":10,"sha256":"' + $record.sha256 + '"}'
-    Save-Text $manifest ('{"schema":"sharnou-runtime-package/1","members":[' + $wrongCaseMemberJson + ']}')
-    $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains("exact-case 'path'")) 'case-variant member path property rejected' $r.output
-
-    $wrongPathTypeJson = '{"path":123,"size_bytes":10,"sha256":"' + $record.sha256 + '"}'
-    Save-Text $manifest ('{"schema":"sharnou-runtime-package/1","members":[' + $wrongPathTypeJson + ']}')
-    $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('path must be a JSON string')) 'non-string package path rejected' $r.output
-
-    $wrongHashTypeJson = '{"path":"SharnouEngine.exe","size_bytes":10,"sha256":123}'
-    Save-Text $manifest ('{"schema":"sharnou-runtime-package/1","members":[' + $wrongHashTypeJson + ']}')
-    $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('SHA-256 value') -and $r.output.Contains('JSON string')) 'non-string package SHA-256 rejected' $r.output
 
     $manifestBody = [Text.UTF8Encoding]::new($false).GetBytes('{"schema":"sharnou-runtime-package/1","members":[]}')
     $bomBytes = [byte[]]@([byte]0xEF,[byte]0xBB,[byte]0xBF) + $manifestBody

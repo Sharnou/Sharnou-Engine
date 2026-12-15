@@ -1,73 +1,97 @@
-$ErrorActionPreference = "Stop"
-$root = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) ".."))
-$forbiddenFiles = @("CMakeLists.txt","CMakePresets.json","vcpkg.json","*.sln","*.slnx","*.vcxproj","*.vcxproj.filters")
-$violations = New-Object System.Collections.Generic.List[string]
-
-foreach($pattern in $forbiddenFiles){
-  Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -like $pattern -and $_.FullName -notmatch "[\\/]legacy[\\/]" } |
-    ForEach-Object { $violations.Add("FORBIDDEN BUILD FILE: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))") }
-}
-
-# Executable/build-capable text is scanned for active forbidden tool usage.
-# JSON contracts intentionally describe rejected tools and are not executable tool usage.
-$activeExtensions = @(".ps1",".cmd",".bat",".yml",".yaml",".cpp",".c",".cc",".h",".hpp")
-$forbiddenText = @(
-  "(?i)\bmsbuild(\.exe)?\b",
-  "(?i)\bdevenv(\.exe)?\b",
-  "(?i)\bvcpkg(\.exe)?\b",
-  "(?i)\bcmake(\.exe)?\b",
-  "(?i)\bUnity(\.exe)?\b",
-  "(?i)\bUnrealBuildTool(\.exe)?\b"
+[CmdletBinding()]
+param(
+    [string] $Root = (Join-Path $PSScriptRoot '..'),
+    [string] $RulesPath = (Join-Path $PSScriptRoot 'sharnou-policy.rules.json')
 )
-Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue |
-  Where-Object {
-    $_.FullName -notmatch "[\\/]\.git[\\/]" -and
-    $_.FullName -notmatch "[\\/]legacy[\\/]" -and
-    $_.FullName -notmatch "[\\/]tools[\\/]sharnou-policy\.ps1$" -and
-    $activeExtensions -contains $_.Extension.ToLowerInvariant()
-  } |
-  ForEach-Object {
-    $path=$_.FullName
-    $content=Get-Content -LiteralPath $path -Raw
-    foreach($pattern in $forbiddenText){
-      if($content -match $pattern){
-        $violations.Add("FORBIDDEN ACTIVE TOOL REFERENCE: $($path.Substring($root.Length).TrimStart([char[]]@('\','/'))) -> $pattern")
-      }
-    }
-  }
 
-# Runtime texture policy:
-# - KTX2 is required for shipped 3D material textures.
-# - AVIF is required for shipped 2D/UI raster imagery.
-$textureDir = Join-Path $root "assets/textures"
-if(Test-Path $textureDir){
-  Get-ChildItem -LiteralPath $textureDir -Recurse -File -Force | ForEach-Object {
-    if($_.Name -match "^README\.md$"){ return }
-    $ext=$_.Extension.ToLowerInvariant()
-    if($ext -notin @(".avif",".ktx2")){
-      $violations.Add("REJECTED TEXTURE FORMAT: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))")
-    }
-  }
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+function Add-Violation {
+    param([System.Collections.Generic.List[string]] $List, [string] $Message)
+    $List.Add($Message)
 }
 
-# Runtime model policy:
-# glTF/GLB are the approved shipped 3D scene/model containers.
-# FBX/OBJ are authoring/interchange inputs, not runtime model containers.
-$modelDir = Join-Path $root "assets/models"
-if(Test-Path $modelDir){
-  Get-ChildItem -LiteralPath $modelDir -Recurse -File -Force | ForEach-Object {
-    if($_.Name -match "^README\.md$"){ return }
-    $ext=$_.Extension.ToLowerInvariant()
-    if($ext -notin @(".gltf",".glb")){
-      $violations.Add("REJECTED RUNTIME MODEL FORMAT: $($_.FullName.Substring($root.Length).TrimStart([char[]]@('\','/')))")
-    }
-  }
-}
+try {
+    $rootPath = [System.IO.Path]::GetFullPath($Root)
+    $rulesFullPath = [System.IO.Path]::GetFullPath($RulesPath)
+    if (-not (Test-Path -LiteralPath $rootPath -PathType Container)) { throw "Policy root does not exist: $rootPath" }
+    if (-not (Test-Path -LiteralPath $rulesFullPath -PathType Leaf)) { throw "Policy rules file does not exist: $rulesFullPath" }
 
-if($violations.Count -gt 0){ $violations | ForEach-Object { Write-Host $_ }; exit 1 }
-Write-Host "PASS: Sharnou Engine is using the Sharnou-only authoring/runtime policy."
-Write-Host "PASS: No Visual Studio/MSBuild/Windows SDK/CMake/vcpkg build path is active."
-Write-Host "PASS: 3D textures use KTX2; 2D raster visuals use AVIF."
-Write-Host "PASS: glTF/GLB are the approved runtime 3D containers."
-Write-Host "PASS: Declarative JSON contracts are excluded from active-tool execution scanning."
+    $rules = Get-Content -LiteralPath $rulesFullPath -Raw | ConvertFrom-Json
+    if ($rules.schema -cne 'sharnou-policy-rules/1') { throw 'Unsupported Sharnou policy rules schema.' }
+    $violations = New-Object 'System.Collections.Generic.List[string]'
+    $excluded = @($rules.excluded_directory_segments | ForEach-Object { [string]$_ })
+    $activeExtensions = @($rules.active_extensions | ForEach-Object { ([string]$_).ToLowerInvariant() })
+    $allFiles = Get-ChildItem -LiteralPath $rootPath -Recurse -File -Force -ErrorAction Stop
+
+    foreach ($file in $allFiles) {
+        $relative = $file.FullName.Substring($rootPath.TrimEnd([char[]]@('\', '/')).Length).TrimStart([char[]]@('\', '/'))
+        $segments = $relative -split '[\\/]'
+        $isExcluded = $false
+        if ($segments.Count -gt 1) {
+            foreach ($segment in $segments[0..($segments.Count - 2)]) {
+                if ($excluded -contains $segment) { $isExcluded = $true; break }
+            }
+        }
+        if ($isExcluded) { continue }
+        foreach ($pattern in @($rules.forbidden_file_names)) {
+            if ($file.Name -like [string]$pattern) { Add-Violation -List $violations -Message "FORBIDDEN_BUILD_FILE: $relative" }
+        }
+    }
+
+    $commentOnlyLine = '(?i)^\s*(?:#|//|/\*|\*|REM(?:\s|$)|::)'
+    foreach ($file in $allFiles) {
+        $relative = $file.FullName.Substring($rootPath.TrimEnd([char[]]@('\', '/')).Length).TrimStart([char[]]@('\', '/'))
+        $segments = $relative -split '[\\/]'
+        $isExcluded = $false
+        if ($segments.Count -gt 1) {
+            foreach ($segment in $segments[0..($segments.Count - 2)]) {
+                if ($excluded -contains $segment) { $isExcluded = $true; break }
+            }
+        }
+        if ($isExcluded -or $activeExtensions -notcontains $file.Extension.ToLowerInvariant()) { continue }
+
+        $lineNumber = 0
+        foreach ($line in (Get-Content -LiteralPath $file.FullName -ErrorAction Stop)) {
+            $lineNumber++
+            if ($line -match $commentOnlyLine) { continue }
+            foreach ($rule in @($rules.forbidden_invocations)) {
+                if ($line -match [string]$rule.pattern) {
+                    Add-Violation -List $violations -Message ("FORBIDDEN_ACTIVE_INVOCATION: {0}:{1}: {2}" -f $relative, $lineNumber, $rule.id)
+                }
+            }
+        }
+    }
+
+    foreach ($folderSpec in @(
+        [pscustomobject]@{ path = 'assets\textures'; allowed = @($rules.texture_extensions); label = 'REJECTED_TEXTURE_FORMAT' },
+        [pscustomobject]@{ path = 'assets\models'; allowed = @($rules.model_extensions); label = 'REJECTED_RUNTIME_MODEL_FORMAT' }
+    )) {
+        $folder = Join-Path $rootPath $folderSpec.path
+        if (Test-Path -LiteralPath $folder -PathType Container) {
+            foreach ($asset in (Get-ChildItem -LiteralPath $folder -Recurse -File -Force)) {
+                if ($asset.Name -eq 'README.md') { continue }
+                if ($folderSpec.allowed -notcontains $asset.Extension.ToLowerInvariant()) {
+                    $relative = $asset.FullName.Substring($rootPath.TrimEnd([char[]]@('\', '/')).Length).TrimStart([char[]]@('\', '/'))
+                    Add-Violation -List $violations -Message ("{0}: {1}" -f $folderSpec.label, $relative)
+                }
+            }
+        }
+    }
+
+    if ($violations.Count -gt 0) {
+        $violations | ForEach-Object { Write-Host $_ }
+        Write-Host 'SHARNOU_POLICY_RESULT=FAIL'
+        exit 1
+    }
+    Write-Host 'SHARNOU_POLICY_RESULT=PASS'
+    Write-Host 'PASS: prohibited build files and active tool invocations were not found.'
+    Write-Host 'PASS: documentary full-line comments are excluded from invocation matching.'
+    Write-Host 'PASS: runtime texture and model extension policies are satisfied.'
+    exit 0
+}
+catch {
+    Write-Error $_
+    exit 2
+}

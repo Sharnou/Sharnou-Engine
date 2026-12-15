@@ -102,7 +102,35 @@ try {
     Record ($buildCode -eq 2 -and $buildOutput.Contains('ENGINE_BUILD_RESULT=BLOCKED') -and -not (Test-Path -LiteralPath $engineOutput)) 'build wrapper blocks arbitrary PE and emits no Engine binary' $buildOutput
 
     $identities=@((Input-Hash $verifier),(Input-Hash $build),(Input-Hash $sourceLock),(Input-Hash $schema),(Input-Hash $PSCommandPath))
-    Record ($identities.Count -eq 5 -and ($identities | Where-Object {$_.sha256 -notmatch '^[0-9a-f]{64}$'}).Count -eq 0) 'all verifier inputs have exact size and SHA-256 identities' ''
+    $badIdentities=@($identities | Where-Object {$_.sha256 -notmatch '^[0-9a-f]{64}
+}
+catch {
+    Record $false 'toolchain verifier test harness completed without infrastructure errors' $_.Exception.Message
+}
+finally {
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$outcome=if ($failed -eq 0) {'PASS'} else {'FAIL'}
+$report=[pscustomobject]@{
+    schema='sharnou-toolchain-verifier-tests/1';outcome=$outcome;passed=$passed;failed=$failed;total=($passed+$failed)
+    powershell=$PSVersionTable.PSVersion.ToString();os=[System.Environment]::OSVersion.VersionString
+    runner_os=$env:RUNNER_OS;runner_arch=$env:RUNNER_ARCH;source_commit=$env:GITHUB_SHA
+    cases=@($cases.ToArray())
+    inputs=@((Input-Hash $verifier),(Input-Hash $build),(Input-Hash $sourceLock),(Input-Hash $schema),(Input-Hash $PSCommandPath))
+}
+$parent=Split-Path -Parent $ReportPath
+if (-not (Test-Path -LiteralPath $parent -PathType Container)) { $null=New-Item -ItemType Directory -Path $parent -Force }
+$json=$report | ConvertTo-Json -Depth 16
+[System.IO.File]::WriteAllText($ReportPath,$json,[System.Text.UTF8Encoding]::new($false))
+Write-Host "TOOLCHAIN_VERIFIER_TEST_RESULT=$outcome"
+Write-Host "TOOLCHAIN_VERIFIER_PASSED=$passed"
+Write-Host "TOOLCHAIN_VERIFIER_FAILED=$failed"
+Write-Host "TOOLCHAIN_VERIFIER_TOTAL=$($passed+$failed)"
+if ($failed -gt 0) { exit 1 }
+exit 0
+})
+    Record (@($identities).Count -eq 5 -and $badIdentities.Count -eq 0) 'all verifier inputs have exact size and SHA-256 identities' ''
 }
 catch {
     Record $false 'toolchain verifier test harness completed without infrastructure errors' $_.Exception.Message

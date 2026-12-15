@@ -1,0 +1,101 @@
+name: Sharnou Engine Compiler Provenance Gate
+
+on:
+  push:
+    branches:
+      - "implementation/toolchain-0-1-*"
+    paths:
+      - "toolchain/compiler.lock.json"
+      - "toolchain/sharnou-toolchain.contract.json"
+      - "toolchain/verify-sharnou-toolchain.ps1"
+      - "toolchain/build-sharnou-engine.ps1"
+      - "tools/tests/Test-ToolchainGate.ps1"
+      - ".github/workflows/toolchain-provenance.yml"
+  pull_request:
+    paths:
+      - "toolchain/compiler.lock.json"
+      - "toolchain/sharnou-toolchain.contract.json"
+      - "toolchain/verify-sharnou-toolchain.ps1"
+      - "toolchain/build-sharnou-engine.ps1"
+      - "tools/tests/Test-ToolchainGate.ps1"
+      - ".github/workflows/toolchain-provenance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compiler-provenance:
+    name: Windows PowerShell 5.1 compiler provenance and fail-closed tests
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record Windows PowerShell host
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw "Expected Windows PowerShell 5.1; found $($PSVersionTable.PSVersion)."
+          }
+          Write-Host "HOST_POWERSHELL=$($PSVersionTable.PSVersion)"
+          Write-Host "HOST_OS=$([Environment]::OSVersion.VersionString)"
+          Write-Host "HOST_ARCH=$env:PROCESSOR_ARCHITECTURE"
+          Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
+
+      - name: Run compiler provenance and build-gate fixtures
+        shell: powershell
+        run: .\tools\tests\Test-ToolchainGate.ps1
+
+      - name: Independently verify toolchain report and exact input hashes
+        shell: powershell
+        run: |
+          $reportPath = ".\Build\Evidence\ToolchainGateRegression.json"
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+            throw "Toolchain gate report was not produced."
+          }
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.schema -ne "sharnou-toolchain-gate-tests/1") { throw "Unexpected toolchain gate report schema." }
+          if ($report.outcome -ne "PASS" -or $report.failed -ne 0 -or $report.passed -ne $report.total) {
+            throw "Toolchain gate report includes failures."
+          }
+          if (@($report.cases).Count -ne $report.total) { throw "Per-case report count does not reconcile." }
+          if (@($report.cases | Where-Object { $_.outcome -ne "PASS" }).Count -ne 0) {
+            throw "One or more toolchain gate case rows are not PASS."
+          }
+          if ($report.source_commit -ne $env:GITHUB_SHA) { throw "Report source SHA differs from checked-out source." }
+          if ($report.source_ref -ne $env:GITHUB_REF) { throw "Report source ref differs from checked-out ref." }
+          if ($report.workflow_run_id -ne $env:GITHUB_RUN_ID) { throw "Report workflow run ID differs from this run." }
+
+          $paths = @{
+            lock = ".\toolchain\compiler.lock.json"
+            contract = ".\toolchain\sharnou-toolchain.contract.json"
+            verifier = ".\toolchain\verify-sharnou-toolchain.ps1"
+            build_script = ".\toolchain\build-sharnou-engine.ps1"
+            regression_tests = ".\tools\tests\Test-ToolchainGate.ps1"
+          }
+          foreach ($key in @("lock", "contract", "verifier", "build_script", "regression_tests")) {
+            $reported = [string]$report.input_sha256.$key
+            if ($reported -notmatch "^[0-9a-f]{64}$") { throw "Missing input SHA-256 for $key." }
+            $actual = (Get-FileHash -LiteralPath $paths[$key] -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -cne $reported) { throw "Report input SHA-256 differs from checkout for $key." }
+          }
+
+          $lock = Get-Content -LiteralPath $paths.lock -Raw | ConvertFrom-Json
+          if ($report.compiler_source_commit -ne $lock.compiler.commit) { throw "Compiler source pin differs from the lock." }
+          if ($report.compiler_stage0_blob_sha1 -ne $lock.compiler.source.git_blob_sha1) { throw "Stage0 source blob differs from the lock." }
+
+          Write-Host "TOOLCHAIN_GATE_OUTCOME=$($report.outcome)"
+          Write-Host "TOOLCHAIN_GATE_PASSED=$($report.passed)"
+          Write-Host "TOOLCHAIN_GATE_FAILED=$($report.failed)"
+          Write-Host "TOOLCHAIN_GATE_TOTAL=$($report.total)"
+          Write-Host "TOOLCHAIN_GATE_SOURCE=$($report.source_commit)"
+
+      - name: Upload exact-head toolchain gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-Toolchain-Provenance-\${{ github.sha }}
+          path: Build/Evidence/ToolchainGateRegression.json
+          if-no-files-found: warn
+          retention-days: 30

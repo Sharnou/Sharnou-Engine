@@ -51,6 +51,10 @@ jobs:
             throw "Expected Windows PowerShell 5.1, found $($PSVersionTable.PSVersion)."
           }
 
+      - name: Enforce full repository source policy
+        shell: powershell
+        run: .\tools\sharnou-policy.ps1
+
       - name: Run all PowerShell utility and packaging-manifest positive and negative fixtures
         shell: powershell
         run: |

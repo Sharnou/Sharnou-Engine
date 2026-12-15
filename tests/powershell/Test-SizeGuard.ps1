@@ -97,7 +97,9 @@ function Invoke-SizeGuardCase {
         [long] $LimitBytes = 10,
         [bool] $ExpectedPass = $false,
         [string] $ManifestOverride = '',
-        [switch] $OmitManifest
+        [switch] $OmitManifest,
+        [switch] $ManifestBom,
+        [switch] $ManifestInvalidUtf8
     )
 
     $caseRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('sharnou-size-guard-' + [guid]::NewGuid().ToString('N'))
@@ -143,11 +145,19 @@ function Invoke-SizeGuardCase {
                 $manifestText = $manifestObject | ConvertTo-Json -Depth 20
             }
 
-            [System.IO.File]::WriteAllText(
-                $manifestPath,
-                $manifestText,
-                [System.Text.UTF8Encoding]::new($false)
-            )
+            if ($ManifestInvalidUtf8) {
+                [System.IO.File]::WriteAllBytes($manifestPath, [byte[]](0xC3, 0x28))
+            } elseif ($ManifestBom) {
+                $payload = [System.Text.UTF8Encoding]::new($false).GetBytes($manifestText)
+                $withBom = [byte[]](0xEF, 0xBB, 0xBF) + $payload
+                [System.IO.File]::WriteAllBytes($manifestPath, $withBom)
+            } else {
+                [System.IO.File]::WriteAllText(
+                    $manifestPath,
+                    $manifestText,
+                    [System.Text.UTF8Encoding]::new($false)
+                )
+            }
         }
 
         $processResult = Invoke-GuardProcess -Manifest $manifestPath -PackageRoot $caseRoot -Limit $LimitBytes
@@ -215,7 +225,7 @@ Invoke-SizeGuardCase -Name 'missing manifest fails closed' -Files @(
 
 Invoke-SizeGuardCase -Name 'malformed JSON fails closed' -ManifestOverride '{ "schema": ' -ExpectedPass $false
 
-Invoke-SizeGuardCase -Name 'empty member list fails closed' -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","members":[]}' -ExpectedPass $false
+Invoke-SizeGuardCase -Name 'empty member list fails closed' -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","members":[]}' -ExpectedPass $false
 
 Invoke-SizeGuardCase -Name 'missing required SharnouEngine executable fails' -Files @(
     @{ path = 'runtime.dll'; content = 'dll' }
@@ -271,6 +281,35 @@ Invoke-SizeGuardCase -Name 'unlisted second executable in package root fails' -F
 ) -ManifestMembers @(
     (New-ManifestMember -Path 'SharnouEngine.exe' -Size 6 -Hash 'ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8')
 ) -ExpectedPass $false
+
+
+Invoke-SizeGuardCase -Name 'missing package_id fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","members":[{"path":"SharnouEngine.exe","size_bytes":6,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8"}]}' -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'unknown root property fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","members":[{"path":"SharnouEngine.exe","size_bytes":6,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8"}],"unexpected":true}' -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'unknown member property fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","members":[{"path":"SharnouEngine.exe","size_bytes":6,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8","unexpected":true}]}' -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'duplicate root JSON property fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","package_id":"duplicate","members":[{"path":"SharnouEngine.exe","size_bytes":6,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8"}]}' -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'duplicate member JSON property fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","members":[{"path":"SharnouEngine.exe","path":"SharnouEngine.exe","size_bytes":6,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8"}]}' -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'fractional member size fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","members":[{"path":"SharnouEngine.exe","size_bytes":6.5,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8"}]}' -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'UTF-8 BOM manifest fails' -ManifestOverride '{"schema":"sharnou-runtime-binary-package/1","package_id":"fixture","members":[{"path":"SharnouEngine.exe","size_bytes":6,"sha256":"ed9f6f25068608efd412958da4dfc19328ca3511251fa6d5f9c42baf230e32f8"}]}' -ManifestBom -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'invalid UTF-8 manifest fails' -ManifestInvalidUtf8 -ExpectedPass $false
 
 $report = [pscustomobject]@{
     schema = 'sharnou-size-guard-tests/1'

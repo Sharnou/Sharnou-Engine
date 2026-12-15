@@ -7,15 +7,19 @@ on:
     paths:
       - "tools/size_guard.ps1"
       - "tools/sharnou-policy.ps1"
+      - "tools/sharnou-gltf-pack.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
+      - "docs/GLTF_GZIP_TRANSPORT.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   pull_request:
     paths:
       - "tools/size_guard.ps1"
       - "tools/sharnou-policy.ps1"
+      - "tools/sharnou-gltf-pack.ps1"
       - "tests/PowerShell/**"
       - "docs/RUNTIME_PACKAGE_MANIFEST.md"
+      - "docs/GLTF_GZIP_TRANSPORT.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
 
 permissions:
@@ -43,7 +47,7 @@ jobs:
             throw "Expected Windows PowerShell 5.1, found $($PSVersionTable.PSVersion)."
           }
 
-      - name: Run PowerShell policy and size-guard positive and negative fixtures
+      - name: Run all PowerShell utility positive and negative fixtures
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -60,6 +64,12 @@ jobs:
           $policyExitCode = $LASTEXITCODE
           if ($policyExitCode -ne 0) {
             throw "Policy-validator regression suite failed with exit code $policyExitCode."
+          }
+          "GLTF_TRANSPORT_SOURCE_SHA=$env:GITHUB_SHA" | Out-File -LiteralPath '.\Build\Evidence\PS-ENG-0.1\gltf-transport-tests.log' -Encoding utf8
+          & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '.\tests\PowerShell\Test-GltfTransport.ps1' *>&1 | Tee-Object -FilePath '.\Build\Evidence\PS-ENG-0.1\gltf-transport-tests.log' -Append
+          $transportExitCode = $LASTEXITCODE
+          if ($transportExitCode -ne 0) {
+            throw "glTF transport regression suite failed with exit code $transportExitCode."
           }
 
       - name: Upload raw PowerShell regression output

@@ -149,6 +149,7 @@ if ($relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $rel
 $importOffset = Convert-RvaToOffset -Rva $importRva -Size $importSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+$foundDescriptorRows = [System.Collections.Generic.List[object]]::new()
 $descriptorIndex = 0
 $iatRanges = [System.Collections.Generic.List[object]]::new()
 while ($true) {
@@ -170,6 +171,7 @@ while ($true) {
     $dllName = Read-AsciiZAtRva -Rva $nameRva -Sections $sections.ToArray() -Bytes $bytes
     $null = $foundDlls.Add($dllName)
     $lookupRva = if ($oft -ne 0) { $oft } else { $firstThunk }
+    $descriptorSymbols = [System.Collections.Generic.List[string]]::new()
     $thunkTerminated = $false
     for ($thunkIndex = 0; $thunkIndex -lt 128; $thunkIndex++) {
         $thunkRva = $lookupRva + ([UInt64]$thunkIndex * 8)
@@ -181,6 +183,7 @@ while ($true) {
         $importName = Read-AsciiZAtRva -Rva ($thunkValue + 2) -Sections $sections.ToArray() -Bytes $bytes
         if ([string]::IsNullOrWhiteSpace($importName)) { Fail-PE 'Import-by-name record has an empty API name.' }
         $null = $foundImports.Add($importName)
+        $descriptorSymbols.Add($importName)
         $iatEntryRva = $firstThunk + ([UInt64]$thunkIndex * 8)
         $null = Convert-RvaToOffset -Rva $iatEntryRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
     }
@@ -202,6 +205,10 @@ while ($true) {
         Dll = $dllName
         Start = [UInt64]$firstThunk
         End = [UInt64]$iatEndRva
+    })
+    $foundDescriptorRows.Add([pscustomobject]@{
+        dll = $dllName
+        symbols = @($descriptorSymbols.ToArray())
     })
     $descriptorIndex++
 }
@@ -236,14 +243,31 @@ if (-not [string]::IsNullOrWhiteSpace($ImportProfilePath)) {
     $expectedApis = @($profile.pe_import_profile.import_symbols | ForEach-Object { [string]$_ } | Sort-Object)
     $actualDlls = @($foundDlls | ForEach-Object { [string]$_ } | Sort-Object)
     $actualApis = @($foundImports | ForEach-Object { [string]$_ } | Sort-Object)
+    $expectedRows = @($profile.pe_import_profile.import_descriptor_rows)
+    $actualRows = @($foundDescriptorRows.ToArray())
     if ($expectedDlls.Count -ne 5 -or $expectedApis.Count -ne 28) {
         Fail-PE 'Pinned PE import profile must contain exactly five DLLs and 28 API symbols.'
+    }
+    if ([int]$profile.pe_import_profile.import_descriptor_count -ne 10 -or $expectedRows.Count -ne 10) {
+        Fail-PE 'Pinned PE import profile must contain exactly ten ordered descriptor rows.'
     }
     if (($actualDlls -join '|') -cne ($expectedDlls -join '|')) {
         Fail-PE ("Exact DLL import profile mismatch. Expected={0}; Actual={1}" -f ($expectedDlls -join ', '), ($actualDlls -join ', '))
     }
     if (($actualApis -join '|') -cne ($expectedApis -join '|')) {
         Fail-PE ("Exact API import profile mismatch. Expected={0}; Actual={1}" -f ($expectedApis -join ', '), ($actualApis -join ', '))
+    }
+    for ($rowIndex = 0; $rowIndex -lt $expectedRows.Count; $rowIndex++) {
+        $expectedRow = $expectedRows[$rowIndex]
+        $actualRow = $actualRows[$rowIndex]
+        if ([string]$actualRow.dll -cne [string]$expectedRow.dll) {
+            Fail-PE ("Exact import descriptor DLL mismatch at index {0}: expected '{1}', actual '{2}'." -f $rowIndex, $expectedRow.dll, $actualRow.dll)
+        }
+        $expectedRowSymbols = @($expectedRow.symbols | ForEach-Object { [string]$_ })
+        $actualRowSymbols = @($actualRow.symbols | ForEach-Object { [string]$_ })
+        if (($actualRowSymbols -join '|') -cne ($expectedRowSymbols -join '|')) {
+            Fail-PE ("Exact import descriptor symbol mismatch at index {0} for '{1}'. Expected={2}; Actual={3}" -f $rowIndex, $actualRow.dll, ($expectedRowSymbols -join ', '), ($actualRowSymbols -join ', '))
+        }
     }
 }
 $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length

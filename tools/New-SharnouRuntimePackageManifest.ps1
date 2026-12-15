@@ -214,10 +214,12 @@ try {
     }
 
     $inventory = New-Object 'System.Collections.Generic.List[object]'
+    $nodeCount = 0
     $rootPrefix = $rootPath.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     Get-ChildItem -LiteralPath $rootPath -Recurse -Force -ErrorAction Stop | ForEach-Object {
-        if ($inventory.Count -ge $MaximumMembers) {
-            Stop-PackageManifestWriter "Package inventory exceeds maximum member count $MaximumMembers."
+        $nodeCount++
+        if ($nodeCount -gt $MaximumMembers) {
+            Stop-PackageManifestWriter "Package filesystem inventory exceeds maximum entry count $MaximumMembers."
         }
         $node = $_
         if (($node.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {

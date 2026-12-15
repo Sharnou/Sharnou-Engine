@@ -142,20 +142,22 @@ foreach ($name in @($HeaderTexts.Keys)) {
 if ($unknownCppCandidates.Count -eq 0) {
     throw "No Microsoft IUnknown C++ declaration block was found in the captured SDK headers."
 }
-$unknownCppDistinct=@($unknownCppCandidates | Group-Object { [string]$_.match.Value })
-if ($unknownCppDistinct.Count -ne 1) {
-    throw "Conflicting IUnknown C++ declaration blocks found across captured SDK headers; exact source reconciliation is required."
+$canonicalUnknownCppText=[string]$unknownCppCandidates[0].match.Value
+foreach ($candidate in $unknownCppCandidates) {
+    if ([string]$candidate.match.Value -cne $canonicalUnknownCppText) {
+        throw "Conflicting IUnknown C++ declaration blocks found across captured SDK headers; exact byte-for-byte source reconciliation is required."
+    }
 }
 # Windows SDK 10.0.26100.0 exposes the same declaration in both Unknwn.h and
 # Unknwnbase.h. Preserve both source identities, require byte-identical matched
 # declaration text, and select Unknwn.h deterministically as the primary span.
-$unknownCppPrimary=@($unknownCppCandidates | Where-Object {$_.header -eq 'Unknwn.h'})
+$unknownCppPrimary=@($unknownCppCandidates | Where-Object {$_.header -ceq 'Unknwn.h'})
 if ($unknownCppPrimary.Count -ne 1) {
     throw "Expected exactly one canonical IUnknown declaration in Unknwn.h."
 }
 $unknownCpp=$unknownCppPrimary[0].match
 $unknownCppHeader=$unknownCppPrimary[0].header
-$unknownCppReplicaHeaders=@($unknownCppCandidates | Where-Object {$_.header -ne $unknownCppHeader} | ForEach-Object {[string]$_.header} | Sort-Object)
+$unknownCppReplicaHeaders=@($unknownCppCandidates | Where-Object {$_.header -cne $unknownCppHeader} | ForEach-Object {[string]$_.header} | Sort-Object)
 if ($unknownCppReplicaHeaders.Count -ne 1 -or $unknownCppReplicaHeaders[0] -ne 'Unknwnbase.h') {
     throw "Expected exactly one byte-identical IUnknown declaration replica in Unknwnbase.h."
 }

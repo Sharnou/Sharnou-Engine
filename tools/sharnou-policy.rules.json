@@ -1,0 +1,44 @@
+{
+  "schema": "sharnou-source-policy/1",
+  "forbiddenFiles": [
+    "CMakeLists.txt",
+    "CMakePresets.json",
+    "vcpkg.json",
+    "*.sln",
+    "*.slnx",
+    "*.vcxproj",
+    "*.vcxproj.filters"
+  ],
+  "excludedDirectories": [
+    ".git",
+    "legacy",
+    "Build",
+    "build"
+  ],
+  "activeExtensions": [
+    ".ps1",
+    ".psm1",
+    ".psd1",
+    ".cmd",
+    ".bat",
+    ".yml",
+    ".yaml",
+    ".cpp",
+    ".c",
+    ".cc",
+    ".h",
+    ".hpp"
+  ],
+  "forbiddenTools": [
+    "msbuild",
+    "devenv",
+    "vcpkg",
+    "cmake",
+    "Unity",
+    "UnrealBuildTool"
+  ],
+  "assetDirectories": {
+    "textures": [".avif", ".ktx2"],
+    "models": [".gltf", ".glb"]
+  }
+}

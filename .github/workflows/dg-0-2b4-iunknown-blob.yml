@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "build/e0-4-runtime-boundary-audit"
+      - "ps-eng/**"
     paths:
       - "toolchain/capture-dg-0.2b4-iunknown-blob.ps1"
       - "toolchain/verify-dg-0.2b4-iunknown-blob.ps1"

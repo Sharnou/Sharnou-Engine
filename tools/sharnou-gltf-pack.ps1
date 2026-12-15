@@ -108,7 +108,11 @@ try {
 try {
     if ([System.IO.File]::Exists($outputPath)) {
         if (-not $Force) { throw "Output appeared during processing; refusing to overwrite: $outputPath" }
-        [System.IO.File]::Replace($tempPath, $outputPath, $null)
+        $backupPath = Join-Path $outputDirectory ('.' + [System.IO.Path]::GetFileName($outputPath) + '.' + [guid]::NewGuid().ToString('N') + '.bak')
+        [System.IO.File]::Replace($tempPath, $outputPath, $backupPath)
+        if ([System.IO.File]::Exists($backupPath)) {
+            [System.IO.File]::Delete($backupPath)
+        }
     } else {
         [System.IO.File]::Move($tempPath, $outputPath)
     }

@@ -5,7 +5,6 @@ on:
     branches:
       - "build/e0-4-runtime-boundary-audit"
       - "restore/dg-0-2b-accepted-tooling-20261215"
-      - "fix/ps-eng-0-2-parser-closure-20261215"
       - main
     paths:
       - "toolchain/capture-dg-0.2b5-reflection.ps1"

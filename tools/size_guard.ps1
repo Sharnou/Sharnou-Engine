@@ -117,6 +117,13 @@ $manifestFullPath = [System.IO.Path]::GetFullPath($ManifestPath)
 if ($manifestFullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     Stop-SizeGuard 'The manifest must be outside the package root and must not be counted as a shipped package member.'
 }
+$manifestItem = Get-Item -LiteralPath $manifestFullPath -Force
+if (($manifestItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    Stop-SizeGuard 'The package manifest cannot be a reparse point or symbolic link.'
+}
+if ($manifestItem.PSIsContainer) {
+    Stop-SizeGuard 'The package manifest path must identify a regular file.'
+}
 $manifestBytes = [System.IO.File]::ReadAllBytes($manifestFullPath)
 if ($manifestBytes.Length -eq 0 -or $manifestBytes.Length -gt 1048576) {
     Stop-SizeGuard 'Manifest must contain between 1 byte and 1 MiB.'
@@ -187,6 +194,27 @@ foreach ($member in $members) {
     $role = [string]$member.role
     if ($role -notin @('primary-executable', 'runtime-dll', 'runtime-data')) {
         Stop-SizeGuard "Unsupported package member role '$role': $relativePath"
+    }
+
+    $memberExtension = [System.IO.Path]::GetExtension($relativePath).ToLowerInvariant()
+    $primaryRelative = ($primaryPath -replace '\\', '/')
+    switch ($role) {
+        'primary-executable' {
+            if ($memberExtension -cne '.exe' -or
+                -not $canonicalPath.Equals($primaryRelative, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Stop-SizeGuard "Only primaryExecutable may have role primary-executable, and it must be an .exe: $relativePath"
+            }
+        }
+        'runtime-dll' {
+            if ($memberExtension -cne '.dll') {
+                Stop-SizeGuard "A runtime-dll member must use the .dll extension: $relativePath"
+            }
+        }
+        'runtime-data' {
+            if ($memberExtension -in @('.exe', '.dll')) {
+                Stop-SizeGuard "Executable and DLL files cannot be mislabeled as runtime-data: $relativePath"
+            }
+        }
     }
 
     $file = Get-Item -LiteralPath $fullPath -Force

@@ -7,11 +7,13 @@ on:
     paths:
       - "tools/size_guard.ps1"
       - "tests/PowerShell/**"
+      - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   pull_request:
     paths:
       - "tools/size_guard.ps1"
       - "tests/PowerShell/**"
+      - "docs/RUNTIME_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
 
 permissions:

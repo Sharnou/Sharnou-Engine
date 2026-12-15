@@ -280,6 +280,9 @@ $report = [pscustomobject]@{
     output_path = $outputFullPath
     output_bytes = [UInt64]$outputItem.Length
     processed_payload_bytes = $processedBytes
+    gzip_isize_verified = ($Mode -eq 'decompress')
+    gzip_crc32_verified = $false
+    integrity_scope = if ($Mode -eq 'decompress') { 'gzip-header-and-isize; crc32-not-verified' } else { 'output-sha256-only' }
     output_sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 Write-Output $report

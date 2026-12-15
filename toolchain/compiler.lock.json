@@ -17,7 +17,7 @@
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
-      "sha1": "a16ccb23ea8837609a600b0b042681d024749e3a"
+      "sha1": "9cfeb4862895ae4de2491cc3a130702f7a3de0b4"
     },
     {
       "path": "toolchain/vendor/Tests/Test-Stage7A.ps1",

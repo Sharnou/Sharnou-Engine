@@ -77,6 +77,23 @@ try {
     Write-Fixture -Root $fileRule -RelativePath $forbiddenName -Text 'forbidden file fixture'
     Invoke-PolicyCase -Name 'forbidden-build-file-rejected' -Root $fileRule -ExpectedPass $false
 
+    $additionalForbiddenNames = @(
+        (@('CMake', 'Presets', '.json') -join ''),
+        (@('vcp', 'kg', '.json') -join ''),
+        (@('solution', '.sln') -join ''),
+        (@('solution', '.slnx') -join ''),
+        (@('project', '.vcxproj') -join ''),
+        (@('project', '.vcxproj', '.filters') -join '')
+    )
+    $fileIndex = 0
+    foreach ($forbiddenPath in $additionalForbiddenNames) {
+        $fileIndex++
+        $caseRoot = Join-Path $temp ("forbidden-file-" + $fileIndex)
+        New-Item -ItemType Directory -Path $caseRoot -Force | Out-Null
+        Write-Fixture -Root $caseRoot -RelativePath $forbiddenPath -Text 'forbidden build-file fixture'
+        Invoke-PolicyCase -Name ("forbidden-file-pattern-" + $fileIndex + "-rejected") -Root $caseRoot -ExpectedPass $false
+    }
+
     $direct = Join-Path $temp 'direct-command'
     New-Item -ItemType Directory -Path $direct -Force | Out-Null
     Write-Fixture -Root $direct -RelativePath 'run.ps1' -Text ('& ' + $tokens.tool1 + '.exe /version')
@@ -97,6 +114,26 @@ try {
     Write-Fixture -Root $yaml -RelativePath 'workflow.yml' -Text ('steps:' + [Environment]::NewLine + '  - run: ' + $tokens.tool4 + ' install')
     Invoke-PolicyCase -Name 'workflow-run-command-rejected' -Root $yaml -ExpectedPass $false
 
+    $unity = Join-Path $temp 'unity-command'
+    New-Item -ItemType Directory -Path $unity -Force | Out-Null
+    Write-Fixture -Root $unity -RelativePath 'unity.ps1' -Text ('& ' + $tokens.tool5 + '.exe -batchmode')
+    Invoke-PolicyCase -Name 'unity-direct-invocation-rejected' -Root $unity -ExpectedPass $false
+
+    $unreal = Join-Path $temp 'unreal-command'
+    New-Item -ItemType Directory -Path $unreal -Force | Out-Null
+    Write-Fixture -Root $unreal -RelativePath 'unreal.ps1' -Text ('Start-Process -FilePath ' + $tokens.tool6 + '.exe')
+    Invoke-PolicyCase -Name 'unreal-build-tool-process-launch-rejected' -Root $unreal -ExpectedPass $false
+
+    $quoted = Join-Path $temp 'quoted-executable-path'
+    New-Item -ItemType Directory -Path $quoted -Force | Out-Null
+    Write-Fixture -Root $quoted -RelativePath 'quoted.ps1' -Text ("& 'C:\Program Files\Vendor\" + $tokens.tool1 + ".exe' /m")
+    Invoke-PolicyCase -Name 'quoted-executable-path-rejected' -Root $quoted -ExpectedPass $false
+
+    $wrapper = Join-Path $temp 'command-wrapper'
+    New-Item -ItemType Directory -Path $wrapper -Force | Out-Null
+    Write-Fixture -Root $wrapper -RelativePath 'wrapper.ps1' -Text ('powershell.exe -NoProfile -Command "' + $tokens.tool3 + ' --version"')
+    Invoke-PolicyCase -Name 'powershell-command-wrapper-rejected' -Root $wrapper -ExpectedPass $false
+
     $comments = Join-Path $temp 'comments-only'
     New-Item -ItemType Directory -Path $comments -Force | Out-Null
     Write-Fixture -Root $comments -RelativePath 'comments.ps1' -Text ('# ' + $tokens.tool1 + '.exe is only mentioned in a comment' + [Environment]::NewLine)
@@ -107,7 +144,8 @@ try {
     $stringOnly = Join-Path $temp 'string-only'
     New-Item -ItemType Directory -Path $stringOnly -Force | Out-Null
     Write-Fixture -Root $stringOnly -RelativePath 'messages.ps1' -Text ("Write-Output '" + $tokens.tool1 + " is not executed'")
-    Invoke-PolicyCase -Name 'non-executable-string-passes' -Root $stringOnly -ExpectedPass $true
+    Write-Fixture -Root $stringOnly -RelativePath 'process-message.ps1' -Text ("Write-Output 'Start-Process " + $tokens.tool3 + ".exe is documentation only'")
+    Invoke-PolicyCase -Name 'non-executable-string-and-cmdlet-text-pass' -Root $stringOnly -ExpectedPass $true
 
     $declarative = Join-Path $temp 'declarative'
     New-Item -ItemType Directory -Path $declarative -Force | Out-Null

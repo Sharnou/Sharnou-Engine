@@ -17,7 +17,7 @@
     },
     {
       "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
-      "sha1": "c7bb09b9d5166ff021a10f67ac2ee764a2e50aff"
+      "sha1": "a16ccb23ea8837609a600b0b042681d024749e3a"
     },
     {
       "path": "toolchain/vendor/Tests/Test-Stage7A.ps1",
@@ -169,5 +169,28 @@
       "WriteFile",
       "wsprintfA"
     ]
+  },
+  "vendor_provenance": {
+    "status": "REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED",
+    "declared_upstream_commit": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "notes": "The local vendor files are pinned by blob identity, but the Stage0 compiler and PE verifier blobs do not match the corresponding paths at the declared upstream commit. Build reproducibility applies to the local snapshots; upstream byte identity is not claimed.",
+    "observed_mismatches": [
+      {
+        "path": "toolchain/vendor/Stage0/SharnouCompiler.ps1",
+        "vendored_blob_sha1": "6daf59cd99954c8da3a8358b8ba92c3f31dd7a66a",
+        "upstream_blob_sha1_at_declared_commit": "ee01ef77b068df5d149934fbf463c43b34c54bf3"
+      },
+      {
+        "path": "toolchain/vendor/Tools/SharnouPEVerify.ps1",
+        "vendored_blob_sha1": "a16ccb23ea8837609a600b0b042681d024749e3a",
+        "upstream_blob_sha1_at_declared_commit": "3606b57920043882a2277ad41fd0e0578156944a"
+      },
+      {
+        "path": "toolchain/vendor/Tests/Test-Stage7A.ps1",
+        "vendored_blob_sha1": "80d8df1c9a6da7c8fb6f2b414c2929f07ba44804",
+        "upstream_blob_sha1_at_declared_commit": "80d8df1c9a6da7c8fb6f2b414c2929f07ba44804"
+      }
+    ],
+    "notes_status": "Verified blob differences; source origin and patch lineage still unresolved."
   }
 }

@@ -2,7 +2,6 @@
 param(
     [string] $ManifestPath = (Join-Path $PSScriptRoot '..\Build\Package\runtime-package-manifest.json'),
     [string] $PackageRoot = (Join-Path $PSScriptRoot '..'),
-    [ValidateRange(1, [long]::MaxValue)]
     [long] $LimitBytes = 1GB
 )
 
@@ -41,6 +40,7 @@ function Invoke-SharnouSizeGuard {
         [Parameter(Mandatory = $true)][long] $LimitBytes
     )
 
+    if ($LimitBytes -le 0) { throw 'Package size limit must be greater than zero.' }
     $root = Get-CanonicalPath -Path $PackageRoot
     if (-not (Test-Path -LiteralPath $root -PathType Container)) {
         throw "Package root does not exist or is not a directory: $root"
@@ -60,6 +60,11 @@ function Invoke-SharnouSizeGuard {
         throw "Runtime package manifest is missing: $manifest"
     }
 
+    $rootPrefixForManifest = $root.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    if (-not $manifest.StartsWith($rootPrefixForManifest, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Runtime package manifest must be located inside the package root.'
+    }
+    Assert-NoReparsePoint -Path $manifest -Root $root
     $manifestAttributes = [System.IO.File]::GetAttributes($manifest)
     if (($manifestAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw 'Runtime package manifest cannot be a reparse point.'

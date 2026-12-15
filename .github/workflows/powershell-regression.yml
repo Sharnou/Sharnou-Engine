@@ -47,8 +47,7 @@ jobs:
         run: |
           $reportPath = ".\Build\Evidence\PowerShellRegression.json"
           if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
-            Write-Host "REGRESSION_REPORT=NOT_PRODUCED"
-            exit 0
+            throw "Regression report was not produced."
           }
           $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
           if ($report.schema -ne "sharnou-powershell-regression/1") { throw "Unexpected regression report schema." }

@@ -73,11 +73,11 @@ $repository = Get-Content -LiteralPath (Join-Path $directory 'RepositoryPolicy.j
 if ($size.schema -cne 'sharnou-size-guard-tests/1' -or $size.passed -ne 11 -or $size.failed -ne 0) {
     throw 'Evidence records do not prove the required 11/11 size-guard fixtures.'
 }
-if ($policy.schema -cne 'sharnou-policy-tests/1' -or $policy.passed -ne 8 -or $policy.failed -ne 0) {
-    throw 'Evidence records do not prove the required 8/8 policy-validator fixtures.'
+if ($policy.schema -cne 'sharnou-policy-tests/1' -or $policy.passed -ne 11 -or $policy.failed -ne 0) {
+    throw 'Evidence records do not prove the required 11/11 policy-validator fixtures.'
 }
-if ($gltf.schema -cne 'sharnou-gltf-transport-tests/1' -or $gltf.passed -ne 10 -or $gltf.failed -ne 0) {
-    throw 'Evidence records do not prove the required 10/10 gzip-transport fixtures.'
+if ($gltf.schema -cne 'sharnou-gltf-transport-tests/1' -or $gltf.passed -ne 11 -or $gltf.failed -ne 0) {
+    throw 'Evidence records do not prove the required 11/11 gzip-transport fixtures.'
 }
 if ($repository.schema -cne 'sharnou-policy-report/1' -or $repository.outcome -cne 'PASS' -or $repository.violationCount -ne 0) {
     throw 'Repository policy report is not a zero-violation PASS.'

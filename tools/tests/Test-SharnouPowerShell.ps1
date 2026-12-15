@@ -7,6 +7,7 @@ $sizeGuard = Join-Path $repoRoot 'tools\size_guard.ps1'
 $policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
 $policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
 $assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
+$packageManifestGenerator = Join-Path $repoRoot 'tools\new-runtime-package-manifest.ps1'
 $powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $script:passed = 0
 $script:failed = 0
@@ -64,6 +65,18 @@ function Policy-Test([string]$root) {
 function Asset-Test([string]$mode,[string]$path,[long]$maxOutputBytes = 536870912,[switch]$force) {
     $arguments = @('-File',$assetPack,'-Mode',$mode,'-Path',$path)
     if ($mode -eq 'decompress') { $arguments += @('-MaxOutputBytes',[string]$maxOutputBytes) }
+    if ($force.IsPresent) { $arguments += '-Force' }
+    return Invoke-Child $arguments
+}
+function PackageManifest-Test([string]$root,[string]$manifest,[string]$report,[long]$limit,[int]$maximumMembers=100000,[switch]$force) {
+    $arguments = @(
+        '-File',$packageManifestGenerator,
+        '-PackageRoot',$root,
+        '-ManifestPath',$manifest,
+        '-ReportPath',$report,
+        '-LimitBytes',[string]$limit,
+        '-MaximumMembers',[string]$maximumMembers
+    )
     if ($force.IsPresent) { $arguments += '-Force' }
     return Invoke-Child $arguments
 }
@@ -333,6 +346,79 @@ try {
     $r = Policy-Test $repoRoot
     Assert-Case ($r.code -eq 0 -and $r.output.Contains('SHARNOU_POLICY_RESULT=PASS')) 'actual Engine repository policy passes' $r.output
 
+    # These fixtures use tiny placeholder executable bytes. They verify package inventory and integrity only.
+    $generatedPackage = Join-Path $temp 'manifest-producer-package'
+    $generatedManifest = Join-Path $temp 'generated-runtime-manifest.json'
+    $generatedSizeReport = Join-Path $temp 'generated-runtime-size-report.json'
+    New-Item -ItemType Directory -Path $generatedPackage -Force | Out-Null
+    $generatedRecords = @(
+        (Make-Record $generatedPackage 'SharnouEngine.exe' ([byte[]](1..10))),
+        (Make-Record $generatedPackage 'Runtime/SharnouGraphics.dll' ([byte[]](1..20))),
+        (Make-Record $generatedPackage 'Assets/Characters/hero.bin' ([byte[]](1..5)))
+    )
+    $generatedTotal = ($generatedRecords | Measure-Object -Property size_bytes -Sum).Sum
+    $r = PackageManifest-Test $generatedPackage $generatedManifest $generatedSizeReport $generatedTotal
+    $generatedJson = if (Test-Path -LiteralPath $generatedManifest -PathType Leaf) { [IO.File]::ReadAllText($generatedManifest) } else { '' }
+    $generatedObject = if (-not [string]::IsNullOrWhiteSpace($generatedJson)) { $generatedJson | ConvertFrom-Json } else { $null }
+    $generatedReport = if (Test-Path -LiteralPath $generatedSizeReport -PathType Leaf) { Get-Content -LiteralPath $generatedSizeReport -Raw | ConvertFrom-Json } else { $null }
+    $manifestBytes = if (Test-Path -LiteralPath $generatedManifest -PathType Leaf) { [IO.File]::ReadAllBytes($generatedManifest) } else { [byte[]]@() }
+    $manifestHasBom = $manifestBytes.Length -ge 3 -and $manifestBytes[0] -eq 0xEF -and $manifestBytes[1] -eq 0xBB -and $manifestBytes[2] -eq 0xBF
+    $manifestHasCr = $manifestBytes -contains [byte]13
+    $manifestHasOneFinalLf = $manifestBytes.Length -gt 0 -and $manifestBytes[$manifestBytes.Length - 1] -eq [byte]10 -and
+        ($manifestBytes.Length -lt 2 -or $manifestBytes[$manifestBytes.Length - 2] -ne [byte]10)
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS') -and
+        $null -ne $generatedObject -and $generatedObject.schema -ceq 'sharnou-runtime-package/1' -and
+        $null -ne $generatedReport -and $generatedReport.total_bytes -eq $generatedTotal -and
+        $generatedReport.member_count -eq 3 -and -not $manifestHasBom -and -not $manifestHasCr -and $manifestHasOneFinalLf) 'manifest producer writes strict UTF-8/no-BOM/LF and reconciles size report' $r.output
+
+    $generatedMembers = @($generatedObject.members)
+    $generatedOrder = @($generatedMembers | ForEach-Object { [string]$_.path })
+    $expectedOrder = @('Assets/Characters/hero.bin','Runtime/SharnouGraphics.dll','SharnouEngine.exe')
+    $pathsSorted = (($generatedOrder -join '|') -ceq ($expectedOrder -join '|'))
+    Assert-Case ($pathsSorted -and $generatedMembers.Count -eq 3) 'manifest producer emits deterministic path order' ($generatedOrder -join '|')
+
+    $manifestHashBeforeRepeat = (Get-FileHash -LiteralPath $generatedManifest -Algorithm SHA256).Hash.ToLowerInvariant()
+    $r = PackageManifest-Test $generatedPackage $generatedManifest $generatedSizeReport $generatedTotal
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('pass -Force')) 'manifest producer refuses overwrite without Force' $r.output
+    $manifestHashAfterRefusal = (Get-FileHash -LiteralPath $generatedManifest -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-Case ($manifestHashAfterRefusal -ceq $manifestHashBeforeRepeat) 'refused manifest overwrite preserves original bytes'
+
+    $r = PackageManifest-Test $generatedPackage $generatedManifest $generatedSizeReport $generatedTotal 100000 -force
+    $manifestHashAfterForce = (Get-FileHash -LiteralPath $generatedManifest -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS') -and
+        $manifestHashAfterForce -ceq $manifestHashBeforeRepeat) 'manifest Force replacement is byte-deterministic' $r.output
+
+    $missingRoot = PackageManifest-Test (Join-Path $temp 'missing-package-root') (Join-Path $temp 'missing-root-manifest.json') (Join-Path $temp 'missing-root-report.json') 100
+    Assert-Case ($missingRoot.code -ne 0 -and $missingRoot.output.Contains('Package root is missing')) 'manifest producer rejects missing package root' $missingRoot.output
+
+    $noExePackage = Join-Path $temp 'package-without-engine-exe'
+    New-Item -ItemType Directory -Path $noExePackage -Force | Out-Null
+    [IO.File]::WriteAllBytes((Join-Path $noExePackage 'readme.txt'),[byte[]](1,2,3))
+    $r = PackageManifest-Test $noExePackage (Join-Path $temp 'no-exe-manifest.json') (Join-Path $temp 'no-exe-report.json') 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('root-level SharnouEngine.exe')) 'manifest producer requires root-level SharnouEngine.exe' $r.output
+
+    $nestedExePackage = Join-Path $temp 'package-with-nested-engine-exe'
+    New-Item -ItemType Directory -Path (Join-Path $nestedExePackage 'Runtime') -Force | Out-Null
+    [IO.File]::WriteAllBytes((Join-Path $nestedExePackage 'Runtime\SharnouEngine.exe'),[byte[]](1,2,3))
+    $r = PackageManifest-Test $nestedExePackage (Join-Path $temp 'nested-exe-manifest.json') (Join-Path $temp 'nested-exe-report.json') 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('root-level SharnouEngine.exe')) 'manifest producer rejects nested executable as package root entry' $r.output
+
+    $r = PackageManifest-Test $generatedPackage (Join-Path $generatedPackage 'manifest.json') (Join-Path $temp 'inside-manifest-report.json') 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Manifest path must be outside')) 'manifest producer rejects manifest path inside package' $r.output
+
+    $r = PackageManifest-Test $generatedPackage (Join-Path $temp 'outside-report-check.json') (Join-Path $generatedPackage 'report.json') 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Report path must be outside')) 'manifest producer rejects report path inside package' $r.output
+
+    $sameOutputPath = Join-Path $temp 'same-output.json'
+    $r = PackageManifest-Test $generatedPackage $sameOutputPath $sameOutputPath 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('must be different files')) 'manifest producer rejects manifest/report output collision' $r.output
+
+    $r = PackageManifest-Test $generatedPackage (Join-Path $temp 'over-limit-manifest.json') (Join-Path $temp 'over-limit-report.json') ($generatedTotal - 1)
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Independent size-guard replay failed')) 'manifest producer propagates independent size-guard rejection' $r.output
+
+    $r = PackageManifest-Test $generatedPackage (Join-Path $temp 'member-limit-manifest.json') (Join-Path $temp 'member-limit-report.json') 100 2
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('maximum entry count')) 'manifest producer enforces bounded filesystem entry count' $r.output
+
     $outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
     $report = [pscustomobject]@{
         schema='sharnou-powershell-regression/2'
@@ -352,6 +438,7 @@ try {
             policy_guard=(Get-FileIdentity $policyGuard)
             policy_rules=(Get-FileIdentity $policyRules)
             asset_pack=(Get-FileIdentity $assetPack)
+            package_manifest_generator=(Get-FileIdentity $packageManifestGenerator)
             regression_tests=(Get-FileIdentity $PSCommandPath)
         }
         cases=@($script:cases.ToArray())

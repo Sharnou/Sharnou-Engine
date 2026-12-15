@@ -255,6 +255,18 @@ try {
     Write-JsonFile -Path $requiredDll.Manifest -Value $doc
     Assert-GuardCase -Name 'required runtime DLL accepted alongside Engine executable' -ManifestPath $requiredDll.Manifest -MaximumBytes 100 -ExpectedExitCode 0
 
+    $trailingPeriod = New-Package -Name 'trailing-period-path' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
+    $doc = Get-Content -LiteralPath $trailingPeriod.Manifest -Raw | ConvertFrom-Json
+    $doc.files[0].path = 'SharnouEngine.exe.'
+    Write-JsonFile -Path $trailingPeriod.Manifest -Value $doc
+    Assert-GuardCase -Name 'Windows trailing-period member path rejected' -ManifestPath $trailingPeriod.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'trailing space or period'
+
+    $reservedDevice = New-Package -Name 'reserved-device-path' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
+    $doc = Get-Content -LiteralPath $reservedDevice.Manifest -Raw | ConvertFrom-Json
+    $doc.files[0].path = 'Runtime/CON.dll'
+    Write-JsonFile -Path $reservedDevice.Manifest -Value $doc
+    Assert-GuardCase -Name 'reserved Windows device-name member path rejected' -ManifestPath $reservedDevice.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'reserved Windows device name'
+
     $negativeSize = New-Package -Name 'negative-member-size' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
     $doc = Get-Content -LiteralPath $negativeSize.Manifest -Raw | ConvertFrom-Json
     $doc.files[0].size_bytes = -1

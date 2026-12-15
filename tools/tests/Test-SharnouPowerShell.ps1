@@ -7,6 +7,7 @@ $sizeGuard = Join-Path $repoRoot 'tools\size_guard.ps1'
 $policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
 $policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
 $assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
+$manifestWriter = Join-Path $repoRoot 'tools\New-SharnouRuntimePackageManifest.ps1'
 $powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $script:passed = 0
 $script:failed = 0
@@ -64,6 +65,11 @@ function Policy-Test([string]$root) {
 function Asset-Test([string]$mode,[string]$path,[long]$maxOutputBytes = 536870912,[switch]$force) {
     $arguments = @('-File',$assetPack,'-Mode',$mode,'-Path',$path)
     if ($mode -eq 'decompress') { $arguments += @('-MaxOutputBytes',[string]$maxOutputBytes) }
+    if ($force.IsPresent) { $arguments += '-Force' }
+    return Invoke-Child $arguments
+}
+function Manifest-Write-Test([string]$root,[string]$manifest,[long]$limit = 1073741824,[switch]$force,[int]$maximumMembers = 100000) {
+    $arguments = @('-File',$manifestWriter,'-PackageRoot',$root,'-ManifestPath',$manifest,'-LimitBytes',[string]$limit,'-MaximumMembers',[string]$maximumMembers)
     if ($force.IsPresent) { $arguments += '-Force' }
     return Invoke-Child $arguments
 }
@@ -211,6 +217,86 @@ try {
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('SharnouEngine.exe')) 'required Engine executable enforced' $r.output
 
+    # The package manifest producer inventories an existing staging tree; it does not build or qualify the Engine executable.
+    $producerPackage = Join-Path $temp 'manifest-producer-package'
+    New-Item -ItemType Directory -Path $producerPackage -Force | Out-Null
+    $null = Make-Record $producerPackage 'SharnouEngine.exe' ([byte[]](1..16))
+    $null = Make-Record $producerPackage 'Runtime/Graphics.dll' ([byte[]](1..23))
+    $null = Make-Record $producerPackage 'Assets/World/region.bin' ([byte[]](1..31))
+    $producedManifest = Join-Path $temp 'ProducedPackageManifest.json'
+    $r = Manifest-Write-Test $producerPackage $producedManifest 70
+    $producedObject = if (Test-Path -LiteralPath $producedManifest -PathType Leaf) { Get-Content -LiteralPath $producedManifest -Raw | ConvertFrom-Json } else { $null }
+    $producedPaths = if ($null -ne $producedObject) { @($producedObject.members | ForEach-Object { [string]$_.path }) } else { @() }
+    $ordinalPaths = [string[]]$producedPaths.Clone()
+    [Array]::Sort($ordinalPaths,[StringComparer]::Ordinal)
+    $producerShaFirst = if (Test-Path -LiteralPath $producedManifest -PathType Leaf) { Get-FileIdentity $producedManifest } else { '' }
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS') -and $null -ne $producedObject -and $producedObject.schema -ceq 'sharnou-runtime-package/1' -and @($producedObject.members).Count -eq 3 -and (($producedPaths -join '|') -ceq ($ordinalPaths -join '|'))) 'manifest producer emits complete ordinal-sorted package inventory' $r.output
+
+    $r = Size-Test $producedManifest $producerPackage 70
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS')) 'manifest producer output is accepted by independent size guard' $r.output
+
+    $r = Manifest-Write-Test $producerPackage $producedManifest 70
+    $producerShaAfterNoForce = if (Test-Path -LiteralPath $producedManifest -PathType Leaf) { Get-FileIdentity $producedManifest } else { '' }
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('specify -Force') -and $producerShaAfterNoForce -ceq $producerShaFirst) 'manifest producer refuses implicit replacement and preserves existing manifest' $r.output
+
+    $r = Manifest-Write-Test $producerPackage $producedManifest 70 -force
+    $producerShaAfterForce = if (Test-Path -LiteralPath $producedManifest -PathType Leaf) { Get-FileIdentity $producedManifest } else { '' }
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS') -and $producerShaAfterForce -ceq $producerShaFirst) 'manifest producer creates byte-identical output for an unchanged staging tree' $r.output
+
+    $null = Make-Record $producerPackage 'Assets/World/extra.bin' ([byte[]](90,91,92))
+    $r = Manifest-Write-Test $producerPackage $producedManifest 100 -force
+    $updatedObject = if (Test-Path -LiteralPath $producedManifest -PathType Leaf) { Get-Content -LiteralPath $producedManifest -Raw | ConvertFrom-Json } else { $null }
+    Assert-Case ($r.code -eq 0 -and @($updatedObject.members).Count -eq 4 -and @($updatedObject.members | Where-Object { $_.path -ceq 'Assets/World/extra.bin' }).Count -eq 1) 'manifest producer updates exact membership after staging content changes' $r.output
+
+    $missingExePackage = Join-Path $temp 'manifest-missing-exe'
+    New-Item -ItemType Directory -Path $missingExePackage -Force | Out-Null
+    $null = Make-Record $missingExePackage 'Runtime/Graphics.dll' ([byte[]](1,2,3))
+    $missingExeManifest = Join-Path $temp 'MissingEnginePackageManifest.json'
+    $r = Manifest-Write-Test $missingExePackage $missingExeManifest
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'exactly one\s+SharnouEngine\.exe' -and -not (Test-Path -LiteralPath $missingExeManifest)) 'manifest producer refuses a staged package without root Engine executable' $r.output
+
+    $insideManifest = Join-Path $producerPackage 'PackageManifest.json'
+    $r = Manifest-Write-Test $producerPackage $insideManifest
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'outside\s+the package root' -and -not (Test-Path -LiteralPath $insideManifest)) 'manifest producer refuses to place its manifest inside the package' $r.output
+
+    $tooSmallManifest = Join-Path $temp 'TooSmallPackageManifest.json'
+    $r = Manifest-Write-Test $producerPackage $tooSmallManifest 1
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'exceeds\s+limit|configured\s+size\s+limit' -and -not (Test-Path -LiteralPath $tooSmallManifest)) 'manifest producer does not publish a package exceeding the size limit' $r.output
+
+    $boundedPackage = Join-Path $temp 'manifest-bounded-inventory'
+    New-Item -ItemType Directory -Path $boundedPackage -Force | Out-Null
+    $null = Make-Record $boundedPackage 'SharnouEngine.exe' ([byte[]](1,2))
+    $null = Make-Record $boundedPackage 'one.bin' ([byte[]](3,4))
+    $null = Make-Record $boundedPackage 'two.bin' ([byte[]](5,6))
+    $boundedManifest = Join-Path $temp 'BoundedInventoryManifest.json'
+    $r = Manifest-Write-Test $boundedPackage $boundedManifest 100 -maximumMembers 2
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('maximum entry count 2') -and -not (Test-Path -LiteralPath $boundedManifest)) 'manifest producer enforces filesystem inventory bounds' $r.output
+
+    $lockedPackage = Join-Path $temp 'manifest-locked-package'
+    New-Item -ItemType Directory -Path $lockedPackage -Force | Out-Null
+    $lockedExe = Join-Path $lockedPackage 'SharnouEngine.exe'
+    [IO.File]::WriteAllBytes($lockedExe,[byte[]](1..32))
+    $lockedStream = [IO.File]::Open($lockedExe,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    $lockedManifest = Join-Path $temp 'LockedPackageManifest.json'
+    try {
+        $r = Manifest-Write-Test $lockedPackage $lockedManifest
+    }
+    finally {
+        $lockedStream.Dispose()
+    }
+    Assert-Case ($r.code -ne 0 -and -not (Test-Path -LiteralPath $lockedManifest)) 'manifest producer fails closed when a package file is locked against read access' $r.output
+
+    $junctionPackage = Join-Path $temp 'manifest-reparse-package'
+    $junctionTarget = Join-Path $temp 'manifest-reparse-target'
+    New-Item -ItemType Directory -Path $junctionPackage,$junctionTarget -Force | Out-Null
+    $null = Make-Record $junctionPackage 'SharnouEngine.exe' ([byte[]](1,2,3))
+    $junctionPath = Join-Path $junctionPackage 'ExternalDirectory'
+    New-Item -ItemType Junction -Path $junctionPath -Target $junctionTarget -ErrorAction Stop | Out-Null
+    $junctionManifest = Join-Path $temp 'JunctionPackageManifest.json'
+    $r = Manifest-Write-Test $junctionPackage $junctionManifest
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('reparse point') -and -not (Test-Path -LiteralPath $junctionManifest)) 'manifest producer rejects directory reparse points before publication' $r.output
+    Remove-Item -LiteralPath $junctionPath -Force -ErrorAction SilentlyContinue
+
     # Policy positive fixture: valid assets, a documentary comment and an ignored legacy directory.
     New-Item -ItemType Directory -Path (Join-Path $policy 'src'),(Join-Path $policy 'assets\textures'),(Join-Path $policy 'assets\models'),(Join-Path $policy 'legacy') -Force | Out-Null
     Save-Text (Join-Path $policy 'src\comment.ps1') ("# cmake.exe --build ." + [Environment]::NewLine + "Write-Output 'clean'" + [Environment]::NewLine)
@@ -334,7 +420,7 @@ try {
 
     $outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
     $report = [pscustomobject]@{
-        schema='sharnou-powershell-regression/2'
+        schema='sharnou-powershell-regression/3'
         outcome=$outcome
         passed=$script:passed
         failed=$script:failed
@@ -351,6 +437,7 @@ try {
             policy_guard=(Get-FileIdentity $policyGuard)
             policy_rules=(Get-FileIdentity $policyRules)
             asset_pack=(Get-FileIdentity $assetPack)
+            package_manifest_writer=(Get-FileIdentity $manifestWriter)
             regression_tests=(Get-FileIdentity $PSCommandPath)
         }
         cases=@($script:cases.ToArray())

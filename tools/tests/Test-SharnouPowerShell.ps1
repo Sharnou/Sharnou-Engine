@@ -179,8 +179,8 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $manifestPackage 'SharnouEngine.exe'),$engineFixtureBytes)
     [IO.File]::WriteAllBytes((Join-Path $manifestPackage 'Runtime\SharnouRuntime.dll'),$runtimeFixtureBytes)
 
-    $r = Manifest-Test $manifestPackage $manifestOutput
-    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS')) 'manifest producer creates closed package manifest' $r.output
+    $r = Manifest-Test ($manifestPackage + [IO.Path]::DirectorySeparatorChar) $manifestOutput
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('PACKAGE_MANIFEST_RESULT=PASS')) 'manifest producer creates closed package manifest with trailing-root separator' $r.output
 
     $generatedManifest = if (Test-Path -LiteralPath $manifestOutput -PathType Leaf) {
         Get-Content -LiteralPath $manifestOutput -Raw | ConvertFrom-Json

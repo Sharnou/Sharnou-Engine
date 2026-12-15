@@ -6,6 +6,7 @@ on:
       - main
       - "build/e0-4-runtime-boundary-audit"
       - "fix/dg-0-2b4-verifier-20261215"
+      - "fix/ps-eng-0-2-parser-closure-20261215"
     paths:
       - "toolchain/capture-dg-0.2b4-iunknown-blob.ps1"
       - "toolchain/verify-dg-0.2b4-iunknown-blob.ps1"

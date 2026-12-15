@@ -19,11 +19,6 @@ function Stop-SizeGuard {
     throw "Sharnou runtime size guard: $Message"
 }
 
-function Test-HasProperty {
-    param([object] $Value, [string] $Name)
-    return ($null -ne $Value -and $null -ne $Value.PSObject.Properties[$Name])
-}
-
 function ConvertTo-CanonicalMemberPath {
     param([object] $Value)
 
@@ -98,6 +93,17 @@ if (-not [System.IO.File]::Exists($manifest)) {
     Stop-SizeGuard "Package manifest does not exist: $manifest"
 }
 Assert-NoReparsePoint -Path $manifest
+
+$packageRootPrefix = $root.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+if ($manifest.StartsWith($packageRootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    Stop-SizeGuard 'Package manifest must be stored outside the binary package root.'
+}
+if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
+    $reportFullPath = [System.IO.Path]::GetFullPath($ReportPath)
+    if ($reportFullPath.StartsWith($packageRootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-SizeGuard 'Size-guard report must be stored outside the binary package root.'
+    }
+}
 
 $jsonDocument = $null
 try {

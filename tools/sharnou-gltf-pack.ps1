@@ -18,34 +18,34 @@ $ErrorActionPreference = 'Stop'
 function Get-GzipCrc32 {
     param([Parameter(Mandatory = $true)][string] $Path)
 
-    [uint32[]]$table = New-Object 'System.UInt32[]' 256
-    [uint32]$polynomial = 0xEDB88320
+    [long[]]$table = New-Object 'System.Int64[]' 256
+    [long]$polynomial = 3988292384
     for ($i = 0; $i -lt 256; $i++) {
-        [uint32]$value = [uint32]$i
+        [long]$value = [long]$i
         for ($bit = 0; $bit -lt 8; $bit++) {
-            if (($value -band [uint32]1) -ne 0) {
-                $value = [uint32](($value -shr 1) -bxor $polynomial)
+            if (($value -band 1) -ne 0) {
+                $value = (($value -shr 1) -bxor $polynomial)
             } else {
-                $value = [uint32]($value -shr 1)
+                $value = ($value -shr 1)
             }
         }
         $table[$i] = $value
     }
 
-    [uint32]$crc = 0xFFFFFFFF
+    [long]$crc = 4294967295
     $stream = [System.IO.File]::OpenRead($Path)
     try {
         [byte[]]$buffer = New-Object byte[] 65536
         while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
             for ($offset = 0; $offset -lt $read; $offset++) {
-                $index = [int](($crc -bxor [uint32]$buffer[$offset]) -band 0xFF)
-                $crc = [uint32](($crc -shr 8) -bxor $table[$index])
+                $index = [int](($crc -bxor [long]$buffer[$offset]) -band 255)
+                $crc = (($crc -shr 8) -bxor $table[$index])
             }
         }
     } finally {
         $stream.Dispose()
     }
-    return [uint32]($crc -bxor [uint32]0xFFFFFFFF)
+    return [uint32]($crc -bxor 4294967295)
 }
 
 if ($MaxOutputBytes -le 0) { throw 'MaxOutputBytes must be greater than zero.' }

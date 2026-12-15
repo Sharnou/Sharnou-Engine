@@ -91,6 +91,143 @@ function Write-LockFixture {
     return $path
 }
 
+function Read-PeU16 {
+    param([byte[]]$Bytes, [int]$Offset)
+    return [System.BitConverter]::ToUInt16($Bytes, $Offset)
+}
+
+function Read-PeU32 {
+    param([byte[]]$Bytes, [int]$Offset)
+    return [System.BitConverter]::ToUInt32($Bytes, $Offset)
+}
+
+function Read-PeU64 {
+    param([byte[]]$Bytes, [int]$Offset)
+    return [System.BitConverter]::ToUInt64($Bytes, $Offset)
+}
+
+function Write-PeU32 {
+    param([byte[]]$Bytes, [int]$Offset, [uint32]$Value)
+    [byte[]]$encoded = [System.BitConverter]::GetBytes($Value)
+    [System.Array]::Copy($encoded, 0, $Bytes, $Offset, 4)
+}
+
+function Write-PeU64 {
+    param([byte[]]$Bytes, [int]$Offset, [uint64]$Value)
+    [byte[]]$encoded = [System.BitConverter]::GetBytes($Value)
+    [System.Array]::Copy($encoded, 0, $Bytes, $Offset, 8)
+}
+
+function Get-PeLayout {
+    param([byte[]]$Bytes)
+    $pe = [int](Read-PeU32 -Bytes $Bytes -Offset 0x3C)
+    $sectionCount = [int](Read-PeU16 -Bytes $Bytes -Offset ($pe + 6))
+    $optionalSize = [int](Read-PeU16 -Bytes $Bytes -Offset ($pe + 20))
+    $optional = $pe + 24
+    $sectionTable = $optional + $optionalSize
+    $sections = [System.Collections.Generic.List[object]]::new()
+    for ($index = 0; $index -lt $sectionCount; $index++) {
+        $header = $sectionTable + ($index * 40)
+        $name = [System.Text.Encoding]::ASCII.GetString($Bytes, $header, 8).Trim([char[]]@(0))
+        $sections.Add([pscustomobject]@{
+            Name = $name
+            VirtualSize = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($header + 8))
+            Rva = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($header + 12))
+            RawSize = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($header + 16))
+            RawPointer = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($header + 20))
+        })
+    }
+    $importRva = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($optional + 120))
+    $importSize = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($optional + 124))
+    $iatRva = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($optional + 208))
+    $iatSize = [uint64](Read-PeU32 -Bytes $Bytes -Offset ($optional + 212))
+    return [pscustomobject]@{
+        PeOffset = $pe
+        OptionalOffset = $optional
+        Sections = @($sections.ToArray())
+        ImportRva = $importRva
+        ImportSize = $importSize
+        ImportOffset = Get-PeRvaOffset -Sections $sections.ToArray() -Rva $importRva -Size 20 -FileSize $Bytes.Length
+        IatRva = $iatRva
+        IatSize = $iatSize
+    }
+}
+
+function Get-PeRvaOffset {
+    param(
+        [object[]]$Sections,
+        [uint64]$Rva,
+        [uint64]$Size,
+        [int]$FileSize
+    )
+    foreach ($section in $Sections) {
+        $start = [uint64]$section.Rva
+        $span = [uint64]$section.RawSize
+        if ($Rva -ge $start -and ($Rva + $Size) -le ($start + $span)) {
+            $offset = [uint64]$section.RawPointer + ($Rva - $start)
+            if (($offset + $Size) -gt [uint64]$FileSize) { throw 'Fixture RVA resolves outside the file.' }
+            return [int]$offset
+        }
+    }
+    throw ('Fixture RVA 0x{0:X8} is not backed by raw section data.' -f $Rva)
+}
+
+function Get-PeImportDescriptor {
+    param([byte[]]$Bytes, [object]$Layout, [int]$Index)
+    $offset = [int]$Layout.ImportOffset + ($Index * 20)
+    return [pscustomobject]@{
+        Offset = $offset
+        OriginalFirstThunk = Read-PeU32 -Bytes $Bytes -Offset $offset
+        NameRva = Read-PeU32 -Bytes $Bytes -Offset ($offset + 12)
+        FirstThunk = Read-PeU32 -Bytes $Bytes -Offset ($offset + 16)
+    }
+}
+
+function Get-PeLookupCount {
+    param([byte[]]$Bytes, [object]$Layout, [object]$Descriptor)
+    $lookupRva = if ($Descriptor.OriginalFirstThunk -ne 0) {
+        [uint64]$Descriptor.OriginalFirstThunk
+    } else {
+        [uint64]$Descriptor.FirstThunk
+    }
+    $offset = Get-PeRvaOffset -Sections $Layout.Sections -Rva $lookupRva -Size 8 -FileSize $Bytes.Length
+    for ($index = 0; $index -lt 128; $index++) {
+        $value = Read-PeU64 -Bytes $Bytes -Offset ($offset + ($index * 8))
+        if ($value -eq 0) { return $index }
+    }
+    throw 'Base fixture import lookup table has no terminator.'
+}
+
+function New-MutatedPeFixture {
+    param([string]$Name, [scriptblock]$Mutator)
+    [byte[]]$bytes = [System.IO.File]::ReadAllBytes($script:enginePath)
+    $layout = Get-PeLayout -Bytes $bytes
+    & $Mutator $bytes $layout
+    $path = Join-Path $script:tempRoot ($Name + '.exe')
+    [System.IO.File]::WriteAllBytes($path, $bytes)
+    return $path
+}
+
+function Invoke-ExpectedBinaryReject {
+    param([string]$Name, [string]$BinaryPath, [string]$ExpectedError)
+    $rejected = $false
+    $detail = ''
+    try {
+        $null = & $script:verifierPath -Path $BinaryPath -ImportProfilePath $script:lockPath *>&1
+    } catch {
+        $message = [string]$_.Exception.Message
+        if ($message.IndexOf($ExpectedError, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $rejected = $true
+        } else {
+            $detail = "Unexpected verifier error. Expected marker '$ExpectedError'; actual: $message"
+        }
+    }
+    if (-not $rejected -and [string]::IsNullOrWhiteSpace($detail)) {
+        $detail = "Verifier accepted malformed PE fixture; expected '$ExpectedError'."
+    }
+    Record-Result -Name $Name -Success $rejected -Detail $detail
+}
+
 try {
     $script:verifierPath = $verifierPath
     $script:lockPath = $lockPath
@@ -117,12 +254,120 @@ try {
     $wrongSchemaPath = Write-LockFixture -Document $wrongSchema -Name 'wrong-schema.json'
     Invoke-ExpectedReject -Name 'unsupported import profile schema is rejected' -BinaryPath $enginePath -ProfilePath $wrongSchemaPath -ExpectedError 'Unsupported pinned PE import profile schema'
 
+    $missingDescriptorField = New-MutatedPeFixture -Name 'missing-descriptor-name' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        Write-PeU32 -Bytes $bytes -Offset ($first.Offset + 12) -Value 0
+    }
+    Invoke-ExpectedBinaryReject -Name 'missing descriptor name field is rejected' -BinaryPath $missingDescriptorField -ExpectedError 'has missing fields'
+
+    $invalidNameRva = New-MutatedPeFixture -Name 'invalid-name-rva' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        Write-PeU32 -Bytes $bytes -Offset ($first.Offset + 12) -Value ([uint32]::MaxValue)
+    }
+    Invoke-ExpectedBinaryReject -Name 'unmapped DLL name RVA is rejected' -BinaryPath $invalidNameRva -ExpectedError 'RVA 0xFFFFFFFF'
+
+    $nonAsciiDll = New-MutatedPeFixture -Name 'non-ascii-dll-name' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $nameOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.NameRva -Size 1 -FileSize $bytes.Length
+        $bytes[$nameOffset] = 0xFF
+    }
+    Invoke-ExpectedBinaryReject -Name 'non-ASCII DLL import name is rejected' -BinaryPath $nonAsciiDll -ExpectedError 'Import name contains non-ASCII bytes'
+
+    $unterminatedDll = New-MutatedPeFixture -Name 'unterminated-dll-name' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $nameOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.NameRva -Size 1 -FileSize $bytes.Length
+        $idata = $layout.Sections | Where-Object Name -eq '.idata' | Select-Object -First 1
+        $end = [int]($idata.RawPointer + $idata.RawSize)
+        for ($offset = $nameOffset; $offset -lt $end; $offset++) { $bytes[$offset] = 0x41 }
+    }
+    Invoke-ExpectedBinaryReject -Name 'unterminated DLL import string is rejected' -BinaryPath $unterminatedDll -ExpectedError 'Unterminated import string'
+
+    $truncatedDescriptors = New-MutatedPeFixture -Name 'truncated-descriptor-table' -Mutator {
+        param($bytes, $layout)
+        Write-PeU32 -Bytes $bytes -Offset ($layout.OptionalOffset + 124) -Value 20
+    }
+    Invoke-ExpectedBinaryReject -Name 'truncated import descriptor array is rejected' -BinaryPath $truncatedDescriptors -ExpectedError 'Import descriptor array is truncated'
+
+    $unterminatedDescriptors = New-MutatedPeFixture -Name 'unterminated-descriptor-table' -Mutator {
+        param($bytes, $layout)
+        [System.Array]::Copy($bytes, $layout.ImportOffset, $bytes, ($layout.ImportOffset + [int]$layout.ImportSize - 20), 20)
+    }
+    Invoke-ExpectedBinaryReject -Name 'missing null import descriptor is rejected' -BinaryPath $unterminatedDescriptors -ExpectedError 'Import descriptor array is truncated'
+
+    $invalidLookupRva = New-MutatedPeFixture -Name 'invalid-lookup-rva' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        Write-PeU32 -Bytes $bytes -Offset $first.Offset -Value ([uint32]::MaxValue)
+    }
+    Invoke-ExpectedBinaryReject -Name 'unmapped thunk lookup RVA is rejected' -BinaryPath $invalidLookupRva -ExpectedError 'RVA 0xFFFFFFFF'
+
+    $unterminatedThunks = New-MutatedPeFixture -Name 'unterminated-thunk-table' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $lookupOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.OriginalFirstThunk -Size 8 -FileSize $bytes.Length
+        $firstImportByNameRva = Read-PeU64 -Bytes $bytes -Offset $lookupOffset
+        $rdata = $layout.Sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
+        if ($rdata.RawSize -lt (128 * 8)) { throw 'Fixture .rdata section is too small for the unterminated thunk test.' }
+        $tableRva = [uint32]$rdata.Rva
+        $tableOffset = [int]$rdata.RawPointer
+        for ($index = 0; $index -lt 128; $index++) {
+            Write-PeU64 -Bytes $bytes -Offset ($tableOffset + ($index * 8)) -Value $firstImportByNameRva
+        }
+        Write-PeU32 -Bytes $bytes -Offset $first.Offset -Value $tableRva
+    }
+    Invoke-ExpectedBinaryReject -Name 'lookup table without a null thunk is rejected' -BinaryPath $unterminatedThunks -ExpectedError 'has no null thunk'
+
+    $overlappingIat = New-MutatedPeFixture -Name 'overlapping-iat-ranges' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $second = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 1
+        $firstLookupCount = Get-PeLookupCount -Bytes $bytes -Layout $layout -Descriptor $first
+        $secondLookupCount = Get-PeLookupCount -Bytes $bytes -Layout $layout -Descriptor $second
+        if ($secondLookupCount -ne 1) { throw 'Expected the second baseline descriptor to contain one API for the overlap fixture.' }
+        $overlapStart = [uint32]($first.FirstThunk + (($firstLookupCount - 1) * 8))
+        Write-PeU32 -Bytes $bytes -Offset ($second.Offset + 16) -Value $overlapStart
+    }
+    Invoke-ExpectedBinaryReject -Name 'overlapping IAT arrays are rejected' -BinaryPath $overlappingIat -ExpectedError 'IAT arrays overlap'
+
+    $undersizedIatDirectory = New-MutatedPeFixture -Name 'undersized-iat-directory' -Mutator {
+        param($bytes, $layout)
+        Write-PeU32 -Bytes $bytes -Offset ($layout.OptionalOffset + 212) -Value 8
+    }
+    Invoke-ExpectedBinaryReject -Name 'IAT range beyond declared directory is rejected' -BinaryPath $undersizedIatDirectory -ExpectedError 'Complete IAT array'
+
+    $nonAsciiApi = New-MutatedPeFixture -Name 'non-ascii-api-name' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $lookupOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.OriginalFirstThunk -Size 8 -FileSize $bytes.Length
+        $importByNameRva = Read-PeU64 -Bytes $bytes -Offset $lookupOffset
+        $apiNameOffset = (Get-PeRvaOffset -Sections $layout.Sections -Rva $importByNameRva -Size 3 -FileSize $bytes.Length) + 2
+        $bytes[$apiNameOffset] = 0x80
+    }
+    Invoke-ExpectedBinaryReject -Name 'non-ASCII imported API name is rejected' -BinaryPath $nonAsciiApi -ExpectedError 'Import name contains non-ASCII bytes'
+
+    $unterminatedApi = New-MutatedPeFixture -Name 'unterminated-api-name' -Mutator {
+        param($bytes, $layout)
+        $first = Get-PeImportDescriptor -Bytes $bytes -Layout $layout -Index 0
+        $lookupOffset = Get-PeRvaOffset -Sections $layout.Sections -Rva $first.OriginalFirstThunk -Size 8 -FileSize $bytes.Length
+        $importByNameRva = Read-PeU64 -Bytes $bytes -Offset $lookupOffset
+        $apiNameOffset = (Get-PeRvaOffset -Sections $layout.Sections -Rva $importByNameRva -Size 3 -FileSize $bytes.Length) + 2
+        $idata = $layout.Sections | Where-Object Name -eq '.idata' | Select-Object -First 1
+        $end = [int]($idata.RawPointer + $idata.RawSize)
+        for ($offset = $apiNameOffset; $offset -lt $end; $offset++) { $bytes[$offset] = 0x41 }
+    }
+    Invoke-ExpectedBinaryReject -Name 'unterminated imported API string is rejected' -BinaryPath $unterminatedApi -ExpectedError 'Unterminated import string'
+
     $report = [pscustomobject]@{
         schema = 'sharnou-pe-import-profile-tests/1'
         sourceSha = [string]$env:GITHUB_SHA
         profileSchema = [string]$lock.pe_import_profile.schema
         expectedDllCount = @($lock.pe_import_profile.import_modules).Count
         expectedApiCount = @($lock.pe_import_profile.import_symbols).Count
+        parserFixtureCount = 12
         passed = $passed
         failed = $failed
         total = $passed + $failed

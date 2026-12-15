@@ -285,6 +285,11 @@ Invoke-PolicyCase -Name 'assigned documentation string is not treated as executi
     @{ path = 'docs.ps1'; content = '$message = ''Do not execute MSBuild.exe''; Write-Host $message' }
 ) -ExpectedPass $true
 
+
+Invoke-PolicyCase -Name 'computed call-operator path containing CMake is rejected' -Files @(
+    @{ path = 'build.ps1'; content = '& (Join-Path $env:ProgramFiles ''CMake/bin/cmake.exe'') --version' }
+) -ExpectedPass $false
+
 $report = [pscustomobject]@{
     schema = 'sharnou-policy-tests/1'
     powershell_version = $PSVersionTable.PSVersion.ToString()

@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
-    [string] $PackageRoot = (Join-Path $PSScriptRoot '..\Build\Package'),
-    [string] $ManifestPath = (Join-Path $PSScriptRoot '..\Build\PackageManifest.json'),
+    [string] $PackageRoot = '',
+    [string] $ManifestPath = '',
     [long] $LimitBytes = 1073741824,
-    [string] $ReportPath = (Join-Path $PSScriptRoot '..\Build\Evidence\SizeGuardReport.json')
+    [string] $ReportPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -79,6 +79,18 @@ function Assert-SafeRelativePath {
 }
 
 try {
+    $scriptRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
+    $repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..'))
+    if ([string]::IsNullOrWhiteSpace($PackageRoot)) {
+        $PackageRoot = Join-Path $repositoryRoot 'Build\Package'
+    }
+    if ([string]::IsNullOrWhiteSpace($ManifestPath)) {
+        $ManifestPath = Join-Path $repositoryRoot 'Build\PackageManifest.json'
+    }
+    if ([string]::IsNullOrWhiteSpace($ReportPath)) {
+        $ReportPath = Join-Path $repositoryRoot 'Build\Evidence\SizeGuardReport.json'
+    }
+
     if ($LimitBytes -le 0) {
         Stop-SizeGuard 'LimitBytes must be a positive integer.'
     }
@@ -126,7 +138,8 @@ try {
         Stop-SizeGuard 'Package manifest has no members.'
     }
     $topLevelNames = @($manifest.PSObject.Properties | ForEach-Object { $_.Name })
-    if (($topLevelNames | Where-Object { $_ -notin @('schema', 'members') }).Count -gt 0) {
+    $unexpectedTopLevel = @($topLevelNames | Where-Object { $_ -notin @('schema', 'members') })
+    if ($unexpectedTopLevel.Count -gt 0) {
         Stop-SizeGuard 'Package manifest contains unsupported top-level properties.'
     }
 
@@ -145,7 +158,8 @@ try {
                 Stop-SizeGuard "Package member is missing '$requiredName'."
             }
         }
-        if (($propertyNames | Where-Object { $_ -notin @('path', 'size_bytes', 'sha256') }).Count -gt 0) {
+        $unexpectedMemberProperties = @($propertyNames | Where-Object { $_ -notin @('path', 'size_bytes', 'sha256') })
+        if ($unexpectedMemberProperties.Count -gt 0) {
             Stop-SizeGuard 'Package member contains unsupported properties.'
         }
 

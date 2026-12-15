@@ -95,17 +95,30 @@ jobs:
           if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Policy-validator regression report is missing.' }
           $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
           if ($report.schema -cne 'sharnou-policy-tests/1') { throw 'Unexpected policy test-report schema.' }
-          if ($report.outcome -cne 'PASS' -or $report.total -ne 23 -or $report.passed -ne 23 -or $report.failed -ne 0) {
+          if ($report.outcome -cne 'PASS' -or $report.total -ne 31 -or $report.passed -ne 31 -or $report.failed -ne 0) {
             throw ('Policy-validator fixture report failed or is incomplete: ' + ($report | ConvertTo-Json -Depth 10))
           }
           Write-Host "PASS: $($report.passed)/$($report.total) policy-validator regression fixtures."
+
+      - name: Run repository policy validator against exact checkout
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/PowerShell-Policy.Repository.json'
+          pwsh -NoLogo -NoProfile -NonInteractive -File .\tools\sharnou-policy.ps1 -Root . -ReportPath $report
+          if ($LASTEXITCODE -ne 0) { throw "Repository policy validation failed: $LASTEXITCODE" }
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'Repository policy report is missing.' }
+          $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ($result.schema -cne 'sharnou-policy-report/1' -or $result.outcome -cne 'PASS' -or $result.violation_count -ne 0) {
+            throw ('Actual repository policy report failed: ' + ($result | ConvertTo-Json -Depth 10))
+          }
+          Write-Host "PASS: exact checkout repository policy scan; files=$($result.files_scanned), active-surface files=$($result.content_files_scanned)."
 
       - name: Upload raw policy regression report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Sharnou-PowerShell-Policy-${{ github.sha }}
-          path: Build/Evidence/PowerShell-Policy.Tests.json
+          path: |\n            Build/Evidence/PowerShell-Policy.Tests.json\n            Build/Evidence/PowerShell-Policy.Repository.json
           if-no-files-found: warn
           retention-days: 30
   gltf-transport-regression:

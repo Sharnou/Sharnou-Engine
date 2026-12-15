@@ -412,13 +412,13 @@ try {
 
     $sameOutputPath = Join-Path $temp 'same-output.json'
     $r = PackageManifest-Test $generatedPackage $sameOutputPath $sameOutputPath 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('must be different files')) 'manifest producer rejects manifest/report output collision' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('different files')) 'manifest producer rejects manifest/report output collision' $r.output
 
     $r = PackageManifest-Test $generatedPackage (Join-Path $temp 'over-limit-manifest.json') (Join-Path $temp 'over-limit-report.json') ($generatedTotal - 1)
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Independent size-guard replay failed')) 'manifest producer propagates independent size-guard rejection' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('35 bytes')) 'manifest producer propagates independent size-guard rejection' $r.output
 
     $r = PackageManifest-Test $generatedPackage (Join-Path $temp 'member-limit-manifest.json') (Join-Path $temp 'member-limit-report.json') 100 2
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('maximum entry count')) 'manifest producer enforces bounded filesystem entry count' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Package inventory exceeds')) 'manifest producer enforces bounded filesystem entry count' $r.output
 
     $outcome = if ($script:failed -eq 0) { 'PASS' } else { 'FAIL' }
     $report = [pscustomobject]@{

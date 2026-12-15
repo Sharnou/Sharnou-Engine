@@ -205,11 +205,28 @@ $directNames=@($parsed|Select-Object -Skip 3|ForEach-Object {$_.name})
 Check "base-and-direct-method-boundary" (($baseNames -join ",") -eq "QueryInterface,AddRef,Release" -and $directNames.Count -eq 19 -and $declaration.inherited_override_names.Count -eq 3 -and $declaration.direct_method_count -eq 19) "The first three entries are the IUnknown overrides; the remaining 19 are ID3D11ShaderReflection direct methods."
 
 $macroSource=[string]$headerTexts["basetyps.h"]
-$cppBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\)(?<body>.*?)#else')
-$cBranch=[regex]::Match($macroSource,'(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?#else(?<body>.*?)#endif')
-$cppText=$cppBranch.Groups["body"].Value;$cText=$cBranch.Groups["body"].Value
+$cppGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct'
+$cGate='(?s)#if\s+defined\(__cplusplus\)\s*&&\s*!defined\(CINTERFACE\).*?\r?\n#else\r?\n\s*#define\s+interface\s+struct(?<body>.*?)\r?\n#endif\s*\r?\n\s*#include\s*<guiddef\.h>'
+$cppBranch=[regex]::Match($macroSource,$cppGate)
+$cBranch=[regex]::Match($macroSource,$cGate)
+$cppText=$cppBranch.Groups["body"].Value
+$cText=$cBranch.Groups["body"].Value
+$cppNormalized=[regex]::Replace($cppText,'\s+',' ').Trim()
+$cNormalized=[regex]::Replace($cText,'\s+',' ').Trim()
 $cppMacroPass=(
-    [regex]::IsMatch($cppText,'(?m)^#define\s+DECLARE_INTERFACE_\(iface,\s*baseiface\)\s+interface\s+DECLSPEC_NOVTABLE\s+iface\s*:\s*public\s+baseiface\s*
+    $cppNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) interface DECLSPEC_NOVTABLE iface : public baseiface') -and
+    $cppNormalized.Contains('#define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method') -and
+    $cppNormalized.Contains('#define STDMETHOD_(type,method) virtual COM_DECLSPEC_NOTHROW type STDMETHODCALLTYPE method')
+)
+$cMacroPass=(
+    $cNormalized.Contains('#define DECLARE_INTERFACE_(iface, baseiface) DECLARE_INTERFACE(iface)') -and
+    $cNormalized.Contains('#define STDMETHOD(method) HRESULT (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('#define STDMETHOD_(type,method) type (STDMETHODCALLTYPE * method)') -and
+    $cNormalized.Contains('typedef interface iface') -and
+    $cNormalized.Contains('struct iface##Vtbl') -and
+    $cNormalized.Contains('lpVtbl')
+)
+$macroPass=($cppBranch.Success -and $cBranch.Success -and $cppMacroPass -and $cMacroPass)
 Check "c-cpp-interface-macro-expansion" $macroPass "Exact Microsoft basetyps.h macro branches establish C++ public IUnknown inheritance and virtual STDMETHOD entries, plus C interface/vtable struct and STDMETHODCALLTYPE function-pointer entries."
 Check "cxx-c-vtable-equivalence" (($parsed.Count -eq 22) -and (($parsed|ForEach-Object {$_.name}) -join ",") -eq (($methods.methods|ForEach-Object {$_.name}) -join ",") -and $methodPass) "Both language forms are produced from the same complete interface declaration body; C and C++ method order matches exactly."
 

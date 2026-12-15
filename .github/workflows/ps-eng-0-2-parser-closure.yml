@@ -11,12 +11,16 @@ on:
       - "**/*.psm1"
       - "**/*.psd1"
       - ".github/workflows/ps-eng-0-2-parser-closure.yml"
+      - ".github/workflows/dg-0-2b4-iunknown-blob.yml"
+      - ".github/workflows/dg-0-2b5-reflection.yml"
   pull_request:
     paths:
       - "**/*.ps1"
       - "**/*.psm1"
       - "**/*.psd1"
       - ".github/workflows/ps-eng-0-2-parser-closure.yml"
+      - ".github/workflows/dg-0-2b4-iunknown-blob.yml"
+      - ".github/workflows/dg-0-2b5-reflection.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +38,19 @@ jobs:
       - name: Run parser positive and negative self-tests
         shell: powershell
         run: .\tools\tests\Test-PowerShellParserClosure.ps1 -SelfTest
+
+      - name: Run repository source-policy validator
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\Evidence\PS-ENG-0.2'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $log = Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.log'
+          & .\tools\sharnou-policy.ps1 *>&1 | Tee-Object -FilePath $log
+          $policyText = Get-Content -LiteralPath $log -Raw
+          if ($policyText -notmatch 'PASS: Sharnou Engine is using the Sharnou-only authoring/runtime policy\.') {
+            throw 'Windows PowerShell 5.1 repository policy did not emit its complete PASS marker.'
+          }
 
       - name: Parse every tracked PowerShell source file
         shell: powershell
@@ -81,6 +98,19 @@ jobs:
       - name: Run parser positive and negative self-tests
         shell: pwsh
         run: .\tools\tests\Test-PowerShellParserClosure.ps1 -SelfTest
+
+      - name: Run repository source-policy validator
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'Build\Evidence\PS-ENG-0.2'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $log = Join-Path $evidence 'PowerShell7-RepositoryPolicy.log'
+          & .\tools\sharnou-policy.ps1 *>&1 | Tee-Object -FilePath $log
+          $policyText = Get-Content -LiteralPath $log -Raw
+          if ($policyText -notmatch 'PASS: Sharnou Engine is using the Sharnou-only authoring/runtime policy\.') {
+            throw 'PowerShell 7 repository policy did not emit its complete PASS marker.'
+          }
 
       - name: Parse every tracked PowerShell source file
         shell: pwsh

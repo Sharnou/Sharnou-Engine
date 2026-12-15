@@ -162,6 +162,9 @@ foreach ($member in $members) {
     }
 
     $relativePath = [string]$member.path
+    if ([System.IO.Path]::GetExtension($relativePath) -ieq '.gltfz') {
+        Stop-SizeGuard "Transport-only .gltfz files are not permitted in runtime packages: $relativePath"
+    }
     $fullPath = Get-SafePackagePath -RelativePath $relativePath -Root $root
     $canonicalPath = ($relativePath -replace '\\', '/')
     if (-not $seen.Add($canonicalPath)) {

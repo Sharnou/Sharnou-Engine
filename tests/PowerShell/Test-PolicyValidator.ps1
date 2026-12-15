@@ -76,7 +76,6 @@ Write-Host "Do not invoke cmake or msbuild."
     Assert-Fail 'direct forbidden command invocation is detected' {
         New-TestFile 'tools\bad.ps1' 'cmake.exe --build .' | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
-        if ($?) { throw 'Expected direct command invocation to fail.' }
     }
 
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
@@ -84,14 +83,12 @@ Write-Host "Do not invoke cmake or msbuild."
         $commandText = 'Start-' + "Process -FilePath 'msbuild.exe' -ArgumentList 'project'"
         New-TestFile 'tools\bad.ps1' $commandText | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
-        if ($?) { throw 'Expected Start-Process invocation to fail.' }
     }
 
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
     Assert-Fail 'nested forbidden build project is detected' {
         New-TestFile 'nested\project.vcxproj' '<Project />' | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
-        if ($?) { throw 'Expected forbidden project file to fail.' }
     }
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'nested') -Recurse -Force
 
@@ -103,14 +100,12 @@ Write-Host "Do not invoke cmake or msbuild."
     Assert-Fail 'unapproved runtime texture is detected' {
         New-TestFile 'assets\textures\wrong.png' 'not a real texture' | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
-        if ($?) { throw 'Expected unapproved texture to fail.' }
     }
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'assets\textures\wrong.png') -Force
 
     Assert-Fail 'source interchange model is rejected from runtime model directory' {
         New-TestFile 'assets\models\source.obj' 'v 0 0 0' | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
-        if ($?) { throw 'Expected OBJ in runtime model directory to fail.' }
     }
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'assets\models\source.obj') -Force
 

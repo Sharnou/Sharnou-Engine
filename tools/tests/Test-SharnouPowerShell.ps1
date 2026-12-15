@@ -431,7 +431,7 @@ try {
     finally {
         $lockedStream.Dispose()
     }
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Package manifest generation failed')) 'manifest producer fails closed on a locked package member' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('PACKAGE_MANIFEST_ERROR=') -and $r.output.Contains('another process')) 'manifest producer fails closed on a locked package member' $r.output
 
     $junctionTarget = Join-Path $temp 'junction-target'
     $junctionPackage = Join-Path $temp 'package-with-junction'

@@ -1,0 +1,56 @@
+{
+  "schema": "sharnou-engine-source-policy/1",
+  "forbiddenFiles": [
+    "CMakeLists.txt",
+    "CMakePresets.json",
+    "vcpkg.json",
+    "*.sln",
+    "*.slnx",
+    "*.vcxproj",
+    "*.vcxproj.filters"
+  ],
+  "legacyExcludedPathSegments": [
+    "legacy"
+  ],
+  "scannerExcludedPaths": [
+    "tools/sharnou-policy.ps1"
+  ],
+  "activeExtensions": [
+    ".ps1",
+    ".psm1",
+    ".psd1",
+    ".cmd",
+    ".bat",
+    ".sh",
+    ".yml",
+    ".yaml",
+    ".c",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hpp"
+  ],
+  "forbiddenCommands": [
+    "msbuild",
+    "devenv",
+    "vcpkg",
+    "cmake",
+    "unity",
+    "UnrealBuildTool"
+  ],
+  "assetPolicies": [
+    {
+      "directory": "assets/textures",
+      "allowedExtensions": [".avif", ".ktx2"],
+      "readmeAllowed": true,
+      "violationCode": "REJECTED_TEXTURE_FORMAT"
+    },
+    {
+      "directory": "assets/models",
+      "allowedExtensions": [".gltf", ".glb"],
+      "readmeAllowed": true,
+      "violationCode": "REJECTED_RUNTIME_MODEL_FORMAT"
+    }
+  ]
+}

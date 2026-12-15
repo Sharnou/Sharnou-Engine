@@ -1,0 +1,239 @@
+name: Sharnou Engine PowerShell Utility Regression
+
+on:
+  push:
+    branches:
+      - implementation/ps-eng-0-1
+    paths:
+      - tools/size_guard.ps1
+      - tools/sharnou-policy.ps1
+      - tools/sharnou-policy.rules.json
+      - tools/sharnou-gltf-pack.ps1
+      - tools/new-runtime-package-manifest.ps1
+      - toolchain/verify-sharnou-toolchain.ps1
+      - toolchain/build-sharnou-engine.ps1
+      - tests/powershell/**
+      - .github/workflows/powershell-utilities.yml
+  pull_request:
+    paths:
+      - tools/size_guard.ps1
+      - tools/sharnou-policy.ps1
+      - tools/sharnou-policy.rules.json
+      - tools/sharnou-gltf-pack.ps1
+      - tools/new-runtime-package-manifest.ps1
+      - toolchain/verify-sharnou-toolchain.ps1
+      - toolchain/build-sharnou-engine.ps1
+      - tests/powershell/**
+      - .github/workflows/powershell-utilities.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-utility-regression:
+    name: Primary Windows PowerShell utility regression
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record exact Windows and PowerShell host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $facts = [pscustomobject]@{
+            source_sha = $env:GITHUB_SHA
+            os_caption = $os.Caption
+            os_version = $os.Version
+            os_build = $os.BuildNumber
+            powershell_version = $PSVersionTable.PSVersion.ToString()
+            powershell_edition = $PSVersionTable.PSEdition
+            runner_arch = $env:RUNNER_ARCH
+          }
+          $facts | ConvertTo-Json -Depth 4 | Tee-Object -FilePath Build-PowerShell-Host.json
+          if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 or later is required for strict JSON duplicate-key validation.' }
+          if ($env:RUNNER_ARCH -ne 'X64') { throw "Expected X64 runner, found '$env:RUNNER_ARCH'." }
+          Write-Host 'POWERSHELL_HOST=PASS'
+
+      - name: Run complete PowerShell utility regression and emit provenance manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\tests\powershell\Invoke-PowerShellUtilityRegression.ps1
+          $evidencePath = '.\Build\PowerShellEvidence\PowerShellUtilityEvidence.json'
+          if (-not (Test-Path -LiteralPath $evidencePath -PathType Leaf)) { throw 'PowerShell utility evidence manifest was not produced.' }
+          $evidence = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+          if ($evidence.sourceSha -ne $env:GITHUB_SHA -or
+              $evidence.outcome -ne 'PASS' -or
+              $evidence.sourceInputs.Count -ne 14 -or
+              $evidence.testReports.Count -ne 5 -or
+              $evidence.totalAssertions -ne 72 -or
+              $evidence.failedAssertions -ne 0) {
+            throw 'Primary PowerShell evidence manifest does not bind the complete exact-head test population.'
+          }
+          Write-Host ("PRIMARY_EVIDENCE=PASS; source_inputs={0}; reports={1}; assertions={2}" -f $evidence.sourceInputs.Count, $evidence.testReports.Count, $evidence.totalAssertions)
+
+      - name: Validate the actual repository source policy
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reportPath = '.\Build\PowerShellEvidence\PolicyMainBranchReport.json'
+          & .\tools\sharnou-policy.ps1 -ReportPath $reportPath
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'Actual repository policy report is missing.' }
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-engine-policy-report/1' -or
+              $report.outcome -ne 'PASS' -or
+              $report.violationCount -ne 0) {
+            throw 'The actual repository source policy did not pass.'
+          }
+          Write-Host ("REPOSITORY_POLICY=PASS; scanned={0}" -f $report.scannedActiveFileCount)
+
+      - name: Upload primary PowerShell regression evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-Engine-PowerShell-Primary-${{ github.sha }}
+          path: |
+            Build-PowerShell-Host.json
+            Build/PowerShellEvidence/**
+          if-no-files-found: error
+          retention-days: 30
+
+  independent-windows-replay:
+    name: Independent Windows exact-head replay
+    needs: windows-powershell-utility-regression
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Check out the same immutable source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Run a separate Windows replay and reproduce input identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_SHA -ne '${{ github.sha }}') { throw 'Independent job did not check out the primary source revision.' }
+          & .\tests\powershell\Invoke-PowerShellUtilityRegression.ps1
+          $evidencePath = '.\Build\PowerShellEvidence\PowerShellUtilityEvidence.json'
+          $evidence = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+          if ($evidence.sourceSha -ne $env:GITHUB_SHA -or
+              $evidence.outcome -ne 'PASS' -or
+              $evidence.sourceInputs.Count -ne 14 -or
+              $evidence.testReports.Count -ne 5 -or
+              $evidence.totalAssertions -ne 72 -or
+              $evidence.failedAssertions -ne 0) {
+            throw 'Independent replay did not reproduce the full exact-head test population.'
+          }
+          $policyReport = '.\Build\PowerShellEvidence\IndependentPolicyReport.json'
+          & .\tools\sharnou-policy.ps1 -ReportPath $policyReport
+          $policy = Get-Content -LiteralPath $policyReport -Raw | ConvertFrom-Json
+          if ($policy.outcome -ne 'PASS' -or $policy.violationCount -ne 0) {
+            throw 'Independent repository-policy replay failed.'
+          }
+          Write-Host ("INDEPENDENT_REPLAY=PASS; source_inputs={0}; reports={1}; assertions={2}" -f $evidence.sourceInputs.Count, $evidence.testReports.Count, $evidence.totalAssertions)
+
+      - name: Upload independent replay evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-Engine-PowerShell-Independent-${{ github.sha }}
+          path: |
+            Build/PowerShellEvidence/**
+          if-no-files-found: error
+          retention-days: 30
+
+  reconcile-independent-evidence:
+    name: Reconcile primary and independent source/test identities
+    needs:
+      - windows-powershell-utility-regression
+      - independent-windows-replay
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Download primary exact-head evidence package
+        uses: actions/download-artifact@v4
+        with:
+          name: Sharnou-Engine-PowerShell-Primary-${{ github.sha }}
+          path: evidence/primary
+
+      - name: Download independent exact-head replay package
+        uses: actions/download-artifact@v4
+        with:
+          name: Sharnou-Engine-PowerShell-Independent-${{ github.sha }}
+          path: evidence/independent
+
+      - name: Compare source manifests and report hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $primaryPath = '.\evidence\primary\Build\PowerShellEvidence\PowerShellUtilityEvidence.json'
+          $independentPath = '.\evidence\independent\PowerShellUtilityEvidence.json'
+          if (-not (Test-Path -LiteralPath $primaryPath -PathType Leaf)) { throw 'Primary evidence manifest is missing.' }
+          if (-not (Test-Path -LiteralPath $independentPath -PathType Leaf)) { throw 'Independent evidence manifest is missing.' }
+
+          $primary = Get-Content -LiteralPath $primaryPath -Raw | ConvertFrom-Json
+          $independent = Get-Content -LiteralPath $independentPath -Raw | ConvertFrom-Json
+          foreach ($evidence in @($primary, $independent)) {
+            if ($evidence.sourceSha -ne $env:GITHUB_SHA -or $evidence.outcome -ne 'PASS' -or
+                $evidence.failedAssertions -ne 0 -or $evidence.totalAssertions -ne 72) {
+              throw 'Evidence manifest is not bound to the expected exact source SHA and complete test population.'
+            }
+          }
+
+          if ($primary.sourceInputs.Count -ne $independent.sourceInputs.Count -or
+              $primary.testReports.Count -ne $independent.testReports.Count) {
+            throw 'Primary and independent evidence populations differ in length.'
+          }
+
+          $independentInputs = @{}
+          foreach ($input in $independent.sourceInputs) { $independentInputs[[string]$input.path] = $input }
+          foreach ($input in $primary.sourceInputs) {
+            $other = $independentInputs[[string]$input.path]
+            if ($null -eq $other -or
+                $input.sizeBytes -ne $other.sizeBytes -or
+                $input.sha256 -cne $other.sha256 -or
+                $input.gitBlobSha1 -cne $other.gitBlobSha1) {
+              throw "Exact source input identity differs between runners: $($input.path)"
+            }
+          }
+
+          $independentReports = @{}
+          foreach ($report in $independent.testReports) { $independentReports[[string]$report.path] = $report }
+          foreach ($report in $primary.testReports) {
+            $other = $independentReports[[string]$report.path]
+            if ($null -eq $other -or
+                $report.schema -cne $other.schema -or
+                $report.outcome -cne $other.outcome -or
+                $report.testCount -ne $other.testCount -or
+                $report.passed -ne $other.passed -or
+                $report.failed -ne $other.failed -or
+                $report.sha256 -cne $other.sha256) {
+              throw "Exact test report differs between runners: $($report.path)"
+            }
+          }
+
+          $result = [pscustomobject]@{
+            schema = 'sharnou-powershell-independent-reconciliation/1'
+            outcome = 'PASS'
+            sourceSha = $env:GITHUB_SHA
+            sourceInputsCompared = $primary.sourceInputs.Count
+            testReportsCompared = $primary.testReports.Count
+            assertionsPerRun = $primary.totalAssertions
+            primaryEvidenceSha256 = (Get-FileHash -LiteralPath $primaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            independentEvidenceSha256 = (Get-FileHash -LiteralPath $independentPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            discrepancies = 0
+          }
+          New-Item -ItemType Directory -Force '.\reconciliation' | Out-Null
+          $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath '.\reconciliation\PowerShellIndependentReconciliation.json' -Encoding utf8
+          Write-Host ("INDEPENDENT_RECONCILIATION=PASS; source_inputs={0}; reports={1}; discrepancies=0" -f $result.sourceInputsCompared, $result.testReportsCompared)
+
+      - name: Upload exact-head reconciliation record
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-Engine-PowerShell-Reconciliation-${{ github.sha }}
+          path: reconciliation/PowerShellIndependentReconciliation.json
+          if-no-files-found: error
+          retention-days: 30

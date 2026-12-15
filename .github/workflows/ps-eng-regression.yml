@@ -11,6 +11,7 @@ on:
       - "tests/powershell/**"
       - "schemas/**"
       - "docs/POWER_SHELL_RUNTIME_PACKAGE_MANIFEST.md"
+      - "docs/POWER_SHELL_POLICY_VALIDATOR.md"
       - ".github/workflows/ps-eng-regression.yml"
   pull_request:
     paths:

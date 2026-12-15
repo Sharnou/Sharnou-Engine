@@ -150,6 +150,7 @@ $importOffset = Convert-RvaToOffset -Rva $importRva -Size $importSize -Sections 
 $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 $descriptorIndex = 0
+$iatRanges = [System.Collections.Generic.List[object]]::new()
 while ($true) {
     if ($descriptorIndex -gt 15) { Fail-PE 'Import descriptor array has no null terminator.' }
     $d = $importOffset + ($descriptorIndex * 20)
@@ -184,12 +185,35 @@ while ($true) {
         $null = Convert-RvaToOffset -Rva $iatEntryRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
     }
     if (-not $thunkTerminated) { Fail-PE "Import lookup table for '$dllName' has no null thunk." }
-    # Each FirstThunk array must own a zero terminator; it must not overlap the next DLL's IAT.
+    # Bound the complete FirstThunk array (all entries plus its null terminator)
+    # to IMAGE_DIRECTORY_ENTRY_IAT. Checking only the last slot would permit earlier
+    # IAT entries to sit outside the declared directory.
+    $iatLength = [UInt64](($thunkIndex + 1) * 8)
+    $iatEndRva = $firstThunk + $iatLength
+    if ($firstThunk -lt $iatRva -or $iatEndRva -gt ($iatRva + $iatSize)) {
+        Fail-PE "Complete IAT array for '$dllName' is outside IMAGE_DIRECTORY_ENTRY_IAT."
+    }
     $iatTerminatorRva = $firstThunk + ([UInt64]$thunkIndex * 8)
     $iatTerminatorOffset = Convert-RvaToOffset -Rva $iatTerminatorRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
-    if ((Read-U64 -Bytes $bytes -Offset $iatTerminatorOffset) -ne 0) { Fail-PE "IAT for '$dllName' has no independent null terminator." }
-    if ($iatTerminatorRva -lt $iatRva -or ($iatTerminatorRva + 8) -gt ($iatRva + $iatSize)) { Fail-PE "IAT for '$dllName' terminator is outside IMAGE_DIRECTORY_ENTRY_IAT." }
+    if ((Read-U64 -Bytes $bytes -Offset $iatTerminatorOffset) -ne 0) {
+        Fail-PE "IAT for '$dllName' has no independent null terminator."
+    }
+    $iatRanges.Add([pscustomobject]@{
+        Dll = $dllName
+        Start = [UInt64]$firstThunk
+        End = [UInt64]$iatEndRva
+    })
     $descriptorIndex++
+}
+
+for ($left = 0; $left -lt $iatRanges.Count; $left++) {
+    for ($right = $left + 1; $right -lt $iatRanges.Count; $right++) {
+        $a = $iatRanges[$left]
+        $b = $iatRanges[$right]
+        if ($a.Start -lt $b.End -and $b.Start -lt $a.End) {
+            Fail-PE ("IAT arrays overlap: '{0}' [0x{1:X8},0x{2:X8}) and '{3}' [0x{4:X8},0x{5:X8})." -f $a.Dll, $a.Start, $a.End, $b.Dll, $b.Start, $b.End)
+        }
+    }
 }
 if ($foundDlls.Count -lt 4) { Fail-PE 'Expected four Windows system DLL import descriptors.' }
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }

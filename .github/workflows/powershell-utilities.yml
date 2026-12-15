@@ -1,0 +1,80 @@
+name: Sharnou Engine PowerShell Utility Regression
+
+on:
+  push:
+    branches:
+      - implementation/ps-eng-0-1
+    paths:
+      - tools/size_guard.ps1
+      - tests/powershell/**
+      - .github/workflows/powershell-utilities.yml
+  pull_request:
+    paths:
+      - tools/size_guard.ps1
+      - tests/powershell/**
+      - .github/workflows/powershell-utilities.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-utility-regression:
+    name: Windows PowerShell utility regression
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record exact Windows and PowerShell host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $facts = [pscustomobject]@{
+            source_sha = $env:GITHUB_SHA
+            os_caption = $os.Caption
+            os_version = $os.Version
+            os_build = $os.BuildNumber
+            powershell_version = $PSVersionTable.PSVersion.ToString()
+            powershell_edition = $PSVersionTable.PSEdition
+            runner_arch = $env:RUNNER_ARCH
+          }
+          $facts | ConvertTo-Json -Depth 4 | Tee-Object -FilePath Build-PowerShell-Host.json
+          if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 or later is required for the native JSON duplicate-key validation path.' }
+          if ($env:RUNNER_ARCH -ne 'X64') { throw "Expected X64 runner, found '$env:RUNNER_ARCH'." }
+          Write-Host 'POWERSHELL_HOST=PASS'
+
+      - name: Run manifest-based binary size guard positive and negative fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\tests\powershell\Test-SizeGuard.ps1
+
+      - name: Validate machine-readable regression report
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = '.\Build\PowerShellEvidence\SizeGuardTests.json'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Size-guard test report is missing.' }
+          $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-size-guard-tests/1' -or
+              $report.outcome -ne 'PASS' -or
+              $report.passed -ne $report.testCount -or
+              $report.failed -ne 0 -or
+              $report.testCount -lt 18) {
+            throw 'Size-guard machine-readable test report failed its independent workflow assertions.'
+          }
+          Write-Host ("SIZE_GUARD_REPORT_VALID=PASS ({0}/{1})" -f $report.passed, $report.testCount)
+
+      - name: Upload raw PowerShell regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-Engine-PowerShell-Utility-Evidence
+          path: |
+            Build-PowerShell-Host.json
+            Build/PowerShellEvidence/**
+          if-no-files-found: warn
+          retention-days: 30

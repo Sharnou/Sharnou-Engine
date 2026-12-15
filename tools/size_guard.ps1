@@ -3,6 +3,7 @@ param(
     [string] $PackageRoot = '',
     [string] $ManifestPath = '',
     [long] $LimitBytes = 1073741824,
+    [ValidateRange(1, 100000)][int] $MaxManifestMembers = 100000,
     [string] $ReportPath = ''
 )
 
@@ -327,8 +328,9 @@ try {
         $null -eq $manifest.members -or @($manifest.members).Count -eq 0) {
         Stop-SizeGuard 'Package manifest has no members.'
     }
-    if (@($manifest.members).Count -gt $script:SizeGuardMaximumMembers) {
-        Stop-SizeGuard "Package manifest exceeds maximum member count $($script:SizeGuardMaximumMembers)."
+    $effectiveMemberLimit = [Math]::Min($MaxManifestMembers, $script:SizeGuardMaximumMembers)
+    if (@($manifest.members).Count -gt $effectiveMemberLimit) {
+        Stop-SizeGuard "Package manifest exceeds maximum member count $effectiveMemberLimit."
     }
     $topLevelNames = @($manifest.PSObject.Properties | ForEach-Object { $_.Name })
     $unexpectedTopLevel = @($topLevelNames | Where-Object { $_ -notin @('schema', 'members') })

@@ -118,5 +118,56 @@
     "claims_geometry_rendering": false,
     "claims_sharnou_self_hosting": false,
     "claims_ide_runtime_protocol": false
+  },
+  "pe_import_profile": {
+    "schema": "sharnou-pe-import-profile/1",
+    "source": "toolchain/compiler.lock.json",
+    "machine": "AMD64",
+    "optional_header": "PE32+",
+    "subsystem": "Windows CUI",
+    "subsystem_code": 3,
+    "sections": [
+      ".text",
+      ".rdata",
+      ".idata",
+      ".reloc"
+    ],
+    "import_modules": [
+      "D3D11.dll",
+      "D3DCOMPILER_47.dll",
+      "DXGI.dll",
+      "KERNEL32.dll",
+      "USER32.dll"
+    ],
+    "import_symbols": [
+      "CloseHandle",
+      "CreateDXGIFactory",
+      "CreateFileA",
+      "CreateMutexA",
+      "CreateThread",
+      "CreateWindowExA",
+      "D3D11CreateDeviceAndSwapChain",
+      "D3DCompile",
+      "DefWindowProcA",
+      "DestroyWindow",
+      "DispatchMessageA",
+      "ExitProcess",
+      "GetFileSizeEx",
+      "GetModuleHandleA",
+      "GetStdHandle",
+      "IsWindow",
+      "PeekMessageA",
+      "QueryPerformanceCounter",
+      "QueryPerformanceFrequency",
+      "ReadFile",
+      "RegisterClassExA",
+      "ReleaseMutex",
+      "ShowWindow",
+      "TranslateMessage",
+      "UpdateWindow",
+      "WaitForSingleObject",
+      "WriteFile",
+      "wsprintfA"
+    ]
   }
 }

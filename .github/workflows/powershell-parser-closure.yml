@@ -23,83 +23,112 @@ permissions:
   contents: read
 
 jobs:
-  parser-and-utility-closure:
-    name: ${{ matrix.name }} PowerShell parser and utility regression
+  windows-powershell-51:
+    name: Windows PowerShell 5.1 parser and utility regression
     runs-on: windows-2022
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows-PowerShell-5.1
-            shell: powershell
-            major: 5
-            minor: 1
-          - name: PowerShell-7
-            shell: pwsh
-            major: 7
-            minor: 0
     steps:
       - name: Checkout exact source revision
         uses: actions/checkout@v4
 
-      - name: Record host and source identity
-        shell: ${{ matrix.shell }}
-        env:
-          EXPECTED_MAJOR: ${{ matrix.major }}
-          EXPECTED_MINOR: ${{ matrix.minor }}
+      - name: Record Windows PowerShell host and source identity
+        shell: powershell
         run: |
           Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
           Write-Host "RUNNER_OS=$env:RUNNER_OS"
           Write-Host "RUNNER_ARCH=$env:RUNNER_ARCH"
           Write-Host "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
           Write-Host "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
-          if ($PSVersionTable.PSVersion.Major -ne [int]$env:EXPECTED_MAJOR) {
-            throw "Unexpected PowerShell major version."
-          }
-          if ([int]$env:EXPECTED_MINOR -gt 0 -and $PSVersionTable.PSVersion.Minor -ne [int]$env:EXPECTED_MINOR) {
-            throw "Unexpected PowerShell minor version."
-          }
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { throw "Expected Windows PowerShell 5.1." }
 
       - name: Run repository-wide active PowerShell parser closure
-        shell: ${{ matrix.shell }}
+        shell: powershell
         continue-on-error: true
         run: .\tools\tests\Test-SharnouPowerShellParser.ps1
 
-      - name: Run existing PowerShell utility positive and negative fixtures
-        shell: ${{ matrix.shell }}
+      - name: Run PowerShell utility positive and negative fixtures
+        shell: powershell
         continue-on-error: true
         run: .\tools\tests\Test-SharnouPowerShell.ps1
 
-      - name: Verify machine-readable parser and utility reports
+      - name: Verify machine-readable PowerShell evidence
         if: always()
-        shell: ${{ matrix.shell }}
+        shell: powershell
         run: |
           $parserPath = ".\Build\Evidence\PowerShellParserClosure.json"
           $utilityPath = ".\Build\Evidence\PowerShellRegression.json"
           if (-not (Test-Path -LiteralPath $parserPath -PathType Leaf)) { throw "Parser closure report missing." }
           if (-not (Test-Path -LiteralPath $utilityPath -PathType Leaf)) { throw "PowerShell utility regression report missing." }
-
           $parser = Get-Content -LiteralPath $parserPath -Raw | ConvertFrom-Json
           $utility = Get-Content -LiteralPath $utilityPath -Raw | ConvertFrom-Json
           if ($parser.schema -ne "sharnou-powershell-parser-closure/1") { throw "Unexpected parser report schema." }
           if ($utility.schema -ne "sharnou-powershell-regression/1") { throw "Unexpected utility report schema." }
-
-          Write-Host "PARSER_OUTCOME=$($parser.outcome)"
-          Write-Host "PARSER_FILES=$($parser.scanned_file_count)"
-          Write-Host "PARSER_ERRORS=$($parser.parser_error_count)"
-          Write-Host "UTILITY_OUTCOME=$($utility.outcome)"
-          Write-Host "UTILITY_PASSED=$($utility.passed)"
-          Write-Host "UTILITY_FAILED=$($utility.failed)"
-
+          Write-Host "PARSER_OUTCOME=$($parser.outcome) FILES=$($parser.scanned_file_count) ERRORS=$($parser.parser_error_count)"
+          Write-Host "UTILITY_OUTCOME=$($utility.outcome) PASSED=$($utility.passed) FAILED=$($utility.failed)"
           if ($parser.outcome -ne "PASS" -or $parser.parser_error_count -ne 0) { throw "Repository-wide PowerShell parser closure failed." }
           if ($utility.outcome -ne "PASS" -or $utility.failed -ne 0) { throw "PowerShell utility regression suite failed." }
 
-      - name: Upload exact-head PowerShell evidence
+      - name: Upload Windows PowerShell 5.1 evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Sharnou-PowerShell-Closure-${{ matrix.name }}-${{ github.sha }}
+          name: Sharnou-PowerShell-Closure-Windows-5.1-${{ github.sha }}
+          path: |
+            Build/Evidence/PowerShellParserClosure.json
+            Build/Evidence/PowerShellRegression.json
+          if-no-files-found: error
+          retention-days: 30
+
+  powershell-7:
+    name: PowerShell 7 parser and utility regression
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+
+      - name: Record PowerShell 7 host and source identity
+        shell: pwsh
+        run: |
+          Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
+          Write-Host "RUNNER_OS=$env:RUNNER_OS"
+          Write-Host "RUNNER_ARCH=$env:RUNNER_ARCH"
+          Write-Host "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
+          Write-Host "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
+          if ($PSVersionTable.PSVersion.Major -ne 7) { throw "Expected PowerShell 7." }
+
+      - name: Run repository-wide active PowerShell parser closure
+        shell: pwsh
+        continue-on-error: true
+        run: .\tools\tests\Test-SharnouPowerShellParser.ps1
+
+      - name: Run PowerShell utility positive and negative fixtures
+        shell: pwsh
+        continue-on-error: true
+        run: .\tools\tests\Test-SharnouPowerShell.ps1
+
+      - name: Verify machine-readable PowerShell evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $parserPath = ".\Build\Evidence\PowerShellParserClosure.json"
+          $utilityPath = ".\Build\Evidence\PowerShellRegression.json"
+          if (-not (Test-Path -LiteralPath $parserPath -PathType Leaf)) { throw "Parser closure report missing." }
+          if (-not (Test-Path -LiteralPath $utilityPath -PathType Leaf)) { throw "PowerShell utility regression report missing." }
+          $parser = Get-Content -LiteralPath $parserPath -Raw | ConvertFrom-Json
+          $utility = Get-Content -LiteralPath $utilityPath -Raw | ConvertFrom-Json
+          if ($parser.schema -ne "sharnou-powershell-parser-closure/1") { throw "Unexpected parser report schema." }
+          if ($utility.schema -ne "sharnou-powershell-regression/1") { throw "Unexpected utility report schema." }
+          Write-Host "PARSER_OUTCOME=$($parser.outcome) FILES=$($parser.scanned_file_count) ERRORS=$($parser.parser_error_count)"
+          Write-Host "UTILITY_OUTCOME=$($utility.outcome) PASSED=$($utility.passed) FAILED=$($utility.failed)"
+          if ($parser.outcome -ne "PASS" -or $parser.parser_error_count -ne 0) { throw "Repository-wide PowerShell parser closure failed." }
+          if ($utility.outcome -ne "PASS" -or $utility.failed -ne 0) { throw "PowerShell utility regression suite failed." }
+
+      - name: Upload PowerShell 7 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharnou-PowerShell-Closure-PowerShell-7-${{ github.sha }}
           path: |
             Build/Evidence/PowerShellParserClosure.json
             Build/Evidence/PowerShellRegression.json

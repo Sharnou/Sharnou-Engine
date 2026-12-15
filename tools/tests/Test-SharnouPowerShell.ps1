@@ -40,8 +40,10 @@ function Save-Manifest([string]$path,[object[]]$members) {
     $m = [pscustomobject]@{ schema='sharnou-runtime-package/1'; members=@($members) }
     Save-Text $path ($m | ConvertTo-Json -Depth 8)
 }
-function Size-Test([string]$manifest,[string]$root,[long]$limit) {
-    return Invoke-Child @('-File',$sizeGuard,'-ManifestPath',$manifest,'-PackageRoot',$root,'-LimitBytes',[string]$limit)
+function Size-Test([string]$manifest,[string]$root,[long]$limit,[string]$report='') {
+    $arguments = @('-File',$sizeGuard,'-ManifestPath',$manifest,'-PackageRoot',$root,'-LimitBytes',[string]$limit)
+    if (-not [string]::IsNullOrWhiteSpace($report)) { $arguments += @('-ReportPath',$report) }
+    return Invoke-Child $arguments
 }
 function Policy-Test([string]$root) {
     return Invoke-Child @('-File',$policyGuard,'-Root',$root,'-RulesPath',$policyRules)
@@ -62,18 +64,20 @@ try {
     Write-Host "HOST_POWERSHELL=$($PSVersionTable.PSVersion)"
     $record = Make-Record $pkg 'SharnouEngine.exe' ([byte[]](1..10))
     Save-Manifest $manifest @($record)
-    $r = Size-Test $manifest $pkg 10
-    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS')) 'size guard exact-limit package passes' $r.output
+    $sizeReport = Join-Path $temp 'SizeGuardReport.json'
+    $r = Size-Test $manifest $pkg 10 $sizeReport
+    $parsedSizeReport = if (Test-Path -LiteralPath $sizeReport -PathType Leaf) { Get-Content -LiteralPath $sizeReport -Raw | ConvertFrom-Json } else { $null }
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('SIZE_GUARD_RESULT=PASS') -and $null -ne $parsedSizeReport -and $parsedSizeReport.total_bytes -eq 10 -and $parsedSizeReport.manifest_sha256.Length -eq 64) 'size guard exact-limit package passes and emits hash-bound report' $r.output
     $r = Size-Test $manifest $pkg 11
     Assert-Case ($r.code -eq 0) 'size guard under-limit package passes' $r.output
     $r = Size-Test $manifest $pkg 9
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('exceeds limit')) 'size guard over-limit package fails' $r.output
     $r = Size-Test (Join-Path $temp 'absent.json') $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('manifest is missing')) 'missing manifest fails closed' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'manifest is\s+missing') 'missing manifest fails closed' $r.output
 
     Save-Text $manifest ''
     $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('manifest is empty')) 'empty manifest fails closed' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'manifest is\s+empty') 'empty manifest fails closed' $r.output
     Save-Text $manifest '{"schema":'
     $r = Size-Test $manifest $pkg 100
     Assert-Case ($r.code -ne 0) 'malformed manifest fails closed' $r.output
@@ -92,7 +96,7 @@ try {
 
     Save-Manifest $manifest @($record,$record)
     $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Duplicate package member')) 'duplicate member rejected' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'Duplicate package\s+member') 'duplicate member rejected' $r.output
     $escape = [pscustomobject]@{ path='../outside.bin'; size_bytes=1; sha256=('0' * 64) }
     Save-Manifest $manifest @($record,$escape)
     $r = Size-Test $manifest $pkg 100
@@ -101,7 +105,7 @@ try {
     $other = Make-Record $pkg 'other.dll' ([byte[]](1,2))
     Save-Manifest $manifest @($record)
     $r = Size-Test $manifest $pkg 100
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Unmanifested package file')) 'unmanifested package file rejected' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'Unmanifested package\s+file') 'unmanifested package file rejected' $r.output
     Remove-Item -LiteralPath (Join-Path $pkg 'other.dll') -Force
 
     $other = Make-Record $pkg 'Other.dll' ([byte[]](1,2))

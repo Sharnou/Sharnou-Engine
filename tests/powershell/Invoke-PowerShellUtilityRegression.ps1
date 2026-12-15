@@ -53,7 +53,7 @@ $testSuites = @(
         path = 'tests/powershell/Test-ToolchainBoundary.ps1'
         report = 'Build/PowerShellEvidence/ToolchainBoundaryTests.json'
         schema = 'sharnou-toolchain-boundary-tests/1'
-        minimum = 7
+        minimum = 8
     }
 )
 

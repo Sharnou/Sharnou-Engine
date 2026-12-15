@@ -229,6 +229,19 @@ Invoke-PolicyCase -Name 'legacy forbidden source and invocation are excluded' -F
     @{ path = 'legacy/old-project.vcxproj'; content = '<Project />' }
 ) -ExpectedPass $true
 
+
+Invoke-PolicyCase -Name 'PowerShell module invocation is rejected' -Files @(
+    @{ path = 'modules/build.psm1'; content = 'cmake --build .' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'shell script invocation is rejected' -Files @(
+    @{ path = 'build.sh'; content = 'cmake --build .' }
+) -ExpectedPass $false
+
+Invoke-PolicyCase -Name 'Cxx source process invocation is rejected' -Files @(
+    @{ path = 'src/build.cxx'; content = 'int main() { return system("vcpkg install"); }' }
+) -ExpectedPass $false
+
 $report = [pscustomobject]@{
     schema = 'sharnou-policy-tests/1'
     powershell_version = $PSVersionTable.PSVersion.ToString()

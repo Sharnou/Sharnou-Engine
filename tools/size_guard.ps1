@@ -70,7 +70,7 @@ try {
         if ($null -eq $member.path -or $null -eq $member.size_bytes -or $null -eq $member.sha256) {
             Stop-SizeGuard 'Every package member requires path, size_bytes, and sha256.'
         }
-        $relativePath = [string]$member.path
+        $relativePath = ([string]$member.path).Replace('\', '/')
         if (-not $seen.Add($relativePath)) { Stop-SizeGuard "Duplicate package member path: $relativePath" }
         $memberPath = Resolve-SafeMemberPath -Root $rootFullPath -RelativePath $relativePath
 

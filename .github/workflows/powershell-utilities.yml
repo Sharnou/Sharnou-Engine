@@ -21,6 +21,8 @@ on:
       - tools/sharnou-policy.rules.json
       - tools/sharnou-gltf-pack.ps1
       - tools/new-runtime-package-manifest.ps1
+      - toolchain/verify-sharnou-toolchain.ps1
+      - toolchain/build-sharnou-engine.ps1
       - tests/powershell/**
       - .github/workflows/powershell-utilities.yml
   workflow_dispatch:

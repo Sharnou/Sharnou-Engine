@@ -5,12 +5,17 @@ on:
     branches:
       - fix/ps-eng-0-1-size-guard-20261215
       - fix/engine-ps-dg-parse-closures-20261215
+      - fix/engine-compiler-wrapper-fail-closed-20261215
     paths:
       - "tools/size_guard.ps1"
       - "toolchain/capture-dg-0.2b4-iunknown-blob.ps1"
       - "toolchain/capture-dg-0.2b5-reflection.ps1"
       - "toolchain/verify-dg-0.2b5-reflection.ps1"
       - "tools/tests/Test-PowerShellParseClosure.ps1"
+      - "toolchain/build-sharnou-engine.ps1"
+      - "toolchain/verify-sharnou-toolchain.ps1"
+      - "toolchain/sharnou-toolchain.contract.json"
+      - "tools/tests/Test-ToolchainVerifier.ps1"
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-gltf-pack.ps1"
       - "tools/new-runtime-package-manifest.ps1"
@@ -68,6 +73,7 @@ jobs:
           .\tools\tests\Test-SharnouPolicy.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-Policy.log')
           .\tools\tests\Test-GltfTransport.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-GltfTransport.log')
           .\tools\tests\Test-PowerShellParseClosure.ps1 -ReportPath (Join-Path $evidence 'WindowsPowerShell51-ParseClosure.json') | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-ParseClosure.log')
+          .\tools\tests\Test-ToolchainVerifier.ps1 | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-ToolchainGuard.log')
           .\tools\sharnou-policy.ps1 -ReportPath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.json') | Tee-Object -FilePath (Join-Path $evidence 'WindowsPowerShell51-RepositoryPolicy.log')
 
       - name: Upload raw Windows PowerShell 5.1 evidence
@@ -109,6 +115,7 @@ jobs:
           .\tools\tests\Test-SharnouPolicy.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-Policy.log')
           .\tools\tests\Test-GltfTransport.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-GltfTransport.log')
           .\tools\tests\Test-PowerShellParseClosure.ps1 -ReportPath (Join-Path $evidence 'PowerShell7-ParseClosure.json') | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-ParseClosure.log')
+          .\tools\tests\Test-ToolchainVerifier.ps1 | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-ToolchainGuard.log')
           .\tools\sharnou-policy.ps1 -ReportPath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.json') | Tee-Object -FilePath (Join-Path $evidence 'PowerShell7-RepositoryPolicy.log')
 
       - name: Upload raw PowerShell 7 evidence

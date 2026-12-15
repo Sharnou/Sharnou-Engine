@@ -109,3 +109,8 @@ The E0.3 runtime candidate extends the bounded bootstrap with:
 This remains a **bounded native bootstrap/interactive vertical slice**, not complete Engine or game acceptance. It does not establish general scene/mesh rendering, PBR/material systems, animation, gameplay, world streaming, MMORPG networking, the full IDE runtime protocol, hardware-tier coverage, or final clean-host DLL/module closure. Normal-import verification alone does not prove delay-import, forwarded-export, bound-import, dynamic-load, TLS, CLR, exception/unwind or runtime-loaded-module closure; those remain separately gated by #76 and #95/#96.
 
 The compiler lock and import profile identify the executable candidate's stated contract. The actual exact-head Windows PE and runtime artifacts remain the qualification targets; updating a contract or verifier list alone cannot accept the candidate.
+
+
+## Vendored source provenance status
+
+The compiler lock currently pins the exact local vendor blobs used by the build. A cross-check against the declared upstream Compiler commit found that the vendored Stage0 compiler and PE verifier blobs differ from the corresponding paths at that commit; the Stage7A regression test blob matches. The lock records this as `REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED`. The pipeline is therefore reproducible against its locally pinned vendor files, but **upstream byte identity and source-origin lineage are not yet qualified**. No build result should be described as proving that the vendored compiler/PE verifier are byte-identical to the declared upstream commit.

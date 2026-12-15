@@ -80,7 +80,11 @@ try {
 
     if (Test-Path -LiteralPath $outputPath -PathType Leaf) {
         if (-not $Force) { throw "Output appeared during conversion; refusing to overwrite: $outputPath" }
-        [System.IO.File]::Replace($tempPath, $outputPath, $null)
+        $backupPath = $outputPath + '.' + [Guid]::NewGuid().ToString('N') + '.bak'
+        [System.IO.File]::Replace($tempPath, $outputPath, $backupPath)
+        if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+            Remove-Item -LiteralPath $backupPath -Force
+        }
     } else {
         [System.IO.File]::Move($tempPath, $outputPath)
     }

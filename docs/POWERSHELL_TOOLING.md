@@ -40,7 +40,7 @@ The guard does not create or qualify a package. Until the compiler/build prerequ
 
 ## Repository policy validator
 
-\`tools/sharnou-policy.rules.json\` is the versioned rule set used by \`tools/sharnou-policy.ps1\`. The validator checks prohibited build-project filenames, PowerShell command ASTs (including direct invocations and static Start-Process file paths), chained shell/workflow invocations, selected native-process-launch forms, and the approved runtime model/texture extensions.
+\`tools/sharnou-policy.rules.json\` is the versioned rule set used by \`tools/sharnou-policy.ps1\`. The validator consumes the versioned `sharnou-policy-rules/2` file. It checks prohibited build-project filenames, PowerShell command ASTs (including direct invocations and static Start-Process file paths), chained shell/workflow invocations defined by the rules file, selected native-process-launch forms, and the approved runtime model/texture extensions.
 
 Full-line comments and documentation are not treated as command execution. PowerShell scripts are parsed with the Windows PowerShell language AST so executable commands are distinguished from ordinary string literals and comments. The command/batch and workflow checks remain bounded line-based screening. This is not a proof that arbitrary dynamically constructed commands cannot execute prohibited tools: indirect invocation, aliases, generated source, obfuscated command construction, shell expansion and multi-line interprocedural behavior require separate analysis when such code is introduced. A PowerShell parse error is rejected rather than treated as a clean scan.
 

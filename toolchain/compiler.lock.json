@@ -168,7 +168,88 @@
       "WaitForSingleObject",
       "WriteFile",
       "wsprintfA"
-    ]
+    ],
+    "import_descriptor_rows": [
+      {
+        "dll": "KERNEL32.dll",
+        "symbols": [
+          "GetStdHandle",
+          "WriteFile",
+          "ExitProcess"
+        ]
+      },
+      {
+        "dll": "USER32.dll",
+        "symbols": [
+          "wsprintfA"
+        ]
+      },
+      {
+        "dll": "KERNEL32.dll",
+        "symbols": [
+          "CreateFileA",
+          "GetFileSizeEx",
+          "ReadFile",
+          "CloseHandle",
+          "GetModuleHandleA",
+          "CreateThread",
+          "WaitForSingleObject",
+          "CreateMutexA",
+          "ReleaseMutex"
+        ]
+      },
+      {
+        "dll": "USER32.dll",
+        "symbols": [
+          "CreateWindowExA",
+          "ShowWindow",
+          "UpdateWindow",
+          "PeekMessageA",
+          "TranslateMessage",
+          "DispatchMessageA",
+          "DestroyWindow"
+        ]
+      },
+      {
+        "dll": "D3D11.dll",
+        "symbols": [
+          "D3D11CreateDeviceAndSwapChain"
+        ]
+      },
+      {
+        "dll": "DXGI.dll",
+        "symbols": [
+          "CreateDXGIFactory"
+        ]
+      },
+      {
+        "dll": "KERNEL32.dll",
+        "symbols": [
+          "QueryPerformanceCounter",
+          "QueryPerformanceFrequency"
+        ]
+      },
+      {
+        "dll": "USER32.dll",
+        "symbols": [
+          "IsWindow"
+        ]
+      },
+      {
+        "dll": "D3DCOMPILER_47.dll",
+        "symbols": [
+          "D3DCompile"
+        ]
+      },
+      {
+        "dll": "USER32.dll",
+        "symbols": [
+          "RegisterClassExA",
+          "DefWindowProcA"
+        ]
+      }
+    ],
+    "import_descriptor_count": 10
   },
   "vendor_provenance": {
     "status": "REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED",

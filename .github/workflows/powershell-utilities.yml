@@ -70,7 +70,7 @@ jobs:
               $evidence.outcome -ne 'PASS' -or
               $evidence.sourceInputs.Count -ne 14 -or
               $evidence.testReports.Count -ne 5 -or
-              $evidence.totalAssertions -ne 70 -or
+              $evidence.totalAssertions -ne 72 -or
               $evidence.failedAssertions -ne 0) {
             throw 'Primary PowerShell evidence manifest does not bind the complete exact-head test population.'
           }
@@ -124,7 +124,7 @@ jobs:
               $evidence.outcome -ne 'PASS' -or
               $evidence.sourceInputs.Count -ne 14 -or
               $evidence.testReports.Count -ne 5 -or
-              $evidence.totalAssertions -ne 70 -or
+              $evidence.totalAssertions -ne 72 -or
               $evidence.failedAssertions -ne 0) {
             throw 'Independent replay did not reproduce the full exact-head test population.'
           }
@@ -178,7 +178,7 @@ jobs:
           $independent = Get-Content -LiteralPath $independentPath -Raw | ConvertFrom-Json
           foreach ($evidence in @($primary, $independent)) {
             if ($evidence.sourceSha -ne $env:GITHUB_SHA -or $evidence.outcome -ne 'PASS' -or
-                $evidence.failedAssertions -ne 0 -or $evidence.totalAssertions -ne 70) {
+                $evidence.failedAssertions -ne 0 -or $evidence.totalAssertions -ne 72) {
               throw 'Evidence manifest is not bound to the expected exact source SHA and complete test population.'
             }
           }

@@ -10,6 +10,7 @@ on:
       - "tools/sharnou-policy.ps1"
       - "tools/sharnou-policy.rules.json"
       - "tools/sharnou-gltf-pack.ps1"
+      - "tools/New-SharnouRuntimePackageManifest.ps1"
       - "tools/schemas/**"
       - "tools/tests/**"
       - "docs/POWERSHELL_TOOLING.md"
@@ -53,7 +54,7 @@ jobs:
             throw "Regression report was not produced."
           }
           $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
-          if ($report.schema -ne "sharnou-powershell-regression/2") { throw "Unexpected regression report schema." }
+          if ($report.schema -ne "sharnou-powershell-regression/3") { throw "Unexpected regression report schema." }
           if ($report.outcome -notin @("PASS", "FAIL")) { throw "Invalid regression outcome." }
           if ($report.passed -lt 0 -or $report.failed -lt 0 -or $report.total -ne ($report.passed + $report.failed)) {
             throw "Regression case counters do not reconcile."
@@ -66,9 +67,10 @@ jobs:
             policy_guard = ".\tools\sharnou-policy.ps1"
             policy_rules = ".\tools\sharnou-policy.rules.json"
             asset_pack = ".\tools\sharnou-gltf-pack.ps1"
+            package_manifest_writer = ".\tools\New-SharnouRuntimePackageManifest.ps1"
             regression_tests = ".\tools\tests\Test-SharnouPowerShell.ps1"
           }
-          foreach ($identity in @("size_guard", "policy_guard", "policy_rules", "asset_pack", "regression_tests")) {
+          foreach ($identity in @("size_guard", "policy_guard", "policy_rules", "asset_pack", "package_manifest_writer", "regression_tests")) {
             $digest = [string]$report.input_sha256.$identity
             if ($digest -notmatch "^[0-9a-f]{64}$") { throw "Missing or invalid source input SHA-256: $identity" }
             $actualDigest = (Get-FileHash -LiteralPath $inputPaths[$identity] -Algorithm SHA256).Hash.ToLowerInvariant()

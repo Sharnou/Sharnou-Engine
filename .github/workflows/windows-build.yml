@@ -119,7 +119,7 @@ jobs:
           $output | Out-File -LiteralPath Build/Evidence/PowerShell/GltfTransportTests.json -Encoding utf8
           $report = $output | ConvertFrom-Json
           foreach ($case in $report.tests) {
-            Write-Host ("FIXTURE_RESULT " + $case.name + " " + $case.outcome + $(if ($case.detail) { " " + $case.detail } else { "" }))
+            Write-Host ("FIXTURE_RESULT " + $case.name + " " + $case.outcome + $(if ($case.PSObject.Properties["detail"] -and $case.detail) { " " + $case.detail } else { "" }))
           }
           if ($report.schema -ne 'sharnou-gltf-transport-tests/1' -or $report.passed -ne 9 -or $report.failed -ne 0) {
             throw "glTF transport regression tests failed: $output"

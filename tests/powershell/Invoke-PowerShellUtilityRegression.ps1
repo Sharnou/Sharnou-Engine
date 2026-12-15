@@ -29,7 +29,7 @@ $testSuites = @(
         path = 'tests/powershell/Test-SizeGuard.ps1'
         report = 'Build/PowerShellEvidence/SizeGuardTests.json'
         schema = 'sharnou-size-guard-tests/1'
-        minimum = 20
+        minimum = 22
     },
     [pscustomobject]@{
         path = 'tests/powershell/Test-PolicyGuard.ps1'

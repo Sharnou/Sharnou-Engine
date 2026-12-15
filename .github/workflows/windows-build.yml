@@ -138,6 +138,28 @@ jobs:
           }
           Write-Host "PASS: exact-tree policy scan inspected $($report.scannedFiles) files."
 
+      - name: Build closed PowerShell evidence manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Write-EvidenceManifest.ps1 | Out-String
+          $result = $output | ConvertFrom-Json
+          if ($result.schema -ne 'sharnou-powershell-evidence-manifest-result/1' -or $result.recordCount -ne 5 -or $result.sourceSha -ne $env:GITHUB_SHA) {
+            throw "PowerShell evidence manifest creation failed: $output"
+          }
+          Write-Host $output
+
+      - name: Independently verify evidence hashes and package closure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = & ./tests/PowerShell/Verify-EvidenceManifest.ps1 | Out-String
+          $result = $output | ConvertFrom-Json
+          if ($result.schema -ne 'sharnou-powershell-evidence-verification/1' -or $result.outcome -ne 'PASS' -or $result.verifiedCount -ne 5 -or $result.sourceSha -ne $env:GITHUB_SHA) {
+            throw "PowerShell evidence verification failed: $output"
+          }
+          Write-Host $output
+
       - name: Upload PowerShell regression evidence
         if: always()
         uses: actions/upload-artifact@v4

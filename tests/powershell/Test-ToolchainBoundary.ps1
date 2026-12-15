@@ -180,7 +180,7 @@ finally {
     }
 }
 
-if ($passedCount -ne $caseCount -or $caseCount -ne 7) {
+if ($passedCount -ne $caseCount -or $caseCount -ne 8) {
     throw "Toolchain boundary tests incomplete: $passedCount/$caseCount cases."
 }
 

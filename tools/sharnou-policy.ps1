@@ -127,7 +127,7 @@ foreach ($file in $allFiles) {
         $lineNumber = 0
         foreach ($line in $lines) {
             $lineNumber++
-            if ($line -match '^(\s*)(?:-\s*)?run\s*:\s*(.*)
+            if ($line -match '^(\s*)(?:-\s*)?run\s*:\s*(.*)$') {
                 $runIndent = $Matches[1].Length
                 $inlineRun = ($Matches[2] -replace '\s+#.*$', '').Trim()
                 if (-not [string]::IsNullOrWhiteSpace($inlineRun) -and

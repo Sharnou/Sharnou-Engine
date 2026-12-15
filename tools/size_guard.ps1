@@ -214,7 +214,7 @@ foreach ($entry in Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction
     Assert-NoReparsePoint -Path $entry.FullName
     if (-not $entry.PSIsContainer -and
         [System.IO.Path]::GetExtension($entry.Name).ToLowerInvariant() -in @('.exe', '.dll')) {
-        $actualRelative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\\', '/')
+        $actualRelative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace([System.IO.Path]::DirectorySeparatorChar, [char]'/')
         $actualBinaryPaths.Add($actualRelative) | Out-Null
     }
 }

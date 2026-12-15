@@ -62,11 +62,17 @@ try {
         if ($compressReport.schema -cne 'sharnou-gltf-transport-report/1' -or
             $compressReport.outcome -cne 'PASS' -or
             $compressReport.transport_only -ne $true -or
-            $compressReport.runtime_asset -ne $false) {
+            $compressReport.runtime_asset -ne $false -or
+            $compressReport.gzip_crc32_verified -ne $false) {
             throw 'Compression report did not preserve the transport-only contract.'
         }
         $decompressReport = & $transport -Mode decompress -Path $compressed -OutputPath $restored -MaxExpandedBytes 4096
-        if ($decompressReport.outcome -cne 'PASS') { throw 'Decompression report did not PASS.' }
+        if ($decompressReport.outcome -cne 'PASS' -or
+            $decompressReport.gzip_isize_verified -ne $true -or
+            $decompressReport.gzip_crc32_verified -ne $false -or
+            $decompressReport.integrity_scope -cne 'gzip-header-and-isize; crc32-not-verified') {
+            throw 'Decompression report did not expose the bounded GZIP integrity scope.'
+        }
         $actual = [System.IO.File]::ReadAllBytes($restored)
         if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($payload)) {
             throw 'Round-trip output bytes differ from original glTF bytes.'

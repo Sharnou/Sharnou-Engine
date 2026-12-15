@@ -105,7 +105,11 @@ try {
         $validBytes = [System.IO.File]::ReadAllBytes($compressedPath)
         if ($validBytes.Length -lt 18) { throw 'Valid gzip fixture unexpectedly short.' }
         $corruptBytes = [byte[]]$validBytes.Clone()
-        $corruptBytes[$corruptBytes.Length - 8] = $corruptBytes[$corruptBytes.Length - 8] -bxor 0x01
+        $crcOffset = $corruptBytes.Length - 8
+        $originalCrc = [System.BitConverter]::ToUInt32($validBytes, $crcOffset)
+        $corruptBytes[$crcOffset] = [byte]([int]$corruptBytes[$crcOffset] -bxor 1)
+        $mutatedCrc = [System.BitConverter]::ToUInt32($corruptBytes, $crcOffset)
+        if ($mutatedCrc -eq $originalCrc) { throw 'CRC corruption fixture did not alter the CRC32 field.' }
         $crcPath = Join-Path $temporaryRoot 'crc-corrupt.gltfz'
         $crcOutput = Join-Path $temporaryRoot 'crc-corrupt.gltf'
         [System.IO.File]::WriteAllBytes($crcPath, $corruptBytes)

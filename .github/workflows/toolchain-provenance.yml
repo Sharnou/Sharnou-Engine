@@ -6,6 +6,7 @@ on:
       - "implementation/toolchain-0-1-*"
     paths:
       - "toolchain/compiler.lock.json"
+      - "toolchain/schemas/sharnou-engine-compiler-lock-1.schema.json"
       - "toolchain/sharnou-toolchain.contract.json"
       - "toolchain/verify-sharnou-toolchain.ps1"
       - "toolchain/build-sharnou-engine.ps1"
@@ -69,12 +70,13 @@ jobs:
 
           $paths = @{
             lock = ".\toolchain\compiler.lock.json"
+            lock_schema = ".\toolchain\schemas\sharnou-engine-compiler-lock-1.schema.json"
             contract = ".\toolchain\sharnou-toolchain.contract.json"
             verifier = ".\toolchain\verify-sharnou-toolchain.ps1"
             build_script = ".\toolchain\build-sharnou-engine.ps1"
             regression_tests = ".\tools\tests\Test-ToolchainGate.ps1"
           }
-          foreach ($key in @("lock", "contract", "verifier", "build_script", "regression_tests")) {
+          foreach ($key in @("lock", "lock_schema", "contract", "verifier", "build_script", "regression_tests")) {
             $reported = [string]$report.input_sha256.$key
             if ($reported -notmatch "^[0-9a-f]{64}$") { throw "Missing input SHA-256 for $key." }
             $actual = (Get-FileHash -LiteralPath $paths[$key] -Algorithm SHA256).Hash.ToLowerInvariant()

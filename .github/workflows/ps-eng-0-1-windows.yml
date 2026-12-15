@@ -13,6 +13,9 @@ on:
       - "tools/tests/Test-PackageManifest.ps1"
       - "tools/tests/Test-SharnouPolicy.ps1"
       - "tools/tests/Test-GltfTransport.ps1"
+      - "toolchain/capture-dg-0.2b4-iunknown-blob.ps1"
+      - "toolchain/capture-dg-0.2b5-reflection.ps1"
+      - "toolchain/verify-dg-0.2b5-reflection.ps1"
       - "docs/PS_ENG_0_1_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   pull_request:
@@ -25,6 +28,9 @@ on:
       - "tools/tests/Test-PackageManifest.ps1"
       - "tools/tests/Test-SharnouPolicy.ps1"
       - "tools/tests/Test-GltfTransport.ps1"
+      - "toolchain/capture-dg-0.2b4-iunknown-blob.ps1"
+      - "toolchain/capture-dg-0.2b5-reflection.ps1"
+      - "toolchain/verify-dg-0.2b5-reflection.ps1"
       - "docs/PS_ENG_0_1_PACKAGE_MANIFEST.md"
       - ".github/workflows/ps-eng-0-1-windows.yml"
   workflow_dispatch:

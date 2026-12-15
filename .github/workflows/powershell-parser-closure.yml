@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   parser-and-utility-closure:
-    name: $@@{{ matrix.name }} PowerShell parser and utility regression
+    name: ${{ matrix.name }} PowerShell parser and utility regression
     runs-on: windows-2022
     timeout-minutes: 15
     strategy:
@@ -44,10 +44,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Record host and source identity
-        shell: $@@{{ matrix.shell }}
+        shell: ${{ matrix.shell }}
         env:
-          EXPECTED_MAJOR: $@@{{ matrix.major }}
-          EXPECTED_MINOR: $@@{{ matrix.minor }}
+          EXPECTED_MAJOR: ${{ matrix.major }}
+          EXPECTED_MINOR: ${{ matrix.minor }}
         run: |
           Write-Host "SOURCE_SHA=$env:GITHUB_SHA"
           Write-Host "RUNNER_OS=$env:RUNNER_OS"
@@ -62,18 +62,18 @@ jobs:
           }
 
       - name: Run repository-wide active PowerShell parser closure
-        shell: $@@{{ matrix.shell }}
+        shell: ${{ matrix.shell }}
         continue-on-error: true
         run: .\tools\tests\Test-SharnouPowerShellParser.ps1
 
       - name: Run existing PowerShell utility positive and negative fixtures
-        shell: $@@{{ matrix.shell }}
+        shell: ${{ matrix.shell }}
         continue-on-error: true
         run: .\tools\tests\Test-SharnouPowerShell.ps1
 
       - name: Verify machine-readable parser and utility reports
         if: always()
-        shell: $@@{{ matrix.shell }}
+        shell: ${{ matrix.shell }}
         run: |
           $parserPath = ".\Build\Evidence\PowerShellParserClosure.json"
           $utilityPath = ".\Build\Evidence\PowerShellRegression.json"
@@ -99,7 +99,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Sharnou-PowerShell-Closure-$@@{{ matrix.name }}-$@@{{ github.sha }}
+          name: Sharnou-PowerShell-Closure-${{ matrix.name }}-${{ github.sha }}
           path: |
             Build/Evidence/PowerShellParserClosure.json
             Build/Evidence/PowerShellRegression.json

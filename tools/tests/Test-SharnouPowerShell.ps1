@@ -261,7 +261,7 @@ try {
 
     $tooSmallManifest = Join-Path $temp 'TooSmallPackageManifest.json'
     $r = Manifest-Write-Test $producerPackage $tooSmallManifest 1
-    Assert-Case ($r.code -ne 0 -and ($r.output.Contains('exceeds limit') -or $r.output.Contains('configured size limit')) -and -not (Test-Path -LiteralPath $tooSmallManifest)) 'manifest producer does not publish a package exceeding the size limit' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'exceeds\s+limit|configured\s+size\s+limit' -and -not (Test-Path -LiteralPath $tooSmallManifest)) 'manifest producer does not publish a package exceeding the size limit' $r.output
 
     $boundedPackage = Join-Path $temp 'manifest-bounded-inventory'
     New-Item -ItemType Directory -Path $boundedPackage -Force | Out-Null

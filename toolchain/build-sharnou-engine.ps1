@@ -1,55 +1,103 @@
+[CmdletBinding()]
 param(
-    [string]$SourceRoot = (Join-Path $PSScriptRoot "..\src"),
-    [string]$Output = (Join-Path $PSScriptRoot "..\Build\Runtime\SharnouEngine.exe"),
-    [string]$Compiler = ""
+    [string] $SourceRoot = (Join-Path $PSScriptRoot '..\src'),
+    [string] $Output = (Join-Path $PSScriptRoot '..\Build\Runtime\SharnouEngine.exe'),
+    [string] $Compiler = ''
 )
 
-$ErrorActionPreference = "Stop"
-$repo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repo = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 
-Write-Host "=== Sharnou Engine self-contained build ===" -ForegroundColor Cyan
-Write-Host "Project: honour-war"
-Write-Host "Target: Windows 10 x64"
-Write-Host "Engine: SharnouEngine"
+Write-Host '=== Sharnou Engine native build gate ===' -ForegroundColor Cyan
+Write-Host 'Project: honour-war'
+Write-Host 'Target: Windows 10 x64'
+Write-Host 'Engine: SharnouEngine'
 
-$contract = Join-Path $PSScriptRoot "sharnou-toolchain.contract.json"
-if (!(Test-Path $contract -PathType Leaf)) { throw "Missing Sharnou toolchain contract: $contract" }
+$contractPath = Join-Path $PSScriptRoot 'sharnou-toolchain.contract.json'
+$lockPath = Join-Path $PSScriptRoot 'compiler.lock.json'
+$verifierPath = Join-Path $PSScriptRoot 'verify-sharnou-toolchain.ps1'
 
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "verify-sharnou-toolchain.ps1") -Compiler $Compiler
-if ($LASTEXITCODE -ne 0) { throw "Self-contained Sharnou compiler verification failed: $LASTEXITCODE" }
+foreach ($requiredFile in @($contractPath, $lockPath, $verifierPath)) {
+    if (-not (Test-Path -LiteralPath $requiredFile -PathType Leaf)) {
+        throw "BUILD_GATE_BLOCKED: required compiler provenance input is missing: $requiredFile"
+    }
+}
+
+# Provenance, source-language and CLI verification runs before creating output
+# directories or invoking the candidate compiler. The verifier never executes
+# a candidate and rejects an MZ/AMD64 file without an approved lock hash.
+$verifierArguments = @(
+    '-NoLogo',
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy', 'Bypass',
+    '-File', $verifierPath,
+    '-ContractPath', $contractPath,
+    '-LockPath', $lockPath
+)
+if (-not [string]::IsNullOrWhiteSpace($Compiler)) {
+    $verifierArguments += @('-Compiler', [System.IO.Path]::GetFullPath($Compiler))
+}
+& powershell.exe @verifierArguments
+$verificationExitCode = $LASTEXITCODE
+if ($verificationExitCode -ne 0) {
+    Write-Host 'SHARNOU_ENGINE_BUILD_STATUS=BLOCKED'
+    Write-Host "SHARNOU_ENGINE_BUILD_BLOCKER_EXIT=$verificationExitCode"
+    throw "BUILD_GATE_BLOCKED: compiler provenance/source/CLI gate returned $verificationExitCode. No candidate was invoked and no output directory was created."
+}
+
+if (-not (Test-Path -LiteralPath $SourceRoot -PathType Container)) {
+    throw "Engine source root does not exist: $SourceRoot"
+}
+$sourceRootFull = [System.IO.Path]::GetFullPath($SourceRoot)
+$engineSource = Join-Path $sourceRootFull 'SharnouEngine.cpp'
+if (-not (Test-Path -LiteralPath $engineSource -PathType Leaf)) {
+    throw "Engine C++ entry point is missing: $engineSource"
+}
 
 if ([string]::IsNullOrWhiteSpace($Compiler)) {
     $candidates = @(
-        (Join-Path $repo "toolchain\bin\sharnou-cxx.exe"),
-        (Join-Path $repo "toolchain\bin\sharnoucc.exe"),
-        (Join-Path $repo "Build\Toolchain\sharnou-cxx.exe"),
-        (Join-Path $repo "Build\Toolchain\sharnoucc.exe")
+        (Join-Path $repo 'toolchain\bin\sharnou-cxx.exe'),
+        (Join-Path $repo 'toolchain\bin\sharnoucc.exe'),
+        (Join-Path $repo 'Build\Toolchain\sharnou-cxx.exe'),
+        (Join-Path $repo 'Build\Toolchain\sharnoucc.exe')
     )
-    $Compiler = $candidates | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
+    $Compiler = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+}
+if ([string]::IsNullOrWhiteSpace($Compiler)) {
+    throw 'BUILD_GATE_BLOCKED: compiler verifier passed without resolving a compiler candidate.'
+}
+$Compiler = [System.IO.Path]::GetFullPath($Compiler)
+
+$outputFull = [System.IO.Path]::GetFullPath($Output)
+$outputParent = Split-Path -Parent $outputFull
+if (-not (Test-Path -LiteralPath $outputParent -PathType Container)) {
+    $null = New-Item -ItemType Directory -Path $outputParent -Force
 }
 
-if (!$Compiler) {
-    throw "Approved standalone Sharnou compiler executable is missing at the configured path. Build remains fail-closed; no external tool bootstrap or compiler download is permitted."
+# This driver command remains unavailable until the lock records an ACCEPTED
+# Engine-compatible source/CLI profile. The current locked state is explicitly
+# BLOCKED because Stage0 accepts Sharnou source, not this C++ translation unit.
+Write-Host 'BUILD_GATE_STATUS=PASS'
+Write-Host "BUILD_SOURCE=$engineSource"
+Write-Host "BUILD_COMPILER=$Compiler"
+$compilerArguments = @(
+    '--target', 'windows-x64',
+    '--subsystem', 'windows',
+    '--source-root', $sourceRootFull,
+    '--entry', $engineSource,
+    '--output', $outputFull
+)
+& $Compiler @compilerArguments
+
+$compilerExitCode = $LASTEXITCODE
+if ($compilerExitCode -ne 0) {
+    throw "Sharnou compiler failed with exit code $compilerExitCode."
 }
-
-if (!(Test-Path $Compiler -PathType Leaf)) { throw "Compiler not found: $Compiler" }
-if (!(Test-Path $SourceRoot -PathType Container)) { throw "Source root not found: $SourceRoot" }
-
-$engineSource = Join-Path $SourceRoot "SharnouEngine.cpp"
-if (!(Test-Path $engineSource -PathType Leaf)) { throw "Missing engine entry point: $engineSource" }
-
-New-Item -ItemType Directory -Force (Split-Path $Output -Parent) | Out-Null
-
-# The self-contained Sharnou compiler owns the command-line contract below.
-& $Compiler `
-    --target windows-x64 `
-    --subsystem windows `
-    --source-root $SourceRoot `
-    --entry $engineSource `
-    --output $Output
-
-if ($LASTEXITCODE -ne 0) { throw "Sharnou compiler failed with exit code $LASTEXITCODE" }
-
-if (!(Test-Path $Output -PathType Leaf)) { throw "Compiler reported success but produced no executable: $Output" }
-
-Write-Host "PASS: $Output" -ForegroundColor Green
+if (-not (Test-Path -LiteralPath $outputFull -PathType Leaf)) {
+    throw "Compiler returned success but produced no Engine executable: $outputFull"
+}
+Write-Host "SHARNOU_ENGINE_BUILD_STATUS=OUTPUT_PRODUCED"
+Write-Host "SHARNOU_ENGINE_BUILD_OUTPUT=$outputFull"
+Write-Host "SHARNOU_ENGINE_BUILD_SHA256=$((Get-FileHash -LiteralPath $outputFull -Algorithm SHA256).Hash.ToLowerInvariant())"

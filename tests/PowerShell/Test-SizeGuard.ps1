@@ -246,6 +246,15 @@ try {
     Write-JsonFile -Path $absolute.Manifest -Value $doc
     Assert-GuardCase -Name 'drive-qualified member path rejected' -ManifestPath $absolute.Manifest -MaximumBytes 100 -ExpectedExitCode 1 -ExpectedDiagnostic 'rooted or contains'
 
+    $requiredDll = New-Package -Name 'required-runtime-dll' -Files ([ordered]@{
+        'SharnouEngine.exe' = 'EXE!'
+        'Runtime/SharnouRbxAbi.dll' = 'DLL!'
+    })
+    $doc = Get-Content -LiteralPath $requiredDll.Manifest -Raw | ConvertFrom-Json
+    $doc.required_runtime_members = @('SharnouEngine.exe', 'Runtime/SharnouRbxAbi.dll')
+    Write-JsonFile -Path $requiredDll.Manifest -Value $doc
+    Assert-GuardCase -Name 'required runtime DLL accepted alongside Engine executable' -ManifestPath $requiredDll.Manifest -MaximumBytes 100 -ExpectedExitCode 0
+
     $negativeSize = New-Package -Name 'negative-member-size' -Files ([ordered]@{ 'SharnouEngine.exe' = 'EXE!' })
     $doc = Get-Content -LiteralPath $negativeSize.Manifest -Raw | ConvertFrom-Json
     $doc.files[0].size_bytes = -1

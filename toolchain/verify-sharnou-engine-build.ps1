@@ -249,9 +249,9 @@ Assert-Contains -Text $runtimeText -Needle 'RUNTIME_D3D11_GPU_CAPTURE=SharnouEng
 Assert-Contains -Text $runtimeText -Needle 'ENGINE_BUILD_RESULT=PASS' -Description 'Engine target'
 $compilerBuildText = [System.IO.File]::ReadAllText($buildLog)
 Assert-Contains -Text $compilerBuildText -Needle 'Created native x64 PE32+ executable:' -Description 'compiler output'
-$peOutput = & $peVerifier -Path $exePath *>&1 | Out-String
+$peOutput = & $peVerifier -Path $exePath -ImportProfilePath $lockPath *>&1 | Out-String
 if ($peOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS for the interactive executable.' }
-$verificationPeOutput = & $peVerifier -Path $verificationExePath *>&1 | Out-String
+$verificationPeOutput = & $peVerifier -Path $verificationExePath -ImportProfilePath $lockPath *>&1 | Out-String
 if ($verificationPeOutput -notmatch 'PE verifier:\s*PASS') { Fail-Evidence 'Vendored Sharnou PE verifier did not emit PASS for the bounded verification executable.' }
 $peProfile = Get-ActualPeProfile -Path $exePath
 $verificationPeProfile = Get-ActualPeProfile -Path $verificationExePath

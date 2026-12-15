@@ -398,13 +398,50 @@ try {
     }
     Invoke-ExpectedBinaryReject -Name 'reordered imported API symbols within one descriptor are rejected' -BinaryPath $reorderedSymbols -ExpectedError 'Exact import descriptor symbol mismatch at index 0'
 
+    foreach ($directoryCase in @(
+        [pscustomobject]@{index=0;name='EXPORT'},
+        [pscustomobject]@{index=2;name='RESOURCE'},
+        [pscustomobject]@{index=3;name='EXCEPTION'},
+        [pscustomobject]@{index=4;name='SECURITY'},
+        [pscustomobject]@{index=6;name='DEBUG'},
+        [pscustomobject]@{index=9;name='TLS'},
+        [pscustomobject]@{index=10;name='LOAD_CONFIG'},
+        [pscustomobject]@{index=11;name='BOUND_IMPORT'},
+        [pscustomobject]@{index=13;name='DELAY_IMPORT'},
+        [pscustomobject]@{index=14;name='CLR'}
+    )) {
+        $index = [int]$directoryCase.index
+        $name = [string]$directoryCase.name
+        $directoryFixture = New-MutatedPeFixture -Name ('unexpected-directory-' + $name.ToLowerInvariant()) -Mutator {
+            param($bytes, $layout)
+            $index = [int]$args[0]
+            $entry = $layout.OptionalOffset + 112 + ($index * 8)
+            $directoryRva = if ($index -eq 4) { 0x200 } else { 0x5000 }
+            Write-PeU32 -Bytes $bytes -Offset $entry -Value ([uint32]$directoryRva)
+            Write-PeU32 -Bytes $bytes -Offset ($entry + 4) -Value ([uint32]8)
+        }.GetNewClosure()
+        Invoke-ExpectedBinaryReject -Name ("unexpected {0} directory is rejected" -f $name) -BinaryPath $directoryFixture -ExpectedError ("Unsupported PE data directory index {0} ({1}) is present" -f $index, $name)
+    }
+
+    $tooFewDirectories = New-MutatedPeFixture -Name 'directory-count-15' -Mutator {
+        param($bytes, $layout)
+        Write-PeU32 -Bytes $bytes -Offset ($layout.OptionalOffset + 108) -Value ([uint32]15)
+    }
+    Invoke-ExpectedBinaryReject -Name 'fewer than sixteen data directories are rejected' -BinaryPath $tooFewDirectories -ExpectedError 'PE data-directory count must be exactly 16'
+
+    $tooManyDirectories = New-MutatedPeFixture -Name 'directory-count-17' -Mutator {
+        param($bytes, $layout)
+        Write-PeU32 -Bytes $bytes -Offset ($layout.OptionalOffset + 108) -Value ([uint32]17)
+    }
+    Invoke-ExpectedBinaryReject -Name 'more than sixteen data directories are rejected' -BinaryPath $tooManyDirectories -ExpectedError 'PE data-directory count must be exactly 16'
+
     $report = [pscustomobject]@{
         schema = 'sharnou-pe-import-profile-tests/1'
         sourceSha = [string]$env:GITHUB_SHA
         profileSchema = [string]$lock.pe_import_profile.schema
         expectedDllCount = @($lock.pe_import_profile.import_modules).Count
         expectedApiCount = @($lock.pe_import_profile.import_symbols).Count
-        parserFixtureCount = 15
+        parserFixtureCount = 27
         passed = $passed
         failed = $failed
         total = $passed + $failed

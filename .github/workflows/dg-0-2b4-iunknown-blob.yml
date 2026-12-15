@@ -31,8 +31,9 @@ jobs:
           if ($os.BuildNumber -ne "20348" -or $env:RUNNER_ARCH -ne "X64") {
             throw "Expected Windows Server 2022 build 20348 on AMD64."
           }
-          if ($env:ImageOS -ne "win22" -or $env:ImageVersion -ne "20261129.381.1") {
-            throw "Expected pinned win22 image 20261129.381.1; got $env:ImageOS $env:ImageVersion."
+          $acceptedRunnerImages = @("20261129.381.1", "20261207.389.1", "20261213.394.1")
+          if ($env:ImageOS -ne "win22" -or $acceptedRunnerImages -notcontains $env:ImageVersion) {
+            throw "Expected one of the recorded win22 image revisions; got $env:ImageOS $env:ImageVersion."
           }
           Write-Host "OS: $($os.Caption) build $($os.BuildNumber)"
           Write-Host "Architecture: $env:RUNNER_ARCH"

@@ -64,6 +64,17 @@ jobs:
         shell: powershell
         run: .\toolchain\build-sharnou-engine.ps1
 
+      - name: Run exact PE import profile positive and negative fixtures
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\toolchain\test-pe-import-profile.ps1
+          $report = Get-Content -LiteralPath .\Build\Evidence\PeImportProfileTests.json -Raw | ConvertFrom-Json
+          if ($report.schema -ne 'sharnou-pe-import-profile-tests/1' -or $report.passed -ne 5 -or $report.failed -ne 0) {
+            throw 'Exact PE import-profile fixtures did not pass 5/5.'
+          }
+          Write-Host ('PASS: exact PE import-profile fixtures ' + $report.passed + '/' + $report.total)
+
       - name: Independently reverify generated executable and evidence
         shell: powershell
         run: .\toolchain\verify-sharnou-engine-build.ps1 -VerifyEvidence
@@ -153,6 +164,8 @@ jobs:
             Build/Evidence/interactive-runtime.log
             SharnouEngineFrameCapture.rgba
             Build/Evidence/IndexedTrianglePixelVerification.json
+            Build/Evidence/PeImportProfileTests.json
+            toolchain/test-pe-import-profile.ps1
             Build/Evidence/DG-0.1/**
             toolchain/audit-dg-0.1.ps1
             toolchain/verify-dg-0.1-independent.ps1

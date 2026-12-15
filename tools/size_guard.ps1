@@ -99,23 +99,113 @@ if (-not [System.IO.File]::Exists($manifest)) {
 }
 Assert-NoReparsePoint -Path $manifest
 
+$jsonDocument = $null
 try {
-    $manifestText = [System.IO.File]::ReadAllText($manifest, [System.Text.Encoding]::UTF8)
-    $document = ConvertFrom-Json -InputObject $manifestText -ErrorAction Stop
+    $manifestBytes = [System.IO.File]::ReadAllBytes($manifest)
+    if ($manifestBytes.Length -ge 3 -and
+        $manifestBytes[0] -eq 0xEF -and $manifestBytes[1] -eq 0xBB -and $manifestBytes[2] -eq 0xBF) {
+        throw 'UTF-8 BOM is not accepted in the package manifest.'
+    }
+
+    $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+    $manifestText = $strictUtf8.GetString($manifestBytes)
+    $jsonDocument = [System.Text.Json.JsonDocument]::Parse($manifestText)
+    $rootElement = $jsonDocument.RootElement
+    if ($rootElement.ValueKind.ToString() -cne 'Object') {
+        throw 'Package manifest root must be a JSON object.'
+    }
+
+    $rootNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $schemaValue = $null
+    $packageIdValue = $null
+    $membersElement = $null
+
+    foreach ($property in $rootElement.EnumerateObject()) {
+        if (-not $rootNames.Add($property.Name)) {
+            throw "Duplicate package manifest property: $($property.Name)"
+        }
+        switch -CaseSensitive ($property.Name) {
+            'schema' {
+                if ($property.Value.ValueKind.ToString() -cne 'String') { throw 'schema must be a JSON string.' }
+                $schemaValue = $property.Value.GetString()
+            }
+            'package_id' {
+                if ($property.Value.ValueKind.ToString() -cne 'String') { throw 'package_id must be a JSON string.' }
+                $packageIdValue = $property.Value.GetString()
+            }
+            'members' {
+                if ($property.Value.ValueKind.ToString() -cne 'Array') { throw 'members must be a JSON array.' }
+                $membersElement = $property.Value
+            }
+            default { throw "Unknown package manifest root property: $($property.Name)" }
+        }
+    }
+
+    if ($rootNames.Count -ne 3 -or $null -eq $schemaValue -or $null -eq $packageIdValue -or $null -eq $membersElement) {
+        throw 'Package manifest requires exactly schema, package_id and members.'
+    }
+    if ($packageIdValue.Length -lt 1 -or $packageIdValue.Length -gt 128 -or
+        $packageIdValue -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+        throw 'package_id must be a 1-128 character identifier using letters, digits, period, underscore or hyphen.'
+    }
+
+    $normalizedMembers = [System.Collections.Generic.List[object]]::new()
+    foreach ($memberElement in $membersElement.EnumerateArray()) {
+        if ($memberElement.ValueKind.ToString() -cne 'Object') {
+            throw 'Every members entry must be a JSON object.'
+        }
+        $memberNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $memberPathValue = $null
+        $memberSizeValue = [long]0
+        $memberHashValue = $null
+
+        foreach ($memberProperty in $memberElement.EnumerateObject()) {
+            if (-not $memberNames.Add($memberProperty.Name)) {
+                throw "Duplicate package member property: $($memberProperty.Name)"
+            }
+            switch -CaseSensitive ($memberProperty.Name) {
+                'path' {
+                    if ($memberProperty.Value.ValueKind.ToString() -cne 'String') { throw 'Member path must be a JSON string.' }
+                    $memberPathValue = $memberProperty.Value.GetString()
+                }
+                'size_bytes' {
+                    if ($memberProperty.Value.ValueKind.ToString() -cne 'Number' -or
+                        -not $memberProperty.Value.TryGetInt64([ref]$memberSizeValue)) {
+                        throw 'Member size_bytes must be a signed 64-bit JSON integer.'
+                    }
+                }
+                'sha256' {
+                    if ($memberProperty.Value.ValueKind.ToString() -cne 'String') { throw 'Member sha256 must be a JSON string.' }
+                    $memberHashValue = $memberProperty.Value.GetString()
+                }
+                default { throw "Unknown package member property: $($memberProperty.Name)" }
+            }
+        }
+
+        if ($memberNames.Count -ne 3 -or $null -eq $memberPathValue -or $null -eq $memberHashValue) {
+            throw 'Every member requires exactly path, size_bytes and sha256.'
+        }
+
+        $normalizedMembers.Add([pscustomobject]@{
+            path = $memberPathValue
+            size_bytes = $memberSizeValue
+            sha256 = $memberHashValue
+        })
+    }
+
+    $document = [pscustomobject]@{
+        schema = $schemaValue
+        package_id = $packageIdValue
+        members = $normalizedMembers.ToArray()
+    }
 } catch {
-    Stop-SizeGuard ("Package manifest is not valid JSON: {0}" -f $_.Exception.Message)
+    Stop-SizeGuard ("Package manifest is invalid: {0}" -f $_.Exception.Message)
+} finally {
+    if ($null -ne $jsonDocument) { $jsonDocument.Dispose() }
 }
 
-if ($document -is [System.Array] -or $null -eq $document -or
-    -not (Test-HasProperty -Value $document -Name 'schema')) {
-    Stop-SizeGuard 'Package manifest root must be a JSON object with a schema field.'
-}
 if ([string]$document.schema -cne 'sharnou-runtime-binary-package/1') {
     Stop-SizeGuard "Unsupported package manifest schema: $($document.schema)"
-}
-if (-not (Test-HasProperty -Value $document -Name 'members') -or
-    $document.members -isnot [System.Array]) {
-    Stop-SizeGuard 'Package manifest members must be a JSON array.'
 }
 
 $members = @($document.members)

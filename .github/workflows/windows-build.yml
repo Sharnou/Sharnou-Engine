@@ -56,7 +56,9 @@ jobs:
           if ($lock.pe_import_profile.import_modules.Count -ne 5 -or $lock.pe_import_profile.import_symbols.Count -ne 28) { throw 'Pinned PE profile must contain exactly five DLLs and 28 APIs.' }
           if ($lock.pe_import_profile.import_modules -notcontains 'D3DCOMPILER_47.dll' -or $lock.pe_import_profile.import_symbols -notcontains 'D3DCompile') { throw 'Pinned PE profile omits the declared shader-compiler dependency.' }
           if ($contract.runtime.indexed_triangle.shader_compiler -ne 'D3DCompiler_47.dll / D3DCompile') { throw 'Runtime shader-compiler declaration differs from the pinned PE profile.' }
-          Write-Host 'PASS: Sharnou compiler pin, native bootstrap and exact five-DLL/28-symbol PE profile agree.'
+          if ($lock.vendor_provenance.status -ne 'REVISE_UPSTREAM_BLOB_RELATIONSHIP_UNRESOLVED') { throw 'Unexpected or missing vendor source provenance disposition.' }
+          Write-Host 'PASS: exact five-DLL/28-symbol PE profile agrees with the runtime contract.'
+          Write-Warning 'Upstream compiler source provenance remains REVISE; local vendor blob pins are separately verified by the build script.'
 
       - name: Run vendored compiler regression suite and build native Engine
         shell: powershell

@@ -86,6 +86,30 @@ Write-Host "Do not invoke cmake or msbuild."
     }
 
     Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
+    Assert-Fail 'cmd wrapper forbidden invocation is detected' {
+        $wrapper = 'cmd.exe /c '
+        $toolName = 'cma' + 'ke.exe'
+        New-TestFile 'tools\bad.ps1' ($wrapper + $toolName + ' --build .') | Out-Null
+        $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
+    }
+    Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
+
+    Assert-Fail 'PowerShell command wrapper forbidden invocation is detected' {
+        $wrapper = 'pwsh.exe -Command '
+        $toolName = 'ms' + 'build.exe'
+        New-TestFile 'tools\bad.ps1' ($wrapper + $toolName + ' solution') | Out-Null
+        $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
+    }
+    Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
+
+    Assert-Fail 'Start-Process executable path containing spaces is detected' {
+        $prefix = 'Start-' + 'Process -FilePath "C:\Program Files\Build Tools\'
+        $toolName = 'cm' + 'ake.exe'
+        New-TestFile 'tools\bad.ps1' ($prefix + $toolName + '"') | Out-Null
+        $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules
+    }
+    Remove-Item -LiteralPath (Join-Path $script:fixtureRoot 'tools\bad.ps1') -Force
+
     Assert-Fail 'nested forbidden build project is detected' {
         New-TestFile 'nested\project.vcxproj' '<Project />' | Out-Null
         $null = & $script:policy -Root $script:fixtureRoot -RuleSetPath $script:rules

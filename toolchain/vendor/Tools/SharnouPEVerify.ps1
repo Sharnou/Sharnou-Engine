@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [string] $Path
+    [string] $Path,
+
+    [string] $ImportProfilePath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -193,6 +195,32 @@ if ($foundDlls.Count -lt 4) { Fail-PE 'Expected four Windows system DLL import d
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }
 foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex', 'CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow', 'D3D11CreateDeviceAndSwapChain', 'CreateDXGIFactory', 'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'IsWindow', 'RegisterClassExA', 'DefWindowProcA')) {
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
+}
+if (-not [string]::IsNullOrWhiteSpace($ImportProfilePath)) {
+    if (-not (Test-Path -LiteralPath $ImportProfilePath -PathType Leaf)) {
+        Fail-PE "Pinned PE import profile is missing: $ImportProfilePath"
+    }
+    try {
+        $profile = Get-Content -LiteralPath $ImportProfilePath -Raw | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        Fail-PE "Pinned PE import profile is invalid JSON: $($_.Exception.Message)"
+    }
+    if ([string]$profile.pe_import_profile.schema -cne 'sharnou-pe-import-profile/1') {
+        Fail-PE 'Unsupported pinned PE import profile schema.'
+    }
+    $expectedDlls = @($profile.pe_import_profile.import_modules | ForEach-Object { [string]$_ } | Sort-Object)
+    $expectedApis = @($profile.pe_import_profile.import_symbols | ForEach-Object { [string]$_ } | Sort-Object)
+    $actualDlls = @($foundDlls | ForEach-Object { [string]$_ } | Sort-Object)
+    $actualApis = @($foundImports | ForEach-Object { [string]$_ } | Sort-Object)
+    if ($expectedDlls.Count -ne 5 -or $expectedApis.Count -ne 28) {
+        Fail-PE 'Pinned PE import profile must contain exactly five DLLs and 28 API symbols.'
+    }
+    if (($actualDlls -join '|') -cne ($expectedDlls -join '|')) {
+        Fail-PE ("Exact DLL import profile mismatch. Expected={0}; Actual={1}" -f ($expectedDlls -join ', '), ($actualDlls -join ', '))
+    }
+    if (($actualApis -join '|') -cne ($expectedApis -join '|')) {
+        Fail-PE ("Exact API import profile mismatch. Expected={0}; Actual={1}" -f ($expectedApis -join ', '), ($actualApis -join ', '))
+    }
 }
 $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)

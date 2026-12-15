@@ -87,7 +87,24 @@ $sizeHeaders = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 60))
 $characteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($opt + 70))
 if ($sectionAlignment -ne 0x1000 -or $fileAlignment -ne 0x200) { Fail-PE 'Unexpected PE section or file alignment.' }
 if (($characteristics -band 0x0100) -eq 0 -or ($characteristics -band 0x0040) -eq 0) { Fail-PE 'NX or DYNAMIC_BASE is not enabled.' }
-if ((Read-U32 -Bytes $bytes -Offset ($opt + 108)) -lt 16) { Fail-PE 'PE data-directory count is less than 16.' }
+$numberOfRvaAndSizes = [int](Read-U32 -Bytes $bytes -Offset ($opt + 108))
+if ($numberOfRvaAndSizes -ne 16) { Fail-PE 'PE data-directory count must be exactly 16 for the pinned AMD64 profile.' }
+$dataDirectoryNames = @(
+    'EXPORT', 'IMPORT', 'RESOURCE', 'EXCEPTION',
+    'SECURITY', 'BASERELOC', 'DEBUG', 'ARCH',
+    'GLOBALPTR', 'TLS', 'LOAD_CONFIG', 'BOUND_IMPORT',
+    'IAT', 'DELAY_IMPORT', 'CLR', 'RESERVED'
+)
+$dataDirectoryFacts = [System.Collections.Generic.List[object]]::new()
+for ($directoryIndex = 0; $directoryIndex -lt 16; $directoryIndex++) {
+    $directoryOffset = $opt + 112 + ($directoryIndex * 8)
+    $dataDirectoryFacts.Add([pscustomobject]@{
+        index = $directoryIndex
+        name = $dataDirectoryNames[$directoryIndex]
+        rva = [UInt64](Read-U32 -Bytes $bytes -Offset $directoryOffset)
+        size = [UInt64](Read-U32 -Bytes $bytes -Offset ($directoryOffset + 4))
+    })
+}
 
 $sectionTable = $opt + $optionalSize
 $sections = [System.Collections.Generic.List[object]]::new()
@@ -251,6 +268,26 @@ if (-not [string]::IsNullOrWhiteSpace($ImportProfilePath)) {
     if ([int]$profile.pe_import_profile.import_descriptor_count -ne 10 -or $expectedRows.Count -ne 10) {
         Fail-PE 'Pinned PE import profile must contain exactly ten ordered descriptor rows.'
     }
+    if ([int]$profile.pe_import_profile.number_of_rva_and_sizes -ne 16 -or
+        @($profile.pe_import_profile.data_directories).Count -ne 16) {
+        Fail-PE 'Pinned PE import profile must describe all sixteen data-directory entries.'
+    }
+    $expectedDirectories = @($profile.pe_import_profile.data_directories)
+    $supportedNonzeroDirectoryIndices = [System.Collections.Generic.HashSet[int]]::new()
+    foreach ($supportedIndex in @(1, 5, 12)) { $null = $supportedNonzeroDirectoryIndices.Add([int]$supportedIndex) }
+    foreach ($actualDirectory in $dataDirectoryFacts) {
+        if (($actualDirectory.rva -ne 0 -or $actualDirectory.size -ne 0) -and
+            -not $supportedNonzeroDirectoryIndices.Contains([int]$actualDirectory.index)) {
+            Fail-PE ("Unsupported PE data directory index {0} ({1}) is present; this pinned runtime profile allows only import, base-relocation and IAT directories." -f $actualDirectory.index, $actualDirectory.name)
+        }
+        $expectedDirectory = $expectedDirectories[[int]$actualDirectory.index]
+        if ([int]$expectedDirectory.index -ne [int]$actualDirectory.index -or
+            [string]$expectedDirectory.name -cne [string]$actualDirectory.name -or
+            [UInt64]$expectedDirectory.rva -ne [UInt64]$actualDirectory.rva -or
+            [UInt64]$expectedDirectory.size -ne [UInt64]$actualDirectory.size) {
+            Fail-PE ("Exact PE data-directory mismatch at index {0} ({1}): expected RVA=0x{2:X8}/size={3}, actual RVA=0x{4:X8}/size={5}." -f $actualDirectory.index, $actualDirectory.name, $expectedDirectory.rva, $expectedDirectory.size, $actualDirectory.rva, $actualDirectory.size)
+        }
+    }
     if (($actualDlls -join '|') -cne ($expectedDlls -join '|')) {
         Fail-PE ("Exact DLL import profile mismatch. Expected={0}; Actual={1}" -f ($expectedDlls -join ', '), ($actualDlls -join ', '))
     }
@@ -283,4 +320,4 @@ $anchorOffset = Convert-RvaToOffset -Rva $rdata.Rva -Size 8 -Sections $sections.
 $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
 
-Write-Host ("PE verifier: PASS - AMD64 PE32+, 4 sections, {0} DLLs, {1} APIs, dynamic .text supported." -f $foundDlls.Count, $foundImports.Count) -ForegroundColor Green
+Write-Host ("PE verifier: PASS - AMD64 PE32+, 4 sections, 16 data directories, 10 descriptor rows, {0} DLLs, {1} APIs, dynamic .text supported." -f $foundDlls.Count, $foundImports.Count) -ForegroundColor Green

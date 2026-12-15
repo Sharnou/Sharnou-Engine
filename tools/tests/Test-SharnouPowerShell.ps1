@@ -253,11 +253,11 @@ try {
     $null = Make-Record $missingExePackage 'Runtime/Graphics.dll' ([byte[]](1,2,3))
     $missingExeManifest = Join-Path $temp 'MissingEnginePackageManifest.json'
     $r = Manifest-Write-Test $missingExePackage $missingExeManifest
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('exactly one SharnouEngine.exe') -and -not (Test-Path -LiteralPath $missingExeManifest)) 'manifest producer refuses a staged package without root Engine executable' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'exactly one\s+SharnouEngine\.exe' -and -not (Test-Path -LiteralPath $missingExeManifest)) 'manifest producer refuses a staged package without root Engine executable' $r.output
 
     $insideManifest = Join-Path $producerPackage 'PackageManifest.json'
     $r = Manifest-Write-Test $producerPackage $insideManifest
-    Assert-Case ($r.code -ne 0 -and $r.output.Contains('outside the package root') -and -not (Test-Path -LiteralPath $insideManifest)) 'manifest producer refuses to place its manifest inside the package' $r.output
+    Assert-Case ($r.code -ne 0 -and $r.output -match 'outside\s+the package root' -and -not (Test-Path -LiteralPath $insideManifest)) 'manifest producer refuses to place its manifest inside the package' $r.output
 
     $tooSmallManifest = Join-Path $temp 'TooSmallPackageManifest.json'
     $r = Manifest-Write-Test $producerPackage $tooSmallManifest 1

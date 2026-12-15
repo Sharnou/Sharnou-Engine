@@ -144,8 +144,8 @@ foreach ($member in $members) {
     $declaredSize = [long]0
     if ($member.size_bytes -is [bool] -or $member.size_bytes -is [double] -or
         $member.size_bytes -is [decimal] -or $member.size_bytes -is [string] -or
-        $sizeText -notmatch '^[0-9]+
-        Stop-SizeGuard "Invalid non-negative integer size_bytes for member: $relativePath"
+        $sizeText -notmatch '^[0-9]+$' -or
+        -not ([long]::TryParse($sizeText, [ref]$declaredSize)) -or $declaredSize -lt 0) {
     }
 
     $expectedHash = [string]$member.sha256

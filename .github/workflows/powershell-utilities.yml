@@ -9,6 +9,7 @@ on:
       - tools/sharnou-policy.ps1
       - tools/sharnou-policy.rules.json
       - tools/sharnou-gltf-pack.ps1
+      - tools/new-runtime-package-manifest.ps1
       - tests/powershell/**
       - .github/workflows/powershell-utilities.yml
   pull_request:
@@ -70,6 +71,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\tests\powershell\Test-GltfTransport.ps1
 
+      - name: Generate and verify runtime binary package manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\tests\powershell\Test-RuntimePackageManifest.ps1
+
       - name: Validate the actual repository source policy
         shell: pwsh
         run: |
@@ -92,7 +99,8 @@ jobs:
           $checks = @(
             @{ Path = '.\Build\PowerShellEvidence\SizeGuardTests.json'; Schema = 'sharnou-size-guard-tests/1'; Minimum = 18 },
             @{ Path = '.\Build\PowerShellEvidence\PolicyGuardTests.json'; Schema = 'sharnou-policy-guard-tests/1'; Minimum = 14 },
-            @{ Path = '.\Build\PowerShellEvidence\GltfTransportTests.json'; Schema = 'sharnou-gltf-transport-tests/1'; Minimum = 16 }
+            @{ Path = '.\Build\PowerShellEvidence\GltfTransportTests.json'; Schema = 'sharnou-gltf-transport-tests/1'; Minimum = 16 },
+            @{ Path = '.\Build\PowerShellEvidence\RuntimePackageManifestTests.json'; Schema = 'sharnou-runtime-package-manifest-tests/1'; Minimum = 8 }
           )
           foreach ($check in $checks) {
             if (-not (Test-Path -LiteralPath $check.Path -PathType Leaf)) { throw "Regression report is missing: $($check.Path)" }

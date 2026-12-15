@@ -144,6 +144,8 @@ try {
         $codec.Dispose()
         $codec = $null
         $destinationStream.Flush()
+        $destinationStream.Dispose()
+        $destinationStream = $null
         if ([uint32]$transferred -ne $expectedUncompressedBytes) {
             throw "Gzip trailer size mismatch: expected=$expectedUncompressedBytes actual=$transferred. The stream is truncated or malformed."
         }

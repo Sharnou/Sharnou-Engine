@@ -323,6 +323,15 @@ Invoke-SizeGuardCase -Name 'UTF-8 BOM manifest fails' -ManifestOverride '{"schem
 
 Invoke-SizeGuardCase -Name 'invalid UTF-8 manifest fails' -ManifestInvalidUtf8 -ExpectedPass $false
 
+
+Invoke-SizeGuardCase -Name 'manifest inside binary package root fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -PlaceManifestInsidePackage -ExpectedPass $false
+
+Invoke-SizeGuardCase -Name 'report inside binary package root fails' -Files @(
+    @{ path = 'SharnouEngine.exe'; content = 'engine' }
+) -PlaceReportInsidePackage -ExpectedPass $false
+
 $report = [pscustomobject]@{
     schema = 'sharnou-size-guard-tests/1'
     powershell_version = $PSVersionTable.PSVersion.ToString()

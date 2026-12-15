@@ -6,6 +6,7 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $sizeGuard = Join-Path $repoRoot 'tools\size_guard.ps1'
 $policyGuard = Join-Path $repoRoot 'tools\sharnou-policy.ps1'
 $policyRules = Join-Path $repoRoot 'tools\sharnou-policy.rules.json'
+$assetPack = Join-Path $repoRoot 'tools\sharnou-gltf-pack.ps1'
 $powerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $script:passed = 0
 $script:failed = 0
@@ -14,8 +15,16 @@ function Assert-Case([bool]$ok,[string]$name,[string]$detail='') {
     else { $script:failed++; Write-Host "FAIL: $name $detail" }
 }
 function Invoke-Child([string[]]$ChildArguments) {
-    $output = & $powerShellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass @ChildArguments 2>&1 | Out-String
-    return [pscustomobject]@{ code = [int]$LASTEXITCODE; output = [string]$output }
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = & $powerShellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass @ChildArguments 2>&1 | Out-String
+        $exitCode = [int]$LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    return [pscustomobject]@{ code = $exitCode; output = [string]$output }
 }
 function Save-Text([string]$path,[string]$value) {
     [IO.File]::WriteAllText($path,$value,[Text.UTF8Encoding]::new($false))
@@ -36,6 +45,12 @@ function Size-Test([string]$manifest,[string]$root,[long]$limit) {
 }
 function Policy-Test([string]$root) {
     return Invoke-Child @('-File',$policyGuard,'-Root',$root,'-RulesPath',$policyRules)
+}
+function Asset-Test([string]$mode,[string]$path,[long]$maxOutputBytes = 536870912,[switch]$force) {
+    $arguments = @('-File',$assetPack,'-Mode',$mode,'-Path',$path)
+    if ($mode -eq 'decompress') { $arguments += @('-MaxOutputBytes',[string]$maxOutputBytes) }
+    if ($force.IsPresent) { $arguments += '-Force' }
+    return Invoke-Child $arguments
 }
 
 $temp = Join-Path $env:TEMP ('Sharnou-PS-' + [Guid]::NewGuid().ToString('N'))
@@ -123,6 +138,55 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $policy 'assets\models\bad.fbx'),[byte[]](0,1))
     $r = Policy-Test $policy
     Assert-Case ($r.code -ne 0 -and $r.output.Contains('REJECTED_RUNTIME_MODEL_FORMAT')) 'noncanonical runtime model rejected' $r.output
+
+
+    # The .gltfz helper is a bounded transport codec, never a runtime asset format.
+    $scene = Join-Path $temp 'scene-authoring.gltf'
+    $sceneBytes = [Text.UTF8Encoding]::new($false).GetBytes('{"asset":{"version":"2.0"}}')
+    [IO.File]::WriteAllBytes($scene,$sceneBytes)
+    $r = Asset-Test 'compress' $scene
+    $compressed = $scene + 'z'
+    Assert-Case ($r.code -eq 0 -and (Test-Path -LiteralPath $compressed) -and $r.output.Contains('TRANSPORT_ONLY_NOT_RUNTIME')) 'glTF gzip compression labels output as transport-only' $r.output
+
+    $roundTripGzip = Join-Path $temp 'roundtrip.gltfz'
+    Copy-Item -LiteralPath $compressed -Destination $roundTripGzip
+    $r = Asset-Test 'decompress' $roundTripGzip
+    $roundTrip = Join-Path $temp 'roundtrip.gltf'
+    $sameBytes = $false
+    if (Test-Path -LiteralPath $roundTrip) {
+        $sameBytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes($roundTrip)) -ceq [Convert]::ToBase64String($sceneBytes)
+    }
+    Assert-Case ($r.code -eq 0 -and $sameBytes) 'glTF gzip round trip preserves exact bytes' $r.output
+
+    $r = Asset-Test 'decompress' $roundTripGzip
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('Output already exists')) 'asset helper refuses overwrite without Force' $r.output
+    $r = Asset-Test 'decompress' $roundTripGzip 536870912 -force
+    Assert-Case ($r.code -eq 0 -and $r.output.Contains('ASSET_PACK_RESULT=PASS')) 'asset helper replaces output only with explicit Force' $r.output
+
+    $missingAsset = Asset-Test 'compress' (Join-Path $temp 'missing.gltf')
+    Assert-Case ($missingAsset.code -ne 0) 'asset helper rejects missing input' $missingAsset.output
+    $wrongExtension = Join-Path $temp 'wrong.txt'
+    Save-Text $wrongExtension 'not a glTF file'
+    $r = Asset-Test 'compress' $wrongExtension
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('must be .gltf')) 'asset helper rejects incorrect input extension' $r.output
+
+    $corruptGzip = Join-Path $temp 'corrupt.gltfz'
+    [IO.File]::WriteAllBytes($corruptGzip,[byte[]](1,2,3,4,5,6))
+    $r = Asset-Test 'decompress' $corruptGzip
+    Assert-Case ($r.code -ne 0 -and -not (Test-Path -LiteralPath (Join-Path $temp 'corrupt.gltf'))) 'asset helper rejects corrupt gzip without partial output' $r.output
+
+    $bombGzip = Join-Path $temp 'bounded.gltfz'
+    $bombStream = [IO.File]::Create($bombGzip)
+    $bombCodec = [IO.Compression.GZipStream]::new($bombStream,[IO.Compression.CompressionLevel]::Optimal)
+    $bombBytes = New-Object byte[] 10000
+    $bombCodec.Write($bombBytes,0,$bombBytes.Length)
+    $bombCodec.Dispose()
+    $bombStream.Dispose()
+    $r = Asset-Test 'decompress' $bombGzip 100
+    Assert-Case ($r.code -ne 0 -and $r.output.Contains('MaxOutputBytes') -and -not (Test-Path -LiteralPath (Join-Path $temp 'bounded.gltf'))) 'asset helper enforces decompression size bound and removes partial output' $r.output
+
+    $temporaryOutputs = @(Get-ChildItem -LiteralPath $temp -Filter '*.tmp' -File -ErrorAction SilentlyContinue)
+    Assert-Case ($temporaryOutputs.Count -eq 0) 'asset helper cleans temporary output after failed operations'
 
     $r = Policy-Test $repoRoot
     Assert-Case ($r.code -eq 0 -and $r.output.Contains('SHARNOU_POLICY_RESULT=PASS')) 'actual Engine repository policy passes' $r.output

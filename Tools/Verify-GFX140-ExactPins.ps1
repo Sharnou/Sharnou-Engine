@@ -87,6 +87,31 @@ $checks['engine_uses_threads_atomics_filesystem'] = (Require-Pattern $engine 'st
 $checks['build_cli_is_not_stage0_cli'] = ($build -match '--target' -and $build -match '--source-root' -and $build -match '--entry' -and $stage0 -match '\$Source' -and $stage0 -match '\$Output')
 $checks['contract_forbids_external_toolchain_downloads'] = Require-Pattern $contract '"external_downloads"\s*:\s*false' 'toolchain contract prohibits external downloads'
 $checks['readme_identifies_powershell_dotnet_stage0'] = Require-Pattern $readme 'PowerShell/.NET Stage 0 native x64 bootstrap compiler' 'README describes Stage0 implementation'
+
+# Independent replay of the exact Stage0 frontend, import, return, lowering,
+# export, intrinsic and static-PE-import boundaries identified by #88 / PR #132.
+$checks['module_import_uses_string_literal'] = Require-Literal $stage0 '$module.Tokens[$index + 1].Kind -ne ''String''' 'module import requires a quoted string path'
+$checks['module_import_rejects_rooted_paths'] = Require-Literal $stage0 '[System.IO.Path]::IsPathRooted($importName)' 'module imports reject rooted paths'
+$checks['module_import_resolves_from_parent_directory'] = Require-Literal $stage0 '[System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetDirectoryName($full)) $importName))' 'module imports resolve relative to the importing module'
+$checks['module_import_recursively_loads_child'] = Require-Literal $stage0 'Load-Module -Path $target -IsRoot $false' 'imported source modules are recursively loaded'
+$checks['function_parameter_parser_defaults_to_integer'] = Require-Literal $stage0 '$parameterType = ''Integer''' 'function parameter parser defaults to Integer'
+$checks['function_parameter_parser_recognizes_int_and_string'] = (Require-Literal $stage0 '$tokens[$i].Text -ceq ''int''' 'function parameter grammar recognizes int') -and (Require-Literal $stage0 '$tokens[$i].Text -ceq ''string''' 'function parameter grammar recognizes string')
+$checks['duplicate_function_parameters_rejected'] = Require-Literal $stage0 '$seen.Add([string]$paramToken.Text)' 'duplicate parameter names are rejected'
+$checks['return_only_inside_function_and_top_level'] = (Require-Literal $stage0 '$null -eq $script:CurrentFunction' 'return requires an owning function') -and (Require-Literal $stage0 '$script:BlockDepth -ne 0' 'return is rejected inside nested blocks')
+$checks['function_return_value_must_be_integer'] = Require-Literal $stage0 '$expression.Type -ne ''Integer''' 'function return expression must be Integer'
+$checks['return_must_be_final_statement'] = Require-Literal $stage0 'return must be the final statement in a function in the current language subset.' 'return is the final function statement'
+$checks['builtins_resolved_from_fixed_registry'] = Require-Literal $stage0 '$script:Builtins.ContainsKey($name)' 'call resolver uses the compiler-owned builtin registry'
+$checks['builtin_call_arity_checked'] = Require-Literal $stage0 '$callArguments.Count -ne $expectedParameters.Count' 'call arity is validated'
+$checks['builtin_call_argument_types_checked'] = Require-Literal $stage0 '$callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]' 'call argument type is validated against the signature'
+$checks['dynamic_library_requires_explicit_export'] = Require-Literal $stage0 'DynamicLibrary output requires at least one explicit export fn declaration' 'DynamicLibrary requires an explicit language export'
+$checks['dynamic_library_export_requires_two_strings'] = Require-Literal $stage0 '$exported.Parameters.Count -ne 2 -or $exported.Parameters[0].Type -ne ''String'' -or $exported.Parameters[1].Type -ne ''String''' 'DLL export ABI is exactly two String pointer/length parameters'
+$checks['canonical_iat_target_range_is_bounded'] = Require-Literal $stage0 '$TargetRva -lt 0x3000 -or $TargetRva -ge 0x4000' 'IAT calls must use canonical bounded target RVAs'
+$checks['d3d11_intrinsic_uses_clear_vtable_slot'] = Require-Literal $stage0 'ClearRenderTargetView is vtable slot 50' 'D3D11 intrinsic uses its literal ClearRenderTargetView vtable slot'
+$checks['d3d11_intrinsic_uses_present_vtable_slot'] = Require-Literal $stage0 'IDXGISwapChain::Present(1, 0)' 'D3D11 intrinsic uses its literal swap-chain Present call'
+$checks['fixed_import_map_kernel32'] = Require-Literal $stage0 "Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess')" 'fixed PE import map contains the declared KERNEL32 host services'
+$checks['fixed_import_map_user32'] = Require-Literal $stage0 "Dll = 'USER32.dll'; Names = @('CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow')" 'fixed PE import map contains the declared USER32 window/message services'
+$checks['fixed_import_map_d3d11_dxgi'] = (Require-Literal $stage0 "Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain')" 'fixed PE import map contains D3D11 device creation') -and (Require-Literal $stage0 "Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory')" 'fixed PE import map contains DXGI factory creation')
+
 foreach ($key in $checks.Keys) { if ($checks[$key] -ne $true) { throw "Independent source verification failed: $key" } }
 
 $report = [ordered]@{

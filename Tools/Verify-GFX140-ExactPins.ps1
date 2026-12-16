@@ -25,7 +25,11 @@ function Get-ExactGitBlob {
     $sha1 = [Security.Cryptography.SHA1]::Create()
     try { $actual = ([BitConverter]::ToString($sha1.ComputeHash($joined))).Replace('-','').ToLowerInvariant() } finally { $sha1.Dispose() }
     if ($actual -cne $ExpectedSha) { throw "Recomputed Git blob SHA mismatch: $Repository $Path expected $ExpectedSha actual $actual" }
-    return [Text.Encoding]::UTF8.GetString($bytes)
+    return [pscustomobject]@{
+        Text = [Text.Encoding]::UTF8.GetString($bytes)
+        RecomputedGitBlob = $actual
+        GithubBlobSha = [string]$blob.sha
+    }
 }
 function Require-Pattern {
     param([string]$Text,[string]$Pattern,[string]$Claim)
@@ -42,9 +46,17 @@ $inputs = @(
 )
 $texts = @{}; $identity = @()
 foreach ($spec in $inputs) {
-    $text = Get-ExactGitBlob -Repository $spec.Repo -Commit $spec.Commit -Path $spec.Path -ExpectedSha $spec.Blob
-    $texts[$spec.Key] = $text
-    $identity += [pscustomobject]@{ repository=$spec.Repo; commit=$spec.Commit; path=$spec.Path; expected_git_blob=$spec.Blob; recomputed_git_blob=$spec.Blob; result='MATCH' }
+    $retrieved = Get-ExactGitBlob -Repository $spec.Repo -Commit $spec.Commit -Path $spec.Path -ExpectedSha $spec.Blob
+    $texts[$spec.Key] = [string]$retrieved.Text
+    $identity += [pscustomobject]@{
+        repository = $spec.Repo
+        commit = $spec.Commit
+        path = $spec.Path
+        expected_git_blob = $spec.Blob
+        github_blob_sha = [string]$retrieved.GithubBlobSha
+        recomputed_git_blob = [string]$retrieved.RecomputedGitBlob
+        result = 'MATCH'
+    }
 }
 $stage0 = $texts.stage0_source; $engine = $texts.engine_translation_unit; $build = $texts.engine_build_script; $readme = $texts.compiler_readme; $contract = $texts.engine_toolchain_contract
 $builtinNames = @('sh_string_length','sh_string_is_null','sh_string_equal','sh_log','sh_memory_fill','sh_memory_byte_at','sh_span_read_u8','sh_span_read_u8_at','sh_span_write_u8','sh_file_exists','sh_file_size','sh_asset_read_count','sh_asset_read_byte','sh_window_probe','sh_window_pump_once','sh_thread_sync_probe','sh_d3d11_render_demo')
@@ -54,7 +66,7 @@ if ($missingBuiltins.Count -gt 0) { throw "Pinned Stage0 builtin registry missin
 $checks = [ordered]@{}
 $checks['stage0_cli_source_output_outputkind'] = Require-Pattern $stage0 '\[string\]\s*\$Source[\s\S]{0,300}\[string\]\s*\$Output[\s\S]{0,300}ValidateSet\(''Executable'',\s*''DynamicLibrary''\)' 'Stage0 CLI is Source/Output/OutputKind'
 $checks['stage0_call_argument_type_checked'] = Require-Pattern $stage0 '\.Type\s*-ne\s*\$expectedParameters\[' 'call argument types are checked against declared parameter types'
-$checks['string_pair_consumes_two_gp_slots_max_four'] = Require-Pattern $stage0 '(?s)String.*\{\s*\$abiRegisterCount\s*\+=\s*2\s*\}.*\$abiRegisterCount\s*-gt\s*4' 'String pointer/length consumes two of four GP slots'
+$checks['string_pair_consumes_two_gp_slots_max_four'] = Require-Pattern $stage0 "`$parameter\.Type\s*-eq\s*'String'\s*\{\s*`$abiRegisterCount\s*\+=\s*2\s*\}[\s\S]*?`$abiRegisterCount\s*-gt\s*4" 'String pointer/length consumes two of four GP slots'
 $checks['internal_call_32_byte_shadow_space'] = Require-Pattern $stage0 '32-byte caller-provided home/shadow area|0xEC,\s*0x20' 'internal call reserves 32-byte shadow space'
 $checks['fixed_builtin_registry_17'] = ($builtinNames.Count -eq 17)
 $checks['dynamic_library_rejects_os_import_fixups'] = Require-Pattern $stage0 'DynamicLibrary output cannot contain OS-import call fixups' 'DLL output rejects OS import fixups'

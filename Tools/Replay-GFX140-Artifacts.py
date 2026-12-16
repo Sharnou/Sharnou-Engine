@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Stdlib-only independent ZIP, manifest and PE32+ replay for GFX-140."""
 import argparse, hashlib, io, json, pathlib, struct, zipfile
-
 EXPECTED = {
  "b2-primary":("github-actions-artifact-16584075204.zip","8fe71de9e4031a37363e04590847b234c577b99b9eb1eb5aa24b98d791ebe3a5"),
  "b2-independent":("github-actions-artifact-16584555232.zip","50ed8ebbcff67b2726c4e512e4742c195caa4d5afb79ca99d00f822f51c13d28"),
@@ -14,25 +13,25 @@ def H(b): return hashlib.sha256(b).hexdigest()
 def U16(b,o): return struct.unpack_from("<H",b,o)[0]
 def U32(b,o): return struct.unpack_from("<I",b,o)[0]
 def zstr(b,o):
- e=b.find(b"\\0",o,min(len(b),o+4096))
+ e=b.find(b"\0",o,min(len(b),o+4096))
  if e<0: raise ValueError("unterminated PE string")
  return b[o:e].decode("ascii","replace")
 def pe(b):
  if b[:2]!=b"MZ": raise ValueError("MZ missing")
  p=U32(b,0x3c)
- if b[p:p+4]!=b"PE\\0\\0": raise ValueError("PE signature missing")
+ if b[p:p+4]!=b"PE\0\0": raise ValueError("PE signature missing")
  machine=U16(b,p+4); ns=U16(b,p+6); osz=U16(b,p+20); o=p+24
  magic=U16(b,o)
  if magic!=0x20b: raise ValueError("image is not PE32+")
  nd=U32(b,o+108); d=o+112; sb=o+osz; ss=[]
  for i in range(ns):
-  q=sb+i*40; ss.append((U32(b,q+12),max(U32(b,q+8),U32(b,q+16)),U32(b,q+20),b[q:q+8].split(b"\\0")[0].decode("ascii","replace")))
+  q=sb+i*40; ss.append((U32(b,q+12),max(U32(b,q+8),U32(b,q+16)),U32(b,q+20),b[q:q+8].split(b"\0")[0].decode("ascii","replace")))
  def off(r):
   for va,span,raw,name in ss:
    if va<=r<va+span: return raw+r-va
   raise ValueError("unmapped RVA %x"%r)
- def dir(i): return struct.unpack_from("<II",b,d+i*8) if nd>i else (0,0)
- imports=[]; dlls=[]; rva,size=dir(1); desc=0
+ def directory(i): return struct.unpack_from("<II",b,d+i*8) if nd>i else (0,0)
+ imports=[]; dlls=[]; rva,size=directory(1); desc=0
  if rva:
   q=off(rva)
   while True:
@@ -45,12 +44,11 @@ def pe(b):
     imports.append(dll+"!"+("ordinal_%d"%(v&65535) if v>>63 else zstr(b,off(v)+2))); j+=1
     if j>4096: raise ValueError("thunk overflow")
    if desc>128: raise ValueError("descriptor overflow")
- exports=[]; er,es=dir(0)
+ exports=[]; er,es=directory(0)
  if er:
   q=off(er); n=U32(b,q+24); nr=U32(b,q+32)
   for i in range(n): exports.append(zstr(b,off(U32(b,off(nr)+i*4))))
- ex=dir(3); delay=dir(13); clr=dir(14)
- return {"machine":machine,"magic":magic,"sections":[x[3] for x in ss],"descriptors":desc,"imports":sorted(imports),"dlls":sorted(set(dlls)),"exports":sorted(exports),"exception":ex,"delay":delay,"clr":clr}
+ return {"machine":machine,"magic":magic,"sections":[x[3] for x in ss],"descriptors":desc,"imports":sorted(imports),"dlls":sorted(set(dlls)),"exports":sorted(exports),"exception":directory(3),"delay":directory(13),"clr":directory(14)}
 def main():
  a=argparse.ArgumentParser(); a.add_argument("--root",required=True); a.add_argument("--out",required=True); x=a.parse_args(); root=pathlib.Path(x.root)
  zdata={}; out={"schema":"sharnou-gfx-140-independent-replay/1","archives":{},"claims":{}}
@@ -72,10 +70,9 @@ def main():
    rec["manifest_payloads"]=len(m["files"]); rec["engine_head"]=m["engine_head"]; rec["compiler_head"]=m["compiler_head"]
   if k=="b2-primary":
    rec["pe"]={"NativeHostProbe.exe":pe(data["NativeHostProbe.exe"])}
-   rec["runtime_stdout"]=data["runtime-stdout.txt"].decode("utf-8","replace")
    rec["primary_report"]=json.loads(data["PrimaryReport.json"])
   if k=="b3-primary":
-   rec["pe"]={"Stage0BuiltinProbe.dll":pe(data["Stage0BuiltinProbe.dll"]),"Stage0ExeBuiltinProbe.exe":pe(data["Stage0ExeBuiltinProbe.exe"]}
+   rec["pe"]={"Stage0BuiltinProbe.dll":pe(data["Stage0BuiltinProbe.dll"]),"Stage0ExeBuiltinProbe.exe":pe(data["Stage0ExeBuiltinProbe.exe"])}
    rec["primary_report"]=json.loads(data["PrimaryReport.json"])
   if k=="a4":
    rec["pe"]={"TypedNativeImports.exe":pe(data["TypedNativeImports.exe"])}
@@ -101,6 +98,6 @@ def main():
   "A4_separate_candidate_9_descriptors_29_imports":out["archives"]["a4"]["evidence"]["source_head_sha"]=="d6436064489b72dd973598776ac8b8d4b222b5bb" and pa["machine"]==0x8664 and pa["descriptors"]==9 and len(pa["imports"])==29}
  if not all(out["claims"].values()): raise SystemExit("replay claims failed: "+json.dumps(out["claims"]))
  out["summary"]={"archives_checked":7,"all_zip_crc":"PASS","B2_manifest_files":11,"B3_manifest_files":19,"B2_imports":len(p2["imports"]),"B3_DLL_exports":len(pd["exports"]),"B3_EXE_imports":len(pe3["imports"]),"A4_imports":len(pa["imports"])}
- pathlib.Path(x.out).write_text(json.dumps(out,indent=2)+"\\n",encoding="utf-8")
+ pathlib.Path(x.out).write_text(json.dumps(out,indent=2)+"\n",encoding="utf-8")
  print(json.dumps(out["summary"],indent=2)); print("CLAIMS="+json.dumps(out["claims"],sort_keys=True))
 if __name__=="__main__": main()

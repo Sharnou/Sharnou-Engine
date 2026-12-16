@@ -20,7 +20,7 @@ function Get-ExactGitBlob {
     if ([string]$blob.sha -cne $ExpectedSha -or [string]$blob.encoding -cne 'base64') { throw "Blob API identity/encoding mismatch: $Repository $Path" }
     $bytes = [Convert]::FromBase64String([string]$blob.content)
     $prefix = [Text.Encoding]::ASCII.GetBytes(("blob " + $bytes.Length + [char]0))
-    $joined = New-Object byte[] ($prefix.Length + $bytes.Length)
+    $joined = [byte[]]::new($prefix.Length + $bytes.Length)
     [Array]::Copy($prefix,0,$joined,0,$prefix.Length); [Array]::Copy($bytes,0,$joined,$prefix.Length,$bytes.Length)
     $sha1 = [Security.Cryptography.SHA1]::Create()
     try { $actual = ([BitConverter]::ToString($sha1.ComputeHash($joined))).Replace('-','').ToLowerInvariant() } finally { $sha1.Dispose() }
@@ -41,10 +41,10 @@ $inputs = @(
     @{ Key='stage0_source'; Repo='Sharnou/Sharnou-Compiler'; Commit=$CompilerCommit; Path='Stage0/SharnouCompiler.ps1'; Blob='23d0dd2a99093f25abae5cc4bf1829f7f0e6a469' }
 )
 $texts = @{}; $identity = @()
-foreach ($input in $inputs) {
-    $text = Get-ExactGitBlob -Repository $input.Repo -Commit $input.Commit -Path $input.Path -ExpectedSha $input.Blob
-    $texts[$input.Key] = $text
-    $identity += [pscustomobject]@{ repository=$input.Repo; commit=$input.Commit; path=$input.Path; expected_git_blob=$input.Blob; recomputed_git_blob=$input.Blob; result='MATCH' }
+foreach ($spec in $inputs) {
+    $text = Get-ExactGitBlob -Repository $spec.Repo -Commit $spec.Commit -Path $spec.Path -ExpectedSha $spec.Blob
+    $texts[$spec.Key] = $text
+    $identity += [pscustomobject]@{ repository=$spec.Repo; commit=$spec.Commit; path=$spec.Path; expected_git_blob=$spec.Blob; recomputed_git_blob=$spec.Blob; result='MATCH' }
 }
 $stage0 = $texts.stage0_source; $engine = $texts.engine_translation_unit; $build = $texts.engine_build_script; $readme = $texts.compiler_readme; $contract = $texts.engine_toolchain_contract
 $builtinNames = @('sh_string_length','sh_string_is_null','sh_string_equal','sh_log','sh_memory_fill','sh_memory_byte_at','sh_span_read_u8','sh_span_read_u8_at','sh_span_write_u8','sh_file_exists','sh_file_size','sh_asset_read_count','sh_asset_read_byte','sh_window_probe','sh_window_pump_once','sh_thread_sync_probe','sh_d3d11_render_demo')

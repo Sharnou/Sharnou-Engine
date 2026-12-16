@@ -8,7 +8,7 @@ EXPECTED = {
  "b3-primary":("github-actions-artifact-16584978338.zip","75cb09124f30090fb6704879cf4b84b61ba8613fa8628d6d4532d19acadc3460"),
  "b3-independent":("github-actions-artifact-16584392474.zip","0f4dcd26685c6814d7f7484224100b63898c38d4a9f4620e3fbb5355383d46aa"),
  "b3-final":("github-actions-artifact-16583098684.zip","9a823948389f891aa766e09005bc18ad18c441beedf17037881010eace3694a3"),
- "a4":("github-actions-artifact-16587128660.zip","ac043f6ca40ff1666c0446e238c15504de9813b11676b06000a6131f3e9e7303")}
+ "a4":("github-actions-artifact-16587128660.zip","7051b9661d24095582fef51260dd0112177a35ae5e2c96100897c920f98b9a2d")}
 def H(b): return hashlib.sha256(b).hexdigest()
 def U16(b,o): return struct.unpack_from("<H",b,o)[0]
 def U32(b,o): return struct.unpack_from("<I",b,o)[0]
@@ -60,6 +60,9 @@ def main():
    names=z.namelist()
    if len(names)!=len(set(names)): raise SystemExit(k+" duplicate ZIP entries")
    data={n:z.read(n) for n in names}
+  if k=="a4":
+   expected_a4_entries={"a4-typed-native-imports-evidence.json","TypedNativeImports.exe.nc3b3a.json","TypedNativeImports.exe","TypedNativeImports.exe.unwind-linkmap.json","TypedNativeImports.exe.unwindinfo.bin","TypedNativeImports.exe.unwindinfo.json"}
+   if set(data)!=expected_a4_entries: raise SystemExit("A4 archive file-set mismatch")
   rec={"file":fn,"bytes":len(raw),"sha256":H(raw),"crc":"PASS","entries":len(data),"names":sorted(names)}
   if k in ("b2-primary","b3-primary"):
    m=json.loads(data["evidence-manifest.json"]); expected={f["path"] for f in m["files"]}|{"evidence-manifest.json"}
@@ -78,6 +81,9 @@ def main():
    rec["pe"]={"TypedNativeImports.exe":pe(data["TypedNativeImports.exe"])}
    rec["evidence"]=json.loads(data["a4-typed-native-imports-evidence.json"])
    if H(data["TypedNativeImports.exe"])!=rec["evidence"]["executable_sha256"]: raise SystemExit("A4 PE digest mismatch")
+   if rec["evidence"]["source_head_sha"]!="d6436064489b72dd973598776ac8b8d4b222b5bb": raise SystemExit("A4 source-head identity mismatch")
+   if rec["evidence"]["runtime_exit_code"]!=0: raise SystemExit("A4 recorded runtime did not exit zero")
+   if sorted(rec["pe"]["TypedNativeImports.exe"]["imports"])!=sorted(rec["evidence"]["final_import_identities"]): raise SystemExit("A4 parsed import identities differ from evidence JSON")
   zdata[k]=data; out["archives"][k]=rec
  b2=json.loads(zdata["b2-primary"]["PrimaryReport.json"]); b2i=json.loads(zdata["b2-independent"]["IndependentReport.json"]); b2f=json.loads(zdata["b2-final"]["FinalReconciliation.json"])
  b3=json.loads(zdata["b3-primary"]["PrimaryReport.json"]); b3i=json.loads(zdata["b3-independent"]["IndependentReport.json"]); b3f=json.loads(zdata["b3-final"]["FinalReconciliation.json"])
@@ -95,6 +101,7 @@ def main():
   "B3_EXE_PE_25_imports_exception_12":pe3["machine"]==0x8664 and len(pe3["imports"])==25 and pe3["exception"][1]==12,
   "B3_final_binds_independent_report":b3f["independent_report_sha256"]==H(zdata["b3-independent"]["IndependentReport.json"]),
   "B3_30_DLL_assertions_plus_2_separate_EXE_checks":b3["passed"]==30 and b3["failed"]==0 and b3["test_count"]==30 and b3["executable_builtin_checks"]==2,
+  "A4_original_workflow_artifact_digest_7051":out["archives"]["a4"]["sha256"]=="7051b9661d24095582fef51260dd0112177a35ae5e2c96100897c920f98b9a2d",
   "A4_separate_candidate_9_descriptors_29_imports":out["archives"]["a4"]["evidence"]["source_head_sha"]=="d6436064489b72dd973598776ac8b8d4b222b5bb" and pa["machine"]==0x8664 and pa["descriptors"]==9 and len(pa["imports"])==29}
  if not all(out["claims"].values()): raise SystemExit("replay claims failed: "+json.dumps(out["claims"]))
  out["summary"]={"archives_checked":7,"all_zip_crc":"PASS","B2_manifest_files":11,"B3_manifest_files":19,"B2_imports":len(p2["imports"]),"B3_DLL_exports":len(pd["exports"]),"B3_EXE_imports":len(pe3["imports"]),"A4_imports":len(pa["imports"])}

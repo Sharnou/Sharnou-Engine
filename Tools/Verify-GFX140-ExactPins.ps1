@@ -13,7 +13,7 @@ if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { $headers.Authorizati
 function Get-ExactGitBlob {
     param([string]$Repository,[string]$Commit,[string]$Path,[string]$ExpectedSha)
     $escapedPath = [string]::Join('/', @($Path -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }))
-    $contentUrl = "$script:api/repos/$Repository/contents/$escapedPath?ref=$Commit"
+    $contentUrl = '{0}/repos/{1}/contents/{2}?ref={3}' -f $script:api, $Repository, $escapedPath, $Commit
     $entry = Invoke-RestMethod -Method Get -Uri $contentUrl -Headers $script:headers -UseBasicParsing
     if ([string]$entry.sha -cne $ExpectedSha) { throw "Tree identity mismatch: $Repository $Commit $Path expected $ExpectedSha actual $($entry.sha)" }
     $blob = Invoke-RestMethod -Method Get -Uri "$script:api/repos/$Repository/git/blobs/$ExpectedSha" -Headers $script:headers -UseBasicParsing

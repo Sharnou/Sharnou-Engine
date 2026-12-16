@@ -26,7 +26,7 @@ GitHub returned the following exact identities at the specified commit/path pair
 | Compiler README | `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67` | `README.md` | `cb43aaddc6a11438e74e8bd93deca5118f38e215` |
 | Stage0 compiler | same | `Stage0/SharnouCompiler.ps1` | `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469` |
 
-The Windows PowerShell exact-pin verifier is the reproducible recomputation step. Its exact-head Windows CI output must be inspected before #140.1 can be treated as complete; this report does not pre-claim that run.
+The Windows PowerShell exact-pin verifier is the reproducible recomputation step. Its successful exact-head Windows execution and uploaded JSON are recorded in the final 2026-12-16 evidence section below.
 
 ## #140.2 — Pinned Stage0 source-path replay
 
@@ -77,7 +77,7 @@ The repaired Windows workflow runs the exact-pin source verifier and the seven-a
 
 ## Disposition boundary
 
-This is an evidence-generation and reconciliation record only. It does **not** change #140, #88, #83, #89 or #76 status. No new qualification decision is made here. No Compiler pin changed, no Engine executable was built, and no PR was merged. The Windows exact-pin verifier run and inspection of its actual output remain necessary before the source-verification component is complete. General FFI, generic COM, callbacks, arbitrary pointer/aggregate layout, workspace security, geometry rendering and the product Engine build remain outside the demonstrated scope.
+This is an evidence-generation and reconciliation record. It does not qualify general FFI, generic COM, callbacks, arbitrary pointer/aggregate layout, workspace security, geometry rendering or the product Engine build. The final exact-head Windows execution and uploaded reports are recorded below; the bounded #140 review disposition is made separately from parent #88 and downstream Engine qualification.
 
 
 ## 2026-12-16 — execution failure diagnosis and repair candidate
@@ -94,3 +94,79 @@ A repair candidate is now present on branch `gfx/140-source-job-isolation-a4-art
 - Records the actual recomputed Git blob SHA-1 values and the GitHub blob IDs in the source-verification JSON rather than echoing the expected value into the recomputation field.
 
 This is an implementation repair candidate only. The new branch's exact-head Windows workflow must execute successfully, and the raw logs plus both uploaded JSON files must be retrieved and inspected before #140.1 or the complete #140 package can receive a new qualification decision. No parent milestone is promoted by this repair.
+
+
+## Final exact-head Windows execution and independent report inspection — 2026-12-16
+
+**Final candidate:** `0782edca0eeeb685cfd55f913c10657a1a57fb4c`  
+**Branch:** `gfx/140-source-job-isolation-a4-artifact-fix-20261216`  
+**Workflow:** [run 49759464062](https://github.com/Sharnou/Sharnou-Engine/actions/runs/49759464062) — SUCCESS  
+**Runner:** Windows Server 2022 (build 20348)  
+**Jobs:** source verification `153290463335` — SUCCESS; archive replay `153290464027` — SUCCESS.
+
+### #140.1 — exact-pin Windows source verification
+
+The source verifier ran under Windows PowerShell `5.1.20348.5773` and reported:
+
+- Engine pin: `4102ae293b1e9fa2c44e271c3f3b4f425603e924`.
+- Compiler pin: `915ca1cfd9b6bd2644744a6964cdb5319ebf4e67`.
+- Five exact source inputs; all five GitHub tree blob identities equal the independently recomputed Git blob SHA-1 values.
+- **38/38** source-path assertions passed.
+- Exact 17-entry Stage0 builtin registry verified.
+- Process output: `GFX140_SOURCE_VERIFY=PASS_STATIC_ONLY`.
+
+The five blob identities were:
+- Engine `src/SharnouEngine.cpp`: `41eed35c2f676d9e65d2b7184718728264ea1243`.
+- Engine build script: `506b9595b817e90e5ba48b12d05fcd3d90451547`.
+- Engine toolchain contract: `2fff6bb8420991a87e7a0797580d362df9b3c2d7`.
+- Compiler README: `cb43aaddc6a11438e74e8bd93deca5118f38e215`.
+- Compiler Stage0 source: `23d0dd2a99093f25abae5cc4bf1829f7f0e6a469`.
+
+The 38 checks independently cover the Stage0 CLI; typed call resolution, arity and parameter grammar; module import syntax and relative-path handling; integer/top-level/final return restrictions; four-GP-slot String representation and 32-byte shadow space; builtin registry and lowering; restricted DLL exports and OS-import fixup rejection; fixed D3D11 intrinsic call path; canonical IAT target range and fixed KERNEL32/USER32/D3D11/DXGI import sets; relevant Engine C++ requirements; and the incompatibility between the pinned Stage0 CLI and the Engine C++ build invocation.
+
+**Generated JSON:** `gfx-140-source-verification.json`  
+**JSON bytes:** 8,163  
+**JSON SHA-256:** `2f41e162ea106090383f272175f99f050af9ad6edb56f7887cd1de8d8e086551`  
+**Workflow artifact ID:** `16978989749`  
+**Artifact name:** `gfx-140-exact-pin-source-verification`  
+**Artifact ZIP SHA-256:** `0500aba95a6da320eeff1a4ecacc9369d28915168bb9e2bd05675cde1aab00af`.
+
+I downloaded the artifact, verified its ZIP CRC and SHA-256 against GitHub artifact metadata, extracted the JSON and inspected all five identities and all 38 individual Boolean results. No check was false or missing.
+
+### #140.2–#140.3 — source-path replay and all 17 builtin mappings
+
+The independent archive parser derives test-to-builtin associations from the actual Sharnou source files contained in the primary B2/B3 archives, rather than trusting the inventory table:
+
+- B2 `source/NativeHostProbe.sharnou`: **7** builtins — file existence/size, asset read count/byte, window probe, thread/mutex probe and D3D11 solid-clear/present.
+- B3 DLL `source/Stage0BuiltinProbe.sharnou`: **8** builtins — String length/null/equality, scratch-memory fill/read and bounded span read/read-at/write.
+- B3 EXE `source/Stage0ExeBuiltinProbe.sharnou`: **2** builtins — logging and one-shot window message pump.
+
+The union is exactly the pinned **17/17** fixed builtin names, with each name mapped exactly once. The B3 counter remains 30 DLL assertions plus two separately counted EXE probes; no arithmetic conflation is made.
+
+### #140.4–#140.6 — seven-archive replay and binary reconciliation
+
+The final Windows replay processed seven original archives. All archive SHA-256 values and ZIP CRC checks passed; B2 primary manifest closure was 11/11 and B3 primary manifest closure was 19/19. The independent JSON contains **18/18 true claims**, including exact source-to-fixture mapping, B2/B3 report and binary hash reconciliation, and A4 artifact provenance and PE checks.
+
+Key final replay totals:
+- Archives checked: 7; ZIP CRC: PASS.
+- B2 primary PE: AMD64 PE32+, 8 import descriptors, 25 imports; recorded runtime exit code 0; no geometry draw.
+- B3 DLL: AMD64 PE32+, 25 named exports, zero normal imports, exception directory size 300.
+- B3 EXE: AMD64 PE32+, 25 imports, exception directory size 12; runtime exit code 0.
+- A4 separate candidate PE: 9 import descriptors, 29 imports; not substituted for the original #88 compiler pin.
+
+The original A4 Compiler Actions artifact is artifact `16586988885` from run `48908208226`. GitHub artifact metadata and the downloaded original 5,486-byte ZIP agree on SHA-256 `7051b9661d24095582fef51260dd0112177a35ae5e2c96100897c920f98b9a2d`. Its six-file closure, embedded executable digest and candidate source head `d6436064489b72dd973598776ac8b8d4b222b5bb` reconcile. A4 remains separate from the original compiler pin and its PR remains unmerged.
+
+**Generated JSON:** `gfx-140-independent-replay.json`  
+**JSON bytes:** 26,588  
+**JSON SHA-256:** `759769db3b7dd767e593e38545a89d823e71f843b4508f0345a352a5efdd3316`  
+**Workflow artifact ID:** `16979168935`  
+**Artifact name:** `gfx-140-second-method-artifact-replay`  
+**Artifact ZIP SHA-256:** `78c55d2bf70bc15ef58075f8627bc2561363a6af67b9a32f3882d67543e5612f`.
+
+The downloaded artifact ZIP was CRC-checked and hash-verified against GitHub metadata. Its extracted 26,588-byte JSON was inspected: all 18 claims are true, and its 17-row builtin mapping matches the actual B2/B3 source fixtures.
+
+### Bounded disposition
+
+**#140 evidence closure: ACCEPT** for the exact-pin second-method source verification, bounded 17-builtin source-to-test mapping, seven-archive replay and PE/report reconciliation defined by this issue.
+
+This ACCEPT is deliberately limited to #140. It does not claim general FFI, arbitrary pointer/aggregate semantics, general COM, callback support, secure workspace I/O, shader/geometry rendering, or an Engine product build. No Compiler pin changed; no Engine product executable was built; no candidate PR was merged. Parent #88, compatibility gate #83, geometry-draw gate #89 and product/import-closure gate #76 require their own acceptance decisions and remain independently gated.

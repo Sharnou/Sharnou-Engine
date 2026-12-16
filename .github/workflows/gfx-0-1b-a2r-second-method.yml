@@ -1,0 +1,73 @@
+name: GFX-0.1B-A2R Second-Method Verification
+
+on:
+  push:
+    branches:
+      - gfx/140-second-method-exact-pin-verifier-20261216
+    paths:
+      - 'Tools/Verify-GFX140-ExactPins.ps1'
+      - 'Tools/Replay-GFX140-Artifacts.py'
+      - 'tests/qualification/gfx-140/**'
+      - 'docs/Qualification/GFX-0.1B-A2R-Second-Method-Evidence.md'
+      - '.github/workflows/gfx-0-1b-a2r-second-method.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  exact-pin-and-artifact-replay:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout verifier source
+        uses: actions/checkout@v4
+      - name: Download immutable B2 and B3 run artifacts
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $root = Join-Path $env:RUNNER_TEMP 'gfx-140-artifacts'
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $ids = @(16584075204,16584555232,16584045316,16584978338,16584392474,16583098684)
+          foreach ($id in $ids) {
+            $destination = Join-Path $root ("github-actions-artifact-{0}.zip" -f $id)
+            Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri ("https://api.github.com/repos/Sharnou/Sharnou-Engine/actions/artifacts/{0}/zip" -f $id) -OutFile $destination
+            Write-Host ("ARTIFACT={0} SHA256={1}" -f $id,(Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant())
+          }
+          $a4Encoded = (Get-Content -LiteralPath 'tests/qualification/gfx-140/a4-pr222-artifact.zip.base64' -Raw).Trim()
+          $a4Bytes = [Convert]::FromBase64String($a4Encoded)
+          $a4Path = Join-Path $root 'github-actions-artifact-16587128660.zip'
+          [IO.File]::WriteAllBytes($a4Path,$a4Bytes)
+          Write-Host ("ARTIFACT=16587128660 SHA256={0}" -f (Get-FileHash -LiteralPath $a4Path -Algorithm SHA256).Hash.ToLowerInvariant())
+          if ((Get-ChildItem -LiteralPath $root -Filter '*.zip' -File).Count -ne 7) { throw 'Expected exactly seven artifact archives.' }
+      - name: Independently replay ZIP manifests and PE32+ images
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python --version
+          $root = Join-Path $env:RUNNER_TEMP 'gfx-140-artifacts'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'gfx-140-independent-replay.json'
+          python Tools/Replay-GFX140-Artifacts.py --root $root --out $out
+          if ($LASTEXITCODE -ne 0) { throw "Artifact replay failed: $LASTEXITCODE" }
+          if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw 'Artifact replay report missing.' }
+      - name: Re-fetch exact pinned sources and recompute Git blob identities
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'gfx-140-source-verification.json'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/Verify-GFX140-ExactPins.ps1 -OutputPath $out
+          if ($LASTEXITCODE -ne 0) { throw "Exact-pin source verifier failed: $LASTEXITCODE" }
+          if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw 'Source verification report missing.' }
+      - name: Upload reproducible verification outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfx-140-second-method-windows-evidence
+          if-no-files-found: error
+          path: |
+            gfx-140-independent-replay.json
+            gfx-140-source-verification.json

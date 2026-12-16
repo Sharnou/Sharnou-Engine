@@ -88,6 +88,23 @@ def main():
  b2=json.loads(zdata["b2-primary"]["PrimaryReport.json"]); b2i=json.loads(zdata["b2-independent"]["IndependentReport.json"]); b2f=json.loads(zdata["b2-final"]["FinalReconciliation.json"])
  b3=json.loads(zdata["b3-primary"]["PrimaryReport.json"]); b3i=json.loads(zdata["b3-independent"]["IndependentReport.json"]); b3f=json.loads(zdata["b3-final"]["FinalReconciliation.json"])
  p2=out["archives"]["b2-primary"]["pe"]["NativeHostProbe.exe"]; pd=out["archives"]["b3-primary"]["pe"]["Stage0BuiltinProbe.dll"]; pe3=out["archives"]["b3-primary"]["pe"]["Stage0ExeBuiltinProbe.exe"]; pa=out["archives"]["a4"]["pe"]["TypedNativeImports.exe"]
+ def source_builtins(archive, path):
+  source=zdata[archive][path].decode("utf-8")
+  return sorted(set(re.findall(r"\\b(sh_[A-Za-z0-9_]+)\\s*\\(",source)))
+ b2_source="source/NativeHostProbe.sharnou"
+ b3_dll_source="source/Stage0BuiltinProbe.sharnou"
+ b3_exe_source="source/Stage0ExeBuiltinProbe.sharnou"
+ b2_builtins=source_builtins("b2-primary",b2_source)
+ b3_dll_builtins=source_builtins("b3-primary",b3_dll_source)
+ b3_exe_builtins=source_builtins("b3-primary",b3_exe_source)
+ expected_b2={"sh_file_exists","sh_file_size","sh_asset_read_count","sh_asset_read_byte","sh_window_probe","sh_thread_sync_probe","sh_d3d11_render_demo"}
+ expected_b3_dll={"sh_string_length","sh_string_is_null","sh_string_equal","sh_memory_fill","sh_memory_byte_at","sh_span_read_u8","sh_span_read_u8_at","sh_span_write_u8"}
+ expected_b3_exe={"sh_log","sh_window_pump_once"}
+ expected_all=expected_b2|expected_b3_dll|expected_b3_exe
+ builtin_test_map=[]
+ for label,path,names in (("B2",b2_source,b2_builtins),("B3-DLL",b3_dll_source,b3_dll_builtins),("B3-EXE",b3_exe_source,b3_exe_builtins)):
+  for name in names: builtin_test_map.append({"builtin":name,"fixture":label,"source_path":path})
+ out["builtin_test_map"]=sorted(builtin_test_map,key=lambda x:x["builtin"])
  out["claims"]={
   "B2_primary_independent_final_binary_hashes_match":b2["executable"]["sha256"]==b2i["executable"]["sha256"]==b2f["executable"]["sha256"],
   "B2_manifest_digest_bound":b2i["primary_manifest_sha256"]==H(zdata["b2-primary"]["evidence-manifest.json"]),
@@ -102,9 +119,13 @@ def main():
   "B3_final_binds_independent_report":b3f["independent_report_sha256"]==H(zdata["b3-independent"]["IndependentReport.json"]),
   "B3_30_DLL_assertions_plus_2_separate_EXE_checks":b3["passed"]==30 and b3["failed"]==0 and b3["test_count"]==30 and b3["executable_builtin_checks"]==2,
   "A4_original_workflow_artifact_digest_7051":out["archives"]["a4"]["sha256"]=="7051b9661d24095582fef51260dd0112177a35ae5e2c96100897c920f98b9a2d",
+  "B2_source_maps_exact_seven_builtins":set(b2_builtins)==expected_b2 and len(b2_builtins)==7,
+  "B3_DLL_source_maps_exact_eight_builtins":set(b3_dll_builtins)==expected_b3_dll and len(b3_dll_builtins)==8,
+  "B3_EXE_source_maps_exact_two_builtins":set(b3_exe_builtins)==expected_b3_exe and len(b3_exe_builtins)==2,
+  "all_seventeen_fixed_builtins_have_exactly_one_fixture_mapping":len(builtin_test_map)==17 and {x["builtin"] for x in builtin_test_map}==expected_all and len({x["builtin"] for x in builtin_test_map})==17,
   "A4_separate_candidate_9_descriptors_29_imports":out["archives"]["a4"]["evidence"]["source_head_sha"]=="d6436064489b72dd973598776ac8b8d4b222b5bb" and pa["machine"]==0x8664 and pa["descriptors"]==9 and len(pa["imports"])==29}
  if not all(out["claims"].values()): raise SystemExit("replay claims failed: "+json.dumps(out["claims"]))
- out["summary"]={"archives_checked":7,"all_zip_crc":"PASS","B2_manifest_files":11,"B3_manifest_files":19,"B2_imports":len(p2["imports"]),"B3_DLL_exports":len(pd["exports"]),"B3_EXE_imports":len(pe3["imports"]),"A4_imports":len(pa["imports"])}
+ out["summary"]={"archives_checked":7,"all_zip_crc":"PASS","B2_manifest_files":11,"B3_manifest_files":19,"B2_imports":len(p2["imports"]),"B3_DLL_exports":len(pd["exports"]),"B3_EXE_imports":len(pe3["imports"]),"A4_imports":len(pa["imports"]),"fixed_builtins_mapped":len(builtin_test_map),"B2_source_builtins":len(b2_builtins),"B3_DLL_source_builtins":len(b3_dll_builtins),"B3_EXE_source_builtins":len(b3_exe_builtins)}
  pathlib.Path(x.out).write_text(json.dumps(out,indent=2)+"\n",encoding="utf-8")
  print(json.dumps(out["summary"],indent=2)); print("CLAIMS="+json.dumps(out["claims"],sort_keys=True))
 if __name__=="__main__": main()

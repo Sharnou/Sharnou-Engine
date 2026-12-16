@@ -63,7 +63,7 @@ The raw primary, independent and final reports reconcile both binary hashes and 
 
 ## #140.6 — A4 candidate isolation
 
-The Compiler PR #222 artifact is independently parsed from the exact 5,485-byte archive, SHA-256 `ac043f6ca40ff1666c0446e238c15504de9813b11676b06000a6131f3e9e7303`. Its evidence JSON names candidate source head `d6436064489b72dd973598776ac8b8d4b222b5bb`; it is not the #88 pin. The actual 6,144-byte PE hash is `98264cbbc0e16bde856c44839aed7dacce5b586b0233c1891c79af980c310785`. Independent PE parsing observed nine import descriptors and 29 named imports, including the four candidate-only KERNEL32 imports `GetCurrentProcess`, `GetProcessId`, `GetCurrentProcessId`, and `IsProcessorFeaturePresent`. Its recorded Windows runtime exit code is 0, with output values `9116`, `9116`, `1`. This is artifact inspection and report reconciliation, not a new Windows re-execution of A4 and not a compiler pin change.
+The Compiler PR #222 original GitHub Actions artifact is preserved from Compiler workflow run `48908208226`, artifact ID `16586988885`, and the artifact API's published digest `sha256:7051b9661d24095582fef51260dd0112177a35ae5e2c96100897c920f98b9a2d`. The downloaded original archive is 5,486 bytes and its SHA-256 matches that published digest. It contains exactly the six expected evidence files. The earlier 5,485-byte base64 fixture did not match the original artifact bytes and is superseded. Its evidence JSON names candidate source head `d6436064489b72dd973598776ac8b8d4b222b5bb`; it is not the #88 pin. The actual 6,144-byte PE hash is `98264cbbc0e16bde856c44839aed7dacce5b586b0233c1891c79af980c310785`. Independent PE parsing observed nine import descriptors and 29 named imports, including the four candidate-only KERNEL32 imports `GetCurrentProcess`, `GetProcessId`, `GetCurrentProcessId`, and `IsProcessorFeaturePresent`. Its recorded Windows runtime exit code is 0, with output values `9116`, `9116`, `1`. This is artifact inspection and report reconciliation, not a new Windows re-execution of A4 and not a compiler pin change.
 
 ## #140.7 — Engine compatibility and evidence reconciliation
 
@@ -73,8 +73,24 @@ The current evidence therefore does not show that the pinned Stage0 can build th
 
 ## Reproduction outputs
 
-The Windows workflow runs both verifiers and uploads their exact JSON output files as a workflow artifact. The local seven-archive replay report is retained separately for comparison.
+The repaired Windows workflow runs the exact-pin source verifier and the seven-archive replay in independent Windows jobs. Each job uploads its own machine-readable JSON artifact, so a replay failure cannot skip or suppress the source-verification output. The two artifacts are inspected and reconciled separately.
 
 ## Disposition boundary
 
 This is an evidence-generation and reconciliation record only. It does **not** change #140, #88, #83, #89 or #76 status. No new qualification decision is made here. No Compiler pin changed, no Engine executable was built, and no PR was merged. The Windows exact-pin verifier run and inspection of its actual output remain necessary before the source-verification component is complete. General FFI, generic COM, callbacks, arbitrary pointer/aggregate layout, workspace security, geometry rendering and the product Engine build remain outside the demonstrated scope.
+
+
+## 2026-12-16 — execution failure diagnosis and repair candidate
+
+The first exact-head Windows attempt was run 49691203413 at candidate head `d8e3ba88aa36749c4a698df589a00cd8fe1c74f2`. Its raw log confirms Windows Server 2022 and the exact checkout, then shows the combined job stopped in artifact replay before the source verifier step. The source-verification JSON was therefore never generated. This was a workflow dependency defect: two independent evidence operations were sequenced serially in one job.
+
+The same log decoded the A4 base64 fixture to a 5,486-byte ZIP with SHA-256 `1e879518aead144a2f1726e0ee5f0ef40d6315a4de4dc7c182dcfc1ccb206e07`, which did not equal the stale expected `ac043f...` value. The discrepancy was resolved against the original Compiler Actions run, not by relaxing the verifier: artifact `16586988885` from run `48908208226` reports `sha256:7051b9661d24095582fef51260dd0112177a35ae5e2c96100897c920f98b9a2d`; the directly downloaded 5,486-byte ZIP independently hashes to that exact value. Its six-file closure, embedded evidence JSON, executable SHA-256 `98264cbbc0e16bde856c44839aed7dacce5b586b0233c1891c79af980c310785`, and exact candidate source head `d6436064489b72dd973598776ac8b8d4b222b5bb` were inspected.
+
+A repair candidate is now present on branch `gfx/140-source-job-isolation-a4-artifact-fix-20261216`. It:
+- Splits exact-pin source verification and artifact replay into independent Windows jobs, each with a separately uploaded JSON evidence artifact.
+- Replaces the stale A4 base64 fixture with the bytes downloaded from the original Compiler Actions artifact.
+- Changes the A4 archive expectation to the GitHub-published artifact digest and checks exact six-file closure, source-head identity, recorded exit code, executable digest and parsed import identities.
+- Corrects the string-parameter ABI source-path assertion, which the previous verifier pattern did not match against the pinned Stage0 source.
+- Records the actual recomputed Git blob SHA-1 values and the GitHub blob IDs in the source-verification JSON rather than echoing the expected value into the recomputation field.
+
+This is an implementation repair candidate only. The new branch's exact-head Windows workflow must execute successfully, and the raw logs plus both uploaded JSON files must be retrieved and inspected before #140.1 or the complete #140 package can receive a new qualification decision. No parent milestone is promoted by this repair.

@@ -3,7 +3,7 @@ name: GFX-0.1B-A2R Second-Method Verification
 on:
   push:
     branches:
-      - gfx/140-second-method-exact-pin-verifier-20261216
+      - gfx/140-source-job-isolation-a4-artifact-fix-20261216
     paths:
       - 'Tools/Verify-GFX140-ExactPins.ps1'
       - 'Tools/Replay-GFX140-Artifacts.py'
@@ -17,11 +17,55 @@ permissions:
   actions: read
 
 jobs:
-  exact-pin-and-artifact-replay:
+  exact-pin-source-verification:
+    name: Exact-pin source verification (independent)
     runs-on: windows-2022
+    timeout-minutes: 15
     steps:
-      - name: Checkout verifier source
+      - name: Checkout exact candidate head
         uses: actions/checkout@v4
+
+      - name: Run exact-pin PowerShell verifier and validate JSON
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'gfx-140-source-verification.json'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/Verify-GFX140-ExactPins.ps1 -OutputPath $out
+          if ($LASTEXITCODE -ne 0) { throw "Exact-pin source verifier failed: $LASTEXITCODE" }
+          if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw 'Source verification report missing.' }
+          $report = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+          if ($report.schema -cne 'sharnou-gfx-140-exact-pin-source-verification/1') { throw 'Unexpected source-verification schema.' }
+          if (@($report.source_identities).Count -ne 5) { throw 'Expected five exact pinned source identities.' }
+          if (@($report.builtin_registry).Count -ne 17 -or $report.builtin_count -ne 17) { throw 'Expected the exact 17-entry builtin registry.' }
+          $checks = @($report.source_path_checks.PSObject.Properties)
+          if ($checks.Count -ne 16) { throw "Expected 16 source-path checks; got $($checks.Count)." }
+          $failed = @($checks | Where-Object { $_.Value -ne $true })
+          if ($failed.Count -gt 0) { throw "Source-path checks are not all true: $($failed.Name -join ', ')" }
+          $unmatched = @($report.source_identities | Where-Object { $_.result -cne 'MATCH' -or $_.expected_git_blob -cne $_.github_blob_sha -or $_.expected_git_blob -cne $_.recomputed_git_blob })
+          if ($unmatched.Count -gt 0) { throw 'One or more exact source identities did not reconcile.' }
+          Write-Host "SOURCE_REPORT_SHA256=$((Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant())"
+          Write-Host "SOURCE_IDENTITIES=$(@($report.source_identities).Count)"
+          Write-Host "SOURCE_PATH_CHECKS=$($checks.Count)"
+          Write-Host "BUILTIN_COUNT=$($report.builtin_count)"
+          Write-Host "SOURCE_REPORT=$out"
+
+      - name: Upload source-verification JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfx-140-exact-pin-source-verification
+          if-no-files-found: error
+          path: gfx-140-source-verification.json
+
+  exact-pin-artifact-replay:
+    name: Seven-archive independent artifact replay
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact candidate head
+        uses: actions/checkout@v4
+
       - name: Download immutable B2 and B3 run artifacts
         shell: powershell
         env:
@@ -39,10 +83,11 @@ jobs:
           }
           $a4Encoded = (Get-Content -LiteralPath 'tests/qualification/gfx-140/a4-pr222-artifact.zip.base64' -Raw).Trim()
           $a4Bytes = [Convert]::FromBase64String($a4Encoded)
-          $a4Path = Join-Path $root 'github-actions-artifact-16587128660.zip'
+          $a4Path = Join-Path $root 'github-actions-artifact-16586988885.zip'
           [IO.File]::WriteAllBytes($a4Path,$a4Bytes)
-          Write-Host ("ARTIFACT=16587128660 SHA256={0}" -f (Get-FileHash -LiteralPath $a4Path -Algorithm SHA256).Hash.ToLowerInvariant())
+          Write-Host ("A4_ARTIFACT=16586988885 SHA256={0}" -f (Get-FileHash -LiteralPath $a4Path -Algorithm SHA256).Hash.ToLowerInvariant())
           if ((Get-ChildItem -LiteralPath $root -Filter '*.zip' -File).Count -ne 7) { throw 'Expected exactly seven artifact archives.' }
+
       - name: Independently replay ZIP manifests and PE32+ images
         shell: powershell
         run: |
@@ -53,21 +98,12 @@ jobs:
           python Tools/Replay-GFX140-Artifacts.py --root $root --out $out
           if ($LASTEXITCODE -ne 0) { throw "Artifact replay failed: $LASTEXITCODE" }
           if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw 'Artifact replay report missing.' }
-      - name: Re-fetch exact pinned sources and recompute Git blob identities
-        shell: powershell
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $out = Join-Path $env:GITHUB_WORKSPACE 'gfx-140-source-verification.json'
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/Verify-GFX140-ExactPins.ps1 -OutputPath $out
-          if ($LASTEXITCODE -ne 0) { throw "Exact-pin source verifier failed: $LASTEXITCODE" }
-          if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw 'Source verification report missing.' }
-      - name: Upload reproducible verification outputs
+          Write-Host "REPLAY_REPORT_SHA256=$((Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant())"
+          Write-Host "REPLAY_REPORT=$out"
+
+      - name: Upload independent artifact-replay JSON
         uses: actions/upload-artifact@v4
         with:
-          name: gfx-140-second-method-windows-evidence
+          name: gfx-140-second-method-artifact-replay
           if-no-files-found: error
-          path: |
-            gfx-140-independent-replay.json
-            gfx-140-source-verification.json
+          path: gfx-140-independent-replay.json

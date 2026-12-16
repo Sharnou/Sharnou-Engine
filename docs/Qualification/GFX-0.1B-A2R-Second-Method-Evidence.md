@@ -98,11 +98,11 @@ This is an implementation repair candidate only. The new branch's exact-head Win
 
 ## Final exact-head Windows execution and independent report inspection — 2026-12-16
 
-**Final candidate:** `0782edca0eeeb685cfd55f913c10657a1a57fb4c`  
+**Final candidate:** `5294dc845e4d5d0bde7f74d23ca9b5de0403349b`  
 **Branch:** `gfx/140-source-job-isolation-a4-artifact-fix-20261216`  
-**Workflow:** [run 49759785168](https://github.com/Sharnou/Sharnou-Engine/actions/runs/49759785168) — SUCCESS  
+**Workflow:** [run 49759970531](https://github.com/Sharnou/Sharnou-Engine/actions/runs/49759785168) — SUCCESS  
 **Runner:** Windows Server 2022 (build 20348)  
-**Jobs:** source verification `153291558552` — SUCCESS; archive replay `153291558970` — SUCCESS.
+**Jobs:** source verification `153292172978` — SUCCESS; archive replay `153292173195` — SUCCESS.
 
 ### #140.1 — exact-pin Windows source verification
 
@@ -127,9 +127,9 @@ The 38 checks independently cover the Stage0 CLI; typed call resolution, arity a
 **Generated JSON:** `gfx-140-source-verification.json`  
 **JSON bytes:** 8,163  
 **JSON SHA-256:** `2f41e162ea106090383f272175f99f050af9ad6edb56f7887cd1de8d8e086551`  
-**Workflow artifact ID:** `16981020309`  
+**Workflow artifact ID:** `16978559494`  
 **Artifact name:** `gfx-140-exact-pin-source-verification`  
-**Artifact ZIP SHA-256:** `08899e950ba5301a2913a0017ee272068487896615e0cf3c57f4b2bafbc8dd84`.
+**Artifact ZIP SHA-256:** `fc46651bf5c9642d2d4a797b6e7454604397b3c2ecaaba79d666f5e6d12e64d2`.
 
 I downloaded the artifact, verified its ZIP CRC and SHA-256 against GitHub artifact metadata, extracted the JSON and inspected all five identities and all 38 individual Boolean results. No check was false or missing.
 
@@ -159,9 +159,9 @@ The original A4 Compiler Actions artifact is artifact `16586988885` from run `48
 **Generated JSON:** `gfx-140-independent-replay.json`  
 **JSON bytes:** 26,588  
 **JSON SHA-256:** `759769db3b7dd767e593e38545a89d823e71f843b4508f0345a352a5efdd3316`  
-**Workflow artifact ID:** `16978843315`  
+**Workflow artifact ID:** `16978688826`  
 **Artifact name:** `gfx-140-second-method-artifact-replay`  
-**Artifact ZIP SHA-256:** `57ec69d039633eae84f23175bfc8df166e1974c7d95b9e9b7b80ee55eaad3d5f`.
+**Artifact ZIP SHA-256:** `8bb3370b0039ffa72bd03df80dc19deefa926973e884ea91ec031ef9f149590a`.
 
 The downloaded artifact ZIP was CRC-checked and hash-verified against GitHub metadata. Its extracted 26,588-byte JSON was inspected: all 18 claims are true, and its 17-row builtin mapping matches the actual B2/B3 source fixtures.
 

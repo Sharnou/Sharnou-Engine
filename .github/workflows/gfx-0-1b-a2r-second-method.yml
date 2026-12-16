@@ -40,7 +40,7 @@ jobs:
           if (@($report.source_identities).Count -ne 5) { throw 'Expected five exact pinned source identities.' }
           if (@($report.builtin_registry).Count -ne 17 -or $report.builtin_count -ne 17) { throw 'Expected the exact 17-entry builtin registry.' }
           $checks = @($report.source_path_checks.PSObject.Properties)
-          if ($checks.Count -ne 16) { throw "Expected 16 source-path checks; got $($checks.Count)." }
+          if ($checks.Count -ne 17) { throw "Expected 17 source-path checks; got $($checks.Count)." }
           $failed = @($checks | Where-Object { $_.Value -ne $true })
           if ($failed.Count -gt 0) { throw "Source-path checks are not all true: $($failed.Name -join ', ')" }
           $unmatched = @($report.source_identities | Where-Object { $_.result -cne 'MATCH' -or $_.expected_git_blob -cne $_.github_blob_sha -or $_.expected_git_blob -cne $_.recomputed_git_blob })

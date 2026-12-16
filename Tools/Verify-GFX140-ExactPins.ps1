@@ -37,6 +37,12 @@ function Require-Pattern {
     return $true
 }
 
+function Require-Literal {
+    param([string]$Text,[string]$Literal,[string]$Claim)
+    if (-not $Text.Contains($Literal)) { throw "Source-path literal assertion failed: $Claim" }
+    return $true
+}
+
 $inputs = @(
     @{ Key='engine_translation_unit'; Repo='Sharnou/Sharnou-Engine'; Commit=$EngineCommit; Path='src/SharnouEngine.cpp'; Blob='41eed35c2f676d9e65d2b7184718728264ea1243' },
     @{ Key='engine_build_script'; Repo='Sharnou/Sharnou-Engine'; Commit=$EngineCommit; Path='toolchain/build-sharnou-engine.ps1'; Blob='506b9595b817e90e5ba48b12d05fcd3d90451547' },
@@ -66,7 +72,8 @@ if ($missingBuiltins.Count -gt 0) { throw "Pinned Stage0 builtin registry missin
 $checks = [ordered]@{}
 $checks['stage0_cli_source_output_outputkind'] = Require-Pattern $stage0 '\[string\]\s*\$Source[\s\S]{0,300}\[string\]\s*\$Output[\s\S]{0,300}ValidateSet\(''Executable'',\s*''DynamicLibrary''\)' 'Stage0 CLI is Source/Output/OutputKind'
 $checks['stage0_call_argument_type_checked'] = Require-Pattern $stage0 '\.Type\s*-ne\s*\$expectedParameters\[' 'call argument types are checked against declared parameter types'
-$checks['string_pair_consumes_two_gp_slots_max_four'] = Require-Pattern $stage0 "`$parameter\.Type\s*-eq\s*'String'\s*\)\s*\{\s*`$abiRegisterCount\s*\+=\s*2\s*\}[\s\S]*?`$abiRegisterCount\s*-gt\s*4" 'String pointer/length consumes two of four GP slots'
+$checks['string_parameters_consume_two_gp_slots'] = Require-Literal $stage0 "if (`$parameter.Type -eq 'String') { `$abiRegisterCount += 2 } else { `$abiRegisterCount++ }" 'String parameters consume two GP slots in the parameter-count loop'
+$checks['abi_register_count_limited_to_four'] = Require-Literal $stage0 "if (`$abiRegisterCount -gt 4)" 'the ABI parameter-count loop rejects more than four GP slots'
 $checks['internal_call_32_byte_shadow_space'] = Require-Pattern $stage0 '32-byte caller-provided home/shadow area|0xEC,\s*0x20' 'internal call reserves 32-byte shadow space'
 $checks['fixed_builtin_registry_17'] = ($builtinNames.Count -eq 17)
 $checks['dynamic_library_rejects_os_import_fixups'] = Require-Pattern $stage0 'DynamicLibrary output cannot contain OS-import call fixups' 'DLL output rejects OS import fixups'

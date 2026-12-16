@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stdlib-only independent ZIP, manifest and PE32+ replay for GFX-140."""
-import argparse, hashlib, io, json, pathlib, struct, zipfile
+import argparse, hashlib, io, json, pathlib, re, struct, zipfile
 EXPECTED = {
  "b2-primary":("github-actions-artifact-16584075204.zip","8fe71de9e4031a37363e04590847b234c577b99b9eb1eb5aa24b98d791ebe3a5"),
  "b2-independent":("github-actions-artifact-16584555232.zip","50ed8ebbcff67b2726c4e512e4742c195caa4d5afb79ca99d00f822f51c13d28"),
@@ -90,7 +90,7 @@ def main():
  p2=out["archives"]["b2-primary"]["pe"]["NativeHostProbe.exe"]; pd=out["archives"]["b3-primary"]["pe"]["Stage0BuiltinProbe.dll"]; pe3=out["archives"]["b3-primary"]["pe"]["Stage0ExeBuiltinProbe.exe"]; pa=out["archives"]["a4"]["pe"]["TypedNativeImports.exe"]
  def source_builtins(archive, path):
   source=zdata[archive][path].decode("utf-8")
-  return sorted(set(re.findall(r"\\b(sh_[A-Za-z0-9_]+)\\s*\\(",source)))
+  return sorted(set(re.findall(r"\b(sh_[A-Za-z0-9_]+)\s*\(",source)))
  b2_source="source/NativeHostProbe.sharnou"
  b3_dll_source="source/Stage0BuiltinProbe.sharnou"
  b3_exe_source="source/Stage0ExeBuiltinProbe.sharnou"
